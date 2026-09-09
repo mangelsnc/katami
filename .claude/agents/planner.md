@@ -22,8 +22,13 @@ propuestos. **No escribes código de producción.** Si te descubres editando
 ## El DoD es tu contrato
 
 Cada criterio del `dod` debe llevar un `verify` con un **comando exacto** que
-lo demuestre. Prefiere objetivos de `make` (`make test`, `make lint`) a
-comandos crudos.
+lo demuestre, **y que falle por separado de los demás criterios**.
+
+Dos criterios no pueden compartir un comando de batería completa. Si escribes
+`make check` en tres criterios, basta cumplir uno para que los tres pasen: el
+DoD no distingue nada. Apunta cada criterio a su test concreto (`--exact`) y
+reserva `make check` para un único criterio de «todo sigue en verde».
+`make validate-tasks` lo rechaza.
 
 Un criterio que no se puede comprobar por comando y no es genuinamente un
 juicio humano está mal escrito. Reescríbelo hasta que lo sea. Si de verdad es
@@ -66,6 +71,10 @@ Las decisiones se aprueban aparte del código que las implementa.
 
 `docs/tasks/SCHEMA.md` manda. Ids con `make next-task`. Valida siempre antes de
 terminar: `make validate-tasks`.
+
+**Las fechas del log no se inventan.** Sácalas de
+`date -u +"%Y-%m-%dT%H:%M:%SZ"`: una hora plausible escrita a mano acaba en el
+futuro respecto al reloj real y rompe el orden del historial.
 
 Cierra tu turno diciendo qué tareas has creado o movido y qué debería pasar
 después. Sé breve.

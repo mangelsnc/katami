@@ -17,15 +17,15 @@
   "dod": [
     {
       "check": "Un fragmento válido se verifica correctamente sin reconstruir el secreto",
-      "verify": "docker compose run --rm dev cargo test --test vss"
+      "verify": "docker compose run --rm dev cargo test --test vss fragmento_valido_se_verifica -- --exact"
     },
     {
       "check": "Un fragmento alterado se detecta como inválido",
-      "verify": "docker compose run --rm dev cargo test --test vss"
+      "verify": "docker compose run --rm dev cargo test --test vss fragmento_alterado_se_detecta -- --exact"
     },
     {
       "check": "La verificación no requiere acceso a otros fragmentos",
-      "verify": "docker compose run --rm dev cargo test --test vss"
+      "verify": "docker compose run --rm dev cargo test --test vss verificacion_no_necesita_otros_fragmentos -- --exact"
     },
     {
       "check": "Formato, lint y tests en verde",
@@ -41,7 +41,7 @@
   "estimate_h": 5,
   "log": [
     {
-      "ts": "2026-09-09T12:45:00Z",
+      "ts": "2026-09-09T11:37:11Z",
       "agent": "planner",
       "action": "created",
       "note": "Paso 4 del plan, segunda mitad"
@@ -51,6 +51,18 @@
       "agent": "planner",
       "action": "note",
       "note": "T-003 cerrada: el reparto ya existe y vsss-rs trae Feldman para VSS"
+    },
+    {
+      "ts": "2026-09-09T11:38:12Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Fechas normalizadas en T-008: las entradas escritas a mano llevaban horas futuras respecto al reloj del sistema. Se conserva el orden real de los hechos; desde ahora las genera siempre el script"
+    },
+    {
+      "ts": "2026-09-09T11:47:03Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "DoD reescrito en T-008: los tres criterios compartían 'cargo test --test vss' y no fallaban por separado. Ahora cada uno nombra el test que lo demuestra"
     }
   ]
 }

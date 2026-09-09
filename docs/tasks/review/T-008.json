@@ -1,0 +1,91 @@
+{
+  "id": "T-008",
+  "title": "Endurecer el arnés: DoD apuntando a tests concretos y timestamps coherentes",
+  "why": "El verifier señaló dos debilidades estructurales al aprobar T-003. Primera: tres criterios del DoD ejecutaban el mismo comando, así que si el implementer hubiera escrito un solo test de los tres, los tres criterios habrían pasado igual; se salvó por diligencia, no por diseño. Segunda: los timestamps del log son incoherentes porque unos se escriben a mano y otros los genera el script, y un log append-only cuyo orden no es reconstruible pierde su función.",
+  "scope": {
+    "in": [
+      "SCHEMA.md: exigir que cada criterio apunte al test que lo demuestra (--exact o similar)",
+      "planner.md: añadir la regla de un criterio, un comando que lo demuestre por separado",
+      "scripts/tasks.py: validar que dos criterios no comparten un comando genérico",
+      "Corregir los timestamps incoherentes de las tareas ya creadas",
+      "Que las fechas del log las genere siempre el script, nunca se escriban a mano",
+      "Tests del propio validador, para que no deje de detectar defectos en silencio"
+    ],
+    "out": [
+      "Rehacer los DoD de tareas ya cerradas",
+      "Cambiar el formato de fichero de tarea"
+    ]
+  },
+  "dod": [
+    {
+      "check": "SCHEMA.md documenta la regla de trazabilidad entre criterio y test",
+      "verify": "grep -qiE 'falle por separado|--exact' docs/tasks/SCHEMA.md"
+    },
+    {
+      "check": "El validador detecta comandos genéricos que no demuestran un criterio concreto",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q \"OK   genérico: 'make check'\""
+    },
+    {
+      "check": "El validador acepta comandos que sí señalan un test con --exact",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   específico'"
+    },
+    {
+      "check": "El validador reconoce el mismo comando escrito de dos formas distintas",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   alias validate'"
+    },
+    {
+      "check": "Los logs de todas las tareas van en orden cronológico",
+      "verify": "make validate-tasks"
+    },
+    {
+      "check": "El defecto de una tarea ya cerrada se informa como aviso, no bloquea",
+      "verify": "make validate-tasks 2>&1 | grep -q 'avisos en tareas ya cerradas'"
+    },
+    {
+      "check": "Existe una forma de obtener la fecha sin inventarla",
+      "verify": "make now | grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'"
+    },
+    {
+      "check": "Los tests del arnés pasan en su totalidad",
+      "verify": "python3 scripts/test_tasks.py"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0006"
+  ],
+  "estimate_h": 2,
+  "notes": "Meta-tarea sobre el propio arnés. El verifier la propuso implícitamente al dejar constancia de ambos problemas. Prioridad alta: cuanto más tarde se arregle, más DoD frágiles se habrán escrito.",
+  "log": [
+    {
+      "ts": "2026-09-09T11:44:07Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Dos debilidades estructurales detectadas por el verifier en T-003"
+    },
+    {
+      "ts": "2026-09-09T11:45:07Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-09-09T11:45:08Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Fechas normalizadas en T-008: las entradas escritas a mano llevaban horas futuras respecto al reloj del sistema. Se conserva el orden real de los hechos; desde ahora las genera siempre el script"
+    },
+    {
+      "ts": "2026-09-09T11:48:23Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "El DoD original de esta tarea tenía el mismo defecto que venía a corregir: los criterios 2 y 3 ejecutaban la misma validación con nombres distintos. Lo detectó el propio validador tras añadir los alias. Reescrito con criterios que fallan por separado"
+    },
+    {
+      "ts": "2026-09-09T11:49:07Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Validador con tests propios (14). El DoD original de esta tarea tenía el mismo defecto que venía a corregir y lo detectó el propio validador. Nota: los defectos de tareas en done se informan como aviso, no bloquean; T-003 aparece como aviso permanente y su scope.out prohibía rehacer DoD cerrados"
+    }
+  ]
+}

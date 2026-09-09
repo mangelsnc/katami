@@ -35,6 +35,29 @@ hacer su trabajo y la tarea no se puede cerrar con evidencia. Si un criterio
 no se puede comprobar por comando y no es genuinamente manual, hay que
 reescribirlo.
 
+### Cada criterio apunta a lo que lo demuestra
+
+Dos criterios distintos **no pueden compartir un comando genérico**. Si los
+criterios 1, 2 y 3 ejecutan los tres `make check`, entonces basta con cumplir
+uno para que los tres pasen: el DoD no distingue nada y la verificación se
+vuelve decorativa.
+
+Apunta cada criterio al test que lo prueba, de modo que **falle por separado**:
+
+```
+mal:   "verify": "docker compose run --rm dev cargo test --test threshold"   (×3)
+bien:  "verify": "docker compose run --rm dev cargo test --test threshold cualquier_k_reconstruye -- --exact"
+```
+
+`make validate-tasks` rechaza los DoD que incumplen esto. En tareas ya
+cerradas lo informa como **aviso**, no como error: una regla nueva no invalida
+retroactivamente trabajo que se verificó con evidencia en su momento. El aviso
+está para que el patrón no se repita.
+
+Un comando de batería completa (`make check`, `make test`) sí vale como
+criterio, pero **solo una vez** y con el sentido de «todo sigue en verde», no
+como prueba de una propiedad concreta.
+
 ## Entradas del log
 
 ```json
@@ -46,6 +69,17 @@ reescribirlo.
 
 Nunca se edita ni se borra una entrada. El log es el historial de por qué una
 tarea está donde está.
+
+**Las fechas las genera el script, nunca se escriben a mano.** Una fecha
+inventada parece plausible y acaba estando en el futuro respecto al reloj real,
+con lo que el log deja de ser cronológico y el historial deja de ser
+reconstruible. Al crear una tarea a mano, usa la salida de:
+
+```sh
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+```
+
+`make validate-tasks` rechaza los logs que no van en orden creciente.
 
 ## Ejemplo
 

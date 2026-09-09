@@ -53,6 +53,63 @@ def git(*args) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True)
 
 
+# Comandos que ejecutan la batería completa: valen como puerta de calidad
+# ("todo en verde") pero no demuestran un criterio concreto, porque no fallan
+# de forma distinta según el criterio.
+GENERIC_VERIFIES = {
+    "make check",
+    "make test",
+    "make lint",
+    "make fmt-check",
+    "make board",
+    "cargo test",
+    "docker compose run --rm dev cargo test",
+    "make validate-tasks",
+    "python3 scripts/tasks.py validate",
+    "make rules",
+}
+
+# Formas distintas de invocar lo mismo: se comparan tras normalizar, para que
+# un criterio no se disfrace de otro cambiando la forma de escribirlo.
+VERIFY_ALIASES = {
+    "python3 scripts/tasks.py validate": "make validate-tasks",
+    "docker compose run --rm dev cargo test": "make test",
+    "docker compose run --rm dev cargo clippy --all-targets -- -D warnings": "make lint",
+    "docker compose run --rm dev cargo fmt --check": "make fmt-check",
+}
+
+
+def canonical(verify: str) -> str:
+    """Forma canónica de un comando, para detectar duplicados disfrazados."""
+    v = " ".join(verify.split())
+    return VERIFY_ALIASES.get(v, v)
+
+
+def is_generic(verify: str) -> bool:
+    """¿El comando ejecuta la batería completa en lugar de un test concreto?
+
+    Un comando es genérico si no filtra por un test concreto: `cargo test`,
+    `cargo test --test fichero` o `make check` ejecutan un conjunto y fallan
+    igual sea cual sea el criterio que se quería demostrar.
+    """
+    v = " ".join(verify.split())
+    if v in GENERIC_VERIFIES:
+        return True
+    if "cargo test" not in v:
+        return False
+    # Con `--exact` o `--` seguido de un nombre, el comando señala un test.
+    if "--exact" in v:
+        return False
+    # `cargo test --test X` sin nada detrás ejecuta el fichero entero.
+    parts = v.split()
+    if "--test" in parts:
+        i = parts.index("--test")
+        # Genérico si tras el nombre del fichero no hay filtro de test.
+        return len(parts) <= i + 2
+    # `cargo test` pelado, o con opciones pero sin nombre de test.
+    return v.endswith("cargo test")
+
+
 def log_entry(task: dict, agent: str, action: str, note: str = ""):
     task.setdefault("log", []).append(
         {"ts": now(), "agent": agent, "action": action, "note": note}
@@ -196,8 +253,15 @@ def cmd_next_adr():
 
 
 def cmd_validate():
-    """Comprueba que las tareas cumplen el esquema."""
+    """Comprueba que las tareas cumplen el esquema.
+
+    Los defectos de una tarea ya cerrada se informan como aviso, no como error:
+    una regla nueva no puede invalidar retroactivamente trabajo que se verificó
+    con evidencia en su momento. Sirven para que el planner no repita el patrón,
+    no para dejar el validador en rojo permanente.
+    """
     problems = []
+    warnings = []
     seen = {}
 
     for state in STATES:
@@ -221,13 +285,40 @@ def cmd_validate():
             if isinstance(scope, dict) and not scope.get("in"):
                 problems.append(f"{rel}: scope.in vacío")
 
-            for i, c in enumerate(t.get("dod") or [], 1):
+            dod = t.get("dod") or []
+            for i, c in enumerate(dod, 1):
                 if not c.get("check"):
                     problems.append(f"{rel}: criterio {i} sin 'check'")
                 if not c.get("verify"):
                     problems.append(
                         f"{rel}: criterio {i} sin 'verify' (usa \"manual\" si es juicio humano)"
                     )
+
+            # Dos criterios distintos con el mismo comando no se demuestran por
+            # separado: si solo se cumpliera uno, ambos pasarían igual.
+            by_cmd = {}
+            for i, c in enumerate(dod, 1):
+                raw = c.get("verify") or ""
+                if not raw.strip() or raw.strip() == "manual":
+                    continue
+                by_cmd.setdefault(canonical(raw), []).append(i)
+            for v, idxs in by_cmd.items():
+                if len(idxs) > 1 and is_generic(v):
+                    nums = ", ".join(str(i) for i in idxs)
+                    msg = (
+                        f"{rel}: los criterios {nums} comparten el comando genérico '{v}'. "
+                        "Apunta cada uno a su test (--exact) para que fallen por separado"
+                    )
+                    (warnings if state == "done" else problems).append(msg)
+
+            # El log es append-only: si sus fechas no son crecientes, el
+            # historial deja de ser reconstruible.
+            stamps = [e.get("ts", "") for e in t.get("log") or []]
+            if stamps != sorted(stamps):
+                problems.append(
+                    f"{rel}: el log no está en orden cronológico "
+                    "(las fechas las genera el script, no se escriben a mano)"
+                )
 
             for e in t.get("log") or []:
                 if e.get("agent") not in AGENTS:
@@ -247,11 +338,18 @@ def cmd_validate():
                         f"{path.relative_to(ROOT)}: está en {state} pero {dep} no está en done"
                     )
 
+    if warnings:
+        print(f"{len(warnings)} avisos en tareas ya cerradas:\n")
+        for w in warnings:
+            print(f"  {w}")
+        print()
+
     if problems:
         print(f"{len(problems)} problemas:\n")
         for p in problems:
             print(f"  {p}")
         sys.exit(1)
+
     print(f"{len(seen)} tareas válidas")
 
 

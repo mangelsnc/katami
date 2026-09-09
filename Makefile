@@ -48,7 +48,7 @@ fmt-check: ## Comprueba el formato sin modificar
 	$(DEV) cargo fmt --check
 
 .PHONY: check
-check: fmt-check lint test ## Formato + lint + tests (lo que debe pasar antes de entregar)
+check: fmt-check lint test test-harness validate-tasks ## Todo lo que debe pasar antes de entregar
 
 .PHONY: build
 build: ## Compila en modo release
@@ -82,9 +82,17 @@ verify: ## Ejecuta los verify del DoD de una tarea (T=T-NNN)
 validate-tasks: ## Comprueba que las tareas cumplen el esquema
 	@$(TASKS) validate
 
+.PHONY: test-harness
+test-harness: ## Tests del propio arnés de tareas
+	@python3 scripts/test_tasks.py
+
 .PHONY: next-task
 next-task: ## Siguiente id de tarea libre
 	@$(TASKS) next-task
+
+.PHONY: now
+now: ## Fecha actual en el formato del log (no inventes fechas a mano)
+	@date -u +"%Y-%m-%dT%H:%M:%SZ"
 
 # Transiciones de estado. Registran en el log y mueven con git mv.
 .PHONY: ready start submit pass fail block unblock

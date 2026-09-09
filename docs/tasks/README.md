@@ -44,3 +44,8 @@ make board
 * **Nadie aprueba su propio trabajo.** El verifier no tiene herramientas de
   escritura precisamente para que no pueda arreglar lo que juzga.
 * **Los ids no se reutilizan.** Ni los de tarea ni los de ADR.
+* **Las fechas del log las genera el script.** `make now` si necesitas una a
+  mano. Una hora inventada acaba estando en el futuro y rompe el orden del
+  historial.
+* **Cada criterio del DoD apunta al test que lo demuestra**, para que falle por
+  separado. Ver [`SCHEMA.md`](SCHEMA.md).

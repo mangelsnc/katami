@@ -53,13 +53,13 @@
   "notes": "Surge de corregir dos premisas falsas: que las bases prohibían servidores, y que el servidor lo operaría el autor. Al alojarlo el usuario, el escalado multicanal del PLAN.md §5.1 vuelve a estar disponible. La regla que no se negocia: el camino manual es de primera clase y es el que se prueba y se demuestra al jurado, porque autoalojarse es una barrera que la mayoría no cruzará y el criterio 2 pesa más que la calidad técnica.",
   "log": [
     {
-      "ts": "2026-09-09T13:30:00Z",
+      "ts": "2026-09-09T11:36:11Z",
       "agent": "planner",
       "action": "created",
       "note": "Consecuencia de corregir el ADR 0007. Diseño antes de implementar"
     },
     {
-      "ts": "2026-09-09T14:00:00Z",
+      "ts": "2026-09-09T11:37:11Z",
       "agent": "planner",
       "action": "note",
       "note": "Alcance ampliado: el compañero lo aloja el usuario, así que recupera DMS multicanal y VSS. Estimación 4h -> 6h"
@@ -69,6 +69,12 @@
       "agent": "planner",
       "action": "note",
       "note": "T-003 cerrada"
+    },
+    {
+      "ts": "2026-09-09T11:38:12Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Fechas normalizadas en T-008: las entradas escritas a mano llevaban horas futuras respecto al reloj del sistema. Se conserva el orden real de los hechos; desde ahora las genera siempre el script"
     }
   ]
 }
