@@ -1,3 +1,9 @@
 /target
 __pycache__/
 *.pyc
+
+# Ficheros de IDE: son de cada desarrollador, no del proyecto
+.idea/
+.vscode/
+*.iml
+.DS_Store
