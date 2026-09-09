@@ -48,7 +48,7 @@ fmt-check: ## Comprueba el formato sin modificar
 	$(DEV) cargo fmt --check
 
 .PHONY: check
-check: fmt-check lint test test-harness validate-tasks ## Todo lo que debe pasar antes de entregar
+check: fmt-check lint test test-harness validate-tasks check-language ## Todo lo que debe pasar antes de entregar
 
 .PHONY: build
 build: ## Compila en modo release
@@ -162,6 +162,10 @@ check-no-network: ## Comprueba que el núcleo no tiene dependencias de red (ADR 
 .PHONY: audit
 audit: ## Busca vulnerabilidades conocidas en las dependencias
 	$(DEV) sh -c 'cargo install cargo-audit --locked 2>/dev/null; cargo audit'
+
+.PHONY: check-language
+check-language: ## Comprueba que no queda texto en castellano (ADR 0010)
+	@python3 scripts/check_language.py
 
 .PHONY: rules
 rules: check-license check-no-network ## Comprueba las reglas del concurso que ya son verificables

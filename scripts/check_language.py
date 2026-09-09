@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Fails if Spanish text remains outside the append-only task logs (ADR 0010)."""
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+SPANISH = re.compile(
+    r"[ñ¿¡]|(?<![\w-])(?:que|los|las|para|como|este|esta|esto|desde|cuando|"
+    r"porque|sobre|entre|hacia|hasta|tarea|codigo|debe|cada|nada|solo|"
+    r"aunque|mismo|misma|puede|hacer|tiene|siempre)(?![\w-])",
+    re.IGNORECASE,
+)
+
+SKIP_SUFFIXES = {".lock", ".json"}
+SKIP_NAMES = {"LICENSE", "Cargo.toml"}
+SKIP_DIRS = {"docs/tasks"}
+
+
+def tracked_files():
+    out = subprocess.run(
+        ["git", "-C", str(ROOT), "ls-files"], capture_output=True, text=True
+    ).stdout
+    return [line for line in out.splitlines() if line]
+
+
+def main() -> int:
+    offenders = {}
+
+    for rel in tracked_files():
+        path = ROOT / rel
+        if path.suffix in SKIP_SUFFIXES or path.name in SKIP_NAMES:
+            continue
+        if any(rel.startswith(d) for d in SKIP_DIRS):
+            continue
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except (UnicodeDecodeError, FileNotFoundError):
+            continue
+
+        hits = [
+            (n, line.strip()[:90])
+            for n, line in enumerate(lines, 1)
+            if SPANISH.search(line)
+        ]
+        if hits:
+            offenders[rel] = hits
+
+    if not offenders:
+        print("no Spanish text outside task logs")
+        return 0
+
+    total = sum(len(h) for h in offenders.values())
+    print(f"Spanish text in {len(offenders)} file(s), {total} line(s):\n")
+    for rel, hits in sorted(offenders.items(), key=lambda kv: -len(kv[1])):
+        print(f"  {rel}  ({len(hits)})")
+        for n, text in hits[:3]:
+            print(f"    {n}: {text}")
+        if len(hits) > 3:
+            print(f"    ... {len(hits) - 3} more")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

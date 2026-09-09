@@ -1,150 +1,171 @@
 # Eternia
 
-Herramienta de **recuperación social de umbral**: reparte un secreto entre
-personas de confianza de forma que ninguna pueda leerlo sola y un grupo
-suficiente pueda recuperarlo. Núcleo local-first que funciona sin red, **sin
-ningún operador de confianza**. Opcionalmente, el usuario puede alojar su
-propio compañero para automatizar avisos y distribución.
+**Threshold social recovery**: split a secret among people you trust so that no
+single one of them can read it, and a large enough group can recover it. The
+core works offline, with **no trusted operator** — not even whoever runs it.
+Optionally, a user can self-host a companion to automate notices and delivery.
 
-Candidatura a **#cryptograFREE** (RootedCON). Plan completo en
+Entry for **#cryptograFREE** (RootedCON). Full plan in
 `~/.claude/plans/quiero-participar-en-este-parallel-sketch.md`.
 
-**Fechas que mandan:** propuesta por email hasta el **28 dic 2026** · MVP
-funcional el **10 feb 2027**.
+**Dates that rule:** proposal by email until **28 Dec 2026** · working MVP on
+**10 Feb 2027**.
 
-## Lee esto antes de actuar
+## Read this before acting
 
-1. **`docs/adr/README.md`** — las decisiones ya tomadas. Si lo que vas a hacer
-   choca con un ADR `accepted`, no lo hagas: propón un ADR que lo supersede y
-   explica qué ha cambiado. Contradecir una decisión aceptada sin dejar
-   constancia es cómo un proyecto se vuelve incoherente.
-2. **`make board`** — qué hay en marcha y en qué estado.
-3. **La tarea que vas a tocar** — `make show T=T-NNN`.
+1. **`docs/adr/README.md`** — the decisions already made. If what you are about
+   to do conflicts with an `accepted` ADR, do not do it: propose an ADR that
+   supersedes it and explain what changed. Contradicting an accepted decision
+   without leaving a trace is how a project becomes incoherent.
+2. **`make board`** — what is in flight and in which state.
+3. **The task you are about to touch** — `make show T=T-NNN`.
 
-## Las cuatro reglas del concurso
+## House rules
 
-Son eliminatorias. Toda decisión técnica se mide contra ellas:
+* **Everything is written in English** (ADR 0010): code, comments, test names,
+  commit messages, ADRs, tasks. Existing task logs stay as written — they are
+  append-only.
+* **Only essential comments** (ADR 0011). Code and tests are the documentation.
+  A comment earns its place when it says something the code cannot: a reason, a
+  non-obvious risk, a pointer to an RFC or an ADR. Never narrate the line below.
+* **No references to project history a newcomer cannot know.** Not "the
+  original demo", not "the previous prototype". Describe the property, not
+  where it came from.
+* **Every command goes through `make`.** If one does not exist, add it instead
+  of reinventing it. Nothing runs outside the container.
+* **Dates come from `make now`**, never from your head.
 
-1. **Open source permanente** — MIT, publicación irrevocable, espejo de
-   RootedCON. Lo que se publique no se puede retirar.
-2. **Multiplataforma** — Windows, macOS y Linux, con binarios verificables y
-   build reproducible documentada.
-3. **Para no técnicos** — instalación y uso sencillos, documentación de usuario.
-4. **Legal siempre** — sin explotar vulnerabilidades ni sistemas de terceros.
+## The four contest rules
 
-Criterios de valoración, **en orden de peso publicado**: impacto en privacidad ›
-**facilidad de uso** › calidad técnica › cobertura de categorías ›
-documentación y verificabilidad. La usabilidad pesa más que la calidad técnica:
-tenlo presente al decidir dónde invertir esfuerzo.
+They are eliminatory. Every technical decision is measured against them:
 
-## Los tres agentes
+1. **Permanent open source** — MIT, irrevocable publication, RootedCON mirror.
+   What gets published can never be withdrawn.
+2. **Cross-platform** — Windows, macOS and Linux, with verifiable binaries and
+   a documented reproducible build.
+3. **For non-technical people** — simple install and use, user documentation.
+4. **Always legal** — no exploiting vulnerabilities or third-party systems.
 
-El trabajo circula entre tres papeles que **no se solapan a propósito**:
+Judging criteria, **in their published order of weight**: privacy impact ›
+**ease of use** › technical quality › category coverage › documentation and
+verifiability. Usability outweighs technical quality: keep that in mind when
+deciding where to spend effort.
 
-| Agente | Hace | No hace |
+## The three agents
+
+Work moves between three roles that **deliberately do not overlap**:
+
+| Agent | Does | Does not |
 |---|---|---|
-| `planner` | Define tareas con DoD verificable, propone ADRs | Escribir código |
-| `implementer` | Implementa la tarea, escribe tests | Decidir el trabajo, aprobarlo |
-| `verifier` | Ejecuta cada DoD y aprueba o devuelve | Arreglar lo que verifica |
+| `planner` | Defines tasks with a verifiable DoD, proposes ADRs | Write code |
+| `implementer` | Implements the task, writes tests | Decide the work, approve it |
+| `verifier` | Runs every DoD criterion and approves or returns | Fix what it verifies |
 
-El `verifier` **no tiene herramientas de escritura**. Es deliberado: quien
-verifica no puede arreglar, porque entonces deja de ser independiente.
+The `verifier` **has no write tools**. That is deliberate: whoever verifies
+cannot fix, because then they stop being independent.
 
-Definiciones en `.claude/agents/`.
+**Each agent does its own part.** The main session orchestrates: it delegates
+to `planner`, `implementer` and `verifier` through the Agent tool and does not
+do their work itself. Definitions in `.claude/agents/`.
 
-### El flujo
+Use a **git worktree** when work needs isolating from the current workspace.
+
+### The flow
 
 ```
 backlog ──ready──> ready ──start──> in-progress ──submit──> review ──pass──> done
                      ↑                                         │
                      └──────────────fail───────────────────────┘
-                     
-cualquier estado ──block──> blocked ──unblock──> ready
+
+any state ──block──> blocked ──unblock──> ready
 ```
 
-Cada transición se hace con `make`, que registra en el log de la tarea y mueve
-el fichero con `git mv`. El historial del proyecto queda en git.
+Every transition goes through `make`, which records it in the task log and moves
+the file with `git mv`. Project history lives in git.
 
-## Tareas
+## Tasks
 
-Un fichero JSON por tarea en `docs/tasks/<estado>/T-NNN.json`.
-**El directorio es el estado.** Formato en `docs/tasks/SCHEMA.md`.
+One JSON file per task under `docs/tasks/<state>/T-NNN.json`.
+**The directory is the state.** Format in `docs/tasks/SCHEMA.md`.
 
-El **DoD es el contrato**: cada criterio lleva un comando exacto que lo
-demuestra. Un DoD sin comandos verificables rompe el arnés, porque el verifier
-no puede hacer su trabajo.
+The **DoD is the contract**: every criterion carries an exact command that
+proves it, and that command must **fail independently of the others**. A
+criterion must also **die if you break what it verifies** — one that passes
+with the feature disabled is decorative.
+
+Every task also carries a `manual_check`: the commands the human runs to see
+the work themselves, and what to expect. When a task closes, hand that script
+over in the chat.
 
 ```sh
-make board                      # panel
-make show T=T-003               # detalle de una tarea
-make verify T=T-003             # ejecuta su DoD
-make validate-tasks             # comprueba el esquema
+make board                      # board
+make show T=T-003               # task detail
+make verify T=T-003             # run its DoD
+make validate-tasks             # check the schema
 ```
 
-## Decisiones (ADR)
+## Decisions (ADR)
 
-Formato [MADR](https://adr.github.io/madr/) en `docs/adr/`. Una decisión de
-arquitectura no se toma dentro de una tarea: se escribe como ADR, se aprueba, y
-luego se implementa.
+[MADR](https://adr.github.io/madr/) format under `docs/adr/`. An architectural
+decision is not settled inside a task: it is written as an ADR, approved, and
+only then implemented.
 
 ```sh
-make adr                        # lista con estados
-make new-adr N=titulo-kebab     # crea desde plantilla
+make adr                        # list with statuses
+make new-adr N=kebab-title      # create from template
 ```
 
-Las decisiones vigentes, en corto:
+Standing decisions, in short:
 
-- **0001** MIT, y lo publicado es irreversible
+- **0001** MIT, and what gets published is irreversible
 - **0002** Tauri + Rust
-- **0003** Todo en contenedores, nada instalado en la máquina
-- **0004** **Nunca se implementa criptografía propia.** Se orquestan
-  primitivas auditadas y se verifican contra vectores oficiales
-- **0005** Dos mecanismos de activación (custodios como reloj + DMS mínimo),
-  con quórum, retardo y veto compartidos
-- **0006** Tareas como JSON versionado, no SQLite ni Linear
-- **0007** Núcleo local-first sin operador de confianza; define qué queda
-  fuera del concurso. **Las bases NO prohíben servidores** — «red» e
-  «Internet» son categorías puntuables
-- **0008** (`proposed`) Compañero **autoalojado por el usuario** (Docker de un
-  comando): distribuye fragmentos, notifica la ventana de veto, DMS multicanal
-  con credenciales del propio usuario, y recuerda verificar fragmentos.
-  **Regla dura: el camino manual es de primera clase** — el compañero automatiza
-  lo que ya se podía hacer a mano, no habilita nada nuevo. No se implementa
-  mientras no pase a `accepted`
+- **0003** Everything in containers, nothing installed on the machine
+- **0004** **Never implement your own cryptography.** Orchestrate audited
+  primitives and verify them against official test vectors
+- **0005** Two activation mechanisms (custodians as the clock + minimal DMS),
+  sharing quorum, delay and veto
+- **0006** Tasks as versioned JSON, not SQLite or Linear
+- **0007** Offline-capable core with no trusted operator; defines what stays out
+  of the contest entry
+- **0008** (`proposed`) Companion **self-hosted by the user** (one-command
+  Docker): delivers shares, notifies the veto window, multichannel DMS with the
+  user's own credentials, and reminds them to verify shares.
+  **Hard rule: the manual path is first class** — the companion automates what
+  could already be done by hand, it does not unlock anything new. Not
+  implemented until it reaches `accepted`
+- **0009** vsss-rs for threshold sharing
+- **0010** English as the project language
+- **0011** Code and tests are the documentation
 
-## Comandos
+## Commands
 
-`make help` los lista todos. Los de uso diario:
+`make help` lists them all. The daily ones:
 
 ```sh
-make check          # formato + lint + tests — pasa esto antes de entregar
-make test           # tests
-make lint           # clippy con -D warnings
-make rules          # comprueba las reglas del concurso verificables
+make check          # format + lint + tests + harness + task schema
+make test           # Rust tests
+make lint           # clippy with -D warnings
+make rules          # the contest rules that are checkable by command
 ```
-
-**Todo pasa por `make`.** Si necesitas un comando que no existe, añádelo al
-Makefile en vez de improvisarlo cada vez. Nada se ejecuta fuera del contenedor.
 
 ## GitHub
 
-Toda gestión de GitHub va por `gh` (autenticado como `mangelsnc`).
-`make pr N="título"` · `make pr-status` · `make ci`.
+All GitHub work goes through `gh` (authenticated as `mangelsnc`).
+`make pr N="title"` · `make pr-status` · `make ci`.
 
-El repositorio **todavía no es público**: depende de cerrar T-005, la frontera
-de qué se publica irrevocablemente. No lo publiques sin esa confirmación.
+The repository is **not public yet**: it depends on closing T-005, the boundary
+of what gets published irrevocably. Do not publish it without that
+confirmation.
 
-## Cómo se escribe aquí
+## Conventions
 
-- Código y comentarios en **castellano**, igual que el resto del repo.
-- Los comentarios explican **por qué**, no qué. El qué se lee en el código.
-- Los errores criptográficos son opacos a propósito: no distinguen entre
-  contraseña incorrecta y datos manipulados.
-- Tests contra **vectores oficiales**, no solo contra sí mismos. Un sistema
-  puede ser perfectamente coherente consigo mismo y estar mal — ya pasó una
-  vez en este repo.
-- Sin auditoría externa, **no se reclaman garantías fuertes**. Se es explícito
-  sobre lo que no se ha verificado.
-- El núcleo (`crates/core`) **nunca** gana dependencias de red: la capacidad de
-  red vive en un *crate* aparte, para que la separación sea estructural y no
-  una promesa. `make check-no-network` lo comprueba.
+- Cryptographic errors are deliberately opaque: they do not distinguish a wrong
+  password from tampered data.
+- Tests run against **official test vectors**, not only against themselves. A
+  system can be perfectly self-consistent and wrong — that already happened
+  here once.
+- Without an external audit, **claim no strong guarantees**. Be explicit about
+  what has not been verified.
+- The core (`crates/core`) **never** gains network dependencies: network
+  capability lives in a separate crate so the separation is structural rather
+  than a promise. `make check-no-network` checks it.

@@ -25,3 +25,5 @@ Estados: `proposed` · `accepted` · `rejected` · `deprecated` · `superseded b
 | [0007](0007-local-first-sin-servidor.md) | Núcleo local-first, sin operador de confianza | accepted |
 | [0008](0008-relay-opcional-conocimiento-cero.md) | Compañero autoalojado opcional | **proposed** |
 | [0009](0009-vsss-rs-para-reparto-de-umbral.md) | vsss-rs para el reparto de umbral | accepted |
+| [0010](0010-english-as-project-language.md) | English as the project language | accepted |
+| [0011](0011-code-as-documentation.md) | Code and tests are the documentation | accepted |
