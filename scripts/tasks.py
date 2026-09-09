@@ -404,6 +404,43 @@ def cmd_validate():
     print(f"{len(seen)} valid tasks")
 
 
+def cmd_check_adr_index():
+    """The index must agree with each ADR's own status.
+
+    A stale index is worse than no index: it is read as the source of truth for
+    which decisions are in force.
+    """
+    adr_dir = ROOT / "docs" / "adr"
+    index = (adr_dir / "README.md").read_text(encoding="utf-8")
+    problems = []
+
+    for path in sorted(adr_dir.glob("[0-9]*.md")):
+        declared = ""
+        for line in path.read_text(encoding="utf-8").splitlines()[:10]:
+            if line.startswith("status:"):
+                declared = line.split(":", 1)[1].strip()
+                break
+        if not declared:
+            problems.append(f"{path.name}: no status in the front matter")
+            continue
+
+        row = next((ln for ln in index.splitlines() if f"({path.name})" in ln), None)
+        if row is None:
+            problems.append(f"{path.name}: missing from the index")
+            continue
+        if declared not in row:
+            problems.append(
+                f"{path.name}: status is '{declared}' but the index row says otherwise"
+            )
+
+    if problems:
+        print(f"{len(problems)} problem(s):\n")
+        for prob in problems:
+            print(f"  {prob}")
+        sys.exit(1)
+    print("the ADR index agrees with every ADR status")
+
+
 USAGE = """usage: tasks.py <command> [args]
 
   board                    board grouped by state
@@ -446,6 +483,8 @@ def main():
         cmd_next_task()
     elif cmd == "next-adr":
         cmd_next_adr()
+    elif cmd == "check-adr-index":
+        cmd_check_adr_index()
     elif cmd in ("show", "verify"):
         if not args:
             die(f"{cmd} needs a task id")

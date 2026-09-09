@@ -137,6 +137,48 @@
       "agent": "planner",
       "action": "note",
       "note": "Rewritten against ADR 0012. The premise of the old version was false: the implementer verified in the vsss-rs 6.0.1 source that Feldman requires elliptic-curve verifiers and is unavailable from the GF(256) byte API we use, and that Gf256::are_shares_valid is private and only checks share lengths. Deeper reason recorded in ADR 0012: Feldman commits coefficients in a group with a hard discrete log, and GF(256) has 256 elements, so Feldman over GF(256) is not a missing feature but a meaningless one. Decision: keep the audited GF(256) split untouched and add a public hash-commitment integrity layer; defending against a dishonest dealer is explicitly out of scope, because the dealer is the secret's owner on their own machine. Title, why, scope and DoD rewritten; test names now in English (ADR 0010) and the format change folded into this task. Stays in ready: implementable as written once ADR 0012 is accepted"
+    },
+    {
+      "ts": "2026-09-09T14:20:43Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-09-09T14:27:09Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Added crates/core/src/integrity.rs: a keyless SHA-256 hash commitment per share, domain-separated and length-prefixed (absorb() prefixes every field with its u64 big-endian length, so no two different inputs produce the same byte string). Digest32 compares in constant time via subtle::ConstantTimeEq and serialises as lowercase hex. Added subtle 2.6. threshold::verify(share) takes one share and nothing else: no other share, no threshold, no combine, no network. SHARE_VERSION 1 -> 2; a v1 share is rejected by verify with a message saying it must be regenerated. T-003 split_bytes/combine_bytes reconstruction logic is untouched and all 20 pre-existing threshold tests still pass. 10 of 11 criteria pass, 1 is manual and reviewed below.\n\nCIRCULARITY IN THE SCOPE, resolved and documented. The scope says the commitment covers the split id, and that the split id derives from the ordered set of commitments. Taken literally that is circular. Implemented in two stages: a per-share material digest (participant id + material, under its own domain label) feeds the split id; the published commitment then binds split id + participant id + material. Both properties the scope asks for survive: all shares of a split agree on one id, and the commitment gives freshness because material from an earlier split commits to a different value. The reason is recorded in integrity.rs.\n\nMUTATION TESTING. Every criterion confirmed load-bearing; each mutation was applied alone and then reverted.\n- verify() always returns Ok: criteria 2, 3, 4 FAIL.\n- commitment comparison forced to false: criteria 1, 5, 8 FAIL.\n- split_id() made a constant: criteria 6 and 3 FAIL.\n- hex serializer writes zeros: criterion 8 FAIL.\n- combine() truncated to 2 shares: criterion 7 FAIL.\n- criterion 9 sub-checks: removing integrity.rs FAILS, removing subtle FAILS, adding the word feldman FAILS.\n\nTWO DEFECTS IN THE DoD I COULD NOT FIX, because the DoD is not mine to change.\n1. Criterion 7 named a test that did not exist. Running \"cargo test --test threshold any_k_reconstructs -- --exact\" against the untouched tree matched 0 of the 20 tests, printed \"running 0 tests\" and exited 0: it passed before any work was done and would pass with reconstruction entirely broken. I did not rename the existing any_k_shares_reconstruct_the_secret, because renaming a test to fit a criterion weakens the contract. I added a test literally named any_k_reconstructs that reconstructs all 10 groups of 3-of-5, so the criterion now has something to kill; the existing test stays. The planner should decide whether two near-identical tests is the outcome it wants.\n2. Criterion 9 sha2 sub-check is partly decorative. \"grep -qE (sha2|Sha256)\" matches prose: the module doc line saying SHA-256 comes from sha2 satisfies it, so the check passes even if every real use of Sha256 is stripped from the file. Verified by mutation. The other three sub-checks of criterion 9 die correctly. Fixing it needs a stricter pattern such as \"^use sha2::\", which is a DoD change.\n\nCriterion 10 (manual) reviewed. \"grep -rniE (vss|verifiable|dealer) crates/core/src/\" returns 6 hits. Four are the crate name vsss-rs or vsss_rs. Two are explicit denials: integrity.rs states it is not verifiable secret sharing and not a defence against a dishonest dealer, and threshold.rs states not verifiable secret sharing, pointing at ADR 0012 for what it does not prove. Nothing presents the feature as VSS. I also had to correct two pre-existing lines that would have failed this criterion: the threshold.rs module doc said verifiable sharing is what fixes that, and a comment in tests/threshold.rs said verifiable sharing was needed for T-004. Both now describe the commitment instead.\n\nmake check passes end to end. Not committed and not moved to done, per the role."
+    },
+    {
+      "ts": "2026-09-09T14:36:25Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "Criterion 10 (manual, claim boundary) fails in README.md, which is untouched and now says three things this delivery made false: 'a share that has been altered is not detected', 'no way to tell a valid share from a tampered one before using it', and 'Closing this gap needs verifiable secret sharing (VSS) ... It is planned, not implemented'. The last line points a reader at VSS as the property that closes this gap, immediately after the gap was closed by something that is deliberately NOT VSS - the exact inference ADR 0012 forbids ('nowhere in the repository may this be described as VSS'; 'the share format, the rustdoc AND THE USER DOCUMENTATION must name the property precisely'). The crate itself is clean: integrity.rs and threshold.rs both deny VSS explicitly and the two pre-existing lines the implementer corrected are accurate. Fix: rewrite the 'What is not protected yet' section to state what verify() now detects (integrity and freshness of one share, checkable alone and offline) and what it still does not (consistency of the share set, a dishonest dealer), per ADR 0012's Consequences. Everything else passes: 10/10 automated criteria green, make check green, 43 tests, scope.out respected, T-003 combine() byte-identical, v1 rejected at three layers, constant-time comparison genuinely via subtle::ct_eq with no == on digest bytes, and the two-stage digest satisfies both scope properties. THREE DoD BLIND SPOTS for the planner, all verified by mutation and none the implementer's fault: (1) removing the length-prefix framing in absorb() - the property the scope names explicitly - leaves ALL 10 criteria green; two different field tuples then collide on digest 670f9a2e..., proven with a probe test. (2) Criterion 9's grep -qE '(sha2|Sha256)' matches only the module-doc prose, so replacing SHA-256 with a hand-rolled XOR fold passes criterion 9 AND all 7 integrity tests - the criterion forbidding hand-rolled arithmetic permits exactly that. Needs '^use sha2::'. (3) grep -qE '^subtle' matches Cargo.toml even when subtle is unused; swapping ct_eq for == kills no criterion. Criterion 7 was vacuous as the planner wrote it (confirmed at HEAD in a throwaway worktree: 'running 0 tests', 20 filtered out, exit 0); adding a real any_k_reconstructs was the correct call, not gaming - it dies (exit 101) when combine() is truncated, and renaming the existing test would have weakened the contract instead. The near-duplicate is the planner's to resolve."
+    },
+    {
+      "ts": "2026-09-09T14:38:02Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Returned by the verifier: README.md still told the reader this gap needed VSS and was unimplemented, right after it was closed by something deliberately not VSS. ADR 0012 scopes the claim boundary to the whole repository, user documentation included, not just the crate. Rewritten: the only remaining mention of VSS is an explicit denial, with the four things the commitment does not achieve listed"
+    },
+    {
+      "ts": "2026-09-09T14:38:02Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-09-09T14:39:17Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "README rewritten: it claimed this gap still needed VSS right after closing it with something that deliberately is not VSS. The only mention left is an explicit denial, with the four things the commitment does not achieve. Blind spots the verifier found are queued, not silently fixed here"
+    },
+    {
+      "ts": "2026-09-09T14:41:54Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }

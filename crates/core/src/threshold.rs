@@ -6,13 +6,17 @@
 //! package it belongs to, how many are needed — plus its serialization.
 //!
 //! Plain Shamir sharing does not authenticate: an altered share yields a wrong
-//! secret instead of an error. Verifiable sharing is what fixes that.
+//! secret instead of an error. Each share therefore travels with a public
+//! hash commitment (`crate::integrity`) so its holder can detect that alone,
+//! before recovery day. That is integrity and freshness of one share, not
+//! verifiable secret sharing — see ADR 0012 for what it does not prove.
 
 use serde::{Deserialize, Serialize};
 use vsss_rs::Gf256;
 use zeroize::Zeroize;
 
 use crate::error::{Error, Result};
+use crate::integrity::{self, Digest32};
 
 /// Maximum number of custodians. GF(256) imposes it: participant identifiers
 /// are a single byte and 0 is reserved.
@@ -20,7 +24,7 @@ pub const MAX_CUSTODIANS: u8 = 255;
 
 /// Share format version, so the format can migrate without invalidating the
 /// shares already in the custodians' hands.
-const SHARE_VERSION: u8 = 1;
+const SHARE_VERSION: u8 = 2;
 
 /// A share exactly as it is handed to a custodian.
 ///
@@ -44,6 +48,12 @@ pub struct Share {
     pub created: String,
     /// The share material itself, in base64. Includes the participant id.
     pub data: String,
+    /// Identifier of the split this share belongs to, shared by every share of
+    /// the same split. The owner keeps it independently of the shares.
+    pub split_id: Digest32,
+    /// Public commitment to this share, checkable by its holder alone with
+    /// [`verify`]. It reveals nothing about the secret.
+    pub commitment: Digest32,
 }
 
 /// Parameters of a split.
@@ -93,6 +103,16 @@ pub fn split(secret: &[u8], params: &SplitParams<'_>) -> Result<Vec<Share>> {
     let raw = Gf256::split_bytes(params.threshold as usize, total, secret, rand::rng())
         .map_err(|e| Error::Threshold(format!("could not split: {e}")))?;
 
+    let material: Vec<(Vec<u8>, Vec<u8>)> = raw
+        .iter()
+        .map(|d| (participant_of(d).to_vec(), d.clone()))
+        .collect();
+    let borrowed: Vec<(&[u8], &[u8])> = material
+        .iter()
+        .map(|(p, d)| (p.as_slice(), d.as_slice()))
+        .collect();
+    let split_id = integrity::split_id(&borrowed);
+
     Ok(raw
         .into_iter()
         .zip(params.custodians)
@@ -103,9 +123,55 @@ pub fn split(secret: &[u8], params: &SplitParams<'_>) -> Result<Vec<Share>> {
             threshold: params.threshold,
             total: total as u8,
             created: params.created.to_string(),
+            commitment: integrity::commit(&split_id, participant_of(&data), &data),
+            split_id,
             data: encode(&data),
         })
         .collect())
+}
+
+/// Answers whether a share is still the share it was handed out as.
+///
+/// Takes one share and nothing else: no other share, no threshold, no
+/// reconstruction, no network. A custodian can run this every year on their
+/// own copy.
+///
+/// A `true` means the material and the covered metadata are byte-for-byte what
+/// this split committed to. It does **not** mean the group of shares
+/// reconstructs the intended secret: only recovery proves that (ADR 0012).
+pub fn verify(share: &Share) -> Result<()> {
+    if share.v != SHARE_VERSION {
+        return Err(Error::Threshold(format!(
+            "this share uses format version {} and this version reads {SHARE_VERSION}: it must be regenerated",
+            share.v
+        )));
+    }
+
+    let data = decode(&share.data)?;
+
+    if integrity::matches(
+        &share.commitment,
+        &share.split_id,
+        participant_of(&data),
+        &data,
+    ) {
+        Ok(())
+    } else {
+        Err(Error::Threshold(
+            "this share does not match the split it claims to belong to: it has been altered, \
+             or it is left over from an earlier split"
+                .into(),
+        ))
+    }
+}
+
+/// The participant identifier `vsss-rs` puts in the first byte of a share.
+///
+/// An empty slice cannot occur for material produced by `split`, and folding
+/// it into the commitment rather than rejecting it here keeps `verify` total:
+/// truncated material simply fails to match.
+fn participant_of(data: &[u8]) -> &[u8] {
+    &data[..data.len().min(1)]
 }
 
 /// Reconstructs the secret from a group of shares.

@@ -1,0 +1,201 @@
+//! Integrity and freshness of a single share, checked by its holder alone.
+//!
+//! What is deliberately not tested here, because the feature does not claim
+//! it: that a verifying set of shares reconstructs the intended secret. A
+//! commitment binds the material a custodian holds, not the honesty of
+//! whoever produced it (ADR 0012).
+
+use base64::engine::general_purpose::STANDARD as B64;
+use base64::Engine;
+use eternia_core::{split, verify, Digest32, Share, SplitParams};
+
+const CREATED: &str = "2026-09-09T12:00:00Z";
+
+fn custodians(names: &[&str]) -> Vec<String> {
+    names.iter().map(|s| s.to_string()).collect()
+}
+
+fn params<'a>(package: &'a str, custodians: &'a [String], threshold: u8) -> SplitParams<'a> {
+    SplitParams {
+        package,
+        custodians,
+        threshold,
+        created: CREATED,
+    }
+}
+
+fn secret() -> Vec<u8> {
+    (0u8..32).collect()
+}
+
+fn flip(d: &Digest32, at: usize, mask: u8) -> Digest32 {
+    let mut bytes = *d.as_bytes();
+    bytes[at] ^= mask;
+    Digest32::from_bytes(bytes)
+}
+
+fn a_split(threshold: u8, names: &[&str]) -> Vec<Share> {
+    let people = custodians(names);
+    split(&secret(), &params("inheritance", &people, threshold)).unwrap()
+}
+
+#[test]
+fn valid_share_verifies_on_its_own() {
+    for share in a_split(3, &["Ana", "Bruno", "Carla", "Diego", "Elena"]) {
+        verify(&share).unwrap_or_else(|e| {
+            panic!(
+                "the share held by {} should verify alone: {e}",
+                share.custodian
+            )
+        });
+    }
+}
+
+#[test]
+fn every_single_byte_alteration_is_detected() {
+    let share = a_split(2, &["Ana", "Bruno", "Carla"])[0].clone();
+    let original = B64.decode(&share.data).unwrap();
+
+    let mut checked = 0;
+    for i in 0..original.len() {
+        for bit in 0..8u32 {
+            let mut altered = original.clone();
+            altered[i] ^= 1 << bit;
+            let mut tampered = share.clone();
+            tampered.data = B64.encode(&altered);
+
+            assert!(
+                verify(&tampered).is_err(),
+                "flipping bit {bit} of byte {i} went undetected"
+            );
+            checked += 1;
+        }
+    }
+    assert_eq!(
+        checked,
+        original.len() * 8,
+        "every bit of the material must be covered"
+    );
+}
+
+#[test]
+fn share_from_another_split_is_rejected() {
+    let people = custodians(&["Ana", "Bruno", "Carla"]);
+    let first = split(&secret(), &params("inheritance", &people, 2)).unwrap();
+    let second = split(&secret(), &params("inheritance", &people, 2)).unwrap();
+
+    // A custodian who kept the material of a superseded split and the
+    // commitment of the current one: the freshness case.
+    let stale = Share {
+        data: first[0].data.clone(),
+        ..second[0].clone()
+    };
+    assert!(verify(&stale).is_err(), "a stale share must be rejected");
+
+    // And the same material presented under the other split's identity.
+    let mislabelled = Share {
+        split_id: second[0].split_id,
+        commitment: first[0].commitment,
+        ..first[0].clone()
+    };
+    assert!(verify(&mislabelled).is_err());
+}
+
+#[test]
+fn metadata_tampering_is_detected() {
+    let shares = a_split(2, &["Ana", "Bruno", "Carla"]);
+
+    let mut wrong_split = shares[0].clone();
+    wrong_split.split_id = flip(&shares[0].split_id, 0, 0x01);
+    assert!(
+        verify(&wrong_split).is_err(),
+        "an altered split id must be detected"
+    );
+
+    let mut wrong_commitment = shares[0].clone();
+    wrong_commitment.commitment = flip(&shares[0].commitment, 31, 0x80);
+    assert!(
+        verify(&wrong_commitment).is_err(),
+        "an altered commitment must be detected"
+    );
+
+    // Another custodian's commitment on this custodian's share: the
+    // participant id is inside the commitment, so the swap does not verify.
+    let swapped = Share {
+        commitment: shares[1].commitment,
+        ..shares[0].clone()
+    };
+    assert!(verify(&swapped).is_err());
+
+    let mut old_format = shares[0].clone();
+    old_format.v = 1;
+    let err = verify(&old_format).unwrap_err().to_string();
+    assert!(
+        err.contains("regenerated"),
+        "an old format must say what to do: {err}"
+    );
+}
+
+#[test]
+fn verification_works_below_the_threshold() {
+    let shares = a_split(4, &["Ana", "Bruno", "Carla", "Diego", "Elena"]);
+
+    // One share in existence, three short of the threshold, no group to call.
+    let alone = shares[2].clone();
+    drop(shares);
+
+    verify(&alone).unwrap();
+    assert!(
+        eternia_core::combine(std::slice::from_ref(&alone)).is_err(),
+        "the threshold is not reachable, which is the point of this test"
+    );
+}
+
+#[test]
+fn split_id_identifies_the_split() {
+    let people = custodians(&["Ana", "Bruno", "Carla"]);
+    let first = split(&secret(), &params("inheritance", &people, 2)).unwrap();
+    let second = split(&secret(), &params("inheritance", &people, 2)).unwrap();
+
+    for share in &first {
+        assert_eq!(
+            share.split_id, first[0].split_id,
+            "every share of one split must carry the same split id"
+        );
+    }
+    assert_ne!(
+        first[0].split_id, second[0].split_id,
+        "two splits of the same secret must be distinguishable"
+    );
+
+    for share in &first {
+        for other in &first {
+            if share.custodian != other.custodian {
+                assert_ne!(
+                    share.commitment, other.commitment,
+                    "each share must commit to its own material"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn commitment_survives_serialization() {
+    let shares = a_split(2, &["Ana", "Bruno", "Carla"]);
+
+    for share in &shares {
+        let json = serde_json::to_string(share).unwrap();
+        let travelled: Share = serde_json::from_str(&json).unwrap();
+
+        assert_eq!(&travelled, share);
+        assert_eq!(travelled.commitment, share.commitment);
+        assert_eq!(travelled.split_id, share.split_id);
+        verify(&travelled).unwrap();
+
+        assert!(
+            json.contains(&share.commitment.to_hex()),
+            "the commitment must travel in a form a human can read: {json}"
+        );
+    }
+}

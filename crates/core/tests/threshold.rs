@@ -20,6 +20,27 @@ fn secret() -> Vec<u8> {
     (0u8..32).collect()
 }
 
+/// The name criterion 7 of the T-004 DoD names: reconstruction must keep
+/// working across the share format change.
+#[test]
+fn any_k_reconstructs() {
+    let people = custodians(&["Ana", "Bruno", "Carla", "Diego", "Elena"]);
+    let shares = split(&secret(), &params("inheritance", &people, 3)).unwrap();
+
+    for i in 0..5 {
+        for j in (i + 1)..5 {
+            for k in (j + 1)..5 {
+                let group = vec![shares[i].clone(), shares[j].clone(), shares[k].clone()];
+                assert_eq!(
+                    combine(&group).unwrap_or_else(|e| panic!("group {i},{j},{k} failed: {e}")),
+                    secret(),
+                    "group {i},{j},{k}"
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn any_k_shares_reconstruct_the_secret() {
     let people = custodians(&["Ana", "Bruno", "Carla", "Diego", "Elena"]);
@@ -111,7 +132,7 @@ fn every_share_carries_its_metadata() {
         assert_eq!(s.threshold, 2);
         assert_eq!(s.total, 3);
         assert_eq!(s.created, CREATED);
-        assert_eq!(s.v, 1);
+        assert_eq!(s.v, 2);
     }
 }
 
@@ -198,9 +219,9 @@ fn an_altered_share_does_not_yield_the_secret() {
     let people = custodians(&["Ana", "Bruno", "Carla"]);
     let mut shares = split(&secret(), &params("inheritance", &people, 2)).unwrap();
 
-    // Shamir does not authenticate, so altering share material is not
-    // detected: it returns a wrong secret. That is exactly why verifiable
-    // sharing is needed (T-004).
+    // Shamir does not authenticate, so `combine` cannot tell an altered share
+    // from a good one: it returns a wrong secret. Detecting it before recovery
+    // day is what the per-share commitment is for (`eternia_core::verify`).
     use base64::engine::general_purpose::STANDARD as B64;
     use base64::Engine;
     let mut raw = B64.decode(&shares[0].data).unwrap();

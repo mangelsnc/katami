@@ -48,7 +48,7 @@ fmt-check: ## Check formatting without modifying
 	$(DEV) cargo fmt --check
 
 .PHONY: check
-check: fmt-check lint test test-harness validate-tasks check-language ## Everything that must pass before submitting
+check: fmt-check lint test test-harness validate-tasks check-language check-adr-index ## Everything that must pass before submitting
 
 .PHONY: build
 build: ## Build in release mode
@@ -129,6 +129,10 @@ unblock: ## blocked -> ready (T=T-NNN)
 .PHONY: adr
 adr: ## List the decisions and their status
 	@grep -H '^status:' docs/adr/[0-9]*.md | sed 's|docs/adr/||; s|\.md:status:|  |' | sort
+
+.PHONY: check-adr-index
+check-adr-index: ## The ADR index agrees with each ADR status
+	@$(TASKS) check-adr-index
 
 .PHONY: next-adr
 next-adr: ## Next free ADR number

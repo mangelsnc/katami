@@ -1,0 +1,76 @@
+{
+  "id": "T-009",
+  "title": "Close the three DoD blind spots the T-004 verification exposed",
+  "why": "Three criteria in T-004 pass while the property they name is broken, all proven by mutation. Removing the length-prefix framing makes the commitment non-binding — two different field tuples collide — and all ten criteria stay green. Criterion 9 forbids hand-rolled arithmetic yet its grep matches module-doc prose, so replacing SHA-256 with an XOR fold passes it and the seven integrity tests. And the constant-time comparison is protected by nothing. A criterion that survives the removal of what it verifies is decorative, and this is the fifth instance in this project.",
+  "scope": {
+    "in": [
+      "A test that catches a non-binding commitment: two different field tuples must not collide",
+      "A test that fails if the digest comparison stops being constant time",
+      "Resolve the near-duplicate reconstruction tests T-004 had to add",
+      "A harness check, or a documented review step, that flags criteria whose grep can match prose",
+      "A harness check that flags DoD greps satisfiable by prose rather than structure",
+      "Report to the human which criteria of closed tasks are affected, without editing them"
+    ],
+    "out": [
+      "Changing the commitment design (ADR 0012 is accepted)",
+      "Re-verifying T-004, which is closed on its own terms",
+      "Rewriting DoD criteria of tasks already in done"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A test proves two different field tuples cannot produce the same commitment",
+      "verify": "docker compose run --rm dev cargo test --test integrity framing_prevents_digest_collisions -- --exact"
+    },
+    {
+      "check": "Removing the length-prefix framing makes the collision test fail",
+      "verify": "cp crates/core/src/integrity.rs /tmp/t9.bak && python3 -c \"p='crates/core/src/integrity.rs';s=open(p).read();m=s.replace('hasher.update((field.len() as u64).to_be_bytes());','',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && docker compose run --rm dev cargo test --test integrity framing_prevents_digest_collisions -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t9.bak crates/core/src/integrity.rs; test $rc -ne 0"
+    },
+    {
+      "check": "A test fails if the digest comparison stops being constant time",
+      "verify": "docker compose run --rm dev cargo test --test integrity digest_equality_is_constant_time -- --exact"
+    },
+    {
+      "check": "A criterion whose grep can be satisfied by prose is reported by the harness",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   prose cannot satisfy a structural grep'"
+    },
+    {
+      "check": "Format, lint, tests and harness all green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0012"
+  ],
+  "estimate_h": 3,
+  "manual_check": [
+    {
+      "step": "docker compose run --rm dev cargo test --test integrity",
+      "expect": "integrity tests pass, including the collision and constant-time ones"
+    },
+    {
+      "step": "make verify T=T-004",
+      "expect": "still 10 pass / 1 manual: T-004's own contract is unchanged"
+    },
+    {
+      "step": "make check",
+      "expect": "green end to end"
+    }
+  ],
+  "notes": "Comes from the T-004 verification. The verifier proved each blind spot by mutation and built a probe showing the collision digest (670f9a2e...). None of it is the implementer's fault: the code is correct, the criteria are blind. Fifth decorative criterion found — worth considering whether the harness can detect greps that match prose rather than structure.",
+  "log": [
+    {
+      "ts": "2026-09-09T14:39:17Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Three DoD blind spots proven by mutation during the T-004 verification"
+    },
+    {
+      "ts": "2026-09-09T14:43:35Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Two of this task's own criteria were decorative — in the task created to fix decorative criteria. Criterion 2's mutation targeted a string that does not exist (the parameter is `field`, not `value`), so the replace was a silent no-op; it now asserts the mutation applied. Criterion 4 grepped `\\^use sha2::` and was satisfied by the log prose recommending that very fix, and it targeted a task already in done, contradicting this task's own scope.out. Replaced with a harness check, which is the general fix rather than a per-criterion patch"
+    }
+  ]
+}

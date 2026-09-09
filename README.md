@@ -51,19 +51,40 @@ The correctness of the primitives is checked against official test vectors
 against themselves: a system can be perfectly self-consistent and still be
 wrong.
 
+## Checking a share without reconstructing the secret
+
+Shamir sharing has no integrity check of its own: combining an altered share
+succeeds and returns a *wrong* secret, silently. That is the failure that kills
+long-term custody, because nobody finds out until the day the secret is needed.
+
+Each share therefore carries a keyless SHA-256 commitment over its own
+material. A custodian can check their share **alone** — no group, no quorum, no
+reconstruction, no network — and learn whether it is still intact and still
+belongs to this split. Checking reveals nothing about the secret.
+
+### What that is not
+
+It is **not** verifiable secret sharing, and this project will not call it
+that. Precisely:
+
+- It detects a share that has been **corrupted or swapped**, and a share left
+  over from an **earlier split**.
+- It does **not** prove that the whole set of shares is mutually consistent.
+- It does **not** defend against a dishonest dealer — someone who commits
+  honestly to the wrong secret from the start. That is deliberately out of
+  scope: here the dealer is the secret's owner, splitting their own secret on
+  their own machine.
+- Someone holding **both** a share and its commitment can replace both
+  coherently. The owner's split id bounds this; it does not eliminate it.
+
+See [ADR 0012](docs/adr/0012-share-integrity-without-vss.md) for the full
+reasoning and the rejected alternatives.
+
 ## What is not protected yet
 
-**Threshold sharing does not authenticate shares.** Shamir sharing has no
-integrity check of its own, so a share that has been altered — by accident or
-by a custodian acting in bad faith — is not detected. Combining it with the
-others succeeds and returns a *wrong* secret, silently, with no error. There is
-currently no way to tell a valid share from a tampered one before using it.
-
-Closing this gap needs verifiable secret sharing (VSS), which lets a share be
-checked without reconstructing the secret. It is planned, not implemented.
-
-Together with the absence of an external audit, this is the reason the status
-above says what it says: do not put real secrets in this yet.
+There has been **no external audit**, and the interfaces described above are
+still moving. That is why the status at the top says what it says: do not put
+real secrets in this yet.
 
 ## Development
 

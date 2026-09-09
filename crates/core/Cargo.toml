@@ -24,6 +24,8 @@ zeroize = { version = "1", features = ["zeroize_derive"] }
 # Codificación de shares y blobs.
 base64 = "0.22"
 vsss-rs = "6.0"
+# Constant-time comparison of public commitments.
+subtle = "2.6"
 
 [dev-dependencies]
 hex = "0.4"

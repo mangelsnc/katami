@@ -28,4 +28,4 @@ Statuses: `proposed` · `accepted` · `rejected` · `deprecated` · `superseded 
 | [0009](0009-vsss-rs-for-threshold-sharing.md) | vsss-rs for threshold sharing | accepted |
 | [0010](0010-english-as-project-language.md) | English as the project language | accepted |
 | [0011](0011-code-as-documentation.md) | Code and tests are the documentation | accepted |
-| [0012](0012-share-integrity-without-vss.md) | Share integrity by commitment, not VSS | **proposed** |
+| [0012](0012-share-integrity-without-vss.md) | Share integrity by commitment, not VSS | accepted |
