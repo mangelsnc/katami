@@ -4,70 +4,72 @@ date: 2026-09-09
 deciders: [mangel]
 ---
 
-# Tauri + Rust como stack del cliente
+# Tauri + Rust as the client stack
 
-## Contexto y planteamiento del problema
+## Context and Problem Statement
 
-El concurso exige funcionamiento en Windows, macOS y GNU/Linux con **binarios
-verificables y build reproducible**, y puntúa la facilidad de uso para público
-no técnico por delante de la calidad técnica. Hay que elegir un stack que
-sirva a ambos criterios a la vez.
+The contest requires the tool to run on Windows, macOS and GNU/Linux with
+**verifiable binaries and a reproducible build**, and it weighs ease of use for
+a non-technical audience above technical quality. We need a stack that serves
+both criteria at once.
 
-## Condicionantes
+## Decision Drivers
 
-* Regla 2: los tres sistemas operativos, build reproducible documentada
-* Criterio 2 (usabilidad) pesa más que el 3 (calidad técnica)
-* Criterio 5: verificabilidad de los binarios
-* Mangel: fuerte en frontend web, **sin experiencia previa en Rust**
-* ~200 h de presupuesto total
+* Rule 2: all three operating systems, documented reproducible build
+* Criterion 2 (usability) weighs more than criterion 3 (technical quality)
+* Criterion 5: binary verifiability
+* The developer is strong in web frontend and has **no prior Rust experience**
+* ~200 h total budget
 
-## Opciones consideradas
+## Considered Options
 
-* Tauri (Rust + frontend web)
-* Rust nativo con egui o iced
-* Go + Wails o Fyne
+* Tauri (Rust + web frontend)
+* Native Rust with egui or iced
+* Go + Wails or Fyne
 * Electron
 
-## Resultado de la decisión
+## Decision Outcome
 
-Opción elegida: **Tauri**.
+Chosen option: **Tauri**.
 
-La falta de experiencia en Rust es una barrera menor de lo que parece aquí
-porque no se escribe criptografía: se orquestan librerías auditadas (ver ADR
-0004). El frontend es web, que es el terreno fuerte de Mangel y donde se gana
-el criterio 2.
+The lack of Rust experience is a smaller barrier here than it looks, because no
+cryptography gets written: audited libraries are orchestrated instead (see ADR
+0004). The frontend is web, which is where the existing skill is and where
+criterion 2 is won.
 
-### Consecuencias
+### Consequences
 
-* Bueno, porque los binarios son pequeños y la build reproducible es factible
-  (criterio 5).
-* Bueno, porque el ecosistema RustCrypto cubre todas las primitivas necesarias
-  con implementaciones mantenidas.
-* Malo, porque hay curva de aprendizaje de Rust. Se mitiga construyendo el
-  núcleo primero, con tests, para que la curva caiga al principio del proyecto.
-* Malo, porque Tauri depende del webview del sistema, que varía entre SO. Hay
-  que probar en los tres de verdad, no asumir paridad.
+* Good, because the binaries are small and a reproducible build is feasible
+  (criterion 5).
+* Good, because the RustCrypto ecosystem covers every primitive needed with
+  maintained implementations.
+* Bad, because there is a Rust learning curve. Mitigated by building the core
+  first, with tests, so the curve lands at the start of the project.
+* Bad, because Tauri depends on the system webview, which varies across
+  operating systems. All three have to be tested for real, not assumed to be at
+  parity.
 
-### Confirmación
+### Confirmation
 
-`make build-all` produce binarios para los tres objetivos.
-`make verify-repro` comprueba que dos builds del mismo commit son idénticas.
+`make build-all` produces binaries for all three targets.
+`make verify-repro` checks that two builds of the same commit are identical.
 
-## Pros y contras de las opciones
+## Pros and Cons of the Options
 
-### Rust nativo (egui/iced)
+### Native Rust (egui/iced)
 
-* Bueno, porque no hay webview: máxima verificabilidad y menos superficie.
-* Malo, porque pulir la UI cuesta mucho más, y el pulido **es** el criterio 2.
+* Good, because there is no webview: maximum verifiability, smaller surface.
+* Bad, because polishing the UI costs far more, and that polish **is**
+  criterion 2.
 
 ### Go + Wails
 
-* Bueno, porque la compilación cruzada a los tres SO es trivial.
-* Malo, porque su historia de builds reproducibles y su ecosistema de
-  *verifiable secret sharing* son más flojos que los de Rust.
+* Good, because cross-compiling to all three operating systems is trivial.
+* Bad, because its reproducible-build story and its verifiable secret sharing
+  ecosystem are weaker than Rust's.
 
 ### Electron
 
-* Bueno, porque es la vía más rápida para una UI pulida.
-* Malo, porque los binarios son enormes y el argumento de verificabilidad ante
-  el jurado se debilita mucho.
+* Good, because it is the fastest route to a polished UI.
+* Bad, because the binaries are huge and the verifiability argument in front of
+  the jury gets much weaker.

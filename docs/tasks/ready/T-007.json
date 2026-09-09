@@ -17,19 +17,33 @@
   "dod": [
     {
       "check": "El rustdoc de threshold.rs advierte de que el reparto no autentica",
-      "verify": "grep -qiE 'no (autentica|garantiza la integridad)' crates/core/src/threshold.rs"
+      "verify": "grep -qiE 'does not authenticate|does not guarantee integrity' crates/core/src/threshold.rs"
     },
     {
       "check": "El README no afirma integridad sin matizar",
       "verify": "manual"
     },
     {
-      "check": "El rustdoc de lib.rs ya no dice que el reparto de umbral llegará más adelante",
-      "verify": "! grep -q 'más adelante, reparto de umbral' crates/core/src/lib.rs"
+      "check": "El rustdoc de lib.rs presenta el reparto de umbral como capacidad actual, no como algo que llegara mas adelante",
+      "verify": "grep -qiE '^//!.*threshold sharing' crates/core/src/lib.rs && ! grep -qiE '^//!.*(later on|coming later|will come|not yet|to come)' crates/core/src/lib.rs"
     },
     {
       "check": "Formato, lint y tests en verde",
       "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make verify T=T-007",
+      "expect": "3 pass and 1 manual: the rustdoc warnings are already in place, only the README wording needs a human eye"
+    },
+    {
+      "step": "grep -n 'reveal' README.md",
+      "expect": "read it yourself: judge whether the claim about a single share is qualified, or still promises integrity it does not have"
+    },
+    {
+      "step": "sed -n '1,6p' crates/core/src/lib.rs",
+      "expect": "the crate rustdoc presents threshold sharing as a present capability, not as something arriving later"
     }
   ],
   "depends_on": [],

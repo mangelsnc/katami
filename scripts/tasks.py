@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Gestión del panel de tareas.
+"""Task board management.
 
-El estado de una tarea es el directorio donde vive. Cambiar de estado es
-mover el fichero con `git mv`, de modo que el historial quede en git.
+A task's state is the directory it lives in. Changing state means moving the
+file with `git mv`, so the history stays in git.
 """
 import json
 import subprocess
@@ -21,13 +21,13 @@ def now() -> str:
 
 
 def find(task_id: str):
-    """Devuelve (ruta, estado) de una tarea, o aborta si no existe o está duplicada."""
+    """Returns (path, state) of a task, or aborts if it is missing or duplicated."""
     hits = [(p, s) for s in STATES for p in TASKS.glob(f"{s}/{task_id}.json")]
     if not hits:
-        die(f"no existe la tarea {task_id}")
+        die(f"task {task_id} does not exist")
     if len(hits) > 1:
-        estados = ", ".join(s for _, s in hits)
-        die(f"{task_id} aparece en varios estados ({estados}). Arréglalo a mano.")
+        states = ", ".join(s for _, s in hits)
+        die(f"{task_id} appears in several states ({states}). Fix it by hand.")
     return hits[0]
 
 
@@ -40,7 +40,7 @@ def load(path: Path) -> dict:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
-        die(f"{path.relative_to(ROOT)} no es JSON válido: {e}")
+        die(f"{path.relative_to(ROOT)} is not valid JSON: {e}")
 
 
 def save(path: Path, task: dict):
@@ -53,9 +53,9 @@ def git(*args) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True)
 
 
-# Comandos que ejecutan la batería completa: valen como puerta de calidad
-# ("todo en verde") pero no demuestran un criterio concreto, porque no fallan
-# de forma distinta según el criterio.
+# Commands that run the whole suite: they work as a quality gate ("all green")
+# but do not prove a single criterion, because they fail identically no matter
+# which criterion was meant to be demonstrated.
 GENERIC_VERIFIES = {
     "make check",
     "make test",
@@ -69,8 +69,8 @@ GENERIC_VERIFIES = {
     "make rules",
 }
 
-# Formas distintas de invocar lo mismo: se comparan tras normalizar, para que
-# un criterio no se disfrace de otro cambiando la forma de escribirlo.
+# Different ways of invoking the same thing: compared after normalising, so a
+# criterion cannot disguise itself as another by being written differently.
 VERIFY_ALIASES = {
     "python3 scripts/tasks.py validate": "make validate-tasks",
     "docker compose run --rm dev cargo test": "make test",
@@ -80,33 +80,30 @@ VERIFY_ALIASES = {
 
 
 def canonical(verify: str) -> str:
-    """Forma canónica de un comando, para detectar duplicados disfrazados."""
+    """Canonical form of a command, to detect disguised duplicates."""
     v = " ".join(verify.split())
     return VERIFY_ALIASES.get(v, v)
 
 
 def is_generic(verify: str) -> bool:
-    """¿El comando ejecuta la batería completa en lugar de un test concreto?
+    """Does the command run the whole suite instead of one specific test?
 
-    Un comando es genérico si no filtra por un test concreto: `cargo test`,
-    `cargo test --test fichero` o `make check` ejecutan un conjunto y fallan
-    igual sea cual sea el criterio que se quería demostrar.
+    A command is generic when it does not filter by a specific test: `cargo
+    test`, `cargo test --test file` or `make check` all run a set and fail the
+    same way whichever criterion was meant to be demonstrated.
     """
     v = " ".join(verify.split())
     if v in GENERIC_VERIFIES:
         return True
     if "cargo test" not in v:
         return False
-    # Con `--exact` o `--` seguido de un nombre, el comando señala un test.
     if "--exact" in v:
         return False
-    # `cargo test --test X` sin nada detrás ejecuta el fichero entero.
     parts = v.split()
     if "--test" in parts:
         i = parts.index("--test")
-        # Genérico si tras el nombre del fichero no hay filtro de test.
+        # Generic when nothing follows the file name to filter a test.
         return len(parts) <= i + 2
-    # `cargo test` pelado, o con opciones pero sin nombre de test.
     return v.endswith("cargo test")
 
 
@@ -116,11 +113,8 @@ def log_entry(task: dict, agent: str, action: str, note: str = ""):
     )
 
 
-# ── comandos ────────────────────────────────────────────────────────────────
-
-
 def cmd_board():
-    """Panel de tareas por estado."""
+    """Task board grouped by state."""
     total = 0
     for state in STATES:
         files = sorted((TASKS / state).glob("*.json"))
@@ -131,18 +125,18 @@ def cmd_board():
             t = load(f)
             dod = t.get("dod", [])
             deps = t.get("depends_on") or []
-            bits = [f"{len(dod)} criterios"]
+            bits = [f"{len(dod)} criteria"]
             if deps:
-                bits.append(f"tras {','.join(deps)}")
+                bits.append(f"after {','.join(deps)}")
             if t.get("estimate_h"):
                 bits.append(f"~{t['estimate_h']}h")
-            print(f"    {t.get('id','?'):<7} {t.get('title','(sin título)')}")
+            print(f"    {t.get('id','?'):<7} {t.get('title','(untitled)')}")
             print(f"            {' · '.join(bits)}")
             total += 1
     if total == 0:
-        print("\n  Panel vacío. Lanza el planner para crear tareas.\n")
+        print("\n  Empty board. Run the planner to create tasks.\n")
     else:
-        print(f"\n  {total} tareas\n")
+        print(f"\n  {total} tasks\n")
 
 
 def cmd_show(task_id: str):
@@ -150,24 +144,24 @@ def cmd_show(task_id: str):
     t = load(path)
     print(f"\n  {t['id']}  [{state}]  {t['title']}\n")
     if t.get("why"):
-        print(f"  Por qué: {t['why']}\n")
+        print(f"  Why: {t['why']}\n")
     scope = t.get("scope", {})
     if scope.get("in"):
-        print("  Entra:")
+        print("  In scope:")
         for s in scope["in"]:
             print(f"    + {s}")
     if scope.get("out"):
-        print("  NO entra:")
+        print("  OUT of scope:")
         for s in scope["out"]:
             print(f"    - {s}")
     print("\n  DoD:")
     for i, c in enumerate(t.get("dod", []), 1):
         print(f"    {i}. {c.get('check','?')}")
-        print(f"       $ {c.get('verify','(sin comando)')}")
+        print(f"       $ {c.get('verify','(no command)')}")
     if t.get("adr"):
         print(f"\n  ADRs: {', '.join(t['adr'])}")
     if t.get("depends_on"):
-        print(f"  Depende de: {', '.join(t['depends_on'])}")
+        print(f"  Depends on: {', '.join(t['depends_on'])}")
     print("\n  Log:")
     for e in t.get("log", []):
         note = f" — {e['note']}" if e.get("note") else ""
@@ -176,12 +170,12 @@ def cmd_show(task_id: str):
 
 
 def cmd_verify(task_id: str):
-    """Ejecuta los verify del DoD. No cambia el estado: eso lo hace el verifier."""
+    """Runs the DoD verify commands. Does not change state: that is the verifier's job."""
     path, _ = find(task_id)
     t = load(path)
     dod = t.get("dod", [])
     if not dod:
-        die(f"{task_id} no tiene DoD: no se puede verificar")
+        die(f"{task_id} has no DoD: nothing to verify")
 
     failed, manual = [], []
     for i, c in enumerate(dod, 1):
@@ -189,7 +183,7 @@ def cmd_verify(task_id: str):
         verify = c.get("verify", "")
         print(f"\n─── {i}/{len(dod)}  {check}")
         if verify == "manual" or not verify:
-            print("    MANUAL — requiere juicio humano")
+            print("    MANUAL - requires human judgement")
             manual.append(check)
             continue
         print(f"    $ {verify}")
@@ -197,17 +191,17 @@ def cmd_verify(task_id: str):
         if r.returncode == 0:
             print("    OK")
         else:
-            print(f"    FALLA (código {r.returncode})")
+            print(f"    FAILS (exit code {r.returncode})")
             failed.append(check)
 
     print("\n" + "─" * 60)
-    print(f"  {len(dod) - len(failed) - len(manual)} pasan · {len(failed)} fallan · {len(manual)} manuales")
+    print(f"  {len(dod) - len(failed) - len(manual)} pass \u00b7 {len(failed)} fail \u00b7 {len(manual)} manual")
     if failed:
-        print("\n  Fallan:")
+        print("\n  Failing:")
         for c in failed:
             print(f"    - {c}")
     if manual:
-        print("\n  Pendientes de juicio humano:")
+        print("\n  Awaiting human judgement:")
         for c in manual:
             print(f"    ? {c}")
     print()
@@ -217,7 +211,7 @@ def cmd_verify(task_id: str):
 def move(task_id: str, target: str, agent: str, action: str, note: str = ""):
     path, state = find(task_id)
     if state == target:
-        die(f"{task_id} ya está en {target}")
+        die(f"{task_id} is already in {target}")
     t = load(path)
     log_entry(t, agent, action, note)
     save(path, t)
@@ -225,7 +219,7 @@ def move(task_id: str, target: str, agent: str, action: str, note: str = ""):
     dest = TASKS / target / path.name
     r = git("mv", str(path.relative_to(ROOT)), str(dest.relative_to(ROOT)))
     if r.returncode != 0:
-        # Fichero aún no rastreado por git: mover en el filesystem.
+        # File not tracked by git yet: move it on the filesystem.
         path.rename(dest)
     print(f"{task_id}: {state} -> {target}")
     if note:
@@ -233,7 +227,7 @@ def move(task_id: str, target: str, agent: str, action: str, note: str = ""):
 
 
 def cmd_next_task():
-    """Siguiente id libre, considerando todos los estados."""
+    """Next free id, considering every state."""
     ids = [
         int(p.stem.split("-")[1])
         for s in STATES
@@ -253,17 +247,16 @@ def cmd_next_adr():
 
 
 def cmd_validate():
-    """Comprueba que las tareas cumplen el esquema.
+    """Checks that the tasks comply with the schema.
 
-    Distingue dos severidades:
+    Two severities:
 
-    * **Problemas** (bloquean): defectos que están en nuestra mano corregir
-      ahora, como una entrada nueva con fecha inventada o un DoD frágil en una
-      tarea abierta.
-    * **Avisos** (informan): defectos heredados que no se pueden corregir sin
-      romper otra regla — un DoD ya verificado con evidencia, o un salto
-      cronológico en un log que es append-only. Sirven para que el patrón no se
-      repita, no para dejar el validador en rojo permanente.
+    * **Problems** (blocking): defects that can be fixed right now, such as a
+      new log entry with a made-up date or a fragile DoD in an open task.
+    * **Warnings** (informational): inherited defects that cannot be fixed
+      without breaking another rule - a DoD already verified with evidence, or
+      a chronological jump in an append-only log. They exist so the pattern is
+      not repeated, not to leave the validator permanently red.
     """
     problems = []
     warnings = []
@@ -276,31 +269,62 @@ def cmd_validate():
 
             for field in ("id", "title", "why", "scope", "dod", "log"):
                 if not t.get(field):
-                    problems.append(f"{rel}: falta '{field}'")
+                    problems.append(f"{rel}: missing '{field}'")
+
+            # Required like the rest, but a new required field must not turn
+            # every already closed task into an error: on `done` it warns.
+            mc = t.get("manual_check")
+            if not mc:
+                msg = (
+                    f"{rel}: missing 'manual_check' (2-4 steps a human runs to see "
+                    "the work, with what to expect from each)"
+                )
+                (warnings if state == "done" else problems).append(msg)
+            elif not isinstance(mc, list):
+                problems.append(f"{rel}: 'manual_check' must be a list of steps")
+            else:
+                if not 2 <= len(mc) <= 4:
+                    msg = (
+                        f"{rel}: 'manual_check' has {len(mc)} step(s); keep it to 2-4 "
+                        "so a person actually runs it"
+                    )
+                    (warnings if state == "done" else problems).append(msg)
+                for i, step in enumerate(mc, 1):
+                    if not isinstance(step, dict):
+                        problems.append(
+                            f"{rel}: manual_check step {i} must be an object "
+                            "with 'step' and 'expect'"
+                        )
+                        continue
+                    for key in ("step", "expect"):
+                        if not step.get(key):
+                            problems.append(
+                                f"{rel}: manual_check step {i} has no '{key}'"
+                            )
 
             tid = t.get("id")
             if tid and tid != path.stem:
-                problems.append(f"{rel}: id '{tid}' no coincide con el fichero")
+                problems.append(f"{rel}: id '{tid}' does not match the file name")
             if tid:
                 if tid in seen:
-                    problems.append(f"{rel}: id duplicado, ya está en {seen[tid]}")
+                    problems.append(f"{rel}: duplicate id, already in {seen[tid]}")
                 seen[tid] = state
 
             scope = t.get("scope") or {}
             if isinstance(scope, dict) and not scope.get("in"):
-                problems.append(f"{rel}: scope.in vacío")
+                problems.append(f"{rel}: scope.in is empty")
 
             dod = t.get("dod") or []
             for i, c in enumerate(dod, 1):
                 if not c.get("check"):
-                    problems.append(f"{rel}: criterio {i} sin 'check'")
+                    problems.append(f"{rel}: criterion {i} has no 'check'")
                 if not c.get("verify"):
                     problems.append(
-                        f"{rel}: criterio {i} sin 'verify' (usa \"manual\" si es juicio humano)"
+                        f"{rel}: criterion {i} has no 'verify' (use \"manual\" for human judgement)"
                     )
 
-            # Dos criterios distintos con el mismo comando no se demuestran por
-            # separado: si solo se cumpliera uno, ambos pasarían igual.
+            # Two different criteria sharing a command are not proven
+            # separately: if only one held, both would pass anyway.
             by_cmd = {}
             for i, c in enumerate(dod, 1):
                 raw = c.get("verify") or ""
@@ -311,91 +335,90 @@ def cmd_validate():
                 if len(idxs) < 2:
                     continue
                 nums = ", ".join(str(i) for i in idxs)
-                # Un comando repetido no demuestra dos criterios distintos, sea
-                # genérico o no: si falla, no se sabe cuál de los dos falló.
-                razon = (
-                    "el comando genérico" if is_generic(v) else "exactamente el mismo comando"
+                # A repeated command proves nothing about two distinct
+                # criteria, generic or not: when it fails, which one failed is
+                # unknowable.
+                reason = (
+                    "the generic command" if is_generic(v) else "exactly the same command"
                 )
                 msg = (
-                    f"{rel}: los criterios {nums} comparten {razon} '{v}'. "
-                    "Apunta cada uno a lo que lo demuestra para que fallen por separado"
+                    f"{rel}: criteria {nums} share {reason} '{v}'. "
+                    "Point each one at what proves it so they fail separately"
                 )
                 (warnings if state == "done" else problems).append(msg)
 
-            # El log es append-only, así que un desorden ya escrito NO se
-            # arregla editando entradas: se informa, y se documenta con una
-            # entrada nueva. Lo que sí es un error es añadir una entrada con
-            # fecha anterior a la última, porque eso sí está en nuestra mano.
+            # The log is append-only, so an existing disorder is NOT fixed by
+            # editing entries: it is reported and documented with a new entry.
+            # What is an error is appending an entry dated before the last one,
+            # because that is avoidable.
             log = t.get("log") or []
             stamps = [e.get("ts", "") for e in log]
             if stamps != sorted(stamps):
-                culpables = [
+                culprits = [
                     i for i in range(1, len(stamps)) if stamps[i] < stamps[i - 1]
                 ]
-                ultimo = max(culpables) if culpables else 0
-                # Si el salto está en la última entrada, alguien acaba de
-                # añadirla con una fecha inventada: eso se corrige ahora.
-                if ultimo == len(stamps) - 1:
+                last = max(culprits) if culprits else 0
+                if last == len(stamps) - 1:
                     problems.append(
-                        f"{rel}: la última entrada del log tiene fecha anterior a la "
-                        f"previa ({stamps[ultimo]} < {stamps[ultimo - 1]}). "
-                        "Usa `make now`, no inventes la fecha"
+                        f"{rel}: the last log entry is dated before the previous one "
+                        f"({stamps[last]} < {stamps[last - 1]}). "
+                        "Use `make now`, do not make the date up"
                     )
                 else:
                     warnings.append(
-                        f"{rel}: el log tiene {len(culpables)} salto(s) cronológicos "
-                        "heredados de fechas escritas a mano. No se editan (el log es "
-                        "append-only): quedan documentados en el propio log"
+                        f"{rel}: the log has {len(culprits)} inherited chronological "
+                        "jump(s) from hand-written dates. They are not edited (the log "
+                        "is append-only): they stay documented in the log itself"
                     )
 
             for e in t.get("log") or []:
                 if e.get("agent") not in AGENTS:
-                    problems.append(f"{rel}: agente desconocido '{e.get('agent')}'")
+                    problems.append(f"{rel}: unknown agent '{e.get('agent')}'")
 
             for dep in t.get("depends_on") or []:
                 if not any((TASKS / s / f"{dep}.json").exists() for s in STATES):
-                    problems.append(f"{rel}: depende de {dep}, que no existe")
+                    problems.append(f"{rel}: depends on {dep}, which does not exist")
 
-    # Una tarea en ready/in-progress con dependencias sin cerrar es un error de flujo.
+    # A task in ready/in-progress with unfinished dependencies breaks the flow.
     for state in ("ready", "in-progress"):
         for path in (TASKS / state).glob("*.json")            :
             t = load(path)
             for dep in t.get("depends_on") or []:
                 if not (TASKS / "done" / f"{dep}.json").exists():
                     problems.append(
-                        f"{path.relative_to(ROOT)}: está en {state} pero {dep} no está en done"
+                        f"{path.relative_to(ROOT)}: is in {state} but {dep} is not in done"
                     )
 
     if warnings:
-        print(f"{len(warnings)} avisos (no bloquean):\n")
+        print(f"{len(warnings)} warnings (non-blocking):\n")
         for w in warnings:
             print(f"  {w}")
         print()
 
     if problems:
-        print(f"{len(problems)} problemas:\n")
+        print(f"{len(problems)} problems:\n")
         for p in problems:
             print(f"  {p}")
         sys.exit(1)
 
-    print(f"{len(seen)} tareas válidas")
+    print(f"{len(seen)} valid tasks")
 
 
-USAGE = """uso: tasks.py <comando> [args]
+USAGE = """usage: tasks.py <command> [args]
 
-  board                    panel por estado
-  show T-NNN               detalle de una tarea
-  verify T-NNN             ejecuta los verify del DoD
-  validate                 comprueba el esquema
-  next-task | next-adr     siguiente id libre
+  board                    board grouped by state
+  show T-NNN               task detail
+  verify T-NNN             run the DoD verify commands
+  validate                 check the schema
+  next-task | next-adr     next free id
 
-  ready T-NNN [nota]       backlog -> ready        (planner)
+  ready T-NNN [note]       backlog -> ready        (planner)
   start T-NNN              -> in-progress          (implementer)
-  submit T-NNN [nota]      -> review               (implementer)
-  pass T-NNN [nota]        -> done                 (verifier)
-  fail T-NNN <motivo>      -> ready                (verifier)
-  block T-NNN <motivo>     -> blocked
-  unblock T-NNN [nota]     blocked -> ready        (planner)
+  submit T-NNN [note]      -> review               (implementer)
+  pass T-NNN [note]        -> done                 (verifier)
+  fail T-NNN <reason>      -> ready                (verifier)
+  block T-NNN <reason>     -> blocked
+  unblock T-NNN [note]     blocked -> ready        (planner)
 """
 
 MOVES = {
@@ -425,15 +448,15 @@ def main():
         cmd_next_adr()
     elif cmd in ("show", "verify"):
         if not args:
-            die(f"{cmd} necesita un id de tarea")
+            die(f"{cmd} needs a task id")
         (cmd_show if cmd == "show" else cmd_verify)(args[0])
     elif cmd in MOVES:
         if not args:
-            die(f"{cmd} necesita un id de tarea")
+            die(f"{cmd} needs a task id")
         target, agent, action = MOVES[cmd]
         note = " ".join(args[1:])
         if cmd in ("fail", "block") and not note:
-            die(f"{cmd} necesita un motivo: make {cmd} T-NNN \"por qué\"")
+            die(f"{cmd} needs a reason: make {cmd} T-NNN \"why\"")
         move(args[0], target, agent, action, note)
     else:
         print(USAGE)

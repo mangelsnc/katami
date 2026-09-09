@@ -1,65 +1,102 @@
-# Formato de tarea
+# Task format
 
-Una tarea es un fichero JSON en `docs/tasks/<estado>/<id>.json`.
-**El directorio ES el estado.** Cambiar de estado = mover el fichero (`git mv`).
+A task is a JSON file at `docs/tasks/<state>/<id>.json`.
+**The directory IS the state.** Changing state = moving the file (`git mv`).
 
-Estados: `backlog` → `ready` → `in-progress` → `review` → `done`, y `blocked`
-como salida lateral desde cualquiera.
+States: `backlog` → `ready` → `in-progress` → `review` → `done`, plus
+`blocked` as a side exit from any of them.
 
-## Campos
+## Fields
 
-| Campo | Oblig. | Qué es |
+| Field | Req. | What it is |
 |---|---|---|
-| `id` | sí | `T-NNN`, correlativo. Nunca se reutiliza |
-| `title` | sí | Imperativo, una línea |
-| `plan_step` | no | Paso del plan de `~/.claude/plans/` al que responde |
-| `why` | sí | Por qué se hace. Sin esto no se puede juzgar si está bien resuelta |
-| `scope` | sí | `in`: lista de lo que entra. `out`: lo que explícitamente NO entra |
-| `dod` | sí | Definition of Done: lista de criterios **verificables por comando**. Ver abajo |
-| `depends_on` | no | Ids que deben estar en `done` antes de empezar |
-| `adr` | no | ADRs que condicionan esta tarea |
-| `estimate_h` | no | Horas estimadas. El presupuesto real es ~8-12 h/semana |
-| `notes` | no | Contexto libre del planner |
-| `log` | sí | Bitácora append-only. Cada agente añade una entrada al actuar |
+| `id` | yes | `T-NNN`, sequential. Never reused |
+| `title` | yes | Imperative, one line |
+| `plan_step` | no | The plan step this task answers to |
+| `why` | yes | Why it is being done. Without this you cannot judge whether it was solved well |
+| `scope` | yes | `in`: what is included. `out`: what is explicitly NOT included |
+| `dod` | yes | Definition of Done: a list of criteria **verifiable by command**. See below |
+| `manual_check` | yes | 2-4 steps a **human** runs to see the work with their own eyes, and what to expect from each. Not a copy of the DoD. See below |
+| `depends_on` | no | Ids that must be in `done` before starting |
+| `adr` | no | ADRs that constrain this task |
+| `estimate_h` | no | Estimated hours. The real budget is ~8-12 h/week |
+| `notes` | no | Free-form context from the planner |
+| `log` | yes | Append-only journal. Each agent adds an entry when it acts |
 
-## El DoD es el contrato
+## The DoD is the contract
 
-Cada criterio del `dod` tiene:
+Every `dod` criterion has:
 
-- `check`: qué se comprueba, en una frase.
-- `verify`: **comando exacto** que lo demuestra, o `"manual"` si es un juicio
-  humano (usabilidad, redacción).
+- `check`: what is being checked, in one sentence.
+- `verify`: the **exact command** that proves it, or `"manual"` if it is a
+  human judgement (usability, wording).
 
-Un DoD con criterios no verificables es un DoD roto: el verifier no puede
-hacer su trabajo y la tarea no se puede cerrar con evidencia. Si un criterio
-no se puede comprobar por comando y no es genuinamente manual, hay que
-reescribirlo.
+A DoD with unverifiable criteria is a broken DoD: the verifier cannot do its
+job and the task cannot be closed with evidence. If a criterion cannot be
+checked by command and is not genuinely manual, it has to be rewritten.
 
-### Cada criterio apunta a lo que lo demuestra
+### Every criterion points at what proves it
 
-Dos criterios distintos **no pueden compartir el mismo comando**, sea genérico
-o específico: si el comando falla, no se sabe cuál de los dos criterios falló. Si los
-criterios 1, 2 y 3 ejecutan los tres `make check`, entonces basta con cumplir
-uno para que los tres pasen: el DoD no distingue nada y la verificación se
-vuelve decorativa.
+Two different criteria **cannot share the same command**, generic or specific:
+if the command fails, you cannot tell which of the two criteria failed. If
+criteria 1, 2 and 3 all run `make check`, then satisfying one is enough to make
+all three pass: the DoD distinguishes nothing and verification becomes
+decorative.
 
-Apunta cada criterio al test que lo prueba, de modo que **falle por separado**:
+Point each criterion at the test that proves it, so that it **fails
+independently**:
 
 ```
-mal:   "verify": "docker compose run --rm dev cargo test --test threshold"   (×3)
-bien:  "verify": "docker compose run --rm dev cargo test --test threshold cualquier_k_reconstruye -- --exact"
+bad:   "verify": "docker compose run --rm dev cargo test --test threshold"   (×3)
+good:  "verify": "docker compose run --rm dev cargo test --test threshold any_k_reconstructs -- --exact"
 ```
 
-`make validate-tasks` rechaza los DoD que incumplen esto. En tareas ya
-cerradas lo informa como **aviso**, no como error: una regla nueva no invalida
-retroactivamente trabajo que se verificó con evidencia en su momento. El aviso
-está para que el patrón no se repita.
+`make validate-tasks` rejects DoDs that break this rule. On already closed
+tasks it reports it as a **warning**, not an error: a new rule does not
+retroactively invalidate work that was verified with evidence at the time. The
+warning exists so the pattern does not repeat.
 
-Un comando de batería completa (`make check`, `make test`) sí vale como
-criterio, pero **solo una vez** y con el sentido de «todo sigue en verde», no
-como prueba de una propiedad concreta.
+A full-suite command (`make check`, `make test`) is a valid criterion, but
+**only once**, and in the sense of "everything is still green", not as proof of
+a specific property.
 
-## Entradas del log
+## Manual verification
+
+The DoD is for the verifier; `manual_check` is for a person. It is the short
+script someone runs to **see the work with their own eyes**, and what each
+command should show them:
+
+```json
+"manual_check": [
+  {"step": "make test", "expect": "35 tests pass, 0 failures"},
+  {"step": "make board", "expect": "T-004 appears under READY"}
+]
+```
+
+Rules:
+
+- **2 to 4 steps.** A longer list does not get run.
+- Every step needs `step` (the command) and `expect` (what the person should
+  see). An `expect` that only says "it works" is useless: say what appears on
+  screen.
+- **It is not a copy of the DoD.** The DoD proves the property to a verifier;
+  this shows the result to a human. If a step is only meaningful to a machine,
+  it belongs in the DoD instead.
+- Write it for the task's **current state**: for `done`, what confirms the work
+  is still in place today; for `ready` and `blocked`, what shows where things
+  stand — including a command that fails for the right reason, when that is
+  what the state actually is.
+- The expectation must be **true**. Run each step before writing what it
+  prints; an invented expectation is worse than no step at all.
+
+`make validate-tasks` requires the field. As with a fragile DoD, a missing
+`manual_check` on a task already in `done` is a **warning**, not an error: a
+new required field does not retroactively invalidate closed work.
+
+When a task closes, hand this script over in the chat so the user can check
+the work themselves.
+
+## Log entries
 
 ```json
 { "ts": "2026-09-09T10:00:00Z", "agent": "planner", "action": "created", "note": "..." }
@@ -68,62 +105,67 @@ como prueba de una propiedad concreta.
 `agent`: `planner` | `implementer` | `verifier` | `human`.
 `action`: `created` | `started` | `submitted` | `passed` | `failed` | `blocked` | `unblocked` | `note`.
 
-**Nunca se edita ni se borra una entrada**, tampoco su fecha. Si una entrada
-antigua es incorrecta, se corrige **por adición**: una entrada nueva que diga
-qué estaba mal. Un log append-only cuya regla se salta cuando estorba no es
-append-only, y entonces no sirve de historial.
+**An entry is never edited or deleted**, nor is its date. If an old entry is
+wrong, it gets corrected **by addition**: a new entry saying what was wrong. An
+append-only log whose rule is broken whenever it gets in the way is not
+append-only, and then it is useless as history.
 
-Consecuencia práctica: si el log tiene saltos cronológicos heredados,
-`make validate-tasks` los informa como **aviso** y ahí se quedan. El orden real
-de los hechos es el de aparición en la lista, no el de las fechas.
+Practical consequence: if the log has inherited chronological jumps,
+`make validate-tasks` reports them as a **warning** and there they stay. The
+real order of events is the order of appearance in the list, not the order of
+the dates.
 
-**Las fechas las genera el script, nunca se escriben a mano.** Una fecha
-inventada parece plausible y acaba estando en el futuro respecto al reloj real,
-con lo que el log deja de ser cronológico y el historial deja de ser
-reconstruible. Al crear una tarea a mano, usa la salida de:
+**Dates are generated by the script, never written by hand.** An invented date
+looks plausible and ends up being in the future relative to the real clock, at
+which point the log stops being chronological and the history stops being
+reconstructible. When creating a task by hand, use the output of:
 
 ```sh
 date -u +"%Y-%m-%dT%H:%M:%SZ"
 ```
 
-`make validate-tasks` **bloquea** si la última entrada tiene fecha anterior a
-la previa —eso acabas de escribirlo tú y se puede arreglar— y **avisa** de los
-saltos heredados, que no se tocan.
+`make validate-tasks` **blocks** if the last entry is dated earlier than the
+previous one — you just wrote that one and it can be fixed — and **warns**
+about inherited jumps, which are left alone.
 
-Esta asimetría no es una rebaja de la exigencia: es la única forma de
-sostener a la vez «el log va en orden» y «una entrada no se edita nunca». Un
-salto ya escrito no se puede arreglar sin incumplir el append-only, así que se
-informa y se documenta. Lo que sí se exige, y bloquea, es no volver a
-introducirlo.
+This asymmetry is not a lowering of the bar: it is the only way to hold both
+"the log is in order" and "an entry is never edited" at the same time. A jump
+already written cannot be fixed without breaking append-only, so it is
+reported and documented. What is required, and blocks, is not introducing
+another one.
 
-## Ejemplo
+## Example
 
 ```json
 {
   "id": "T-004",
-  "title": "Implementar reparto de umbral k-de-n",
+  "title": "Implement k-of-n threshold sharing",
   "plan_step": 4,
-  "why": "Sin reparto no hay recuperación social: es el núcleo del producto.",
+  "why": "Without sharing there is no social recovery: it is the core of the product.",
   "scope": {
-    "in": ["Reparto k-de-n con librería auditada", "Metadatos por share"],
-    "out": ["VSS (va en T-005)", "GUI"]
+    "in": ["k-of-n sharing with an audited library", "Per-share metadata"],
+    "out": ["VSS (goes in T-005)", "GUI"]
   },
   "dod": [
     {
-      "check": "Cualquier combinación de k shares reconstruye el secreto",
-      "verify": "docker compose run --rm dev cargo test --test threshold"
+      "check": "Any combination of k shares reconstructs the secret",
+      "verify": "docker compose run --rm dev cargo test --test threshold any_k_reconstructs -- --exact"
     },
     {
-      "check": "k-1 shares no revelan nada",
-      "verify": "docker compose run --rm dev cargo test --test threshold"
+      "check": "k-1 shares reveal nothing",
+      "verify": "docker compose run --rm dev cargo test --test threshold k_minus_one_reveals_nothing -- --exact"
     },
-    { "check": "Clippy limpio", "verify": "make lint" }
+    { "check": "Clippy clean", "verify": "make lint" }
+  ],
+  "manual_check": [
+    { "step": "docker compose run --rm dev cargo test --test threshold", "expect": "20 tests pass, 0 failures" },
+    { "step": "grep -n vsss-rs crates/core/Cargo.toml", "expect": "the dependency is there: Shamir is not hand-rolled" }
   ],
   "depends_on": ["T-003"],
   "adr": ["0004"],
   "estimate_h": 6,
   "log": [
-    { "ts": "2026-09-09T10:00:00Z", "agent": "planner", "action": "created", "note": "Paso 4 del plan" }
+    { "ts": "2026-09-09T10:00:00Z", "agent": "planner", "action": "created", "note": "Plan step 4" }
   ]
 }
 ```

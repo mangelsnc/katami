@@ -24,11 +24,42 @@
       "verify": "grep -q 'channel = \"1.90.0\"' rust-toolchain.toml"
     }
   ],
-  "adr": ["0003"],
+  "manual_check": [
+    {
+      "step": "docker compose run --rm dev cargo --version",
+      "expect": "prints cargo 1.90.0 from inside the container, with no Rust installed on the host"
+    },
+    {
+      "step": "grep channel rust-toolchain.toml",
+      "expect": "channel = \"1.90.0\" - the toolchain is pinned, not floating"
+    },
+    {
+      "step": "make test",
+      "expect": "35 tests pass, 0 failures, all inside Docker"
+    }
+  ],
+  "adr": [
+    "0003"
+  ],
   "estimate_h": 2,
   "log": [
-    { "ts": "2026-09-09T09:45:00Z", "agent": "human", "action": "created", "note": "Paso 2 del plan aprobado" },
-    { "ts": "2026-09-09T10:05:00Z", "agent": "implementer", "action": "submitted", "note": "Toolchain subido de 1.83 a 1.90: varias dependencias exigen 1.85+" },
-    { "ts": "2026-09-09T10:10:00Z", "agent": "verifier", "action": "passed", "note": "make test verde en contenedor" }
+    {
+      "ts": "2026-09-09T09:45:00Z",
+      "agent": "human",
+      "action": "created",
+      "note": "Paso 2 del plan aprobado"
+    },
+    {
+      "ts": "2026-09-09T10:05:00Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Toolchain subido de 1.83 a 1.90: varias dependencias exigen 1.85+"
+    },
+    {
+      "ts": "2026-09-09T10:10:00Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": "make test verde en contenedor"
+    }
   ]
 }

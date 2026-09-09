@@ -24,11 +24,11 @@
     },
     {
       "check": "El validador detecta comandos genéricos que no demuestran un criterio concreto",
-      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q \"OK   genérico: 'make check'\""
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q \"OK   generic: 'make check'\""
     },
     {
       "check": "El validador acepta comandos que sí señalan un test con --exact",
-      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   específico'"
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   specific'"
     },
     {
       "check": "El validador reconoce el mismo comando escrito de dos formas distintas",
@@ -36,11 +36,11 @@
     },
     {
       "check": "Añadir una entrada con fecha anterior a la última bloquea; los saltos ya escritos solo avisan, porque el log es append-only",
-      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   entrada nueva con fecha anterior bloquea'"
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   a new entry dated in the past blocks'"
     },
     {
       "check": "El defecto de una tarea ya cerrada se informa como aviso, no bloquea",
-      "verify": "make validate-tasks 2>&1 | grep -q 'avisos (no bloquean)'"
+      "verify": "make validate-tasks 2>&1 | grep -q 'warnings (non-blocking)'"
     },
     {
       "check": "Existe una forma de obtener la fecha sin inventarla",
@@ -52,7 +52,7 @@
     },
     {
       "check": "Un duplicado exacto en el DoD se detecta aunque el comando no sea genérico",
-      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   duplicado: no genérico duplicado'"
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   duplicate: non-generic duplicate'"
     },
     {
       "check": "Los ficheros generados de Python no están versionados",
@@ -61,6 +61,20 @@
     {
       "check": "El chequeo cronológico es load-bearing: mutilarlo hace fallar los tests",
       "verify": "cp scripts/tasks.py /tmp/t8.bak && python3 -c \"p='scripts/tasks.py';s=open(p).read();open(p,'w').write(s.replace('if stamps != sorted(stamps):','if False:',1))\" && python3 scripts/test_tasks.py >/dev/null 2>&1; rc=$?; cp /tmp/t8.bak scripts/tasks.py; test $rc -ne 0"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make verify T=T-008",
+      "expect": "11 pass, 0 fail, 0 manual - every criterion still reproduces after the English migration"
+    },
+    {
+      "step": "make test-harness",
+      "expect": "\"all green\" - the validator's own tests still catch generic commands, aliases, duplicates and backwards dates"
+    },
+    {
+      "step": "make validate-tasks",
+      "expect": "exit 0, listing inherited warnings as non-blocking; no \"problems\" section"
     }
   ],
   "depends_on": [],
@@ -165,6 +179,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": "Tercera entrega. Verificado: 11/11 criterios pasan. Punto clave de la devolucion 2 resuelto: la mutacion 'if False' que antes no rompia nada ahora mata los criterios 5 y 8. Probadas 11 mutaciones del chequeo cronologico (comparacion invertida, culpables vacia, ultimo==/!=/True/False, problems->warnings, append->pass, aviso silenciado, ambos mensajes): NINGUNA sobrevive con el DoD en verde; todas matan al menos el criterio 8. El criterio 5 reformulado es verdadero: el bloqueo se comprobo end-to-end anadiendo una entrada hacia atras a T-008 real (rc=1) y los 5 avisos heredados se listan sin bloquear; hay entrada de constancia en los 4 logs con saltos. La asimetria es honesta, no una rebaja: el planner pedia 'los logs estan en orden' con append-only, y eso es contradictorio para saltos ya escritos; se exige lo evitable y se documenta lo heredado, con SCHEMA.md explicando por que. 35 tests de Rust en verde, crates/ y Cargo.* intactos byte a byte, ts de b5ce98b intactos (solo adiciones), scope.out respetado (el DoD de T-003 no se toco, solo su log). Reserva menor no bloqueante: el criterio 11 se autoverifica y puede dar falso pase si la suite se rompe por causa ajena a la mutacion (comprobado), pero ese estado es inalcanzable con el DoD en verde porque el criterio 8 ejecuta la misma suite sin mutar y falla; si el patron literal desaparece el criterio falla en cerrado, que es la direccion segura. Aparte del DoD: el commit 5e90dab anade .idea/ (6 ficheros de PhpStorm) sin relacion con el scope; no incumple ninguna regla escrita ni scope.out, pero conviene ignorarlo en una tarea de higiene."
+    },
+    {
+      "ts": "2026-09-09T12:27:27Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Five DoD criteria greppeaban cadenas de salida del arnes en castellano ('OK   generico: make check', 'OK   especifico', 'OK   entrada nueva con fecha anterior bloquea', 'avisos (no bloquean)', 'OK   duplicado: no generico duplicado') que la migracion a ingles (ADR 0010) renombro, asi que `make verify T=T-008` dejo de reproducir la verificacion de una tarea ya cerrada. Actualizada solo la cadena que busca cada grep, contra la salida real de `python3 scripts/test_tasks.py` y `make validate-tasks`: ningun criterio exige ahora algo distinto de lo que exigia al aprobarse, y los 11 vuelven a pasar. Se corrige el criterio, no el mensaje, igual que en la entrada de 11:55:17. Anadido tambien `manual_check` a las 8 tareas y exigido por el validador, con aviso en vez de bloqueo en `done` para no invalidar trabajo cerrado"
     }
   ]
 }

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Tests del arnés de tareas.
+"""Tests for the task harness.
 
-El validador es lo que sostiene la disciplina del DoD, así que necesita sus
-propios tests: si deja de detectar un defecto, nadie se enteraría hasta que
-un DoD frágil pasara la revisión.
+The validator is what holds the DoD discipline in place, so it needs tests of
+its own: if it stopped detecting a defect, nobody would notice until a fragile
+DoD passed review.
 
-Ejecutar: python3 scripts/test_tasks.py
+Run: python3 scripts/test_tasks.py
 """
 import sys
 from pathlib import Path
@@ -13,21 +13,19 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import tasks  # noqa: E402
 
-fallos = []
+failures = []
 
 
-def check(nombre: str, condicion: bool, detalle: str = ""):
-    if condicion:
-        print(f"  OK   {nombre}")
+def check(name: str, condition: bool, detail: str = ""):
+    if condition:
+        print(f"  OK   {name}")
     else:
-        print(f"  FALLA {nombre}  {detalle}")
-        fallos.append(nombre)
+        print(f"  FAIL {name}  {detail}")
+        failures.append(name)
 
 
-# ── Detección de comandos genéricos ─────────────────────────────────────────
-
-def test_detecta_comandos_genericos():
-    """Un comando que ejecuta un conjunto no demuestra un criterio concreto."""
+def test_detects_generic_commands():
+    """A command that runs a set does not prove one specific criterion."""
     for cmd in [
         "make check",
         "make test",
@@ -36,22 +34,22 @@ def test_detecta_comandos_genericos():
         "docker compose run --rm dev cargo test --test threshold",
         "make validate-tasks",
     ]:
-        check(f"genérico: '{cmd}'", tasks.is_generic(cmd))
+        check(f"generic: '{cmd}'", tasks.is_generic(cmd))
 
 
-def test_acepta_comandos_que_senalan_un_test():
-    """Con --exact el comando apunta a un test y falla por separado."""
+def test_accepts_commands_that_name_one_test():
+    """With --exact the command points at a test and fails on its own."""
     for cmd in [
         "docker compose run --rm dev cargo test --test threshold foo -- --exact",
         "docker compose run --rm dev cargo test --test vss bar -- --exact",
-        "grep -q 'algo' fichero.md",
+        "grep -q 'something' file.md",
         "make check-no-network",
     ]:
-        check(f"específico: '{cmd[:50]}'", not tasks.is_generic(cmd))
+        check(f"specific: '{cmd[:50]}'", not tasks.is_generic(cmd))
 
 
-def test_alias_reconoce_el_mismo_comando_disfrazado():
-    """Dos formas de invocar lo mismo deben colapsar a la misma canónica."""
+def test_aliases_recognise_the_same_command_in_disguise():
+    """Two ways of invoking the same thing must collapse to one canonical form."""
     check(
         "alias validate",
         tasks.canonical("python3 scripts/tasks.py validate")
@@ -63,36 +61,36 @@ def test_alias_reconoce_el_mismo_comando_disfrazado():
         == tasks.canonical("make test"),
     )
     check(
-        "comandos distintos no colapsan",
+        "different commands do not collapse",
         tasks.canonical("make lint") != tasks.canonical("make test"),
     )
 
 
-def test_normaliza_espacios():
+def test_normalises_whitespace():
     check(
-        "espacios irrelevantes",
+        "irrelevant whitespace",
         tasks.canonical("make   check") == tasks.canonical("make check"),
     )
 
 
-def test_duplicado_exacto_se_detecta_aunque_no_sea_generico():
-    """Dos criterios con el mismo comando no se demuestran por separado.
+def test_an_exact_duplicate_is_detected_even_when_not_generic():
+    """Two criteria with the same command are not proven separately.
 
-    Da igual que el comando sea específico: si falla, no se sabe cuál de los
-    dos criterios falló. El verifier de T-008 detectó que estos casos escapaban.
+    Whether the command is specific makes no difference: if it fails, which of
+    the two criteria failed is unknowable.
     """
     import json
     import subprocess
     import os
 
     tmp = "docs/tasks/backlog/T-998.json"
-    casos = [
-        (["make check-no-network"] * 2, True, "no genérico duplicado"),
-        (["make verify T=T-003"] * 2, True, "make verify duplicado"),
+    cases = [
+        (["make check-no-network"] * 2, True, "non-generic duplicate"),
+        (["make verify T=T-003"] * 2, True, "make verify duplicate"),
         (
             ["docker compose run --rm dev cargo test --test t a -- --exact"] * 2,
             True,
-            "--exact duplicado literalmente",
+            "--exact duplicated literally",
         ),
         (
             [
@@ -100,45 +98,43 @@ def test_duplicado_exacto_se_detecta_aunque_no_sea_generico():
                 "docker compose run --rm dev cargo test --test t b -- --exact",
             ],
             False,
-            "--exact con tests distintos",
+            "--exact with different tests",
         ),
     ]
-    for cmds, debe_fallar, nombre in casos:
-        tarea = {
+    for cmds, must_fail, name in cases:
+        task = {
             "id": "T-998",
-            "title": nombre,
-            "why": "prueba",
-            "scope": {"in": ["prueba"], "out": []},
+            "title": name,
+            "why": "fixture",
+            "scope": {"in": ["fixture"], "out": []},
             "dod": [{"check": chr(97 + i), "verify": c} for i, c in enumerate(cmds)],
+            "manual_check": [
+                {"step": "make board", "expect": "T-998 under BACKLOG"},
+                {"step": "make validate-tasks", "expect": "reports the shared command"},
+            ],
             "log": [
                 {
                     "ts": "2026-09-09T12:00:00Z",
                     "agent": "planner",
                     "action": "created",
-                    "note": "prueba",
+                    "note": "fixture",
                 }
             ],
         }
         with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(tarea, fh, indent=2, ensure_ascii=False)
+            json.dump(task, fh, indent=2, ensure_ascii=False)
         r = subprocess.run(
             ["python3", "scripts/tasks.py", "validate"], capture_output=True, text=True
         )
-        detectado = "T-998" in r.stdout
-        check(f"duplicado: {nombre}", detectado == debe_fallar)
+        detected = "T-998" in r.stdout
+        check(f"duplicate: {name}", detected == must_fail)
     os.remove(tmp)
 
 
-# ── Orden cronológico del log ───────────────────────────────────────────────
-
-
-def test_una_entrada_nueva_con_fecha_inventada_bloquea():
-    """Lo que sí está en nuestra mano: no añadir fechas hacia atrás.
-
-    El log es append-only, así que un desorden ya escrito no se puede corregir
-    editando. Pero añadir una entrada con fecha anterior a la última sí se
-    puede evitar, y por eso bloquea.
-    """
+def test_a_new_entry_with_a_made_up_date_blocks():
+    """The log is append-only, so an existing disorder cannot be corrected by
+    editing. Appending an entry dated before the last one can be avoided, and
+    that is why it blocks."""
     import json
     import subprocess
     import os
@@ -146,13 +142,17 @@ def test_una_entrada_nueva_con_fecha_inventada_bloquea():
     tmp = "docs/tasks/backlog/T-997.json"
     base = {
         "id": "T-997",
-        "title": "Prueba de orden",
-        "why": "prueba",
-        "scope": {"in": ["prueba"], "out": []},
+        "title": "Ordering fixture",
+        "why": "fixture",
+        "scope": {"in": ["fixture"], "out": []},
         "dod": [{"check": "a", "verify": "make check"}],
+        "manual_check": [
+            {"step": "make board", "expect": "T-997 under BACKLOG"},
+            {"step": "make validate-tasks", "expect": "reports the log ordering"},
+        ],
     }
 
-    def validar(log):
+    def validate(log):
         base["log"] = log
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(base, fh, indent=2, ensure_ascii=False)
@@ -164,16 +164,14 @@ def test_una_entrada_nueva_con_fecha_inventada_bloquea():
     def e(ts, action="note"):
         return {"ts": ts, "agent": "planner", "action": action, "note": "x"}
 
-    # Última entrada hacia atrás: bloquea.
-    rc, out = validar([e("2026-09-09T12:00:00Z", "created"), e("2026-09-09T11:00:00Z")])
+    rc, out = validate([e("2026-09-09T12:00:00Z", "created"), e("2026-09-09T11:00:00Z")])
     check(
-        "entrada nueva con fecha anterior bloquea",
-        rc != 0 and "anterior a la previa" in out,
+        "a new entry dated in the past blocks",
+        rc != 0 and "dated before the previous one" in out,
         f"rc={rc}",
     )
 
-    # Salto heredado en medio, con entradas posteriores en orden: solo avisa.
-    rc, out = validar(
+    rc, out = validate(
         [
             e("2026-09-09T12:00:00Z", "created"),
             e("2026-09-09T11:00:00Z"),
@@ -181,15 +179,14 @@ def test_una_entrada_nueva_con_fecha_inventada_bloquea():
         ]
     )
     check(
-        "salto heredado solo avisa",
-        rc == 0 and "cronológicos heredados" in out,
+        "an inherited jump only warns",
+        rc == 0 and "inherited chronological" in out,
         f"rc={rc}",
     )
 
-    # Log en orden: ni error ni aviso para esta tarea.
-    rc, out = validar([e("2026-09-09T12:00:00Z", "created"), e("2026-09-09T13:00:00Z")])
+    rc, out = validate([e("2026-09-09T12:00:00Z", "created"), e("2026-09-09T13:00:00Z")])
     check(
-        "log en orden no genera aviso",
+        "a log in order raises nothing",
         rc == 0 and "T-997" not in out,
         f"rc={rc}",
     )
@@ -197,47 +194,134 @@ def test_una_entrada_nueva_con_fecha_inventada_bloquea():
     os.remove(tmp)
 
 
-# ── Las tareas reales del repo ──────────────────────────────────────────────
+def test_manual_check_is_required_but_does_not_break_closed_tasks():
+    """`manual_check` is required, yet adding a required field must not turn
+    every already closed task into an error. On an open task a missing one
+    blocks; on `done` it warns, like every other inherited defect."""
+    import json
+    import subprocess
+    import os
 
-def test_las_tareas_del_repo_son_validas():
-    """El repo debe estar siempre en verde: es la puerta de calidad."""
+    good = [
+        {"step": "make test", "expect": "35 tests pass"},
+        {"step": "make board", "expect": "T-996 under BACKLOG"},
+    ]
+
+    def task(mc):
+        t = {
+            "id": "T-996",
+            "title": "manual_check fixture",
+            "why": "fixture",
+            "scope": {"in": ["fixture"], "out": []},
+            "dod": [{"check": "a", "verify": "make check"}],
+            "log": [
+                {
+                    "ts": "2026-09-09T12:00:00Z",
+                    "agent": "planner",
+                    "action": "created",
+                    "note": "fixture",
+                }
+            ],
+        }
+        if mc is not None:
+            t["manual_check"] = mc
+        return t
+
+    def validate(state, mc):
+        path = f"docs/tasks/{state}/T-996.json"
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(task(mc), fh, indent=2, ensure_ascii=False)
+        r = subprocess.run(
+            ["python3", "scripts/tasks.py", "validate"], capture_output=True, text=True
+        )
+        os.remove(path)
+        return r.returncode, r.stdout
+
+    rc, out = validate("backlog", None)
+    check(
+        "manual_check missing on an open task blocks",
+        rc != 0 and "missing 'manual_check'" in out,
+        f"rc={rc}",
+    )
+
+    rc, out = validate("done", None)
+    check(
+        "manual_check missing on a closed task only warns",
+        rc == 0 and "missing 'manual_check'" in out,
+        f"rc={rc}",
+    )
+
+    rc, out = validate("backlog", good)
+    check(
+        "a well-formed manual_check raises nothing",
+        rc == 0 and "T-996" not in out,
+        f"rc={rc}",
+    )
+
+    rc, out = validate("backlog", [{"step": "make test"}])
+    check(
+        "a step without 'expect' blocks",
+        rc != 0 and "has no 'expect'" in out,
+        f"rc={rc}",
+    )
+
+    rc, out = validate("backlog", [{"expect": "something"}])
+    check(
+        "a step without 'step' blocks",
+        rc != 0 and "has no 'step'" in out,
+        f"rc={rc}",
+    )
+
+    rc, out = validate("backlog", good * 3)
+    check(
+        "more than 4 steps blocks on an open task",
+        rc != 0 and "keep it to 2-4" in out,
+        f"rc={rc}",
+    )
+
+
+def test_the_repo_tasks_are_valid():
+    """The repo must always be green: it is the quality gate."""
     import io
     import contextlib
 
-    salida = io.StringIO()
-    codigo = 0
+    output = io.StringIO()
+    code = 0
     try:
-        with contextlib.redirect_stdout(salida):
+        with contextlib.redirect_stdout(output):
             tasks.cmd_validate()
     except SystemExit as e:
-        codigo = e.code or 0
+        code = e.code or 0
     check(
-        "las tareas del repo validan",
-        codigo == 0,
-        salida.getvalue().strip()[:300],
+        "the repo tasks validate",
+        code == 0,
+        output.getvalue().strip()[:300],
     )
 
 
 if __name__ == "__main__":
-    print("\nDetección de comandos genéricos")
-    test_detecta_comandos_genericos()
-    test_acepta_comandos_que_senalan_un_test()
+    print("\nGeneric command detection")
+    test_detects_generic_commands()
+    test_accepts_commands_that_name_one_test()
 
-    print("\nAlias y normalización")
-    test_alias_reconoce_el_mismo_comando_disfrazado()
-    test_normaliza_espacios()
+    print("\nAliases and normalisation")
+    test_aliases_recognise_the_same_command_in_disguise()
+    test_normalises_whitespace()
 
-    print("\nOrden cronológico del log")
-    test_una_entrada_nueva_con_fecha_inventada_bloquea()
+    print("\nChronological order of the log")
+    test_a_new_entry_with_a_made_up_date_blocks()
 
-    print("\nDuplicados en el DoD")
-    test_duplicado_exacto_se_detecta_aunque_no_sea_generico()
+    print("\nDuplicates in the DoD")
+    test_an_exact_duplicate_is_detected_even_when_not_generic()
 
-    print("\nTareas del repositorio")
-    test_las_tareas_del_repo_son_validas()
+    print("\nManual verification")
+    test_manual_check_is_required_but_does_not_break_closed_tasks()
+
+    print("\nRepository tasks")
+    test_the_repo_tasks_are_valid()
 
     print()
-    if fallos:
-        print(f"{len(fallos)} fallos: {', '.join(fallos)}")
+    if failures:
+        print(f"{len(failures)} failures: {', '.join(failures)}")
         sys.exit(1)
-    print("todo en verde")
+    print("all green")

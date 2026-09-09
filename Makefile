@@ -1,5 +1,5 @@
-# Interfaz única de comandos del proyecto.
-# Si necesitas un comando que no está aquí, añádelo en vez de improvisarlo.
+# The project's single command interface.
+# If you need a command that is not here, add it instead of improvising it.
 
 DC      := docker compose
 DEV     := $(DC) run --rm dev
@@ -7,12 +7,12 @@ TASKS   := python3 scripts/tasks.py
 
 .DEFAULT_GOAL := help
 
-# ── Ayuda ───────────────────────────────────────────────────────────────────
+# ── Help ────────────────────────────────────────────────────────────────────
 
 .PHONY: help
-help: ## Muestra esta ayuda
+help: ## Show this help
 	@echo ''
-	@echo '  Eternia — comandos disponibles'
+	@echo '  Eternia - available commands'
 	@echo ''
 	@awk 'BEGIN {FS = ":.*##"} \
 		/^# ──/ { gsub(/^# ── | ─*$$/, "", $$0); printf "\n  \033[1m%s\033[0m\n", $$0 } \
@@ -20,183 +20,183 @@ help: ## Muestra esta ayuda
 		$(MAKEFILE_LIST)
 	@echo ''
 
-# ── Desarrollo ──────────────────────────────────────────────────────────────
+# ── Development ─────────────────────────────────────────────────────────────
 
 .PHONY: setup
-setup: ## Construye la imagen de desarrollo
+setup: ## Build the development image
 	$(DC) build dev
 
 .PHONY: test
-test: ## Ejecuta todos los tests
+test: ## Run every test
 	$(DEV) cargo test
 
 .PHONY: test-one
-test-one: ## Ejecuta un test concreto (T=nombre)
-	@test -n "$(T)" || { echo "uso: make test-one T=nombre_del_test"; exit 2; }
+test-one: ## Run one specific test (T=name)
+	@test -n "$(T)" || { echo "usage: make test-one T=test_name"; exit 2; }
 	$(DEV) cargo test $(T) -- --nocapture
 
 .PHONY: lint
-lint: ## Clippy con warnings como errores
+lint: ## Clippy with warnings as errors
 	$(DEV) cargo clippy --all-targets -- -D warnings
 
 .PHONY: fmt
-fmt: ## Aplica formato
+fmt: ## Apply formatting
 	$(DEV) cargo fmt
 
 .PHONY: fmt-check
-fmt-check: ## Comprueba el formato sin modificar
+fmt-check: ## Check formatting without modifying
 	$(DEV) cargo fmt --check
 
 .PHONY: check
-check: fmt-check lint test test-harness validate-tasks check-language ## Todo lo que debe pasar antes de entregar
+check: fmt-check lint test test-harness validate-tasks check-language ## Everything that must pass before submitting
 
 .PHONY: build
-build: ## Compila en modo release
+build: ## Build in release mode
 	$(DEV) cargo build --release
 
 .PHONY: shell
-shell: ## Abre una shell en el contenedor
+shell: ## Open a shell in the container
 	$(DEV) bash
 
 .PHONY: clean
-clean: ## Borra artefactos de compilación
+clean: ## Remove build artifacts
 	$(DEV) cargo clean
 
-# ── Tareas ──────────────────────────────────────────────────────────────────
+# ── Tasks ───────────────────────────────────────────────────────────────────
 
 .PHONY: board
-board: ## Panel de tareas por estado
+board: ## Task board grouped by state
 	@$(TASKS) board
 
 .PHONY: show
-show: ## Detalle de una tarea (T=T-NNN)
-	@test -n "$(T)" || { echo "uso: make show T=T-001"; exit 2; }
+show: ## Task detail (T=T-NNN)
+	@test -n "$(T)" || { echo "usage: make show T=T-001"; exit 2; }
 	@$(TASKS) show $(T)
 
 .PHONY: verify
-verify: ## Ejecuta los verify del DoD de una tarea (T=T-NNN)
-	@test -n "$(T)" || { echo "uso: make verify T=T-001"; exit 2; }
+verify: ## Run a task's DoD verify commands (T=T-NNN)
+	@test -n "$(T)" || { echo "usage: make verify T=T-001"; exit 2; }
 	@$(TASKS) verify $(T)
 
 .PHONY: validate-tasks
-validate-tasks: ## Comprueba que las tareas cumplen el esquema
+validate-tasks: ## Check that the tasks comply with the schema
 	@$(TASKS) validate
 
 .PHONY: test-harness
-test-harness: ## Tests del propio arnés de tareas
+test-harness: ## Tests of the task harness itself
 	@python3 scripts/test_tasks.py
 
 .PHONY: next-task
-next-task: ## Siguiente id de tarea libre
+next-task: ## Next free task id
 	@$(TASKS) next-task
 
 .PHONY: now
-now: ## Fecha actual en el formato del log (no inventes fechas a mano)
+now: ## Current date in the log format (never make dates up)
 	@date -u +"%Y-%m-%dT%H:%M:%SZ"
 
-# Transiciones de estado. Registran en el log y mueven con git mv.
+# State transitions. They record in the log and move the file with git mv.
 .PHONY: ready start submit pass fail block unblock
 ready: ## backlog -> ready (T=T-NNN)
-	@test -n "$(T)" || { echo "uso: make ready T=T-001"; exit 2; }
+	@test -n "$(T)" || { echo "usage: make ready T=T-001"; exit 2; }
 	@$(TASKS) ready $(T) "$(N)"
 
 start: ## -> in-progress (T=T-NNN)
-	@test -n "$(T)" || { echo "uso: make start T=T-001"; exit 2; }
+	@test -n "$(T)" || { echo "usage: make start T=T-001"; exit 2; }
 	@$(TASKS) start $(T)
 
-submit: ## -> review (T=T-NNN, N="nota")
-	@test -n "$(T)" || { echo "uso: make submit T=T-001"; exit 2; }
+submit: ## -> review (T=T-NNN, N="note")
+	@test -n "$(T)" || { echo "usage: make submit T=T-001"; exit 2; }
 	@$(TASKS) submit $(T) "$(N)"
 
 pass: ## -> done (T=T-NNN)
-	@test -n "$(T)" || { echo "uso: make pass T=T-001"; exit 2; }
+	@test -n "$(T)" || { echo "usage: make pass T=T-001"; exit 2; }
 	@$(TASKS) pass $(T) "$(N)"
 
-fail: ## -> ready con motivo (T=T-NNN, N="qué falla")
-	@test -n "$(T)" || { echo 'uso: make fail T=T-001 N="motivo"'; exit 2; }
+fail: ## -> ready with a reason (T=T-NNN, N="what fails")
+	@test -n "$(T)" || { echo 'usage: make fail T=T-001 N="reason"'; exit 2; }
 	@$(TASKS) fail $(T) "$(N)"
 
-block: ## -> blocked con motivo (T=T-NNN, N="motivo")
-	@test -n "$(T)" || { echo 'uso: make block T=T-001 N="motivo"'; exit 2; }
+block: ## -> blocked with a reason (T=T-NNN, N="reason")
+	@test -n "$(T)" || { echo 'usage: make block T=T-001 N="reason"'; exit 2; }
 	@$(TASKS) block $(T) "$(N)"
 
 unblock: ## blocked -> ready (T=T-NNN)
-	@test -n "$(T)" || { echo "uso: make unblock T=T-001"; exit 2; }
+	@test -n "$(T)" || { echo "usage: make unblock T=T-001"; exit 2; }
 	@$(TASKS) unblock $(T) "$(N)"
 
-# ── Decisiones (ADR) ────────────────────────────────────────────────────────
+# ── Decisions (ADR) ─────────────────────────────────────────────────────────
 
 .PHONY: adr
-adr: ## Lista las decisiones y su estado
+adr: ## List the decisions and their status
 	@grep -H '^status:' docs/adr/[0-9]*.md | sed 's|docs/adr/||; s|\.md:status:|  |' | sort
 
 .PHONY: next-adr
-next-adr: ## Siguiente número de ADR libre
+next-adr: ## Next free ADR number
 	@$(TASKS) next-adr
 
 .PHONY: new-adr
-new-adr: ## Crea un ADR desde la plantilla (N=titulo-en-kebab-case)
-	@test -n "$(N)" || { echo "uso: make new-adr N=titulo-en-kebab-case"; exit 2; }
+new-adr: ## Create an ADR from the template (N=title-in-kebab-case)
+	@test -n "$(N)" || { echo "usage: make new-adr N=title-in-kebab-case"; exit 2; }
 	@num=$$($(TASKS) next-adr); \
 	dest="docs/adr/$$num-$(N).md"; \
 	cp docs/adr/template.md "$$dest"; \
-	echo "creado $$dest"; \
-	echo "recuerda añadirlo al índice en docs/adr/README.md"
+	echo "created $$dest"; \
+	echo "remember to add it to the index in docs/adr/README.md"
 
-# ── Comprobaciones del concurso ─────────────────────────────────────────────
+# ── Contest checks ──────────────────────────────────────────────────────────
 
 .PHONY: check-license
-check-license: ## Comprueba la licencia MIT (regla 1 del concurso)
-	@test -f LICENSE || { echo "falta LICENSE"; exit 1; }
-	@grep -q 'MIT License' LICENSE || { echo "LICENSE no es MIT"; exit 1; }
-	@grep -q 'license = "MIT"' Cargo.toml || { echo "Cargo.toml sin license MIT"; exit 1; }
-	@echo "licencia MIT OK"
+check-license: ## Check the MIT license (contest rule 1)
+	@test -f LICENSE || { echo "LICENSE is missing"; exit 1; }
+	@grep -q 'MIT License' LICENSE || { echo "LICENSE is not MIT"; exit 1; }
+	@grep -q 'license = "MIT"' Cargo.toml || { echo "Cargo.toml does not declare license MIT"; exit 1; }
+	@echo "MIT license OK"
 
 .PHONY: check-no-network
-check-no-network: ## Comprueba que el núcleo no tiene dependencias de red (ADR 0007)
+check-no-network: ## Check that the core has no network dependencies (ADR 0007)
 	@if grep -qE '^(reqwest|hyper|tokio-tungstenite|ureq|curl)' crates/core/Cargo.toml; then \
-		echo "el núcleo tiene dependencias de red: viola el ADR 0007"; exit 1; \
+		echo "the core has network dependencies: this violates ADR 0007"; exit 1; \
 	fi
-	@echo "núcleo sin dependencias de red OK"
+	@echo "core has no network dependencies OK"
 
 .PHONY: audit
-audit: ## Busca vulnerabilidades conocidas en las dependencias
+audit: ## Look for known vulnerabilities in the dependencies
 	$(DEV) sh -c 'cargo install cargo-audit --locked 2>/dev/null; cargo audit'
 
 .PHONY: check-language
-check-language: ## Comprueba que no queda texto en castellano (ADR 0010)
+check-language: ## Check that no Spanish text is left (ADR 0010)
 	@python3 scripts/check_language.py
 
 .PHONY: rules
-rules: check-license check-no-network ## Comprueba las reglas del concurso que ya son verificables
+rules: check-license check-no-network ## Check the contest rules that are already verifiable by command
 
-# ── Aislamiento ──────────────────────────────────────────────────────────────
+# ── Isolation ───────────────────────────────────────────────────────────────
 
 .PHONY: worktree
-worktree: ## Crea un worktree aislado (N=nombre)
-	@test -n "$(N)" || { echo "uso: make worktree N=nombre"; exit 2; }
-	@git worktree add "../cryptografree-$(N)" -b "$(N)" && 	 echo "worktree en ../cryptografree-$(N) (rama $(N))"
+worktree: ## Create an isolated worktree (N=name)
+	@test -n "$(N)" || { echo "usage: make worktree N=name"; exit 2; }
+	@git worktree add "../cryptografree-$(N)" -b "$(N)" && 	 echo "worktree at ../cryptografree-$(N) (branch $(N))"
 
 .PHONY: worktree-list
-worktree-list: ## Lista los worktrees activos
+worktree-list: ## List the active worktrees
 	@git worktree list
 
 .PHONY: worktree-clean
-worktree-clean: ## Elimina un worktree (N=nombre)
-	@test -n "$(N)" || { echo "uso: make worktree-clean N=nombre"; exit 2; }
-	@git worktree remove "../cryptografree-$(N)" && echo "worktree $(N) eliminado"
+worktree-clean: ## Remove a worktree (N=name)
+	@test -n "$(N)" || { echo "usage: make worktree-clean N=name"; exit 2; }
+	@git worktree remove "../cryptografree-$(N)" && echo "worktree $(N) removed"
 
 # ── GitHub ──────────────────────────────────────────────────────────────────
 
 .PHONY: pr
-pr: ## Abre un PR de la rama actual (N="título")
-	@test -n "$(N)" || { echo 'uso: make pr N="título del PR"'; exit 2; }
+pr: ## Open a PR for the current branch (N="title")
+	@test -n "$(N)" || { echo 'usage: make pr N="PR title"'; exit 2; }
 	gh pr create --title "$(N)" --fill
 
 .PHONY: pr-status
-pr-status: ## Estado de los PR abiertos
+pr-status: ## Status of the open PRs
 	gh pr status
 
 .PHONY: ci
-ci: ## Estado de la última ejecución de CI
+ci: ## Status of the latest CI run
 	gh run list --limit 5

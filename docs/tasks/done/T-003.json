@@ -39,6 +39,20 @@
       "verify": "make check"
     }
   ],
+  "manual_check": [
+    {
+      "step": "docker compose run --rm dev cargo test --test threshold",
+      "expect": "20 tests pass: any k shares reconstruct, any k-1 reveal nothing, shares survive a serialization round trip"
+    },
+    {
+      "step": "grep -n vsss-rs crates/core/Cargo.toml",
+      "expect": "vsss-rs is the dependency - Shamir is not hand-rolled (ADR 0004/0009)"
+    },
+    {
+      "step": "sed -n '1,10p' crates/core/src/threshold.rs",
+      "expect": "the module rustdoc states the split does not authenticate: an altered share yields a wrong secret, not an error"
+    }
+  ],
   "depends_on": [
     "T-002"
   ],

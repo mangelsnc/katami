@@ -18,18 +18,49 @@
   "dod": [
     {
       "check": "El ADR 0007 lista la frontera completa y está marcado accepted",
-      "verify": "grep -q 'status: accepted' docs/adr/0007-local-first-sin-servidor.md"
+      "verify": "grep -q 'status: accepted' docs/adr/0007-offline-core-no-trusted-operator.md"
     },
     {
       "check": "Mangel ha confirmado explícitamente la frontera antes de publicar",
       "verify": "manual"
     }
   ],
-  "adr": ["0001", "0007"],
+  "manual_check": [
+    {
+      "step": "make board",
+      "expect": "T-005 appears under BLOCKED, not READY - it waits on a business decision, not on code"
+    },
+    {
+      "step": "grep -n '^status:' docs/adr/0007-offline-core-no-trusted-operator.md",
+      "expect": "status: accepted - the proposed boundary is written down; what is missing is Mangel confirming it, not the ADR"
+    },
+    {
+      "step": "make verify T=T-005",
+      "expect": "1 pass and 1 manual - the only thing outstanding is Mangel's explicit confirmation before publishing"
+    },
+    {
+      "step": "git remote -v && gh repo view --json visibility -q .visibility 2>/dev/null || echo 'no remote yet'",
+      "expect": "the repository is still not public: nothing has been published irrevocably while this task is open"
+    }
+  ],
+  "adr": [
+    "0001",
+    "0007"
+  ],
   "estimate_h": 1,
   "notes": "Bloqueada a propósito: es una decisión de negocio del titular, no técnica. El ADR 0007 tiene una propuesta de frontera; hace falta que Mangel la confirme o la corrija. El repo sigue siendo local mientras esto no se cierre.",
   "log": [
-    { "ts": "2026-09-09T12:45:00Z", "agent": "planner", "action": "created", "note": "Paso 1 del plan, aún sin cerrar" },
-    { "ts": "2026-09-09T12:45:01Z", "agent": "planner", "action": "blocked", "note": "Requiere decisión de Mangel: es de negocio, no técnica" }
+    {
+      "ts": "2026-09-09T12:45:00Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Paso 1 del plan, aún sin cerrar"
+    },
+    {
+      "ts": "2026-09-09T12:45:01Z",
+      "agent": "planner",
+      "action": "blocked",
+      "note": "Requiere decisión de Mangel: es de negocio, no técnica"
+    }
   ]
 }

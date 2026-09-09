@@ -1,10 +1,12 @@
-//! Reparto de un secreto entre custodios con umbral k-de-n.
+//! Splitting a secret among custodians with a k-of-n threshold.
 //!
-//! El algoritmo lo aporta `vsss-rs` sobre GF(256) (ADR 0009): aquí no se
-//! implementa aritmética de cuerpos finitos. Lo que añade este módulo son los
-//! metadatos que hacen usable un fragmento años después de generarlo — quién
-//! lo custodia, de qué paquete es, cuántos hacen falta — y su serialización
-//! para poder distribuirlo.
+//! The algorithm comes from `vsss-rs` over GF(256) (ADR 0009): no finite field
+//! arithmetic is implemented here. What this module adds is the metadata that
+//! makes a share usable years after generating it — who holds it, which
+//! package it belongs to, how many are needed — plus its serialization.
+//!
+//! Plain Shamir sharing does not authenticate: an altered share yields a wrong
+//! secret instead of an error. Verifiable sharing is what fixes that.
 
 use serde::{Deserialize, Serialize};
 use vsss_rs::Gf256;
@@ -12,86 +14,84 @@ use zeroize::Zeroize;
 
 use crate::error::{Error, Result};
 
-/// Máximo de custodios. Lo impone GF(256): los identificadores de participante
-/// son un byte y el 0 está reservado.
+/// Maximum number of custodians. GF(256) imposes it: participant identifiers
+/// are a single byte and 0 is reserved.
 pub const MAX_CUSTODIANS: u8 = 255;
 
-/// Versión del formato de fragmento, para poder migrar sin invalidar los
-/// fragmentos que ya están en manos de los custodios.
+/// Share format version, so the format can migrate without invalidating the
+/// shares already in the custodians' hands.
 const SHARE_VERSION: u8 = 1;
 
-/// Un fragmento tal y como se entrega a un custodio.
+/// A share exactly as it is handed to a custodian.
 ///
-/// Los metadatos viajan en claro a propósito: un custodio tiene que poder leer
-/// de qué va su fragmento sin reunir al grupo. No revelan nada del secreto.
+/// The metadata travels in the clear on purpose: a custodian must be able to
+/// read what their share is about without gathering the group. It reveals
+/// nothing about the secret.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Share {
-    /// Versión del formato.
     pub v: u8,
-    /// Identificador del paquete al que pertenece el secreto repartido.
+    /// Identifier of the package the split secret belongs to.
     pub package: String,
-    /// Nombre del custodio, tal y como lo escribió el titular. Sirve para que
-    /// una persona reconozca su propio fragmento, no como identidad
-    /// criptográfica.
+    /// Custodian name as the owner wrote it. It lets a person recognise their
+    /// own share; it is not a cryptographic identity.
     pub custodian: String,
-    /// Cuántos fragmentos hacen falta para reconstruir.
+    /// How many shares are needed to reconstruct.
     pub threshold: u8,
-    /// Cuántos se repartieron en total.
+    /// How many were handed out in total.
     pub total: u8,
-    /// Fecha de generación en formato ISO-8601. Contexto para el custodio:
-    /// permite saber si su fragmento corresponde al reparto vigente.
+    /// Generation date in ISO-8601. Context for the custodian: it tells them
+    /// whether their share belongs to the current split.
     pub created: String,
-    /// El fragmento en sí, en base64. Incluye el identificador de participante.
+    /// The share material itself, in base64. Includes the participant id.
     pub data: String,
 }
 
-/// Parámetros de un reparto.
+/// Parameters of a split.
 #[derive(Debug, Clone)]
 pub struct SplitParams<'a> {
-    /// Identificador del paquete.
     pub package: &'a str,
-    /// Nombres de los custodios. Su número determina `n`.
+    /// Custodian names. Their count determines `n`.
     pub custodians: &'a [String],
-    /// Cuántos fragmentos hacen falta para reconstruir.
+    /// How many shares are needed to reconstruct.
     pub threshold: u8,
-    /// Fecha de generación, en ISO-8601. La aporta quien llama para no atar
-    /// este módulo a un reloj y poder fijarla en los tests.
+    /// Generation date in ISO-8601. The caller supplies it so this module is
+    /// not tied to a clock and tests can pin it.
     pub created: &'a str,
 }
 
-/// Reparte un secreto entre los custodios indicados.
+/// Splits a secret among the given custodians.
 ///
-/// Devuelve un fragmento por custodio, en el mismo orden.
+/// Returns one share per custodian, in the same order.
 pub fn split(secret: &[u8], params: &SplitParams<'_>) -> Result<Vec<Share>> {
     let total = params.custodians.len();
 
     if secret.is_empty() {
-        return Err(Error::Threshold("el secreto está vacío".into()));
+        return Err(Error::Threshold("the secret is empty".into()));
     }
     if total < 2 {
         return Err(Error::Threshold(
-            "hacen falta al menos 2 custodios para que repartir tenga sentido".into(),
+            "at least 2 custodians are needed for splitting to mean anything".into(),
         ));
     }
     if total > MAX_CUSTODIANS as usize {
         return Err(Error::Threshold(format!(
-            "máximo {MAX_CUSTODIANS} custodios, se han indicado {total}"
+            "at most {MAX_CUSTODIANS} custodians, {total} were given"
         )));
     }
     if params.threshold < 2 {
         return Err(Error::Threshold(
-            "un umbral de 1 no reparte nada: cualquier fragmento abriría el secreto".into(),
+            "a threshold of 1 splits nothing: any single share would open the secret".into(),
         ));
     }
     if params.threshold as usize > total {
         return Err(Error::Threshold(format!(
-            "umbral {} mayor que el número de custodios ({total}): sería irrecuperable",
+            "threshold {} is greater than the number of custodians ({total}): it would be unrecoverable",
             params.threshold
         )));
     }
 
     let raw = Gf256::split_bytes(params.threshold as usize, total, secret, rand::rng())
-        .map_err(|e| Error::Threshold(format!("no se pudo repartir: {e}")))?;
+        .map_err(|e| Error::Threshold(format!("could not split: {e}")))?;
 
     Ok(raw
         .into_iter()
@@ -108,38 +108,38 @@ pub fn split(secret: &[u8], params: &SplitParams<'_>) -> Result<Vec<Share>> {
         .collect())
 }
 
-/// Reconstruye el secreto a partir de un grupo de fragmentos.
+/// Reconstructs the secret from a group of shares.
 ///
-/// Falla si no llegan al umbral, si mezclan paquetes distintos, o si el
-/// material no es coherente.
+/// Fails if they do not reach the threshold, if they mix different packages,
+/// or if the material is inconsistent.
 pub fn combine(shares: &[Share]) -> Result<Vec<u8>> {
     let first = shares
         .first()
-        .ok_or_else(|| Error::Threshold("no se ha aportado ningún fragmento".into()))?;
+        .ok_or_else(|| Error::Threshold("no share was provided".into()))?;
 
-    // Mezclar paquetes daría un resultado silenciosamente incorrecto: es mejor
-    // rechazarlo que devolver basura que parece un secreto.
+    // Mixing packages would produce a silently wrong result: better to reject
+    // it than to return garbage that looks like a secret.
     if let Some(other) = shares.iter().find(|s| s.package != first.package) {
         return Err(Error::Threshold(format!(
-            "los fragmentos son de paquetes distintos: '{}' y '{}'",
+            "the shares belong to different packages: '{}' and '{}'",
             first.package, other.package
         )));
     }
     if let Some(other) = shares.iter().find(|s| s.threshold != first.threshold) {
         return Err(Error::Threshold(format!(
-            "los fragmentos declaran umbrales distintos: {} y {}",
+            "the shares declare different thresholds: {} and {}",
             first.threshold, other.threshold
         )));
     }
     if shares.iter().any(|s| s.v != SHARE_VERSION) {
         return Err(Error::Threshold(
-            "hay fragmentos de una versión de formato no soportada".into(),
+            "some shares use an unsupported format version".into(),
         ));
     }
 
     if shares.len() < first.threshold as usize {
         return Err(Error::Threshold(format!(
-            "hacen falta {} fragmentos y solo hay {}",
+            "{} shares are needed and only {} are present",
             first.threshold,
             shares.len()
         )));
@@ -150,20 +150,20 @@ pub fn combine(shares: &[Share]) -> Result<Vec<u8>> {
         decoded.push(decode(&s.data)?);
     }
 
-    // Dos fragmentos del mismo custodio no aportan información nueva y la
-    // interpolación falla de forma poco clara: se detecta aquí.
+    // Two shares from the same custodian add no information and interpolation
+    // fails in an unclear way, so it is caught here.
     let mut ids: Vec<u8> = decoded.iter().filter_map(|d| d.first().copied()).collect();
     ids.sort_unstable();
     let unique = ids.len();
     ids.dedup();
     if ids.len() != unique {
         return Err(Error::Threshold(
-            "hay fragmentos repetidos: cada uno debe venir de un custodio distinto".into(),
+            "there are duplicate shares: each one must come from a different custodian".into(),
         ));
     }
 
     let secret = Gf256::combine_bytes(&decoded[..])
-        .map_err(|e| Error::Threshold(format!("no se pudo reconstruir: {e}")))?;
+        .map_err(|e| Error::Threshold(format!("could not reconstruct: {e}")))?;
 
     decoded.iter_mut().for_each(|d| d.zeroize());
 
@@ -180,5 +180,5 @@ fn decode(s: &str) -> Result<Vec<u8>> {
     use base64::engine::general_purpose::STANDARD as B64;
     use base64::Engine;
     B64.decode(s)
-        .map_err(|e| Error::Threshold(format!("fragmento ilegible: {e}")))
+        .map_err(|e| Error::Threshold(format!("unreadable share: {e}")))
 }

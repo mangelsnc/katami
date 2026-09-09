@@ -1,9 +1,3 @@
-//! Tests del reparto de umbral.
-//!
-//! Comprueban las propiedades del esquema, no la librería: que cualquier grupo
-//! de k reconstruye, que k-1 no revela nada, y que un fragmento sobrevive al
-//! viaje hasta el custodio y de vuelta.
-
 use eternia_core::{combine, split, Share, SplitParams};
 
 const CREATED: &str = "2026-09-09T12:00:00Z";
@@ -21,106 +15,99 @@ fn params<'a>(package: &'a str, custodians: &'a [String], threshold: u8) -> Spli
     }
 }
 
-/// Clave simétrica: el caso de uso real.
+/// A symmetric key: the real use case.
 fn secret() -> Vec<u8> {
     (0u8..32).collect()
 }
 
-// ── El DoD ──────────────────────────────────────────────────────────────────
-
 #[test]
-fn cualquier_combinacion_de_k_reconstruye() {
+fn any_k_shares_reconstruct_the_secret() {
     let people = custodians(&["Ana", "Bruno", "Carla", "Diego", "Elena"]);
-    let shares = split(&secret(), &params("herencia", &people, 3)).unwrap();
+    let shares = split(&secret(), &params("inheritance", &people, 3)).unwrap();
     assert_eq!(shares.len(), 5);
 
-    // Las diez combinaciones de 3 entre 5, todas deben reconstruir.
-    let mut probadas = 0;
+    let mut tried = 0;
     for i in 0..5 {
         for j in (i + 1)..5 {
             for k in (j + 1)..5 {
-                let grupo = vec![shares[i].clone(), shares[j].clone(), shares[k].clone()];
-                let recovered = combine(&grupo).unwrap_or_else(|e| {
-                    panic!("el grupo {i},{j},{k} debería reconstruir, y falló: {e}")
+                let group = vec![shares[i].clone(), shares[j].clone(), shares[k].clone()];
+                let recovered = combine(&group).unwrap_or_else(|e| {
+                    panic!("group {i},{j},{k} should reconstruct, and it failed: {e}")
                 });
-                assert_eq!(recovered, secret(), "grupo {i},{j},{k}");
-                probadas += 1;
+                assert_eq!(recovered, secret(), "group {i},{j},{k}");
+                tried += 1;
             }
         }
     }
-    assert_eq!(probadas, 10, "deberían probarse las 10 combinaciones");
+    assert_eq!(tried, 10, "all 10 combinations of 3 out of 5 must be tried");
 }
 
 #[test]
-fn mas_de_k_tambien_reconstruye() {
+fn more_than_k_shares_also_reconstruct_the_secret() {
     let people = custodians(&["Ana", "Bruno", "Carla", "Diego"]);
-    let shares = split(&secret(), &params("herencia", &people, 2)).unwrap();
+    let shares = split(&secret(), &params("inheritance", &people, 2)).unwrap();
 
     assert_eq!(combine(&shares).unwrap(), secret());
 }
 
 #[test]
-fn k_menos_uno_no_revela_nada() {
+fn k_minus_one_shares_reveal_nothing() {
     let people = custodians(&["Ana", "Bruno", "Carla", "Diego", "Elena"]);
-    let shares = split(&secret(), &params("herencia", &people, 3)).unwrap();
+    let shares = split(&secret(), &params("inheritance", &people, 3)).unwrap();
 
-    // Con 2 de un umbral de 3: debe rechazarse, no devolver algo plausible.
     for i in 0..5 {
         for j in (i + 1)..5 {
-            let grupo = vec![shares[i].clone(), shares[j].clone()];
-            match combine(&grupo) {
+            let group = vec![shares[i].clone(), shares[j].clone()];
+            match combine(&group) {
                 Err(_) => {}
-                Ok(v) => panic!("el grupo {i},{j} tiene k-1 fragmentos y ha devuelto algo: {v:?}"),
+                Ok(v) => panic!("group {i},{j} has k-1 shares and returned something: {v:?}"),
             }
         }
     }
 }
 
 #[test]
-fn un_solo_fragmento_no_revela_el_secreto() {
+fn a_single_share_does_not_reveal_the_secret() {
     let people = custodians(&["Ana", "Bruno", "Carla"]);
-    let shares = split(&secret(), &params("herencia", &people, 2)).unwrap();
+    let shares = split(&secret(), &params("inheritance", &people, 2)).unwrap();
 
     for s in &shares {
         assert!(combine(std::slice::from_ref(s)).is_err());
-        // Y el material del fragmento no contiene el secreto en claro.
+
         use base64::engine::general_purpose::STANDARD as B64;
         use base64::Engine;
         let raw = B64.decode(&s.data).unwrap();
         assert!(
             !raw.windows(secret().len())
                 .any(|w| w == secret().as_slice()),
-            "el fragmento de {} contiene el secreto en claro",
+            "the share held by {} contains the secret in the clear",
             s.custodian
         );
     }
 }
 
 #[test]
-fn el_fragmento_sobrevive_a_la_serializacion() {
+fn a_share_survives_the_json_round_trip_to_its_custodian() {
     let people = custodians(&["Ana", "Bruno", "Carla"]);
-    let shares = split(&secret(), &params("herencia", &people, 2)).unwrap();
+    let shares = split(&secret(), &params("inheritance", &people, 2)).unwrap();
 
-    // Ida y vuelta por JSON, que es como llegará al custodio.
-    let viajados: Vec<Share> = shares
+    let travelled: Vec<Share> = shares
         .iter()
         .map(|s| serde_json::from_str(&serde_json::to_string(s).unwrap()).unwrap())
         .collect();
 
-    assert_eq!(viajados, shares);
-    assert_eq!(combine(&viajados[..2]).unwrap(), secret());
+    assert_eq!(travelled, shares);
+    assert_eq!(combine(&travelled[..2]).unwrap(), secret());
 }
 
-// ── Metadatos ───────────────────────────────────────────────────────────────
-
 #[test]
-fn cada_fragmento_lleva_sus_metadatos() {
+fn every_share_carries_its_metadata() {
     let people = custodians(&["Ana", "Bruno", "Carla"]);
-    let shares = split(&secret(), &params("cartera-btc", &people, 2)).unwrap();
+    let shares = split(&secret(), &params("btc-wallet", &people, 2)).unwrap();
 
-    for (s, nombre) in shares.iter().zip(&people) {
-        assert_eq!(s.custodian, *nombre);
-        assert_eq!(s.package, "cartera-btc");
+    for (s, name) in shares.iter().zip(&people) {
+        assert_eq!(s.custodian, *name);
+        assert_eq!(s.package, "btc-wallet");
         assert_eq!(s.threshold, 2);
         assert_eq!(s.total, 3);
         assert_eq!(s.created, CREATED);
@@ -129,9 +116,9 @@ fn cada_fragmento_lleva_sus_metadatos() {
 }
 
 #[test]
-fn los_fragmentos_son_distintos_entre_si() {
+fn the_shares_of_one_split_differ_from_each_other() {
     let people = custodians(&["Ana", "Bruno", "Carla"]);
-    let shares = split(&secret(), &params("herencia", &people, 2)).unwrap();
+    let shares = split(&secret(), &params("inheritance", &people, 2)).unwrap();
 
     for i in 0..shares.len() {
         for j in (i + 1)..shares.len() {
@@ -141,89 +128,79 @@ fn los_fragmentos_son_distintos_entre_si() {
 }
 
 #[test]
-fn dos_repartos_del_mismo_secreto_dan_fragmentos_distintos() {
+fn two_splits_of_the_same_secret_produce_different_shares() {
     let people = custodians(&["Ana", "Bruno", "Carla"]);
-    let a = split(&secret(), &params("herencia", &people, 2)).unwrap();
-    let b = split(&secret(), &params("herencia", &people, 2)).unwrap();
+    let a = split(&secret(), &params("inheritance", &people, 2)).unwrap();
+    let b = split(&secret(), &params("inheritance", &people, 2)).unwrap();
 
-    assert_ne!(
-        a[0].data, b[0].data,
-        "el reparto debe usar aleatoriedad fresca"
-    );
-    // Pero ambos reconstruyen el mismo secreto.
+    assert_ne!(a[0].data, b[0].data, "each split must use fresh randomness");
     assert_eq!(combine(&a[..2]).unwrap(), combine(&b[..2]).unwrap());
 }
 
-// ── Errores que protegen al usuario ─────────────────────────────────────────
-
 #[test]
-fn no_se_mezclan_paquetes_distintos() {
+fn shares_from_different_packages_are_not_mixed() {
     let people = custodians(&["Ana", "Bruno", "Carla"]);
-    let a = split(&secret(), &params("cartera", &people, 2)).unwrap();
-    let b = split(&secret(), &params("documentos", &people, 2)).unwrap();
+    let a = split(&secret(), &params("wallet", &people, 2)).unwrap();
+    let b = split(&secret(), &params("documents", &people, 2)).unwrap();
 
-    let mezcla = vec![a[0].clone(), b[1].clone()];
-    let err = combine(&mezcla).unwrap_err().to_string();
-    assert!(
-        err.contains("paquetes distintos"),
-        "mensaje poco claro: {err}"
-    );
+    let mixed = vec![a[0].clone(), b[1].clone()];
+    let err = combine(&mixed).unwrap_err().to_string();
+    assert!(err.contains("different packages"), "unclear message: {err}");
 }
 
 #[test]
-fn no_se_aceptan_fragmentos_repetidos() {
+fn duplicate_shares_are_rejected() {
     let people = custodians(&["Ana", "Bruno", "Carla"]);
-    let shares = split(&secret(), &params("herencia", &people, 2)).unwrap();
+    let shares = split(&secret(), &params("inheritance", &people, 2)).unwrap();
 
-    // El mismo fragmento dos veces no son dos custodios.
-    let repetido = vec![shares[0].clone(), shares[0].clone()];
-    let err = combine(&repetido).unwrap_err().to_string();
-    assert!(err.contains("repetidos"), "mensaje poco claro: {err}");
+    let repeated = vec![shares[0].clone(), shares[0].clone()];
+    let err = combine(&repeated).unwrap_err().to_string();
+    assert!(err.contains("duplicate shares"), "unclear message: {err}");
 }
 
 #[test]
-fn umbral_de_uno_se_rechaza() {
+fn a_threshold_of_one_is_rejected() {
     let people = custodians(&["Ana", "Bruno"]);
-    let err = split(&secret(), &params("herencia", &people, 1))
+    let err = split(&secret(), &params("inheritance", &people, 1))
         .unwrap_err()
         .to_string();
-    assert!(err.contains("umbral de 1"), "mensaje poco claro: {err}");
+    assert!(err.contains("threshold of 1"), "unclear message: {err}");
 }
 
 #[test]
-fn umbral_mayor_que_custodios_se_rechaza() {
+fn a_threshold_greater_than_the_number_of_custodians_is_rejected() {
     let people = custodians(&["Ana", "Bruno"]);
-    let err = split(&secret(), &params("herencia", &people, 3))
+    let err = split(&secret(), &params("inheritance", &people, 3))
         .unwrap_err()
         .to_string();
-    assert!(err.contains("irrecuperable"), "mensaje poco claro: {err}");
+    assert!(err.contains("unrecoverable"), "unclear message: {err}");
 }
 
 #[test]
-fn un_solo_custodio_se_rechaza() {
+fn a_single_custodian_is_rejected() {
     let people = custodians(&["Ana"]);
-    assert!(split(&secret(), &params("herencia", &people, 2)).is_err());
+    assert!(split(&secret(), &params("inheritance", &people, 2)).is_err());
 }
 
 #[test]
-fn secreto_vacio_se_rechaza() {
+fn an_empty_secret_is_rejected() {
     let people = custodians(&["Ana", "Bruno"]);
-    assert!(split(&[], &params("herencia", &people, 2)).is_err());
+    assert!(split(&[], &params("inheritance", &people, 2)).is_err());
 }
 
 #[test]
-fn sin_fragmentos_no_se_reconstruye() {
+fn combining_no_shares_is_rejected() {
     assert!(combine(&[]).is_err());
 }
 
 #[test]
-fn fragmento_alterado_no_devuelve_el_secreto() {
+fn an_altered_share_does_not_yield_the_secret() {
     let people = custodians(&["Ana", "Bruno", "Carla"]);
-    let mut shares = split(&secret(), &params("herencia", &people, 2)).unwrap();
+    let mut shares = split(&secret(), &params("inheritance", &people, 2)).unwrap();
 
-    // Alterar el material de un fragmento. Shamir no autentica, así que esto
-    // no se detecta: devuelve un secreto incorrecto. Es exactamente el motivo
-    // por el que hace falta VSS (T-004).
+    // Shamir does not authenticate, so altering share material is not
+    // detected: it returns a wrong secret. That is exactly why verifiable
+    // sharing is needed (T-004).
     use base64::engine::general_purpose::STANDARD as B64;
     use base64::Engine;
     let mut raw = B64.decode(&shares[0].data).unwrap();
@@ -234,63 +211,60 @@ fn fragmento_alterado_no_devuelve_el_secreto() {
     assert_ne!(
         recovered,
         secret(),
-        "un fragmento alterado no puede dar el secreto correcto"
+        "an altered share cannot yield the right secret"
     );
 }
 
-// ── Casos límite ────────────────────────────────────────────────────────────
-
 #[test]
-fn funciona_con_secretos_de_distintos_tamanos() {
+fn secrets_of_different_sizes_are_supported() {
     let people = custodians(&["Ana", "Bruno", "Carla"]);
     for len in [1usize, 16, 32, 64, 1024] {
         let s: Vec<u8> = (0..len).map(|i| (i % 251) as u8).collect();
-        let shares = split(&s, &params("herencia", &people, 2)).unwrap();
-        assert_eq!(combine(&shares[..2]).unwrap(), s, "tamaño {len}");
+        let shares = split(&s, &params("inheritance", &people, 2)).unwrap();
+        assert_eq!(combine(&shares[..2]).unwrap(), s, "size {len}");
     }
 }
 
 #[test]
-fn funciona_con_umbral_igual_al_total() {
+fn a_threshold_equal_to_the_total_is_supported() {
     let people = custodians(&["Ana", "Bruno", "Carla"]);
-    let shares = split(&secret(), &params("herencia", &people, 3)).unwrap();
+    let shares = split(&secret(), &params("inheritance", &people, 3)).unwrap();
 
     assert_eq!(combine(&shares).unwrap(), secret());
     assert!(combine(&shares[..2]).is_err());
 }
 
 #[test]
-fn funciona_con_muchos_custodios() {
-    let people: Vec<String> = (1..=20).map(|i| format!("Custodio {i}")).collect();
-    let shares = split(&secret(), &params("herencia", &people, 12)).unwrap();
+fn many_custodians_are_supported() {
+    let people: Vec<String> = (1..=20).map(|i| format!("Custodian {i}")).collect();
+    let shares = split(&secret(), &params("inheritance", &people, 12)).unwrap();
 
     assert_eq!(shares.len(), 20);
     assert_eq!(combine(&shares[..12]).unwrap(), secret());
     assert!(combine(&shares[..11]).is_err());
 }
 
-/// El test `k_menos_uno_no_revela_nada` pasa porque `combine` valida el umbral
-/// antes de interpolar. Eso es una buena defensa, pero no demuestra la
-/// propiedad criptográfica. Este test la comprueba de verdad: falsifica los
-/// metadatos para colar k-1 fragmentos por la validación y confirma que la
-/// interpolación tampoco recupera el secreto.
+/// `k_minus_one_shares_reveal_nothing` passes because `combine` validates the
+/// threshold before interpolating, which is a good defence but does not prove
+/// the cryptographic property. This one forges the metadata to slip k-1 shares
+/// past the validation, and confirms interpolation does not recover the secret
+/// either.
 #[test]
-fn k_menos_uno_no_revela_nada_ni_saltandose_la_validacion() {
+fn k_minus_one_shares_reveal_nothing_even_bypassing_the_validation() {
     let people = custodians(&["Ana", "Bruno", "Carla", "Diego", "Elena"]);
-    let shares = split(&secret(), &params("herencia", &people, 3)).unwrap();
+    let shares = split(&secret(), &params("inheritance", &people, 3)).unwrap();
 
-    // Mentir sobre el umbral: decir que bastan 2 cuando el reparto usó 3.
-    let mut colados: Vec<Share> = shares[..2].to_vec();
-    for s in &mut colados {
+    let mut forged: Vec<Share> = shares[..2].to_vec();
+    for s in &mut forged {
         s.threshold = 2;
     }
 
-    match combine(&colados) {
+    match combine(&forged) {
         Err(_) => {}
         Ok(v) => assert_ne!(
             v,
             secret(),
-            "con k-1 fragmentos la interpolación no puede dar el secreto"
+            "with k-1 shares interpolation cannot yield the secret"
         ),
     }
 }

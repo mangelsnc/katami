@@ -1,5 +1,5 @@
-# Toolchain pineado. Cambiarlo cambia los binarios: es parte del contrato
-# de reproducibilidad que se documenta para el jurado (criterio 5).
+# Pinned toolchain. Changing the channel changes the binaries: the version is
+# part of the reproducibility contract documented for the jury (criterion 5).
 [toolchain]
 channel = "1.90.0"
 components = ["rustfmt", "clippy"]

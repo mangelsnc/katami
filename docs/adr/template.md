@@ -6,47 +6,47 @@ consulted: []
 informed: []
 ---
 
-# Título corto de la decisión
+# Short title of the decision
 
-## Contexto y planteamiento del problema
+## Context and Problem Statement
 
-Qué problema hay que resolver y por qué ahora. Dos o tres frases.
+What problem has to be solved and why now. Two or three sentences.
 
-## Condicionantes
+## Decision Drivers
 
-* Restricción que limita las opciones
-* Otra restricción
+* A constraint that limits the options
+* Another constraint
 
-## Opciones consideradas
+## Considered Options
 
-* Opción A
-* Opción B
+* Option A
+* Option B
 
-## Resultado de la decisión
+## Decision Outcome
 
-Opción elegida: **Opción A**, porque …
+Chosen option: **Option A**, because …
 
-### Consecuencias
+### Consequences
 
-* Bueno, porque …
-* Malo, porque …
+* Good, because …
+* Bad, because …
 
-### Confirmación
+### Confirmation
 
-Cómo se comprueba que la decisión se está respetando (comando, test, revisión).
+How we check the decision is being respected (command, test, review).
 
-## Pros y contras de las opciones
+## Pros and Cons of the Options
 
-### Opción A
+### Option A
 
-* Bueno, porque …
-* Malo, porque …
+* Good, because …
+* Bad, because …
 
-### Opción B
+### Option B
 
-* Bueno, porque …
-* Malo, porque …
+* Good, because …
+* Bad, because …
 
-## Más información
+## More Information
 
-Enlaces, ADRs relacionados.
+Links, related ADRs.

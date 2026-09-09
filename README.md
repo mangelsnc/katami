@@ -1,59 +1,74 @@
 # Eternia
 
-Reparte un secreto entre personas de tu confianza, de forma que ninguna pueda
-leerlo sola y un grupo suficiente pueda recuperarlo cuando haga falta.
+Split a secret among people you trust, so that none of them can read it alone
+and a large enough group can recover it when it is needed.
 
-Funciona sin red y sin cuentas. Ningún operador —tampoco quien lo escribe—
-puede leer lo que guardas.
+It works with no network and no accounts. No operator — not even whoever wrote
+it — can read what you store.
 
-> **Estado: en desarrollo.** Ahora mismo solo existe el núcleo criptográfico.
-> No lo uses todavía para secretos reales. No ha sido auditado por terceros.
+> **Status: in development.** Right now only the cryptographic core exists.
+> Do not use it for real secrets yet. It has not been audited by third parties.
 
-## El problema
+## The problem
 
-Hay secretos que tienen que sobrevivir a la pérdida de un dispositivo, o a su
-dueño: la frase de recuperación de una cartera, la contraseña maestra del
-gestor, claves de firma, documentos, instrucciones.
+Some secrets have to survive the loss of a device, or of its owner: a wallet
+recovery phrase, the master password of a password manager, signing keys,
+documents, instructions.
 
-Hoy las opciones son malas. Confiar en una empresa, que puede cerrar, ser
-comprada o ser obligada a entregar lo que guarda. O imprimir un papel y
-esconderlo, que se pierde, se quema, o lo encuentra quien no debía.
+Today the options are bad. Trust a company, which can shut down, be acquired,
+or be compelled to hand over what it holds. Or print a sheet of paper and hide
+it, where it gets lost, burns, or is found by the wrong person.
 
-## Cómo funciona
+## How it works
 
-El secreto se cifra y se parte en fragmentos que se reparten entre custodios
-—las personas que elijas—. Hacen falta *k* de *n* para reconstruirlo: un solo
-fragmento no revela nada.
+The secret is encrypted and split into shares distributed among custodians —
+the people you choose. *k* of *n* are needed to reconstruct it: a single share
+reveals nothing.
 
-Cuando alguien necesita recuperar el secreto, se abre una ceremonia con tres
-salvaguardas:
+When somebody needs to recover the secret, a ceremony opens with three
+safeguards:
 
-- **Quórum:** hace falta que concurran suficientes custodios.
-- **Retardo forzado:** entre la solicitud y la reconstrucción pasa un tiempo.
-- **Ventana de veto:** durante ese tiempo puedes cancelarla desde cualquier
-  dispositivo que tenga tu clave.
+- **Quorum:** enough custodians have to concur.
+- **Enforced delay:** time passes between the request and the reconstruction.
+- **Veto window:** during that time you can cancel it from any device that
+  holds your key.
 
-## Criptografía
+## Cryptography
 
-Aquí no se inventa criptografía. Se orquestan primitivas auditadas:
+No cryptography is invented here. Audited primitives are orchestrated:
 
-| Para | Se usa |
+| For | We use |
 |---|---|
-| Contraseña → clave | Argon2id (t=3, 64 MiB, p=4) |
-| Derivar subclaves | HKDF-SHA256 |
-| Cifrar cada item | AES-256-GCM |
+| Password → key | Argon2id (t=3, 64 MiB, p=4) |
+| Deriving subkeys | HKDF-SHA256 |
+| Encrypting each item | AES-256-GCM |
 
-Cada item se cifra con su propio nonce y queda ligado a su contexto mediante
-datos autenticados, de modo que no se puede reubicar en otro paquete.
+Each item is encrypted with its own nonce and bound to its context through
+authenticated data, so it cannot be relocated into another package.
 
-La corrección de las primitivas se comprueba contra vectores de prueba
-oficiales (RFC 5869 para HKDF, RFC 9106 para Argon2id, NIST CAVP para
-AES-GCM), no solo contra sí mismas: un sistema puede ser perfectamente
-coherente consigo mismo y estar mal.
+The correctness of the primitives is checked against official test vectors
+(RFC 5869 for HKDF, RFC 9106 for Argon2id, NIST CAVP for AES-GCM), not only
+against themselves: a system can be perfectly self-consistent and still be
+wrong.
 
-## Desarrollo
+## What is not protected yet
 
-Todo ocurre en contenedores. No hace falta instalar Rust en tu máquina.
+**Threshold sharing does not authenticate shares.** Shamir sharing has no
+integrity check of its own, so a share that has been altered — by accident or
+by a custodian acting in bad faith — is not detected. Combining it with the
+others succeeds and returns a *wrong* secret, silently, with no error. There is
+currently no way to tell a valid share from a tampered one before using it.
+
+Closing this gap needs verifiable secret sharing (VSS), which lets a share be
+checked without reconstructing the secret. It is planned, not implemented.
+
+Together with the absence of an external audit, this is the reason the status
+above says what it says: do not put real secrets in this yet.
+
+## Development
+
+Everything happens in containers. You do not need Rust installed on your
+machine.
 
 ```sh
 docker compose build dev
@@ -61,9 +76,9 @@ docker compose run --rm dev cargo test
 docker compose run --rm dev cargo clippy --all-targets -- -D warnings
 ```
 
-El toolchain está fijado en `rust-toolchain.toml`. Está pineado a propósito:
-los binarios reproducibles exigen un compilador determinista.
+The toolchain is fixed in `rust-toolchain.toml`. It is pinned on purpose:
+reproducible binaries require a deterministic compiler.
 
-## Licencia
+## License
 
-MIT. Ver [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

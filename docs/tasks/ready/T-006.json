@@ -23,7 +23,7 @@
   "dod": [
     {
       "check": "El ADR 0008 está resuelto: accepted con el protocolo definido, o rejected con el motivo",
-      "verify": "grep -qE 'status: (accepted|rejected)' docs/adr/0008-relay-opcional-conocimiento-cero.md"
+      "verify": "grep -qE 'status: (accepted|rejected)' docs/adr/0008-self-hosted-companion.md"
     },
     {
       "check": "Para cada función del compañero está descrito su equivalente manual, con el mismo resultado",
@@ -40,6 +40,20 @@
     {
       "check": "El núcleo sigue sin dependencias de red",
       "verify": "make check-no-network"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "grep -n '^status:' docs/adr/0008-self-hosted-companion.md",
+      "expect": "status: proposed - the companion is designed but not decided, so nothing may be implemented yet"
+    },
+    {
+      "step": "make verify T=T-006",
+      "expect": "1 fail (ADR 0008 unresolved), 1 pass (make check-no-network), 3 manual"
+    },
+    {
+      "step": "make board",
+      "expect": "T-006 appears under READY, after T-003"
     }
   ],
   "depends_on": [

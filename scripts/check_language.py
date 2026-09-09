@@ -16,7 +16,8 @@ SPANISH = re.compile(
 )
 
 SKIP_SUFFIXES = {".lock", ".json"}
-SKIP_NAMES = {"LICENSE", "Cargo.toml"}
+# This file is skipped because its Spanish word list is data, not prose.
+SKIP_NAMES = {"LICENSE", "Cargo.toml", "check_language.py"}
 SKIP_DIRS = {"docs/tasks"}
 
 

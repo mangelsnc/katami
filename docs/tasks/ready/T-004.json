@@ -32,6 +32,24 @@
       "verify": "make check"
     }
   ],
+  "manual_check": [
+    {
+      "step": "make show T=T-004",
+      "expect": "3 criteria each naming one test with --exact, plus a single make check; T-003 listed as a dependency already in done"
+    },
+    {
+      "step": "ls crates/core/tests/",
+      "expect": "crypto.rs, threshold.rs, vectors.rs - there is no vss.rs yet, which is precisely the work this task asks for"
+    },
+    {
+      "step": "make verify T=T-004",
+      "expect": "3 fail (\"no test target named `vss`\") and 1 pass (make check) - the DoD fails for the right reason, not because the repo is broken"
+    },
+    {
+      "step": "make board",
+      "expect": "T-004 appears under READY"
+    }
+  ],
   "depends_on": [
     "T-003"
   ],

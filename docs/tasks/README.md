@@ -1,62 +1,61 @@
-# Panel de tareas
+# Task board
 
-Una tarea es un JSON. **El directorio donde vive es su estado.** Cambiar de
-estado es mover el fichero, y eso se hace con `make`, nunca a mano: los
-objetivos de `make` registran la transición en el log de la tarea y mueven con
-`git mv`, de modo que el historial queda en git.
+A task is a JSON file. **The directory it lives in is its state.** Changing
+state means moving the file, and that is done with `make`, never by hand: the
+`make` targets record the transition in the task log and move the file with
+`git mv`, so the history stays in git.
 
-Formato: [`SCHEMA.md`](SCHEMA.md) · Por qué JSON y no SQLite ni Linear:
-[ADR 0006](../adr/0006-tareas-en-json-versionado.md)
+Format: [`SCHEMA.md`](SCHEMA.md) · Why JSON instead of SQLite or Linear:
+[ADR 0006](../adr/0006-tasks-as-versioned-json.md)
 
-## Estados
+## States
 
-| Estado | Significa | Quién saca de aquí |
+| State | Means | Who moves it out |
 |---|---|---|
-| `backlog` | Definida, aún no ejecutable | planner (`make ready`) |
-| `ready` | Dependencias cerradas, se puede empezar | implementer (`make start`) |
-| `in-progress` | Alguien la está haciendo | implementer (`make submit` / `make block`) |
-| `review` | Entregada, pendiente de verificar | verifier (`make pass` / `make fail`) |
-| `done` | DoD cumplido con evidencia | — |
-| `blocked` | Falta una decisión o hay un conflicto | planner (`make unblock`) |
+| `backlog` | Defined, not yet executable | planner (`make ready`) |
+| `ready` | Dependencies closed, can be started | implementer (`make start`) |
+| `in-progress` | Somebody is working on it | implementer (`make submit` / `make block`) |
+| `review` | Delivered, pending verification | verifier (`make pass` / `make fail`) |
+| `done` | DoD met with evidence | — |
+| `blocked` | A decision is missing or there is a conflict | planner (`make unblock`) |
 
-## Quién actúa cuándo
+## Who acts when
 
-Un agente sabe que le toca mirando el panel:
+An agent knows it is their turn by looking at the board:
 
-* Hay algo en `ready` → le toca al **implementer**
-* Hay algo en `review` → le toca al **verifier**
-* `ready` está vacío, o hay algo en `blocked` que ya se puede desbloquear →
-  le toca al **planner**
-* Hay algo en `blocked` que espera una decisión de Mangel → le toca a la
-  **persona**, y conviene decírselo
+* Something in `ready` → it is the **implementer's** turn
+* Something in `review` → it is the **verifier's** turn
+* `ready` is empty, or something in `blocked` can now be unblocked → it is the
+  **planner's** turn
+* Something in `blocked` waiting on a human decision → it is the **person's**
+  turn, and they should be told
 
 ```sh
 make board
 ```
 
-## Reglas que no se rompen
+## Rules that do not get broken
 
-* **El log es append-only.** Nunca se edita ni se borra una entrada: es el
-  historial de por qué una tarea está donde está.
-* **El DoD no lo cambia quien implementa.** Si está mal, se bloquea la tarea y
-  se dice por qué. Ajustar el DoD para que encaje con lo construido vacía de
-  sentido la verificación.
+* **The log is append-only.** An entry is never edited or deleted: it is the
+  record of why a task is where it is.
+* **The DoD is not changed by whoever implements it.** If it is wrong, the task
+  gets blocked and the reason stated. Adjusting the DoD to fit what was built
+  drains verification of all meaning.
 
-  Ya pasó una vez, en T-008: se reescribió un criterio que bloqueaba («los
-  logs están en orden») por uno que el estado incumplido satisfacía. El
-  verifier lo detectó comparando con el DoD original del planner. Si un
-  criterio resulta imposible de cumplir, la salida es **decir por qué y
-  reformularlo para que siga exigiendo algo**, no bajar el listón hasta la
-  realidad.
+  This already happened once, in T-008: a blocking criterion ("the logs are in
+  order") was rewritten into one that the failing state satisfied. The verifier
+  caught it by comparing against the planner's original DoD. If a criterion
+  turns out to be impossible to meet, the way out is to **say why and reword it
+  so it still demands something**, not to lower the bar down to reality.
 
-* **Un criterio debe morir si se rompe lo que verifica.** La prueba es mutilar
-  el código y comprobar que el criterio falla. Un criterio que pasa con la
-  funcionalidad desactivada es decorativo.
-* **Nadie aprueba su propio trabajo.** El verifier no tiene herramientas de
-  escritura precisamente para que no pueda arreglar lo que juzga.
-* **Los ids no se reutilizan.** Ni los de tarea ni los de ADR.
-* **Las fechas del log las genera el script.** `make now` si necesitas una a
-  mano. Una hora inventada acaba estando en el futuro y rompe el orden del
-  historial.
-* **Cada criterio del DoD apunta al test que lo demuestra**, para que falle por
-  separado. Ver [`SCHEMA.md`](SCHEMA.md).
+* **A criterion must die if you break what it verifies.** The test is to
+  mutilate the code and check that the criterion fails. A criterion that passes
+  with the feature disabled is decorative.
+* **Nobody approves their own work.** The verifier has no write tools
+  precisely so it cannot fix what it judges.
+* **Ids are never reused.** Neither task ids nor ADR ids.
+* **Log dates are generated by the script.** `make now` if you need one by
+  hand. An invented timestamp ends up in the future and breaks the order of the
+  history.
+* **Every DoD criterion points at the test that proves it**, so it fails
+  independently. See [`SCHEMA.md`](SCHEMA.md).

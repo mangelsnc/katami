@@ -1,39 +1,39 @@
-//! Errores del núcleo.
+//! Core errors.
 //!
-//! Los errores criptográficos son deliberadamente opacos: no distinguen entre
-//! "contraseña incorrecta" y "datos manipulados" en el mensaje, para no dar
-//! información útil a quien intenta abrir una bóveda ajena.
+//! Cryptographic errors are deliberately opaque: the message does not
+//! distinguish "wrong password" from "tampered data", so it gives nothing
+//! useful to someone trying to open a vault that is not theirs.
 
 use std::fmt;
 
 #[derive(Debug)]
 pub enum Error {
-    /// Fallo al derivar la clave desde la contraseña.
+    /// Deriving the key from the password failed.
     KeyDerivation(String),
-    /// El salt no tiene la longitud esperada del formato.
+    /// The salt does not have the length the format expects.
     BadSaltLength { expected: usize, got: usize },
-    /// El descifrado falló: contraseña incorrecta o datos manipulados.
-    /// No se distingue cuál a propósito.
+    /// Decryption failed: wrong password or tampered data. Which one is
+    /// deliberately not distinguished.
     Decryption,
-    /// El contenido descifrado no tiene el formato esperado.
+    /// The decrypted content does not have the expected shape.
     Format(String),
-    /// El reparto o la reconstrucción no se pudo completar.
+    /// The split or the reconstruction could not be completed.
     Threshold(String),
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::KeyDerivation(msg) => write!(f, "no se pudo derivar la clave: {msg}"),
+            Self::KeyDerivation(msg) => write!(f, "could not derive the key: {msg}"),
             Self::BadSaltLength { expected, got } => {
-                write!(f, "salt inválido: se esperaban {expected} bytes, hay {got}")
+                write!(f, "invalid salt: expected {expected} bytes, got {got}")
             }
             Self::Decryption => write!(
                 f,
-                "no se pudo descifrar: la contraseña es incorrecta o los datos han sido alterados"
+                "could not decrypt: the password is wrong or the data has been altered"
             ),
-            Self::Format(msg) => write!(f, "formato inválido: {msg}"),
-            Self::Threshold(msg) => write!(f, "reparto de umbral: {msg}"),
+            Self::Format(msg) => write!(f, "invalid format: {msg}"),
+            Self::Threshold(msg) => write!(f, "threshold sharing: {msg}"),
         }
     }
 }

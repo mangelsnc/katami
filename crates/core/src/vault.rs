@@ -1,8 +1,4 @@
-//! Cifrado de items de la bóveda con AES-256-GCM.
-//!
-//! Cada item se cifra por separado con su propio nonce. GCM autentica: si un
-//! solo bit del ciphertext cambia, el descifrado falla en vez de devolver
-//! basura.
+//! Vault item encryption with AES-256-GCM.
 
 use aes_gcm::aead::{Aead, Payload};
 use aes_gcm::{Aes256Gcm, KeyInit, Nonce};
@@ -14,32 +10,32 @@ use serde::{Deserialize, Serialize};
 use crate::error::{Error, Result};
 use crate::keys::VaultKey;
 
-/// Longitud del nonce de AES-GCM: 96 bits, el tamaño recomendado.
+/// AES-GCM nonce length: 96 bits, the size recommended by NIST SP 800-38D.
 const NONCE_LEN: usize = 12;
 
-/// Un item cifrado, tal y como se guarda en disco.
+/// An encrypted item, exactly as it is stored on disk.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct SealedItem {
-    /// Versión del formato, para poder migrar sin romper bóvedas antiguas.
+    /// Format version, so old vaults can be migrated instead of broken.
     pub v: u8,
-    /// Nonce en base64. Único por operación de cifrado.
+    /// Nonce in base64. Unique per encryption operation: reusing a nonce
+    /// under the same key breaks GCM catastrophically.
     pub nonce: String,
-    /// Ciphertext con el tag de autenticación incluido, en base64.
+    /// Ciphertext with the authentication tag appended, in base64.
     pub ct: String,
 }
 
-/// Versión actual del formato de item.
 const ITEM_VERSION: u8 = 1;
 
-/// Cifra un valor serializable como item de la bóveda.
+/// Encrypts a serializable value as a vault item.
 ///
-/// `aad` son datos autenticados pero no cifrados: viajan en claro y quedan
-/// ligados al ciphertext. Se usa para atar un item a su contexto (por ejemplo
-/// el identificador del paquete al que pertenece), de modo que moverlo a otro
-/// sitio invalide la autenticación.
+/// `aad` is authenticated but not encrypted: it travels in the clear and is
+/// bound to the ciphertext. It is used to tie an item to its context (for
+/// instance the identifier of the package it belongs to), so that moving it
+/// somewhere else invalidates authentication.
 pub fn seal<T: Serialize>(key: &VaultKey, value: &T, aad: &[u8]) -> Result<SealedItem> {
-    let plaintext =
-        serde_json::to_vec(value).map_err(|e| Error::Format(format!("no serializable: {e}")))?;
+    let plaintext = serde_json::to_vec(value)
+        .map_err(|e| Error::Format(format!("value is not serializable: {e}")))?;
 
     let cipher = Aes256Gcm::new(key.as_bytes().into());
 
@@ -64,10 +60,10 @@ pub fn seal<T: Serialize>(key: &VaultKey, value: &T, aad: &[u8]) -> Result<Seale
     })
 }
 
-/// Descifra un item y lo deserializa.
+/// Decrypts an item and deserializes it.
 ///
-/// Falla si la clave es incorrecta, si el ciphertext fue alterado, o si el
-/// `aad` no coincide exactamente con el usado al cifrar.
+/// Fails if the key is wrong, if the ciphertext was altered, or if `aad` does
+/// not match exactly the one used when encrypting.
 pub fn open<T: for<'de> Deserialize<'de>>(
     key: &VaultKey,
     item: &SealedItem,
@@ -75,23 +71,23 @@ pub fn open<T: for<'de> Deserialize<'de>>(
 ) -> Result<T> {
     if item.v != ITEM_VERSION {
         return Err(Error::Format(format!(
-            "versión de item no soportada: {}",
+            "unsupported item version: {}",
             item.v
         )));
     }
 
     let nonce_bytes = B64
         .decode(&item.nonce)
-        .map_err(|e| Error::Format(format!("nonce ilegible: {e}")))?;
+        .map_err(|e| Error::Format(format!("unreadable nonce: {e}")))?;
     if nonce_bytes.len() != NONCE_LEN {
         return Err(Error::Format(format!(
-            "nonce inválido: {} bytes",
+            "invalid nonce: {} bytes",
             nonce_bytes.len()
         )));
     }
     let ct = B64
         .decode(&item.ct)
-        .map_err(|e| Error::Format(format!("ciphertext ilegible: {e}")))?;
+        .map_err(|e| Error::Format(format!("unreadable ciphertext: {e}")))?;
 
     let cipher = Aes256Gcm::new(key.as_bytes().into());
     let nonce = Nonce::from_slice(&nonce_bytes);
@@ -101,5 +97,5 @@ pub fn open<T: for<'de> Deserialize<'de>>(
         .map_err(|_| Error::Decryption)?;
 
     serde_json::from_slice(&plaintext)
-        .map_err(|e| Error::Format(format!("contenido inesperado: {e}")))
+        .map_err(|e| Error::Format(format!("unexpected content: {e}")))
 }

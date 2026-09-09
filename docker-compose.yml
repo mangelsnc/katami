@@ -1,4 +1,4 @@
-# Todo el trabajo ocurre en contenedores: no se instala nada en la máquina.
+# All work happens in containers: nothing is installed on the machine (ADR 0003).
 services:
   dev:
     build:
@@ -9,7 +9,7 @@ services:
       - .:/work
       - cargo-registry:/cargo
       - target-cache:/work/target
-    # Contenedor de trabajo: se usa con `docker compose run --rm dev <cmd>`.
+    # Long-running container, used via `docker compose run --rm dev <cmd>`.
     entrypoint: []
     command: ["sleep", "infinity"]
 

@@ -1,8 +1,8 @@
-//! Núcleo criptográfico de Eternia.
+//! Eternia cryptographic core.
 //!
-//! Bóveda local cifrada y, más adelante, reparto de umbral entre custodios.
-//! Aquí no se implementa criptografía: se orquestan primitivas auditadas
-//! (Argon2id, HKDF-SHA256, AES-256-GCM).
+//! Local encrypted vault and threshold sharing among custodians. No
+//! cryptography is implemented here: audited primitives are orchestrated
+//! (Argon2id, HKDF-SHA256, AES-256-GCM) — see ADR 0004.
 
 pub mod error;
 pub mod keys;

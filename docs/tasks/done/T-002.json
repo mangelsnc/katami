@@ -18,17 +18,63 @@
     ]
   },
   "dod": [
-    { "check": "Los tests de comportamiento del prototipo original siguen pasando", "verify": "make test" },
-    { "check": "Las primitivas coinciden con vectores oficiales (RFC 5869, RFC 9106, NIST CAVP)", "verify": "docker compose run --rm dev cargo test --test vectors" },
-    { "check": "Clippy limpio con warnings como errores", "verify": "make lint" },
-    { "check": "El núcleo no tiene dependencias de red", "verify": "make check-no-network" }
+    {
+      "check": "Los tests de comportamiento del prototipo original siguen pasando",
+      "verify": "make test"
+    },
+    {
+      "check": "Las primitivas coinciden con vectores oficiales (RFC 5869, RFC 9106, NIST CAVP)",
+      "verify": "docker compose run --rm dev cargo test --test vectors"
+    },
+    {
+      "check": "Clippy limpio con warnings como errores",
+      "verify": "make lint"
+    },
+    {
+      "check": "El núcleo no tiene dependencias de red",
+      "verify": "make check-no-network"
+    }
   ],
-  "depends_on": ["T-001"],
-  "adr": ["0004", "0007"],
+  "manual_check": [
+    {
+      "step": "docker compose run --rm dev cargo test --test vectors",
+      "expect": "4 tests pass: the primitives match the official RFC 5869 / RFC 9106 / NIST CAVP vectors"
+    },
+    {
+      "step": "docker compose run --rm dev cargo test --test crypto",
+      "expect": "11 tests pass: vault sealing and opening, subkey separation, zeroization"
+    },
+    {
+      "step": "make check-no-network",
+      "expect": "\"core has no network dependencies OK\""
+    }
+  ],
+  "depends_on": [
+    "T-001"
+  ],
+  "adr": [
+    "0004",
+    "0007"
+  ],
   "estimate_h": 6,
   "log": [
-    { "ts": "2026-09-09T10:15:00Z", "agent": "human", "action": "created", "note": "Paso 3 del plan aprobado" },
-    { "ts": "2026-09-09T11:30:00Z", "agent": "implementer", "action": "submitted", "note": "15 tests. Dos vectores de HKDF fallaron por un IKM mal transcrito (21 bytes en vez de 22): error de transcripción, no de la librería" },
-    { "ts": "2026-09-09T11:40:00Z", "agent": "verifier", "action": "passed", "note": "15/15 tests, clippy limpio, sin dependencias de red" }
+    {
+      "ts": "2026-09-09T10:15:00Z",
+      "agent": "human",
+      "action": "created",
+      "note": "Paso 3 del plan aprobado"
+    },
+    {
+      "ts": "2026-09-09T11:30:00Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "15 tests. Dos vectores de HKDF fallaron por un IKM mal transcrito (21 bytes en vez de 22): error de transcripción, no de la librería"
+    },
+    {
+      "ts": "2026-09-09T11:40:00Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": "15/15 tests, clippy limpio, sin dependencias de red"
+    }
   ]
 }
