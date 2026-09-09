@@ -1,0 +1,18 @@
+# Todo el trabajo ocurre en contenedores: no se instala nada en la máquina.
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.dev
+    working_dir: /work
+    volumes:
+      - .:/work
+      - cargo-registry:/cargo
+      - target-cache:/work/target
+    # Contenedor de trabajo: se usa con `docker compose run --rm dev <cmd>`.
+    entrypoint: []
+    command: ["sleep", "infinity"]
+
+volumes:
+  cargo-registry:
+  target-cache:

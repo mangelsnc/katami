@@ -1,0 +1,14 @@
+# Entorno de desarrollo del núcleo criptográfico.
+# Versión pineada: los builds reproducibles exigen un toolchain determinista.
+FROM rust:1.90-bookworm
+
+# Herramientas necesarias para compilar las dependencias nativas de cripto.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        pkg-config \
+        libssl-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /work
+
+# Cache de registry entre invocaciones (se monta como volumen desde compose).
+ENV CARGO_HOME=/cargo
