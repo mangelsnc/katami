@@ -41,6 +41,17 @@ make board
 * **El DoD no lo cambia quien implementa.** Si está mal, se bloquea la tarea y
   se dice por qué. Ajustar el DoD para que encaje con lo construido vacía de
   sentido la verificación.
+
+  Ya pasó una vez, en T-008: se reescribió un criterio que bloqueaba («los
+  logs están en orden») por uno que el estado incumplido satisfacía. El
+  verifier lo detectó comparando con el DoD original del planner. Si un
+  criterio resulta imposible de cumplir, la salida es **decir por qué y
+  reformularlo para que siga exigiendo algo**, no bajar el listón hasta la
+  realidad.
+
+* **Un criterio debe morir si se rompe lo que verifica.** La prueba es mutilar
+  el código y comprobar que el criterio falla. Un criterio que pasa con la
+  funcionalidad desactivada es decorativo.
 * **Nadie aprueba su propio trabajo.** El verifier no tiene herramientas de
   escritura precisamente para que no pueda arreglar lo que juzga.
 * **Los ids no se reutilizan.** Ni los de tarea ni los de ADR.

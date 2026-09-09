@@ -90,6 +90,12 @@ date -u +"%Y-%m-%dT%H:%M:%SZ"
 la previa —eso acabas de escribirlo tú y se puede arreglar— y **avisa** de los
 saltos heredados, que no se tocan.
 
+Esta asimetría no es una rebaja de la exigencia: es la única forma de
+sostener a la vez «el log va en orden» y «una entrada no se edita nunca». Un
+salto ya escrito no se puede arreglar sin incumplir el append-only, así que se
+informa y se documenta. Lo que sí se exige, y bloquea, es no volver a
+introducirlo.
+
 ## Ejemplo
 
 ```json
