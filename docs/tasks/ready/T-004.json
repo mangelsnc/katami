@@ -1,62 +1,100 @@
 {
   "id": "T-004",
-  "title": "Verificar fragmentos sin reconstruir el secreto (VSS)",
+  "title": "Let a custodian check their own share without reconstructing the secret",
   "plan_step": 4,
-  "why": "Es el problema real de custodiar durante años: un custodio debe poder comprobar que su fragmento sigue siendo válido sin exponer nada y sin reunir al grupo. Ninguna herramienta open source existente resuelve esto con una interfaz usable.",
+  "why": "This is the real problem of holding a secret for years: a custodian must be able to confirm their share is still the share for this split, alone, offline, without gathering the group and without reconstructing anything. Today the split does not authenticate, so an altered share silently produces a wrong secret at recovery time — the failure surfaces at the one moment nobody can afford it. ADR 0012 settles what property we provide: integrity and freshness by public hash commitment, not verifiable secret sharing.",
   "scope": {
     "in": [
-      "Compromisos que permitan validar un fragmento aislado",
-      "Detección de fragmento corrupto o alterado",
-      "Tests con fragmentos manipulados"
+      "A public per-share commitment, SHA-256 over a domain-separated, length-prefixed encoding of split id, participant id and share material",
+      "A split id derived from the ordered set of commitments, so a share can be tied to the split it came from",
+      "Extending the Share struct with its commitment and split id, raising the format version, and keeping serialization round-tripping",
+      "A verify function that takes one share and answers yes or no without touching combine",
+      "Constant-time comparison of commitments",
+      "Tests: a valid share verifies alone; every single-byte alteration of the material is detected; a share from a different split is rejected; metadata tampering is detected"
     ],
     "out": [
-      "Interfaz de usuario para la verificación periódica",
-      "Recordatorios o programación temporal"
+      "Feldman or Pedersen VSS, and any defence against a dishonest dealer (ADR 0012 rules it out of scope)",
+      "Moving the split to the prime-field API",
+      "User interface for periodic verification",
+      "Reminders or scheduling (companion territory, ADR 0008)",
+      "Printable paper kit",
+      "Changes to the reconstruction algorithm itself"
     ]
   },
   "dod": [
     {
-      "check": "Un fragmento válido se verifica correctamente sin reconstruir el secreto",
-      "verify": "docker compose run --rm dev cargo test --test vss fragmento_valido_se_verifica -- --exact"
+      "check": "A valid share verifies from itself alone, with no other share present",
+      "verify": "docker compose run --rm dev cargo test --test integrity valid_share_verifies_on_its_own -- --exact"
     },
     {
-      "check": "Un fragmento alterado se detecta como inválido",
-      "verify": "docker compose run --rm dev cargo test --test vss fragmento_alterado_se_detecta -- --exact"
+      "check": "Flipping any single byte of the share material is detected as invalid",
+      "verify": "docker compose run --rm dev cargo test --test integrity every_single_byte_alteration_is_detected -- --exact"
     },
     {
-      "check": "La verificación no requiere acceso a otros fragmentos",
-      "verify": "docker compose run --rm dev cargo test --test vss verificacion_no_necesita_otros_fragmentos -- --exact"
+      "check": "A share belonging to a different split of the same secret is rejected",
+      "verify": "docker compose run --rm dev cargo test --test integrity share_from_another_split_is_rejected -- --exact"
     },
     {
-      "check": "Formato, lint y tests en verde",
+      "check": "Altering the share metadata that the commitment covers is detected",
+      "verify": "docker compose run --rm dev cargo test --test integrity metadata_tampering_is_detected -- --exact"
+    },
+    {
+      "check": "Verification never reconstructs: it succeeds when fewer than the threshold of shares exist at all",
+      "verify": "docker compose run --rm dev cargo test --test integrity verification_works_below_the_threshold -- --exact"
+    },
+    {
+      "check": "All shares of one split agree on the same split id, and two splits of the same secret produce different ones",
+      "verify": "docker compose run --rm dev cargo test --test integrity split_id_identifies_the_split -- --exact"
+    },
+    {
+      "check": "Shares still reconstruct after the format change: T-003's guarantees survive",
+      "verify": "docker compose run --rm dev cargo test --test threshold any_k_reconstructs -- --exact"
+    },
+    {
+      "check": "Shares with commitments survive a serialization round trip",
+      "verify": "docker compose run --rm dev cargo test --test integrity commitment_survives_serialization -- --exact"
+    },
+    {
+      "check": "Integrity uses audited primitives, not hand-rolled arithmetic (ADR 0004, ADR 0012)",
+      "verify": "test -f crates/core/src/integrity.rs && grep -qE '^subtle' crates/core/Cargo.toml && grep -qE '(sha2|Sha256)' crates/core/src/integrity.rs && ! grep -qiE 'feldman|pedersen|gf256_mul|fn .*_pow' crates/core/src/integrity.rs"
+    },
+    {
+      "check": "Nothing in the crate claims this is VSS or protection against a dishonest dealer (ADR 0012 claim boundary)",
+      "verify": "manual"
+    },
+    {
+      "check": "Format, lint and the whole suite still green",
       "verify": "make check"
     }
   ],
   "manual_check": [
     {
-      "step": "make show T=T-004",
-      "expect": "3 criteria each naming one test with --exact, plus a single make check; T-003 listed as a dependency already in done"
-    },
-    {
-      "step": "ls crates/core/tests/",
-      "expect": "crypto.rs, threshold.rs, vectors.rs - there is no vss.rs yet, which is precisely the work this task asks for"
-    },
-    {
       "step": "make verify T=T-004",
-      "expect": "3 fail (\"no test target named `vss`\") and 1 pass (make check) - the DoD fails for the right reason, not because the repo is broken"
+      "expect": "before the work: 8 fail, 2 pass, 1 manual. The 7 integrity tests fail with \"no test target named `integrity`\" and the primitives criterion fails because crates/core/src/integrity.rs does not exist yet; T-003's reconstruction test and make check pass, so the repo is green. After: 10 pass and 1 stays manual"
+    },
+    {
+      "step": "sed -n '1,30p' docs/adr/0012-share-integrity-without-vss.md",
+      "expect": "reads that Feldman needs a hard discrete log and GF(256) has 256 elements, so Feldman over GF(256) is meaningless - this is why the task is not VSS"
+    },
+    {
+      "step": "grep -rniE 'vss|verifiable secret sharing|dishonest dealer' crates/core/src/",
+      "expect": "judge every hit yourself: each one must either be absent or explicitly say we do NOT provide it. A line presenting this feature as VSS is the failure this criterion guards against"
     },
     {
       "step": "make board",
-      "expect": "T-004 appears under READY"
+      "expect": "T-004 under READY with 11 criteria, after T-003"
     }
   ],
   "depends_on": [
     "T-003"
   ],
   "adr": [
-    "0004"
+    "0004",
+    "0009",
+    "0012"
   ],
-  "estimate_h": 5,
+  "estimate_h": 6,
+  "notes": "ADR 0012 must reach `accepted` before this is implemented: it decides the property we ship and rules real VSS out of scope. The format change to `Share` is deliberately part of this task rather than a separate one - splitting them would produce commitment fields nothing reads, and leave this task verifying a format it did not design. The share format version rises, so shares generated by the current code need regenerating; no share has reached a real custodian yet, so nothing is lost. The `sha2` dependency is already declared for HKDF, so only `subtle` may need adding for constant-time comparison. Note the correction to ADR 0009's Feldman claim is carried by T-007, which already has ADR 0009 in its scope.",
   "log": [
     {
       "ts": "2026-09-09T12:45:00Z",
@@ -93,6 +131,12 @@
       "agent": "human",
       "action": "note",
       "note": "El verifier señaló que reescribir este DoD estaba fuera del scope de T-008. Se mantiene el cambio porque el DoD anterior era frágil y la tarea no se ha empezado, pero queda constancia de que se hizo sin autorización de alcance"
+    },
+    {
+      "ts": "2026-09-09T13:41:22Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Rewritten against ADR 0012. The premise of the old version was false: the implementer verified in the vsss-rs 6.0.1 source that Feldman requires elliptic-curve verifiers and is unavailable from the GF(256) byte API we use, and that Gf256::are_shares_valid is private and only checks share lengths. Deeper reason recorded in ADR 0012: Feldman commits coefficients in a group with a hard discrete log, and GF(256) has 256 elements, so Feldman over GF(256) is not a missing feature but a meaningless one. Decision: keep the audited GF(256) split untouched and add a public hash-commitment integrity layer; defending against a dishonest dealer is explicitly out of scope, because the dealer is the secret's owner on their own machine. Title, why, scope and DoD rewritten; test names now in English (ADR 0010) and the format change folded into this task. Stays in ready: implementable as written once ADR 0012 is accepted"
     }
   ]
 }
