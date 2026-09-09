@@ -65,10 +65,45 @@ The `verifier` **has no write tools**. That is deliberate: whoever verifies
 cannot fix, because then they stop being independent.
 
 **Each agent does its own part.** The main session orchestrates: it delegates
-to `planner`, `implementer` and `verifier` through the Agent tool and does not
-do their work itself. Definitions in `.claude/agents/`.
+through the Agent tool and does not do their work itself. Definitions in
+`.claude/agents/`.
 
-Use a **git worktree** when work needs isolating from the current workspace.
+### When to invoke each one
+
+Read the board and the state tells you whose turn it is:
+
+| Board shows | Invoke | Why |
+|---|---|---|
+| `ready` is empty, or work needs defining | `planner` | Nothing to implement until a task exists with a verifiable DoD |
+| Something in `ready` | `implementer` | One agent per task; do not batch several tasks into one agent |
+| Something in `review` | `verifier` | Never approve work yourself, not even a one-line change |
+| Something in `blocked` that can now move | `planner` | It re-reads the dependency and unblocks with a log entry |
+| Something in `blocked` awaiting a human decision | nobody — tell the user | It is theirs to settle, not an agent's |
+
+```
+Agent(subagent_type: "implementer", prompt: "Implement T-004 ...")
+```
+
+Give the agent the task id and let it read the task itself: it must work from
+`docs/tasks/`, not from your summary of it. Paraphrasing the DoD in the prompt
+invites the agent to satisfy your paraphrase instead of the contract.
+
+### Orchestrator rules
+
+* **Delegate even when the change looks trivial.** "It is two lines" is how the
+  roles start collapsing back into one.
+* **Never verify your own work.** If the orchestrator implemented something, a
+  `verifier` agent still has to check it.
+* **One task per agent.** Parallel agents are fine when the tasks are genuinely
+  independent (no shared files, no ordering); launch them in a single message.
+* **Pass the verifier's findings on verbatim.** Its report is not shown to the
+  user, and softening a returned verdict defeats the point of having it.
+* **Hand over the `manual_check`** when a task closes, so the user can see the
+  work themselves.
+
+Use a **git worktree** when work needs isolating from the current workspace —
+parallel agents touching the same files, or a migration that would leave the
+tree broken halfway. `make worktree N=name` creates one.
 
 ### The flow
 

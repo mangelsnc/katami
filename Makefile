@@ -170,6 +170,22 @@ check-language: ## Comprueba que no queda texto en castellano (ADR 0010)
 .PHONY: rules
 rules: check-license check-no-network ## Comprueba las reglas del concurso que ya son verificables
 
+# ── Aislamiento ──────────────────────────────────────────────────────────────
+
+.PHONY: worktree
+worktree: ## Crea un worktree aislado (N=nombre)
+	@test -n "$(N)" || { echo "uso: make worktree N=nombre"; exit 2; }
+	@git worktree add "../cryptografree-$(N)" -b "$(N)" && 	 echo "worktree en ../cryptografree-$(N) (rama $(N))"
+
+.PHONY: worktree-list
+worktree-list: ## Lista los worktrees activos
+	@git worktree list
+
+.PHONY: worktree-clean
+worktree-clean: ## Elimina un worktree (N=nombre)
+	@test -n "$(N)" || { echo "uso: make worktree-clean N=nombre"; exit 2; }
+	@git worktree remove "../cryptografree-$(N)" && echo "worktree $(N) eliminado"
+
 # ── GitHub ──────────────────────────────────────────────────────────────────
 
 .PHONY: pr
