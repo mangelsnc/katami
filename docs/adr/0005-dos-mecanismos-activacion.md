@@ -21,7 +21,9 @@ El análisis de riesgos del plan original marcaba el **falso positivo**
 * Sin infraestructura, nada puede "despertarse solo" si el titular deja de
   abrir la app. (No es una prohibición de las bases: es la consecuencia de
   elegir un núcleo que funcione sin red — ADR 0007)
-* Sin SMS, IVR ni push: exigen contratos, personal y coste recurrente
+* SMS, IVR y push exigen contratos y coste recurrente, así que no pueden ser
+  requisito del modo básico. Sí están disponibles para quien aloje el
+  compañero opcional con sus propias credenciales (ADR 0008)
 * Mangel pidió explícitamente que existan **ambos** mecanismos, seleccionables
 * Un falso positivo revela secretos: es el peor fallo posible del producto
 
@@ -50,10 +52,15 @@ queda habilitado para iniciar la recuperación. El temporizador no vive en el
 equipo del titular ni en un servicio central, porque el núcleo debe funcionar
 sin red y ninguno de los dos podría despertarse solo.
 
-Si el usuario configura el relay opcional (ADR 0008), las renovaciones y los
-avisos de recuperación viajan por él, que es lo que hace que la ventana de veto
-sirva de algo en la práctica. Sin relay, el mecanismo sigue funcionando pero la
-notificación es manual.
+Si el usuario aloja el compañero opcional (ADR 0008), las renovaciones y los
+avisos viajan por él, y recupera el **escalado multicanal** del diseño original
+de Eternia (`PLAN.md` §5.1): aviso por email, SMS y llamada, con escalado a
+contactos de emergencia, usando sus propias credenciales de proveedor.
+
+Sin compañero, el mecanismo funciona igual pero la distribución y el aviso son
+manuales: la aplicación genera lo que hay que enviar y el usuario lo reparte.
+El camino manual no es una versión degradada, es el camino principal
+(ADR 0008).
 
 ### Consecuencias
 
@@ -64,6 +71,9 @@ notificación es manual.
   filtran el secreto.
 * Bueno, porque convierte la ausencia de servidor en propiedad de seguridad:
   no hay nada que incautar, comprar ni obligar.
+* Malo, porque el DMS multicanal reintroduce el riesgo de falso positivo que
+  el mecanismo A eliminaba. Las tres salvaguardas lo contienen: una
+  notificación perdida no revela nada sin quórum, retardo y veto.
 * Malo, porque el B **exige que el titular renueve**, que es exactamente la
   carga que el A elimina. Es un intercambio, no una mejora: de ahí que sea
   opcional y que A sea el predeterminado. Debe avisarse en el onboarding.

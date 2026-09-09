@@ -32,7 +32,9 @@ fuera**, porque lo que se presente será público de forma irrevocable.
   y «red» e «Internet» son categorías puntuables
 * Un proyecto de concurso sin ingresos no puede sostener infraestructura
   indefinidamente
-* SMS, IVR y push exigen contratos con proveedores, personal y coste recurrente
+* SMS, IVR y push exigen contratos con proveedores y coste recurrente: no
+  pueden ser requisito del modo básico, aunque sí opción para quien se aloje
+  el compañero (ADR 0008)
 
 ## Opciones consideradas
 
@@ -54,14 +56,19 @@ La herramienta debe funcionar **completa y correctamente sin red**. El relay
 añade comodidad (distribución de fragmentos, notificación de renovaciones), no
 capacidad.
 
-Queda **fuera del proyecto del concurso**: check-in por SMS / IVR / push,
-cuentas y login, suscripciones y pagos, share en custodia de la empresa,
-escrow notarial, portal B2B, SSO/SAML, anclaje en blockchain, y verificación
-humana de defunción operada por una empresa.
+Queda **fuera del proyecto del concurso**: cuentas y login, suscripciones y
+pagos, share en custodia de la empresa, escrow notarial, portal B2B, SSO/SAML,
+anclaje en blockchain, y verificación humana de defunción operada por una
+empresa.
 
-Esto queda fuera por coste recurrente y por introducir un operador de
-confianza, no porque las bases lo prohíban. Que además deje espacio al
-producto comercial futuro (modelo Bitwarden) es una consecuencia, no el motivo.
+Todo eso queda fuera porque exige una **empresa detrás**, no porque las bases
+lo prohíban. Que además deje espacio al producto comercial futuro (modelo
+Bitwarden) es una consecuencia, no el motivo.
+
+**SMS, IVR y push no quedan fuera**: no pueden ser requisito del modo básico,
+pero están disponibles para quien aloje el compañero opcional con sus propias
+credenciales (ADR 0008). La diferencia es quién paga y quién opera: el usuario,
+no el autor.
 
 ### Consecuencias
 
@@ -96,4 +103,5 @@ sobrevive décadas» ya era *núcleo open source MIT + kit de emergencia offline
 + portabilidad total*. Esa arquitectura estaba descrita allí como plan de
 contingencia; aquí es el producto.
 
-Protocolo y límites del relay: [ADR 0008](0008-relay-opcional-conocimiento-cero.md).
+Protocolo y límites del compañero autoalojado:
+[ADR 0008](0008-relay-opcional-conocimiento-cero.md).

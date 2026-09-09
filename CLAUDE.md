@@ -3,7 +3,8 @@
 Herramienta de **recuperación social de umbral**: reparte un secreto entre
 personas de confianza de forma que ninguna pueda leerlo sola y un grupo
 suficiente pueda recuperarlo. Núcleo local-first que funciona sin red, **sin
-ningún operador de confianza**.
+ningún operador de confianza**. Opcionalmente, el usuario puede alojar su
+propio compañero para automatizar avisos y distribución.
 
 Candidatura a **#cryptograFREE** (RootedCON). Plan completo en
 `~/.claude/plans/quiero-participar-en-este-parallel-sketch.md`.
@@ -104,8 +105,12 @@ Las decisiones vigentes, en corto:
 - **0007** Núcleo local-first sin operador de confianza; define qué queda
   fuera del concurso. **Las bases NO prohíben servidores** — «red» e
   «Internet» son categorías puntuables
-- **0008** (`proposed`) Relay opcional de conocimiento cero. No se implementa
-  nada del relay mientras no pase a `accepted`
+- **0008** (`proposed`) Compañero **autoalojado por el usuario** (Docker de un
+  comando): distribuye fragmentos, notifica la ventana de veto, DMS multicanal
+  con credenciales del propio usuario, y recuerda verificar fragmentos.
+  **Regla dura: el camino manual es de primera clase** — el compañero automatiza
+  lo que ya se podía hacer a mano, no habilita nada nuevo. No se implementa
+  mientras no pase a `accepted`
 
 ## Comandos
 

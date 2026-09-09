@@ -1,19 +1,21 @@
 {
   "id": "T-006",
-  "title": "Diseñar el protocolo del relay opcional de conocimiento cero",
+  "title": "Diseñar el protocolo del compañero autoalojado",
   "plan_step": 5,
-  "why": "Sin ayuda para distribuir fragmentos, el usuario los mandará por WhatsApp: un diseño que ignora lo que la gente hará de verdad no está terminado. Y sin notificación, la ventana de veto del mecanismo B no protege de nada. Las bases permiten infraestructura de red y puntúan las categorías red e Internet.",
+  "why": "Sin ayuda para distribuir fragmentos, el usuario los mandará por WhatsApp. Y sin notificación, la ventana de veto no protege de nada: es una salvaguarda sobre el papel. Al alojarlo el propio usuario, no se añade operador de confianza y el coste es de quien lo elige, lo que devuelve el escalado multicanal del diseño original.",
   "scope": {
     "in": [
-      "Formato de los blobs que viajan por el relay",
+      "Formato de los blobs que viajan por el compañero",
       "Direccionamiento de buzones por clave pública, sin cuentas",
       "Política de caducidad de los blobs",
-      "Comportamiento cuando el relay no responde",
-      "Qué metadatos observa el relay, documentado con honestidad",
+      "Protocolo de escalado del DMS multicanal (email/SMS/llamada)",
+      "Dónde viven las credenciales de proveedor del usuario y cómo NO tocan el núcleo",
+      "Empaquetado: imagen Docker de un comando, configuración por variables de entorno",
+      "Qué metadatos observa y qué correlación permiten, documentado con honestidad",
       "Pasar el ADR 0008 a accepted o rejected"
     ],
     "out": [
-      "Implementación del relay (tarea posterior, solo si el ADR se acepta)",
+      "Implementación del compañero (tarea posterior, solo si el ADR se acepta)",
       "Instancia pública operada por el autor: no se distribuye ninguna por defecto",
       "Cualquier cambio en crates/core"
     ]
@@ -24,23 +26,43 @@
       "verify": "grep -qE 'status: (accepted|rejected)' docs/adr/0008-relay-opcional-conocimiento-cero.md"
     },
     {
-      "check": "El documento explicita qué metadatos ve el relay y qué correlación permiten",
+      "check": "Para cada función del compañero está descrito su equivalente manual, con el mismo resultado",
+      "verify": "manual"
+    },
+    {
+      "check": "El documento explicita qué metadatos ve el compañero y qué correlación permiten",
+      "verify": "manual"
+    },
+    {
+      "check": "Las credenciales de proveedor del usuario no aparecen en el núcleo ni en su configuración",
       "verify": "manual"
     },
     {
       "check": "El núcleo sigue sin dependencias de red",
       "verify": "make check-no-network"
-    },
-    {
-      "check": "El diseño describe el camino manual como opción de primera clase, no como degradación",
-      "verify": "manual"
     }
   ],
-  "depends_on": ["T-003"],
-  "adr": ["0007", "0008"],
-  "estimate_h": 4,
-  "notes": "Surge de corregir un error: el ADR 0007 afirmaba que las bases prohibían servidores, y no es cierto. Al abrirse esa puerta, el relay resuelve la distribución de fragmentos y la notificación del mecanismo B. Es lo primero que se recorta si aprieta el tiempo: el núcleo debe ser un producto completo sin él.",
+  "depends_on": [
+    "T-003"
+  ],
+  "adr": [
+    "0007",
+    "0008"
+  ],
+  "estimate_h": 6,
+  "notes": "Surge de corregir dos premisas falsas: que las bases prohibían servidores, y que el servidor lo operaría el autor. Al alojarlo el usuario, el escalado multicanal del PLAN.md §5.1 vuelve a estar disponible. La regla que no se negocia: el camino manual es de primera clase y es el que se prueba y se demuestra al jurado, porque autoalojarse es una barrera que la mayoría no cruzará y el criterio 2 pesa más que la calidad técnica.",
   "log": [
-    { "ts": "2026-09-09T13:30:00Z", "agent": "planner", "action": "created", "note": "Consecuencia de corregir el ADR 0007. Diseño antes de implementar" }
+    {
+      "ts": "2026-09-09T13:30:00Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Consecuencia de corregir el ADR 0007. Diseño antes de implementar"
+    },
+    {
+      "ts": "2026-09-09T14:00:00Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Alcance ampliado: el compañero lo aloja el usuario, así que recupera DMS multicanal y VSS. Estimación 4h -> 6h"
+    }
   ]
 }
