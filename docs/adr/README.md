@@ -22,4 +22,5 @@ Estados: `proposed` · `accepted` · `rejected` · `deprecated` · `superseded b
 | [0004](0004-primitivas-auditadas.md) | No escribir criptografía propia | accepted |
 | [0005](0005-dos-mecanismos-activacion.md) | Dos mecanismos de activación de recuperación | accepted |
 | [0006](0006-tareas-en-json-versionado.md) | Tareas como JSON versionado en el repo | accepted |
-| [0007](0007-local-first-sin-servidor.md) | Local-first sin servidor ni cuentas | accepted |
+| [0007](0007-local-first-sin-servidor.md) | Núcleo local-first, sin operador de confianza | accepted |
+| [0008](0008-relay-opcional-conocimiento-cero.md) | Relay opcional de conocimiento cero | **proposed** |

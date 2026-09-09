@@ -1,0 +1,46 @@
+{
+  "id": "T-006",
+  "title": "Diseñar el protocolo del relay opcional de conocimiento cero",
+  "plan_step": 5,
+  "why": "Sin ayuda para distribuir fragmentos, el usuario los mandará por WhatsApp: un diseño que ignora lo que la gente hará de verdad no está terminado. Y sin notificación, la ventana de veto del mecanismo B no protege de nada. Las bases permiten infraestructura de red y puntúan las categorías red e Internet.",
+  "scope": {
+    "in": [
+      "Formato de los blobs que viajan por el relay",
+      "Direccionamiento de buzones por clave pública, sin cuentas",
+      "Política de caducidad de los blobs",
+      "Comportamiento cuando el relay no responde",
+      "Qué metadatos observa el relay, documentado con honestidad",
+      "Pasar el ADR 0008 a accepted o rejected"
+    ],
+    "out": [
+      "Implementación del relay (tarea posterior, solo si el ADR se acepta)",
+      "Instancia pública operada por el autor: no se distribuye ninguna por defecto",
+      "Cualquier cambio en crates/core"
+    ]
+  },
+  "dod": [
+    {
+      "check": "El ADR 0008 está resuelto: accepted con el protocolo definido, o rejected con el motivo",
+      "verify": "grep -qE 'status: (accepted|rejected)' docs/adr/0008-relay-opcional-conocimiento-cero.md"
+    },
+    {
+      "check": "El documento explicita qué metadatos ve el relay y qué correlación permiten",
+      "verify": "manual"
+    },
+    {
+      "check": "El núcleo sigue sin dependencias de red",
+      "verify": "make check-no-network"
+    },
+    {
+      "check": "El diseño describe el camino manual como opción de primera clase, no como degradación",
+      "verify": "manual"
+    }
+  ],
+  "depends_on": ["T-003"],
+  "adr": ["0007", "0008"],
+  "estimate_h": 4,
+  "notes": "Surge de corregir un error: el ADR 0007 afirmaba que las bases prohibían servidores, y no es cierto. Al abrirse esa puerta, el relay resuelve la distribución de fragmentos y la notificación del mecanismo B. Es lo primero que se recorta si aprieta el tiempo: el núcleo debe ser un producto completo sin él.",
+  "log": [
+    { "ts": "2026-09-09T13:30:00Z", "agent": "planner", "action": "created", "note": "Consecuencia de corregir el ADR 0007. Diseño antes de implementar" }
+  ]
+}

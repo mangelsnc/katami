@@ -10,16 +10,18 @@ deciders: [mangel]
 
 El diseño original de Eternia (SaaS) usaba un *dead man's switch* con servidor:
 check-in periódico del titular por email, push, SMS y llamada, con escalado a
-contactos de emergencia. Sin servidor eso no existe. Hay que decidir cómo se
-habilita una recuperación.
+contactos de emergencia. Un núcleo que debe funcionar sin red no puede
+sostener eso. Hay que decidir cómo se habilita una recuperación.
 
 El análisis de riesgos del plan original marcaba el **falso positivo**
 —activación estando el titular vivo— como riesgo catastrófico y existencial.
 
 ## Condicionantes
 
-* Sin servidor, nada puede "despertarse solo" si el titular deja de abrir la app
-* Sin SMS, IVR ni push: exigen infraestructura, personal y coste recurrente
+* Sin infraestructura, nada puede "despertarse solo" si el titular deja de
+  abrir la app. (No es una prohibición de las bases: es la consecuencia de
+  elegir un núcleo que funcione sin red — ADR 0007)
+* Sin SMS, IVR ni push: exigen contratos, personal y coste recurrente
 * Mangel pidió explícitamente que existan **ambos** mecanismos, seleccionables
 * Un falso positivo revela secretos: es el peor fallo posible del producto
 
@@ -45,8 +47,13 @@ La recuperación la inician los custodios; las salvaguardas hacen el resto.
 emite renovaciones firmadas con vigencia limitada y las distribuye. El cliente
 de cada custodio comprueba al abrirse si la suya caducó; si sí, ese custodio
 queda habilitado para iniciar la recuperación. El temporizador no vive en el
-equipo del titular ni en la nube, porque en local-first ninguno de los dos
-puede despertarse solo.
+equipo del titular ni en un servicio central, porque el núcleo debe funcionar
+sin red y ninguno de los dos podría despertarse solo.
+
+Si el usuario configura el relay opcional (ADR 0008), las renovaciones y los
+avisos de recuperación viajan por él, que es lo que hace que la ventana de veto
+sirva de algo en la práctica. Sin relay, el mecanismo sigue funcionando pero la
+notificación es manual.
 
 ### Consecuencias
 

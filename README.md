@@ -3,7 +3,8 @@
 Reparte un secreto entre personas de tu confianza, de forma que ninguna pueda
 leerlo sola y un grupo suficiente pueda recuperarlo cuando haga falta.
 
-Sin servidor, sin cuentas, sin empresa de por medio.
+Funciona sin red y sin cuentas. Ningún operador —tampoco quien lo escribe—
+puede leer lo que guardas.
 
 > **Estado: en desarrollo.** Ahora mismo solo existe el núcleo criptográfico.
 > No lo uses todavía para secretos reales. No ha sido auditado por terceros.

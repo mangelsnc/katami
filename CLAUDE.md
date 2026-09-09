@@ -2,7 +2,8 @@
 
 Herramienta de **recuperación social de umbral**: reparte un secreto entre
 personas de confianza de forma que ninguna pueda leerlo sola y un grupo
-suficiente pueda recuperarlo. Local-first, sin servidor, sin cuentas.
+suficiente pueda recuperarlo. Núcleo local-first que funciona sin red, **sin
+ningún operador de confianza**.
 
 Candidatura a **#cryptograFREE** (RootedCON). Plan completo en
 `~/.claude/plans/quiero-participar-en-este-parallel-sketch.md`.
@@ -100,7 +101,11 @@ Las decisiones vigentes, en corto:
 - **0005** Dos mecanismos de activación (custodios como reloj + DMS mínimo),
   con quórum, retardo y veto compartidos
 - **0006** Tareas como JSON versionado, no SQLite ni Linear
-- **0007** Local-first sin servidor; define qué queda fuera del concurso
+- **0007** Núcleo local-first sin operador de confianza; define qué queda
+  fuera del concurso. **Las bases NO prohíben servidores** — «red» e
+  «Internet» son categorías puntuables
+- **0008** (`proposed`) Relay opcional de conocimiento cero. No se implementa
+  nada del relay mientras no pase a `accepted`
 
 ## Comandos
 
@@ -135,3 +140,6 @@ de qué se publica irrevocablemente. No lo publiques sin esa confirmación.
   vez en este repo.
 - Sin auditoría externa, **no se reclaman garantías fuertes**. Se es explícito
   sobre lo que no se ha verificado.
+- El núcleo (`crates/core`) **nunca** gana dependencias de red: la capacidad de
+  red vive en un *crate* aparte, para que la separación sea estructural y no
+  una promesa. `make check-no-network` lo comprueba.
