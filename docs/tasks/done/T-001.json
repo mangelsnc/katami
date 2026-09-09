@@ -1,0 +1,34 @@
+{
+  "id": "T-001",
+  "title": "Montar el entorno de desarrollo en contenedores",
+  "plan_step": 2,
+  "why": "Mangel no quiere el toolchain instalado en su máquina, y el criterio 5 del concurso exige builds reproducibles: un entorno determinista es la evidencia de esa reproducibilidad.",
+  "scope": {
+    "in": [
+      "Dockerfile de desarrollo con toolchain Rust pineado",
+      "docker-compose con volúmenes para cache de registry y target",
+      "rust-toolchain.toml con canal fijo"
+    ],
+    "out": [
+      "Build de release para los tres SO (va en su propia tarea)",
+      "CI en GitHub Actions"
+    ]
+  },
+  "dod": [
+    {
+      "check": "Los tests corren sin nada instalado salvo Docker",
+      "verify": "make test"
+    },
+    {
+      "check": "El toolchain está pineado a una versión concreta",
+      "verify": "grep -q 'channel = \"1.90.0\"' rust-toolchain.toml"
+    }
+  ],
+  "adr": ["0003"],
+  "estimate_h": 2,
+  "log": [
+    { "ts": "2026-09-09T09:45:00Z", "agent": "human", "action": "created", "note": "Paso 2 del plan aprobado" },
+    { "ts": "2026-09-09T10:05:00Z", "agent": "implementer", "action": "submitted", "note": "Toolchain subido de 1.83 a 1.90: varias dependencias exigen 1.85+" },
+    { "ts": "2026-09-09T10:10:00Z", "agent": "verifier", "action": "passed", "note": "make test verde en contenedor" }
+  ]
+}

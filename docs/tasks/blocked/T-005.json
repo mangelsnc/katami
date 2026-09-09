@@ -1,0 +1,35 @@
+{
+  "id": "T-005",
+  "title": "Decidir la frontera de lo que se publica irrevocablemente",
+  "plan_step": 1,
+  "why": "La regla 1 del concurso obliga a que lo presentado quede público para siempre, con espejo permanente de RootedCON. Una vez publicado no hay marcha atrás, y Mangel tiene un proyecto comercial futuro sobre la misma idea. Decidir esto DESPUÉS de publicar el repo no es una opción.",
+  "scope": {
+    "in": [
+      "Lista explícita de qué componentes se publican",
+      "Lista explícita de qué queda fuera y por qué",
+      "Revisión de que el ADR 0007 refleja la decisión final",
+      "Decisión sobre cuándo hacer público el repositorio"
+    ],
+    "out": [
+      "Cambios de código",
+      "Publicación efectiva del repositorio"
+    ]
+  },
+  "dod": [
+    {
+      "check": "El ADR 0007 lista la frontera completa y está marcado accepted",
+      "verify": "grep -q 'status: accepted' docs/adr/0007-local-first-sin-servidor.md"
+    },
+    {
+      "check": "Mangel ha confirmado explícitamente la frontera antes de publicar",
+      "verify": "manual"
+    }
+  ],
+  "adr": ["0001", "0007"],
+  "estimate_h": 1,
+  "notes": "Bloqueada a propósito: es una decisión de negocio del titular, no técnica. El ADR 0007 tiene una propuesta de frontera; hace falta que Mangel la confirme o la corrija. El repo sigue siendo local mientras esto no se cierre.",
+  "log": [
+    { "ts": "2026-09-09T12:45:00Z", "agent": "planner", "action": "created", "note": "Paso 1 del plan, aún sin cerrar" },
+    { "ts": "2026-09-09T12:45:01Z", "agent": "planner", "action": "blocked", "note": "Requiere decisión de Mangel: es de negocio, no técnica" }
+  ]
+}

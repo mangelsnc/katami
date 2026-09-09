@@ -1,0 +1,38 @@
+{
+  "id": "T-004",
+  "title": "Verificar fragmentos sin reconstruir el secreto (VSS)",
+  "plan_step": 4,
+  "why": "Es el problema real de custodiar durante años: un custodio debe poder comprobar que su fragmento sigue siendo válido sin exponer nada y sin reunir al grupo. Ninguna herramienta open source existente resuelve esto con una interfaz usable.",
+  "scope": {
+    "in": [
+      "Compromisos que permitan validar un fragmento aislado",
+      "Detección de fragmento corrupto o alterado",
+      "Tests con fragmentos manipulados"
+    ],
+    "out": [
+      "Interfaz de usuario para la verificación periódica",
+      "Recordatorios o programación temporal"
+    ]
+  },
+  "dod": [
+    {
+      "check": "Un fragmento válido se verifica correctamente sin reconstruir el secreto",
+      "verify": "docker compose run --rm dev cargo test --test vss"
+    },
+    {
+      "check": "Un fragmento alterado se detecta como inválido",
+      "verify": "docker compose run --rm dev cargo test --test vss"
+    },
+    {
+      "check": "La verificación no requiere acceso a otros fragmentos",
+      "verify": "docker compose run --rm dev cargo test --test vss"
+    },
+    { "check": "Formato, lint y tests en verde", "verify": "make check" }
+  ],
+  "depends_on": ["T-003"],
+  "adr": ["0004"],
+  "estimate_h": 5,
+  "log": [
+    { "ts": "2026-09-09T12:45:00Z", "agent": "planner", "action": "created", "note": "Paso 4 del plan, segunda mitad" }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "id": "T-003",
+  "title": "Implementar reparto de umbral k-de-n entre custodios",
+  "plan_step": 4,
+  "why": "Es el núcleo del producto: sin reparto no hay recuperación social. Un solo fragmento no debe revelar nada, y cualquier grupo de k debe poder reconstruir el secreto.",
+  "scope": {
+    "in": [
+      "Reparto de un secreto en n fragmentos con umbral k, usando librería auditada",
+      "Metadatos por fragmento: custodio, paquete, umbral, fecha de generación",
+      "Serialización de fragmentos para poder distribuirlos",
+      "Tests: cualquier k reconstruye; cualquier k-1 no revela nada"
+    ],
+    "out": [
+      "Verificación de fragmentos sin reconstruir (VSS) — va en T-004",
+      "Ceremonia de recuperación con retardo y veto — va en T-005",
+      "Kit imprimible en papel",
+      "Interfaz de usuario"
+    ]
+  },
+  "dod": [
+    {
+      "check": "Cualquier combinación de k fragmentos reconstruye el secreto original",
+      "verify": "docker compose run --rm dev cargo test --test threshold"
+    },
+    {
+      "check": "Ninguna combinación de k-1 fragmentos revela información del secreto",
+      "verify": "docker compose run --rm dev cargo test --test threshold"
+    },
+    {
+      "check": "Los fragmentos sobreviven a una ida y vuelta por serialización",
+      "verify": "docker compose run --rm dev cargo test --test threshold"
+    },
+    {
+      "check": "El reparto usa una librería auditada, no una implementación propia de Shamir",
+      "verify": "grep -qE '^(vsss-rs|sharks|shamir)' crates/core/Cargo.toml"
+    },
+    {
+      "check": "Formato, lint y tests en verde",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [
+    "T-002"
+  ],
+  "adr": [
+    "0004"
+  ],
+  "estimate_h": 6,
+  "notes": "El ADR 0004 prohíbe implementar el Shamir a mano: la aritmética en cuerpos finitos es fácil de escribir mal. Evaluar vsss-rs (soporta VSS, que hará falta en T-004) frente a sharks. Elegir con criterio de mantenimiento y auditoría, y dejar constancia de la elección.",
+  "log": [
+    {
+      "ts": "2026-09-09T12:45:00Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Paso 4 del plan. Lista: T-002 está en done"
+    },
+    {
+      "ts": "2026-09-09T10:44:37Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    }
+  ]
+}
