@@ -63,6 +63,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Alcance ampliado: el compañero lo aloja el usuario, así que recupera DMS multicanal y VSS. Estimación 4h -> 6h"
+    },
+    {
+      "ts": "2026-09-09T11:38:11Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "T-003 cerrada"
     }
   ]
 }

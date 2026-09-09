@@ -71,6 +71,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "20 tests. vsss-rs 6.0 sobre GF(256) (ADR 0009). Hubo que subir rand 0.8->0.10 por conflicto de rand_core con vsss-rs. Detectado y anotado: Shamir no autentica, un fragmento alterado devuelve un secreto incorrecto en silencio; es lo que T-004 (VSS) debe resolver"
+    },
+    {
+      "ts": "2026-09-09T11:36:31Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }

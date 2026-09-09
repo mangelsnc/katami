@@ -1,0 +1,50 @@
+{
+  "id": "T-008",
+  "title": "Endurecer el arnés: DoD apuntando a tests concretos y timestamps coherentes",
+  "why": "El verifier señaló dos debilidades estructurales al aprobar T-003. Primera: tres criterios del DoD ejecutaban el mismo comando, así que si el implementer hubiera escrito un solo test de los tres, los tres criterios habrían pasado igual; se salvó por diligencia, no por diseño. Segunda: los timestamps del log son incoherentes porque unos se escriben a mano y otros los genera el script, y un log append-only cuyo orden no es reconstruible pierde su función.",
+  "scope": {
+    "in": [
+      "SCHEMA.md: exigir que cada criterio apunte al test que lo demuestra (--exact o similar)",
+      "planner.md: añadir la regla de un criterio, un comando que lo demuestre por separado",
+      "scripts/tasks.py: validar que dos criterios no comparten un comando genérico",
+      "Corregir los timestamps incoherentes de las tareas ya creadas",
+      "Que las fechas del log las genere siempre el script, nunca se escriban a mano"
+    ],
+    "out": [
+      "Rehacer los DoD de tareas ya cerradas",
+      "Cambiar el formato de fichero de tarea"
+    ]
+  },
+  "dod": [
+    {
+      "check": "SCHEMA.md documenta la regla de trazabilidad entre criterio y test",
+      "verify": "grep -qiE 'exact|un criterio.*un test|apunt' docs/tasks/SCHEMA.md"
+    },
+    {
+      "check": "validate-tasks avisa si dos criterios comparten el mismo comando genérico",
+      "verify": "make validate-tasks"
+    },
+    {
+      "check": "Los logs de todas las tareas están en orden cronológico no decreciente",
+      "verify": "python3 scripts/tasks.py validate"
+    },
+    {
+      "check": "El panel sigue funcionando",
+      "verify": "make board"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0006"
+  ],
+  "estimate_h": 2,
+  "notes": "Meta-tarea sobre el propio arnés. El verifier la propuso implícitamente al dejar constancia de ambos problemas. Prioridad alta: cuanto más tarde se arregle, más DoD frágiles se habrán escrito.",
+  "log": [
+    {
+      "ts": "2026-09-09T15:00:01Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Dos debilidades estructurales detectadas por el verifier en T-003"
+    }
+  ]
+}
