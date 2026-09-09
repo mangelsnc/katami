@@ -17,6 +17,8 @@ pub enum Error {
     Decryption,
     /// El contenido descifrado no tiene el formato esperado.
     Format(String),
+    /// El reparto o la reconstrucción no se pudo completar.
+    Threshold(String),
 }
 
 impl fmt::Display for Error {
@@ -31,6 +33,7 @@ impl fmt::Display for Error {
                 "no se pudo descifrar: la contraseña es incorrecta o los datos han sido alterados"
             ),
             Self::Format(msg) => write!(f, "formato inválido: {msg}"),
+            Self::Threshold(msg) => write!(f, "reparto de umbral: {msg}"),
         }
     }
 }

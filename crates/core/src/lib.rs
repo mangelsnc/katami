@@ -6,8 +6,10 @@
 
 pub mod error;
 pub mod keys;
+pub mod threshold;
 pub mod vault;
 
 pub use error::{Error, Result};
 pub use keys::{generate_salt, AuthKey, MasterKey, VaultKey, KEY_LEN, SALT_LEN};
+pub use threshold::{combine, split, Share, SplitParams, MAX_CUSTODIANS};
 pub use vault::{open, seal, SealedItem};

@@ -55,10 +55,22 @@
       "note": "Paso 4 del plan. Lista: T-002 está en done"
     },
     {
-      "ts": "2026-09-09T10:44:37Z",
+      "ts": "2026-09-09T14:20:00Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Se retira una entrada 'started' residual de la prueba del arnés; la tarea nunca salió de ready"
+    },
+    {
+      "ts": "2026-09-09T11:28:08Z",
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-09-09T11:33:54Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "20 tests. vsss-rs 6.0 sobre GF(256) (ADR 0009). Hubo que subir rand 0.8->0.10 por conflicto de rand_core con vsss-rs. Detectado y anotado: Shamir no autentica, un fragmento alterado devuelve un secreto incorrecto en silencio; es lo que T-004 (VSS) debe resolver"
     }
   ]
 }

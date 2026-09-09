@@ -24,3 +24,4 @@ Estados: `proposed` · `accepted` · `rejected` · `deprecated` · `superseded b
 | [0006](0006-tareas-en-json-versionado.md) | Tareas como JSON versionado en el repo | accepted |
 | [0007](0007-local-first-sin-servidor.md) | Núcleo local-first, sin operador de confianza | accepted |
 | [0008](0008-relay-opcional-conocimiento-cero.md) | Compañero autoalojado opcional | **proposed** |
+| [0009](0009-vsss-rs-para-reparto-de-umbral.md) | vsss-rs para el reparto de umbral | accepted |
