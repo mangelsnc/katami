@@ -37,7 +37,8 @@ reescribirlo.
 
 ### Cada criterio apunta a lo que lo demuestra
 
-Dos criterios distintos **no pueden compartir un comando genérico**. Si los
+Dos criterios distintos **no pueden compartir el mismo comando**, sea genérico
+o específico: si el comando falla, no se sabe cuál de los dos criterios falló. Si los
 criterios 1, 2 y 3 ejecutan los tres `make check`, entonces basta con cumplir
 uno para que los tres pasen: el DoD no distingue nada y la verificación se
 vuelve decorativa.
@@ -67,8 +68,14 @@ como prueba de una propiedad concreta.
 `agent`: `planner` | `implementer` | `verifier` | `human`.
 `action`: `created` | `started` | `submitted` | `passed` | `failed` | `blocked` | `unblocked` | `note`.
 
-Nunca se edita ni se borra una entrada. El log es el historial de por qué una
-tarea está donde está.
+**Nunca se edita ni se borra una entrada**, tampoco su fecha. Si una entrada
+antigua es incorrecta, se corrige **por adición**: una entrada nueva que diga
+qué estaba mal. Un log append-only cuya regla se salta cuando estorba no es
+append-only, y entonces no sirve de historial.
+
+Consecuencia práctica: si el log tiene saltos cronológicos heredados,
+`make validate-tasks` los informa como **aviso** y ahí se quedan. El orden real
+de los hechos es el de aparición en la lista, no el de las fechas.
 
 **Las fechas las genera el script, nunca se escriben a mano.** Una fecha
 inventada parece plausible y acaba estando en el futuro respecto al reloj real,
@@ -79,7 +86,9 @@ reconstruible. Al crear una tarea a mano, usa la salida de:
 date -u +"%Y-%m-%dT%H:%M:%SZ"
 ```
 
-`make validate-tasks` rechaza los logs que no van en orden creciente.
+`make validate-tasks` **bloquea** si la última entrada tiene fecha anterior a
+la previa —eso acabas de escribirlo tú y se puede arreglar— y **avisa** de los
+saltos heredados, que no se tocan.
 
 ## Ejemplo
 

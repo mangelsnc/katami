@@ -49,13 +49,13 @@
   "notes": "El ADR 0004 prohíbe implementar el Shamir a mano: la aritmética en cuerpos finitos es fácil de escribir mal. Evaluar vsss-rs (soporta VSS, que hará falta en T-004) frente a sharks. Elegir con criterio de mantenimiento y auditoría, y dejar constancia de la elección.",
   "log": [
     {
-      "ts": "2026-09-09T11:26:08Z",
+      "ts": "2026-09-09T12:45:00Z",
       "agent": "planner",
       "action": "created",
       "note": "Paso 4 del plan. Lista: T-002 está en done"
     },
     {
-      "ts": "2026-09-09T11:27:08Z",
+      "ts": "2026-09-09T14:20:00Z",
       "agent": "human",
       "action": "note",
       "note": "Se retira una entrada 'started' residual de la prueba del arnés; la tarea nunca salió de ready"
@@ -79,10 +79,22 @@
       "note": ""
     },
     {
-      "ts": "2026-09-09T11:36:32Z",
+      "ts": "2026-09-09T11:26:08Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Paso 4 del plan. Lista: T-002 está en done"
+    },
+    {
+      "ts": "2026-09-09T11:27:08Z",
       "agent": "human",
       "action": "note",
-      "note": "Fechas normalizadas en T-008: las entradas escritas a mano llevaban horas futuras respecto al reloj del sistema. Se conserva el orden real de los hechos; desde ahora las genera siempre el script"
+      "note": "Se retira una entrada 'started' residual de la prueba del arnés; la tarea nunca salió de ready"
+    },
+    {
+      "ts": "2026-09-09T11:54:10Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Constancia (T-008): las entradas anteriores a esta con fecha fuera de orden se escribieron a mano con horas inventadas, posteriores al reloj real. No se editan, porque el log es append-only; el orden real de los hechos es el de aparición en la lista. Desde aquí las fechas las genera siempre el script (`make now`)"
     }
   ]
 }

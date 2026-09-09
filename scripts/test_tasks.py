@@ -75,6 +75,60 @@ def test_normaliza_espacios():
     )
 
 
+def test_duplicado_exacto_se_detecta_aunque_no_sea_generico():
+    """Dos criterios con el mismo comando no se demuestran por separado.
+
+    Da igual que el comando sea específico: si falla, no se sabe cuál de los
+    dos criterios falló. El verifier de T-008 detectó que estos casos escapaban.
+    """
+    import json
+    import subprocess
+    import os
+
+    tmp = "docs/tasks/backlog/T-998.json"
+    casos = [
+        (["make check-no-network"] * 2, True, "no genérico duplicado"),
+        (["make verify T=T-003"] * 2, True, "make verify duplicado"),
+        (
+            ["docker compose run --rm dev cargo test --test t a -- --exact"] * 2,
+            True,
+            "--exact duplicado literalmente",
+        ),
+        (
+            [
+                "docker compose run --rm dev cargo test --test t a -- --exact",
+                "docker compose run --rm dev cargo test --test t b -- --exact",
+            ],
+            False,
+            "--exact con tests distintos",
+        ),
+    ]
+    for cmds, debe_fallar, nombre in casos:
+        tarea = {
+            "id": "T-998",
+            "title": nombre,
+            "why": "prueba",
+            "scope": {"in": ["prueba"], "out": []},
+            "dod": [{"check": chr(97 + i), "verify": c} for i, c in enumerate(cmds)],
+            "log": [
+                {
+                    "ts": "2026-09-09T12:00:00Z",
+                    "agent": "planner",
+                    "action": "created",
+                    "note": "prueba",
+                }
+            ],
+        }
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(tarea, fh, indent=2, ensure_ascii=False)
+        r = subprocess.run(
+            ["python3", "scripts/tasks.py", "validate"], capture_output=True, text=True
+        )
+        detectado = "T-998" in r.stdout
+        check(f"duplicado: {nombre}", detectado == debe_fallar)
+    os.remove(tmp)
+
+
 # ── Las tareas reales del repo ──────────────────────────────────────────────
 
 def test_las_tareas_del_repo_son_validas():
@@ -104,6 +158,9 @@ if __name__ == "__main__":
     print("\nAlias y normalización")
     test_alias_reconoce_el_mismo_comando_disfrazado()
     test_normaliza_espacios()
+
+    print("\nDuplicados en el DoD")
+    test_duplicado_exacto_se_detecta_aunque_no_sea_generico()
 
     print("\nTareas del repositorio")
     test_las_tareas_del_repo_son_validas()

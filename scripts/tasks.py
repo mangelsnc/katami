@@ -255,10 +255,15 @@ def cmd_next_adr():
 def cmd_validate():
     """Comprueba que las tareas cumplen el esquema.
 
-    Los defectos de una tarea ya cerrada se informan como aviso, no como error:
-    una regla nueva no puede invalidar retroactivamente trabajo que se verificó
-    con evidencia en su momento. Sirven para que el planner no repita el patrón,
-    no para dejar el validador en rojo permanente.
+    Distingue dos severidades:
+
+    * **Problemas** (bloquean): defectos que están en nuestra mano corregir
+      ahora, como una entrada nueva con fecha inventada o un DoD frágil en una
+      tarea abierta.
+    * **Avisos** (informan): defectos heredados que no se pueden corregir sin
+      romper otra regla — un DoD ya verificado con evidencia, o un salto
+      cronológico en un log que es append-only. Sirven para que el patrón no se
+      repita, no para dejar el validador en rojo permanente.
     """
     problems = []
     warnings = []
@@ -303,22 +308,45 @@ def cmd_validate():
                     continue
                 by_cmd.setdefault(canonical(raw), []).append(i)
             for v, idxs in by_cmd.items():
-                if len(idxs) > 1 and is_generic(v):
-                    nums = ", ".join(str(i) for i in idxs)
-                    msg = (
-                        f"{rel}: los criterios {nums} comparten el comando genérico '{v}'. "
-                        "Apunta cada uno a su test (--exact) para que fallen por separado"
-                    )
-                    (warnings if state == "done" else problems).append(msg)
-
-            # El log es append-only: si sus fechas no son crecientes, el
-            # historial deja de ser reconstruible.
-            stamps = [e.get("ts", "") for e in t.get("log") or []]
-            if stamps != sorted(stamps):
-                problems.append(
-                    f"{rel}: el log no está en orden cronológico "
-                    "(las fechas las genera el script, no se escriben a mano)"
+                if len(idxs) < 2:
+                    continue
+                nums = ", ".join(str(i) for i in idxs)
+                # Un comando repetido no demuestra dos criterios distintos, sea
+                # genérico o no: si falla, no se sabe cuál de los dos falló.
+                razon = (
+                    "el comando genérico" if is_generic(v) else "exactamente el mismo comando"
                 )
+                msg = (
+                    f"{rel}: los criterios {nums} comparten {razon} '{v}'. "
+                    "Apunta cada uno a lo que lo demuestra para que fallen por separado"
+                )
+                (warnings if state == "done" else problems).append(msg)
+
+            # El log es append-only, así que un desorden ya escrito NO se
+            # arregla editando entradas: se informa, y se documenta con una
+            # entrada nueva. Lo que sí es un error es añadir una entrada con
+            # fecha anterior a la última, porque eso sí está en nuestra mano.
+            log = t.get("log") or []
+            stamps = [e.get("ts", "") for e in log]
+            if stamps != sorted(stamps):
+                culpables = [
+                    i for i in range(1, len(stamps)) if stamps[i] < stamps[i - 1]
+                ]
+                ultimo = max(culpables) if culpables else 0
+                # Si el salto está en la última entrada, alguien acaba de
+                # añadirla con una fecha inventada: eso se corrige ahora.
+                if ultimo == len(stamps) - 1:
+                    problems.append(
+                        f"{rel}: la última entrada del log tiene fecha anterior a la "
+                        f"previa ({stamps[ultimo]} < {stamps[ultimo - 1]}). "
+                        "Usa `make now`, no inventes la fecha"
+                    )
+                else:
+                    warnings.append(
+                        f"{rel}: el log tiene {len(culpables)} salto(s) cronológicos "
+                        "heredados de fechas escritas a mano. No se editan (el log es "
+                        "append-only): quedan documentados en el propio log"
+                    )
 
             for e in t.get("log") or []:
                 if e.get("agent") not in AGENTS:
@@ -339,7 +367,7 @@ def cmd_validate():
                     )
 
     if warnings:
-        print(f"{len(warnings)} avisos en tareas ya cerradas:\n")
+        print(f"{len(warnings)} avisos (no bloquean):\n")
         for w in warnings:
             print(f"  {w}")
         print()
