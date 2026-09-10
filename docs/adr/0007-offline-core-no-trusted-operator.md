@@ -56,14 +56,19 @@ encrypted blobs satisfies that.
 The tool must work **completely and correctly without a network**. The relay
 adds convenience (share distribution, renewal notices), not capability.
 
-**Out of scope for the contest project**: accounts and login, subscriptions and
-payments, a share held by the company, notarial escrow, a B2B portal,
-SSO/SAML, blockchain anchoring, and human death verification operated by a
-company.
+**The project is fully open source.** Everything that fits local-first or
+self-hosted operation is published, with no component held back for commercial
+reasons.
 
-All of that is out because it requires **a company behind it**, not because the
-rules prohibit it. That it also leaves room for a future commercial product
-(the Bitwarden model) is a consequence, not the motive.
+**Out of scope**: accounts and login, subscriptions and payments, a share held
+by a third party, notarial escrow, a B2B portal, SSO/SAML, blockchain
+anchoring, and human death verification performed as a service.
+
+The line is not what is commercially valuable, it is **what cannot exist
+without a permanently operated organisation behind it**. A feature that only
+works while a company keeps paying for it cannot be part of a tool meant to
+outlive its author, and it would reintroduce the trusted operator this ADR
+removes. Nothing is excluded to reserve it for a product.
 
 **SMS, IVR and push are not out**: they cannot be a requirement of the basic
 mode, but they are available to whoever self-hosts the optional companion with

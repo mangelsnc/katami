@@ -16,8 +16,8 @@ and understand what it commits us to.
 ## Decision Drivers
 
 * Contest rule 1: permissive OSI license, irrevocable publication
-* A future commercial project (managed services) must not be blocked by the
-  license of the core
+* The project is fully open source: nothing is held back, so the license does
+  not need to carve anything out
 * The chosen dependencies come from the RustCrypto ecosystem (MIT/Apache-2.0)
 
 ## Considered Options
@@ -38,8 +38,8 @@ crates published on crates.io, not of an end-user application.
 
 ### Consequences
 
-* Good, because it does not prevent building commercial services on top
-  (the Bitwarden model: open core, managed services sold separately).
+* Good, because a permissive licence lets anyone run, fork or build on the
+  tool without asking, which is what "meant to outlive its author" requires.
 * Good, because it is the license a jury recognises without reading it.
 * Bad, because anyone can take the code and close a derivative product without
   giving anything back. Accepted: that is the price of meeting rule 1.

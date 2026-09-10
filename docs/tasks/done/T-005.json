@@ -1,0 +1,106 @@
+{
+  "id": "T-005",
+  "title": "Settle the publication boundary and the identity to publish under",
+  "plan_step": 1,
+  "why": "Contest rule 1 makes the submission permanently public, with a permanent RootedCON mirror. What is published can never be withdrawn, so the boundary has to be settled before the repository goes public, not after.",
+  "scope": {
+    "in": [
+      "Explicit list of what is published and what is not, with the reason",
+      "The git identity the public history will carry",
+      "When the repository becomes public",
+      "ADR 0007 and ADR 0001 reflect the decision rather than an assumed one"
+    ],
+    "out": [
+      "Cambios de código",
+      "Publicación efectiva del repositorio"
+    ]
+  },
+  "dod": [
+    {
+      "check": "ADR 0007 states the full boundary and is marked accepted",
+      "verify": "grep -q 'status: accepted' docs/adr/0007-offline-core-no-trusted-operator.md"
+    },
+    {
+      "check": "No ADR justifies an exclusion by reserving it for a commercial product",
+      "verify": "! grep -riE 'must not be blocked by the license|reserved for (a|the) (future )?product' docs/adr/"
+    },
+    {
+      "check": "The whole git history carries a single author identity",
+      "verify": "test $(git log --format='%ae' | sort -u | wc -l) -eq 1"
+    },
+    {
+      "check": "The owner has confirmed the boundary before publication",
+      "verify": "manual"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "git log --format='%an <%ae>' | sort -u",
+      "expect": "one line: Miguel Ángel Sánchez <mangel.snc@gmail.com>"
+    },
+    {
+      "step": "sed -n '/fully open source/,/reserve it for a product/p' docs/adr/0007-offline-core-no-trusted-operator.md",
+      "expect": "the boundary is what cannot exist without an operated organisation, not what is commercially valuable"
+    },
+    {
+      "step": "git remote -v",
+      "expect": "empty: the repository is still local, as decided"
+    }
+  ],
+  "adr": [
+    "0001",
+    "0007"
+  ],
+  "estimate_h": 1,
+  "notes": "Settled by the owner on 2026-09-10: the project is 100% open source, publishing everything that fits local-first or self-hosted operation. Nothing is held back for commercial reasons, so the exclusion criterion changed from 'needs a company behind it' to 'cannot exist without a permanently operated organisation' — a feature that dies when someone stops paying cannot belong to a tool meant to outlive its author. Identity: mangelsnc, mangel.snc@gmail.com. The 16 pre-existing commits carried a work address and were rewritten before any remote existed. Publication on GitHub is deliberately deferred; work continues locally.",
+  "log": [
+    {
+      "ts": "2026-09-09T12:45:00Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Paso 1 del plan, aún sin cerrar"
+    },
+    {
+      "ts": "2026-09-09T12:45:01Z",
+      "agent": "planner",
+      "action": "blocked",
+      "note": "Requiere decisión de Mangel: es de negocio, no técnica"
+    },
+    {
+      "ts": "2026-09-10T14:41:57Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Owner decision: 100% open source, everything that fits local-first or self-hosted. No component reserved. ADR 0007's exclusion criterion corrected accordingly, and ADR 0001 no longer lists a future commercial project as a driver. Git history rewritten to mangel.snc@gmail.com while no remote existed. Publication deferred by choice"
+    },
+    {
+      "ts": "2026-09-10T14:41:57Z",
+      "agent": "human",
+      "action": "unblocked",
+      "note": "The decision this task was waiting for has been made"
+    },
+    {
+      "ts": "2026-09-10T14:41:57Z",
+      "agent": "planner",
+      "action": "unblocked",
+      "note": "Owner settled the boundary: 100% open source, deferred publication"
+    },
+    {
+      "ts": "2026-09-10T14:42:19Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-09-10T14:42:19Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Boundary settled by the owner: 100% open source, nothing reserved. ADRs 0007 and 0001 corrected, git identity unified across the whole history, publication deferred"
+    },
+    {
+      "ts": "2026-09-10T14:42:19Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": "Owner confirmed the boundary in conversation on 2026-09-10; the three automated criteria pass"
+    }
+  ]
+}
