@@ -54,6 +54,11 @@ official test vectors — a system can be perfectly self-consistent and wrong.
 Every command goes through `make`. If you need one that does not exist, add it
 to the Makefile instead of reinventing it each time.
 
+**Copy a file aside before mutating it, and restore with `cp`.** Never
+`git checkout` a file you are working on — your work is uncommitted, so that
+throws it all away. The same goes for any `manual_check` step you write: a
+`git checkout` handed to a human destroys their working tree.
+
 **If you were given a worktree path, work there and nowhere else.** Another
 agent may be writing in the main tree, and a build cache or a task file written
 mid-run will break their verification in a way that looks like their own bug.

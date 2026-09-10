@@ -93,6 +93,13 @@ make board
   cleanup that quietly drops a real limitation is worse than the error it
   fixed.
 
+* **Never revert a mutation with `git checkout`.** Work in progress is
+  uncommitted, so `git checkout <file>` discards the whole task, not just the
+  probe. Copy the file aside first and restore with `cp`. An agent verifying
+  T-012 destroyed a full implementation this way and recovered it only because
+  a backup happened to exist — and a `manual_check` step that hands
+  `git checkout` to a human would do the same to their working tree.
+
 * **Documentation is part of the claim boundary.** If a design deliberately
   does *not* provide something, the README and the rustdoc must say so, not
   just the ADR. T-004 was returned because the README still promised a fix

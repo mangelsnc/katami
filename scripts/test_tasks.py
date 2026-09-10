@@ -7,13 +7,22 @@ DoD passed review.
 
 Run: python3 scripts/test_tasks.py
 """
+import ast
+import contextlib
+import json
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import tasks  # noqa: E402
 
 failures = []
+
+ROOT = Path(__file__).resolve().parent.parent
+
+LIVE_TREE = "docs/tasks"
 
 
 def check(name: str, condition: bool, detail: str = ""):
@@ -22,6 +31,41 @@ def check(name: str, condition: bool, detail: str = ""):
     else:
         print(f"  FAIL {name}  {detail}")
         failures.append(name)
+
+
+@contextlib.contextmanager
+def fixture_tree():
+    """A task directory the fixtures own, with one empty subdirectory per state.
+
+    Fixtures validate here instead of the live tree: a concurrent state
+    transition in `docs/tasks/` must not decide whether these tests pass.
+    The directory is new on every call and removed on exit, so no fixture can
+    outlive the run that wrote it.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp) / "tasks"
+        for state in tasks.STATES:
+            (root / state).mkdir(parents=True)
+        yield root
+
+
+def write_task(tree: Path, state: str, task: dict) -> Path:
+    path = tree / state / f"{task['id']}.json"
+    path.write_text(
+        json.dumps(task, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    return path
+
+
+def validate_tree(tree: Path):
+    """Runs the validator over `tree` as a subprocess, as the CLI does."""
+    r = subprocess.run(
+        ["python3", "scripts/tasks.py", "validate", str(tree)],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+    )
+    return r.returncode, r.stdout
 
 
 def test_detects_generic_commands():
@@ -79,11 +123,6 @@ def test_an_exact_duplicate_is_detected_even_when_not_generic():
     Whether the command is specific makes no difference: if it fails, which of
     the two criteria failed is unknowable.
     """
-    import json
-    import subprocess
-    import os
-
-    tmp = "docs/tasks/backlog/T-998.json"
     cases = [
         (["make check-no-network"] * 2, True, "non-generic duplicate"),
         (["make verify T=T-003"] * 2, True, "make verify duplicate"),
@@ -121,25 +160,17 @@ def test_an_exact_duplicate_is_detected_even_when_not_generic():
                 }
             ],
         }
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(task, fh, indent=2, ensure_ascii=False)
-        r = subprocess.run(
-            ["python3", "scripts/tasks.py", "validate"], capture_output=True, text=True
-        )
-        detected = "T-998" in r.stdout
+        with fixture_tree() as tree:
+            write_task(tree, "backlog", task)
+            _, out = validate_tree(tree)
+        detected = "T-998" in out
         check(f"duplicate: {name}", detected == must_fail)
-    os.remove(tmp)
 
 
 def test_a_new_entry_with_a_made_up_date_blocks():
     """The log is append-only, so an existing disorder cannot be corrected by
     editing. Appending an entry dated before the last one can be avoided, and
     that is why it blocks."""
-    import json
-    import subprocess
-    import os
-
-    tmp = "docs/tasks/backlog/T-997.json"
     base = {
         "id": "T-997",
         "title": "Ordering fixture",
@@ -154,12 +185,9 @@ def test_a_new_entry_with_a_made_up_date_blocks():
 
     def validate(log):
         base["log"] = log
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(base, fh, indent=2, ensure_ascii=False)
-        r = subprocess.run(
-            ["python3", "scripts/tasks.py", "validate"], capture_output=True, text=True
-        )
-        return r.returncode, r.stdout
+        with fixture_tree() as tree:
+            write_task(tree, "backlog", base)
+            return validate_tree(tree)
 
     def e(ts, action="note"):
         return {"ts": ts, "agent": "planner", "action": action, "note": "x"}
@@ -191,17 +219,11 @@ def test_a_new_entry_with_a_made_up_date_blocks():
         f"rc={rc}",
     )
 
-    os.remove(tmp)
-
 
 def test_manual_check_is_required_but_does_not_break_closed_tasks():
     """`manual_check` is required, yet adding a required field must not turn
     every already closed task into an error. On an open task a missing one
     blocks; on `done` it warns, like every other inherited defect."""
-    import json
-    import subprocess
-    import os
-
     good = [
         {"step": "make test", "expect": "35 tests pass"},
         {"step": "make board", "expect": "T-996 under BACKLOG"},
@@ -228,14 +250,9 @@ def test_manual_check_is_required_but_does_not_break_closed_tasks():
         return t
 
     def validate(state, mc):
-        path = f"docs/tasks/{state}/T-996.json"
-        with open(path, "w", encoding="utf-8") as fh:
-            json.dump(task(mc), fh, indent=2, ensure_ascii=False)
-        r = subprocess.run(
-            ["python3", "scripts/tasks.py", "validate"], capture_output=True, text=True
-        )
-        os.remove(path)
-        return r.returncode, r.stdout
+        with fixture_tree() as tree:
+            write_task(tree, state, task(mc))
+            return validate_tree(tree)
 
     rc, out = validate("backlog", None)
     check(
@@ -288,12 +305,8 @@ def test_a_prose_satisfiable_grep_is_rejected():
     predicate: a criterion that only asserted a label could be satisfied with
     no validator behind it, which is the very defect this rule exists to kill.
     """
-    import json
-    import subprocess
-    import os
 
     def validate(state, verify):
-        path = f"docs/tasks/{state}/T-995.json"
         task = {
             "id": "T-995",
             "title": "prose-satisfiable grep fixture",
@@ -313,13 +326,9 @@ def test_a_prose_satisfiable_grep_is_rejected():
                 }
             ],
         }
-        with open(path, "w", encoding="utf-8") as fh:
-            json.dump(task, fh, indent=2, ensure_ascii=False)
-        r = subprocess.run(
-            ["python3", "scripts/tasks.py", "validate"], capture_output=True, text=True
-        )
-        os.remove(path)
-        return r.returncode, r.stdout
+        with fixture_tree() as tree:
+            write_task(tree, state, task)
+            return validate_tree(tree)
 
     rc, out = validate("backlog", "grep -qE '(sha2|Sha256)' crates/core/src/integrity.rs")
     check(
@@ -361,10 +370,176 @@ def test_a_prose_satisfiable_grep_is_rejected():
     )
 
 
+def fixture_task(task_id: str, **overrides) -> dict:
+    task = {
+        "id": task_id,
+        "title": "concurrency fixture",
+        "why": "fixture",
+        "scope": {"in": ["fixture"], "out": []},
+        "dod": [{"check": "a", "verify": "make check-no-network"}],
+        "manual_check": [
+            {"step": "make board", "expect": f"{task_id} on the board"},
+            {"step": "make validate-tasks", "expect": "the expected verdict"},
+        ],
+        "log": [
+            {
+                "ts": "2026-09-09T12:00:00Z",
+                "agent": "planner",
+                "action": "created",
+                "note": "fixture",
+            }
+        ],
+    }
+    task.update(overrides)
+    return task
+
+
+def test_concurrent_validation_does_not_interfere():
+    """Two validator runs over different directories decide independently.
+
+    Each run must reach the verdict its own tree earns, at the same time as a
+    run over a tree that earns the opposite one. Sharing a directory is what
+    made the harness misfire: a task moving state under one run changed the
+    input of another.
+    """
+    with fixture_tree() as clean, fixture_tree() as broken:
+        write_task(clean, "backlog", fixture_task("T-994"))
+        write_task(
+            broken,
+            "backlog",
+            fixture_task("T-993", manual_check=[{"step": "make board"}]),
+        )
+
+        procs = [
+            subprocess.Popen(
+                ["python3", "scripts/tasks.py", "validate", str(tree)],
+                stdout=subprocess.PIPE,
+                text=True,
+                cwd=ROOT,
+            )
+            for tree in (clean, broken, clean, broken)
+        ]
+        results = [(p.wait(), p.communicate()[0]) for p in procs]
+
+    expected_clean = [(0, True, False), (0, True, False)]
+    actual_clean = [
+        (rc, "1 valid tasks" in out, "T-993" in out)
+        for rc, out in (results[0], results[2])
+    ]
+    check(
+        "concurrent validation does not interfere",
+        actual_clean == expected_clean
+        and all(rc != 0 and "has no 'expect'" in out for rc, out in (results[1], results[3])),
+        f"clean={actual_clean} broken={[(rc, 'T-994' in out) for rc, out in (results[1], results[3])]}",
+    )
+
+    check(
+        "a validator run only reads the directory it was given",
+        all(
+            "T-993" in out and "T-994" not in out
+            for _, out in (results[1], results[3])
+        ),
+    )
+
+
+def _functions_reaching_the_live_tree(module: Path) -> set:
+    """Names of top-level functions whose code reaches `docs/tasks/`.
+
+    Reads the AST rather than the file text: a docstring mentioning
+    `docs/tasks/` is prose, and a grep over the source cannot tell it apart
+    from a fixture actually writing there.
+
+    It matches three syntactic shapes inside a top-level function: a
+    non-docstring string constant containing `docs/tasks`, any access to a
+    name or attribute called `TASKS`, and a `cmd_validate()` call with no
+    arguments. That guards against a fixture reintroducing the coupling by
+    accident; it is not a barrier against code deliberately routed around it.
+    Ten leak shapes were injected and reverted one at a time on 2026-09-10.
+    Five fail the check: a nested function, a lambda, an f-string holding the
+    live path, `Path("docs/tasks/...")`, and `cmd_validate()`. Five pass it
+    while genuinely resolving to the live tree, and are known blind spots:
+
+      * `getattr(tasks, "TASKS")` — the name never appears as a Name or
+        Attribute node.
+      * a module-level constant assembled from string parts, then used in a
+        fixture — only top-level function bodies are scanned, so a constant
+        defined outside one is out of scope.
+      * `cmd_validate(None)` written explicitly — equivalent to the no-arg
+        form, since `tasks_dir = TASKS if tasks_dir is None else Path(...)`,
+        but it carries one argument so the no-arg rule does not fire.
+      * `TASKS` aliased to another module-level name first, for the same
+        reason as the assembled constant.
+      * `ROOT / "docs" / "tasks"` — no single string constant contains
+        `docs/tasks`, only its two segments separately.
+
+    Closing all five means constant-folding and following module-level
+    bindings, which is a static analyser rather than a fixture guard. The
+    `cmd_validate(None)` case is the cheapest to close and the one worth
+    revisiting first if a leak ever slips through in practice.
+    """
+    tree = ast.parse(module.read_text(encoding="utf-8"))
+    reaching = set()
+
+    def docstring_nodes(node):
+        found = set()
+        for sub in ast.walk(node):
+            if isinstance(sub, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                first = sub.body[0] if sub.body else None
+                if (
+                    isinstance(first, ast.Expr)
+                    and isinstance(first.value, ast.Constant)
+                    and isinstance(first.value.value, str)
+                ):
+                    found.add(id(first.value))
+        return found
+
+    def reaches(node) -> bool:
+        prose = docstring_nodes(node)
+        for sub in ast.walk(node):
+            if (
+                isinstance(sub, ast.Constant)
+                and isinstance(sub.value, str)
+                and id(sub) not in prose
+                and LIVE_TREE in sub.value
+            ):
+                return True
+            if isinstance(sub, ast.Attribute) and sub.attr == "TASKS":
+                return True
+            if isinstance(sub, ast.Name) and sub.id == "TASKS":
+                return True
+            if (
+                isinstance(sub, ast.Call)
+                and not sub.args
+                and not sub.keywords
+                and (
+                    (isinstance(sub.func, ast.Attribute) and sub.func.attr == "cmd_validate")
+                    or (isinstance(sub.func, ast.Name) and sub.func.id == "cmd_validate")
+                )
+            ):
+                return True
+        return False
+
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and reaches(node):
+            reaching.add(node.name)
+    return reaching
+
+
+def test_only_the_live_tree_test_reads_the_live_tree():
+    reaching = _functions_reaching_the_live_tree(Path(__file__).resolve())
+    check(
+        "only the live-tree test reads the live tree",
+        reaching == {"test_the_repo_tasks_are_valid"},
+        f"reaching={sorted(reaching)}",
+    )
+
+
 def test_the_repo_tasks_are_valid():
-    """The repo must always be green: it is the quality gate."""
+    """The repo must always be green: it is the quality gate.
+
+    This one reads the live tree on purpose: its subject IS `docs/tasks/`.
+    """
     import io
-    import contextlib
 
     output = io.StringIO()
     code = 0
@@ -400,6 +575,10 @@ if __name__ == "__main__":
 
     print("\nManual verification")
     test_manual_check_is_required_but_does_not_break_closed_tasks()
+
+    print("\nFixture isolation")
+    test_concurrent_validation_does_not_interfere()
+    test_only_the_live_tree_test_reads_the_live_tree()
 
     print("\nRepository tasks")
     test_the_repo_tasks_are_valid()

@@ -75,8 +75,21 @@ coordination costs more than it saves.
 
 Reviewable, not enforceable by command: nothing can detect from inside a single
 run that a second agent is writing elsewhere. What is enforceable is the
-harness's own isolation — its fixtures must not touch the live task tree
+harness's fixture isolation — its fixtures must not touch the live task tree
 (T-012) — so that a shared tree fails loudly rather than intermittently.
+
+That isolation is not total, and the remainder is deliberate. One harness test,
+`test_the_repo_tasks_are_valid`, validates the live `docs/tasks/` because that
+tree *is* its subject: it is the quality gate asserting the repository is green.
+A task moving state while it runs can still make it fail. This is correct
+behaviour rather than a defect — a gate that stopped reading the live tree would
+stop being a gate — so it is not something T-012 or any later task removes.
+
+The residual is therefore: **one test remains sensitive to a concurrent state
+transition, and no code change can fix it.** The mitigation is the decision
+above. One writer per tree means nothing transitions underneath the run; with
+two writers in one tree, this test is expected to misfire, and that misfire is
+evidence the rule was broken, not a flaky test to be retried.
 
 ## Pros and Cons of the Options
 
@@ -94,5 +107,7 @@ harness's own isolation — its fixtures must not touch the live task tree
 
 ## More Information
 
-Harness fixtures still write into `docs/tasks/`, which is the defect behind the
-second failure: see T-012.
+Harness fixtures writing into `docs/tasks/` is the defect behind the second
+failure. T-012 removes it by giving the validator a directory argument and
+pointing every fixture at a per-run temporary tree; see T-012 for its state and
+for the one live-tree reader that remains by design.

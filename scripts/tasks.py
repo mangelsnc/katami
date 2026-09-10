@@ -346,8 +346,24 @@ def cmd_next_adr():
     print(f"{max(adrs) + 1 if adrs else 1:04d}")
 
 
-def cmd_validate():
+def report_path(path: Path, tasks_dir: Path) -> str:
+    """How a task file is named in validator output.
+
+    Relative to the repository for the live tree; relative to the task
+    directory itself when validating somewhere else, so a temporary fixture
+    directory does not leak an absolute path into the message.
+    """
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path.relative_to(tasks_dir.parent))
+
+
+def cmd_validate(tasks_dir: Path = None):
     """Checks that the tasks comply with the schema.
+
+    `tasks_dir` defaults to the live tree; the harness points it at a
+    temporary directory so its fixtures never touch `docs/tasks/`.
 
     Two severities:
 
@@ -358,13 +374,14 @@ def cmd_validate():
       a chronological jump in an append-only log. They exist so the pattern is
       not repeated, not to leave the validator permanently red.
     """
+    tasks_dir = TASKS if tasks_dir is None else Path(tasks_dir)
     problems = []
     warnings = []
     seen = {}
 
     for state in STATES:
-        for path in sorted((TASKS / state).glob("*.json")):
-            rel = path.relative_to(ROOT)
+        for path in sorted((tasks_dir / state).glob("*.json")):
+            rel = report_path(path, tasks_dir)
             t = load(path)
 
             for field in ("id", "title", "why", "scope", "dod", "log"):
@@ -487,17 +504,18 @@ def cmd_validate():
                     problems.append(f"{rel}: unknown agent '{e.get('agent')}'")
 
             for dep in t.get("depends_on") or []:
-                if not any((TASKS / s / f"{dep}.json").exists() for s in STATES):
+                if not any((tasks_dir / s / f"{dep}.json").exists() for s in STATES):
                     problems.append(f"{rel}: depends on {dep}, which does not exist")
 
     # A task in ready/in-progress with unfinished dependencies breaks the flow.
     for state in ("ready", "in-progress"):
-        for path in (TASKS / state).glob("*.json")            :
+        for path in (tasks_dir / state).glob("*.json"):
             t = load(path)
             for dep in t.get("depends_on") or []:
-                if not (TASKS / "done" / f"{dep}.json").exists():
+                if not (tasks_dir / "done" / f"{dep}.json").exists():
                     problems.append(
-                        f"{path.relative_to(ROOT)}: is in {state} but {dep} is not in done"
+                        f"{report_path(path, tasks_dir)}: is in {state} "
+                        f"but {dep} is not in done"
                     )
 
     if warnings:
@@ -557,7 +575,7 @@ USAGE = """usage: tasks.py <command> [args]
   board                    board grouped by state
   show T-NNN               task detail
   verify T-NNN             run the DoD verify commands
-  validate                 check the schema
+  validate [dir]           check the schema (default: docs/tasks)
   next-task | next-adr     next free id
 
   ready T-NNN [note]       backlog -> ready        (planner)
@@ -589,7 +607,7 @@ def main():
     if cmd == "board":
         cmd_board()
     elif cmd == "validate":
-        cmd_validate()
+        cmd_validate(Path(args[0]) if args else None)
     elif cmd == "next-task":
         cmd_next_task()
     elif cmd == "next-adr":

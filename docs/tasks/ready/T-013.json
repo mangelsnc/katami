@@ -1,0 +1,68 @@
+{
+  "id": "T-013",
+  "title": "Make same-state log notes reachable through make",
+  "why": "Log notes are being hand-written into task files because the harness offers no way to add one. `MOVES` in scripts/tasks.py does carry `\"ready\": (\"ready\", \"planner\", \"note\")`, but no `make note` target exists, so even that entry is unreachable — and nothing covers an implementer or verifier noting from `in-progress` or `review`. A harness that permits by hand what it refuses to automate invites exactly the drift it exists to prevent: during T-012 a criterion was rewritten while the task sat in `review`, which measured the work against a target moved after submission.",
+  "scope": {
+    "in": [
+      "A make target that appends a log note without changing state, for any agent and any state",
+      "The note records who wrote it, so a hand-edited field can be attributed",
+      "docs/tasks/README.md states when a note is the right move and when the task must go back to ready instead",
+      "A harness test that the target appends rather than replaces, and never edits an existing entry"
+    ],
+    "out": [
+      "Changing the state machine itself: the same transitions stay legal",
+      "Rewriting DoD criteria of tasks already in done",
+      "Retroactively attributing notes already hand-written"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A note can be added from any state without moving the task",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   a note is appended without changing state'"
+    },
+    {
+      "check": "Adding a note never edits or removes an existing log entry",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   a note never rewrites an earlier entry'"
+    },
+    {
+      "check": "Removing the append guard makes those tests fail",
+      "verify": "cp scripts/tasks.py /tmp/t13.bak && python3 -c \"p='scripts/tasks.py';s=open(p).read();m=s.replace('task.setdefault(\\\"log\\\", []).append(','task.__setitem__(\\\"log\\\", [])or task[\\\"log\\\"].append(',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && python3 scripts/test_tasks.py >/dev/null 2>&1; rc=$?; cp /tmp/t13.bak scripts/tasks.py; test $rc -ne 0"
+    },
+    {
+      "check": "docs/tasks/README.md says when a note is right and when the task goes back to ready",
+      "verify": "grep -qiE 'back to .ready. instead of a note|a note is not a substitute' docs/tasks/README.md"
+    },
+    {
+      "check": "Format, lint, tests and harness all green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0006"
+  ],
+  "estimate_h": 2,
+  "manual_check": [
+    {
+      "step": "make help | grep -A1 'note'",
+      "expect": "a note target is listed with its usage"
+    },
+    {
+      "step": "python3 scripts/test_tasks.py",
+      "expect": "all green, including the two note checks"
+    },
+    {
+      "step": "make check",
+      "expect": "exit 0"
+    }
+  ],
+  "notes": "Found by the verifier across T-012. It corrected an earlier description of this gap: the MOVES entry for same-state notes does exist at scripts/tasks.py:591, but no make target reaches it, and it is scoped to planner-from-ready only. Verified 2026-09-10. The mutation string for criterion 3 targets the append in log_entry(); re-check it against the real code before relying on the criterion.",
+  "log": [
+    {
+      "ts": "2026-09-10T18:44:28Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Same-state notes are hand-written because no make target reaches the existing MOVES entry"
+    }
+  ]
+}

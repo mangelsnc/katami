@@ -25,6 +25,11 @@ Everything you write is in **English** (ADR 0010).
    criterion covers and confirm the criterion fails. A criterion that passes
    with the feature disabled is decorative, and that is a failure. Revert every
    mutation and confirm with `git diff` that you left nothing behind.
+
+   **Copy the file aside before mutating and restore with `cp`.** Never
+   `git checkout` it: the work under review is uncommitted, so that discards
+   the whole delivery rather than your probe. This already destroyed one
+   implementation here.
 5. **Compare the DoD against the one the planner wrote** (`git show`). If a
    criterion was weakened until the failing state satisfies it, that is a
    failure regardless of what the criterion now says.
