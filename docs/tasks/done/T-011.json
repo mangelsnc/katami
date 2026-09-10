@@ -1,0 +1,107 @@
+{
+  "id": "T-011",
+  "title": "Add the missing mutation criterion for the share-order guard",
+  "why": "T-010's DoD has a mutation criterion for the domain-separation guard but none for the share-order guard: criterion 3 only asserts its test passes. If that test were later gutted, the DoD would stay green. The guard is currently protected by convention rather than by the contract, which is the asymmetry that lets decorative criteria appear.",
+  "scope": {
+    "in": [
+      "A DoD criterion that mutates split_id into an order-insensitive form and requires the guard to fail",
+      "The mutation must assert it applied, so it cannot silently no-op",
+      "Also correct the material_digest rustdoc: it says only the domain label separates the contexts, without naming which pair, and gives no warning that the value must not be used as a commitment"
+    ],
+    "out": [
+      "Changing the commitment design (ADR 0012 is accepted)",
+      "Rewriting DoD criteria of tasks already in done — T-010 included",
+      "Re-verifying T-010, closed on its own terms",
+      "Any ADR file, and README.md — ADR 0009's correction is T-007's, and the two tasks must not both edit docs/adr/",
+      "crates/core/src/threshold.rs and crates/core/src/lib.rs rustdoc, already corrected during T-004 verification"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The material_digest rustdoc names the split-id context as the pair the domain label protects, instead of only saying 'both absorb the same fields'",
+      "verify": "docker compose run --rm dev sh -c \"sed -n '/^\\\\/\\\\/\\\\/ Per-share digest over the material alone/,/^pub fn material_digest/p' crates/core/src/integrity.rs | grep -qE 'split_id|split-id' && sed -n '/^\\\\/\\\\/\\\\/ Per-share digest over the material alone/,/^pub fn material_digest/p' crates/core/src/integrity.rs | grep -qiE 'not a commitment|never .*as a commitment|must not be used as a commitment'\""
+    },
+    {
+      "check": "Making split_id order-insensitive makes the order guard fail",
+      "verify": "cp crates/core/src/integrity.rs /tmp/t11.bak && python3 -c \"p='crates/core/src/integrity.rs';s=open(p).read();m=s.replace('let fields: Vec<&[u8]> = per_share.iter().map(|d| d.0.as_slice()).collect();','let mut sorted_materials = per_share.clone(); sorted_materials.sort_by(|a,b| a.0.cmp(&b.0)); let fields: Vec<&[u8]> = sorted_materials.iter().map(|d| d.0.as_slice()).collect();',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && docker compose run --rm dev cargo test --test integrity split_id_depends_on_share_order -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t11.bak crates/core/src/integrity.rs; test $rc -ne 0"
+    },
+    {
+      "check": "The material_digest rustdoc names the pair the label protects and warns it is not a commitment",
+      "verify": "manual"
+    },
+    {
+      "check": "Format, lint, tests and harness all green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0012"
+  ],
+  "estimate_h": 1,
+  "manual_check": [
+    {
+      "step": "make verify T=T-011",
+      "expect": "before the work: criterion 1 fails on the rustdoc, 2 and 4 pass, 3 is manual. After the work: 3 pass and 1 manual"
+    },
+    {
+      "step": "grep -B6 'pub fn material_digest' crates/core/src/integrity.rs",
+      "expect": "rustdoc names the material/split-id pair and warns the value is not a commitment"
+    },
+    {
+      "step": "make check",
+      "expect": "green end to end"
+    }
+  ],
+  "notes": "Found by the verifier while approving T-010, outside that DoD. The mutation string was checked against the real line in split_id on 2026-09-10. Note Digest32 may need Clone for the mutation to compile; if so, that is part of the work, not a reason to weaken the criterion. Criterion 1 was replaced on 2026-09-10: it used to grep this very task file for a string that was already present, so it passed before any work and could not fail if the work were skipped — decorative, and redundant with criterion 2, which is that same mutation actually executing. It now checks the rustdoc deliverable by command, so the rustdoc no longer rests on the manual criterion alone. Partitioned against T-007: T-011 touches only crates/core/src/integrity.rs, T-007 only docs/adr/0009-vsss-rs-for-threshold-sharing.md.",
+  "log": [
+    {
+      "ts": "2026-09-10T15:21:55Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "The share-order guard has no mutation criterion, unlike its domain-separation counterpart"
+    },
+    {
+      "ts": "2026-09-10T15:24:39Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Criterion 1 replaced: grepping docs/tasks/*/T-011.json for 'sorted_materials|order-insensitive' passed already, since the string sits in criterion 2's own mutation command. A criterion that verifies the task file rather than the work, and that its own neighbour guarantees, proves nothing. The rustdoc correction was the half of the scope with no command behind it, so criterion 1 now checks it directly and criterion 3 keeps only the wording judgement. Scope.out extended so this task does not touch docs/adr/ or README.md, letting it run in parallel with T-007."
+    },
+    {
+      "ts": "2026-09-10T15:28:29Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-09-10T15:29:53Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "material_digest rustdoc corrected: it now names split_id as the one pair the domain label alone protects (equal field count and widths, so a one-share split id would collide), explains that share-commitment stays apart by structure plus a second-preimage barrier since split_id absorbs material digests rather than caller bytes, and warns the value is not a commitment and must not be used as one (commit/matches are the checkable pair). Criterion 2's mutation ran: the sorted-digest rewrite applied (the assert did not trip) and split_id_depends_on_share_order failed at tests/integrity.rs:363 with identical left/right digests, proving the order guard is load-bearing; integrity.rs was restored from the backup afterwards. Digest32 already derives Clone, so no derive change was needed. Criteria 1, 2 and 4 pass; make check green end to end. Only crates/core/src/integrity.rs touched; docs/adr and README.md untouched per scope.out. Nothing left undone."
+    },
+    {
+      "ts": "2026-09-10T15:34:18Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "Criteria 1, 2 and 4 pass, but the rustdoc's central technical claim is false. It states that material_digest and split_id 'absorb the same number of fields, of the same widths, so without distinct labels a single share's digest would equal the id of a one-share split'. A one-share split id absorbs ONE field of 32 bytes; material_digest absorbs TWO fields (participant, material). The length-prefixed encoding is prefix-free, so the two streams can never be equal: for equal total length |p|+|m| must be 24, but the split stream opens with be64(32), forcing |p|=32 — a contradiction. Verified numerically with the module's own absorb/digest_of construction under a shared label: material_digest(b'Ana',b'material-one') = b405c06b... vs split_id([(b'Ana',b'material-one')]) = 563add72..., and also for 32-byte p and m. Even the empty-participant variant does not collide (the extra be64(0) prefix separates them). The genuine equal-fields pair is the TWO-share split: material_digest(d1,d2) absorbs exactly what split_id of a two-share set absorbs, and those DO coincide when the labels match (confirmed True). The task's own test at crates/core/tests/integrity.rs:298-333 already states this correctly ('a per-share material digest over (d1, d2) absorbs exactly the fields a split id absorbs for a two-share set'), and treats the one-share case as a separate weaker overlap requiring an empty participant. The new rustdoc therefore contradicts the test that proves the property. Fix: name the two-share case as the sharp pair, not the one-share case. Second, the second-preimage argument overstates. The doc says matching split_id's absorbed fields 'would require a SHA-256 second preimage'. It would not: the per-share digests are public values, so a caller who wants material_digest to absorb the same fields as a split id simply passes those digests in as participant and material — exactly what the test at integrity.rs:312 does, with no preimage work. The second-preimage barrier applies only to the reverse direction (making split_id absorb chosen non-digest bytes). What actually separates material_digest from the share-commitment context is the field count (2 vs 3) plus the domain label; state that instead. Criterion 3 (manual) fails on both counts: the wording is not accurate. The 'not a commitment' warning itself is accurate and sufficient — material_digest omits split_id so it cannot distinguish fresh from stale, and commit/matches are correctly named as the checkable pair; misuse is currently inert, since threshold.rs:126 is the only producer of Share.commitment and it calls integrity::commit, with no path for material_digest output to be accepted as a commitment. Criterion 1 is confirmed non-decorative: reverting the rustdoc to HEAD makes it exit 1 (the 'not a commitment' grep is the load-bearing half; the split-id grep alone already passed before the work). Criterion 2's mutation was applied independently: the assert is genuinely present in the command, it did not trip, split_id_depends_on_share_order failed at tests/integrity.rs:363 with identical left/right digests, and after restore git diff on integrity.rs shows only the rustdoc change. make check green, 46 tests pass, scope.out respected (no docs/adr/ or README.md changes from T-011)."
+    },
+    {
+      "ts": "2026-09-10T15:35:32Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-09-10T15:37:05Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Rustdoc mechanism paragraph rewritten from the verifier's measurements, not re-derived. The claim was wrong twice before; recording the measured facts so nobody re-reasons it. FALSE (previous attempt): 'material_digest and split_id absorb the same number of fields, of the same widths, so without distinct labels a single share's digest would equal the id of a one-share split'. Measured: material_digest absorbs TWO fields (participant, material); a one-share split_id absorbs ONE field of 32 bytes. Under a shared label material_digest(b'Ana',b'material-one')=b405c06b... vs split_id([(b'Ana',b'material-one')])=563add72.... They can never be equal: the length-prefixed encoding is prefix-free, so equal total length forces |p|+|m|=24 while the split stream opens with be64(32), forcing |p|=32 — a contradiction. The empty-participant variant does not collide either. TRUE pair: the TWO-share split. material_digest(d1,d2) absorbs exactly what split_id absorbs for a two-share set with per-share digests d1,d2, and those DO coincide when labels match (T-010's measurement found 484 collisions, all of that shape). OVERSTATED (previous attempt): 'matching its absorbed fields would require a SHA-256 second preimage'. The per-share digests are public values — a caller passes them straight in as participant and material, zero preimage work, which is exactly what tests/integrity.rs:298-333 does at line 312. The second-preimage barrier holds only in the reverse direction (forcing split_id to absorb chosen non-digest bytes); that sentence is now dropped rather than rescoped. What actually separates material_digest from the share-commitment context is field count (2 vs 3) plus the domain label, and the doc now says that. The wording was driven by the test at tests/integrity.rs:298-333, which is the specification here and already stated the property correctly; the rustdoc now agrees with it instead of contradicting it. The 'not a commitment' warning is unchanged — it passed verification. Per ADR 0011 the paragraph is shorter than the wrong version: an accurate short doc beats a detailed wrong one. Criterion 1 passes (rc=0). Criterion 2's mutation applied (assert did not trip), split_id_depends_on_share_order failed rc=101, integrity.rs restored; git diff on it shows only the rustdoc change. Criterion 4: make check rc=0, 46 tests pass. Only crates/core/src/integrity.rs touched; docs/adr/ and README.md untouched per scope.out. Not committed."
+    },
+    {
+      "ts": "2026-09-10T15:39:54Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
+    }
+  ]
+}

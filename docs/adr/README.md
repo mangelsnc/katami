@@ -29,3 +29,4 @@ Statuses: `proposed` · `accepted` · `rejected` · `deprecated` · `superseded 
 | [0010](0010-english-as-project-language.md) | English as the project language | accepted |
 | [0011](0011-code-as-documentation.md) | Code and tests are the documentation | accepted |
 | [0012](0012-share-integrity-without-vss.md) | Share integrity by commitment, not VSS | accepted |
+| [0013](0013-parallel-agents-need-isolation.md) | Parallel agents need an isolated tree | accepted |

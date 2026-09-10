@@ -94,16 +94,40 @@ invites the agent to satisfy your paraphrase instead of the contract.
   roles start collapsing back into one.
 * **Never verify your own work.** If the orchestrator implemented something, a
   `verifier` agent still has to check it.
-* **One task per agent.** Parallel agents are fine when the tasks are genuinely
-  independent (no shared files, no ordering); launch them in a single message.
+* **One task per agent.** Never batch several tasks into one agent.
 * **Pass the verifier's findings on verbatim.** Its report is not shown to the
   user, and softening a returned verdict defeats the point of having it.
 * **Hand over the `manual_check`** when a task closes, so the user can see the
   work themselves.
 
-Use a **git worktree** when work needs isolating from the current workspace —
-parallel agents touching the same files, or a migration that would leave the
-tree broken halfway. `make worktree N=name` creates one.
+### Parallelism: one writer per tree
+
+**More than one agent writing at a time means each one gets its own worktree**
+(ADR 0013). One writer in the main tree is fine; concurrent readers are fine.
+
+The rule is about *writers*, not about file overlap. Disjoint file ownership is
+not enough — agents in one tree also share `target/`, the task board and
+`/tmp`. That is not theoretical: two agents on provably disjoint files broke
+twice, once on a compiled test binary written mid-run and once on a harness
+fixture that lives in the live task tree.
+
+```sh
+make worktree N=adr-fix        # ../cryptografree-adr-fix, branch adr-fix
+make worktree-list
+make worktree-clean N=adr-fix  # after merging
+```
+
+Give each agent its worktree path in the prompt and tell it to work there.
+Then merge one task at a time, deliberately.
+
+**Prefer sequential.** A worktree costs disk and a cold build cache, so
+parallelism has to earn it: two genuinely independent, substantial tasks. For
+two one-hour tasks the coordination costs more than it saves — run them one
+after the other in the main tree.
+
+**Never assign the same task to two worktrees.** Task state lives in the
+repository (ADR 0006), so both would move it and the merge would conflict on
+the log.
 
 ### The flow
 

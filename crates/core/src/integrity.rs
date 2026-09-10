@@ -89,12 +89,21 @@ fn digest_of(domain: &[u8], fields: &[&[u8]]) -> Digest32 {
 
 /// Per-share digest over the material alone, used only to derive the split id.
 ///
+/// **This is not a commitment, and must not be used as one.** It does not bind
+/// the split id, so it cannot tell a fresh share from a stale one; `commit` is
+/// the value a custodian checks, and `matches` the way to check it.
+///
 /// The split id cannot be part of this digest: the id is derived from the
 /// shares, so anything feeding it must be computable before the id exists.
 ///
-/// Public so that the separation between this context and the split-id context
-/// can be checked from outside the module: both absorb the same fields, and
-/// only their domain label keeps them apart.
+/// Public so that the separation from the split-id context can be checked from
+/// outside the module. That is the one pair the domain label alone protects,
+/// and the sharp case is the two-share split: this digest over `(d1, d2)`
+/// absorbs exactly the fields `split_id` absorbs for a two-share set whose
+/// per-share digests are `d1` and `d2`. Those digests are public values, so a
+/// caller can pass them straight in — drop the label and the two values
+/// coincide. The share-commitment context stays apart by structure as well as
+/// by label: it absorbs three fields where this digest absorbs two.
 pub fn material_digest(participant: &[u8], material: &[u8]) -> Digest32 {
     digest_of(MATERIAL_DOMAIN, &[participant, material])
 }
