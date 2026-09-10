@@ -1,0 +1,99 @@
+{
+  "id": "T-007",
+  "title": "Correct the false Feldman justification in ADR 0009",
+  "why": "ADR 0009 still states as its decisive factor that vsss-rs was chosen because \"it includes feldman and pedersen, the VSS schemes T-004 needs\". That reason is false: Feldman is not a missing feature over GF(256), it is meaningless there, because it commits to polynomial coefficients in a group with a hard discrete log and GF(256) has 256 elements. ADR 0012 records the correction and explicitly leaves the fix to this task, keeping 0009 accepted because its conclusion survives — vsss-rs is still the right dependency on maintenance, adoption and licensing. Until 0009's own text is corrected, an accepted ADR asserts something the project knows to be untrue, and a reader who starts at 0009 is misled about why the dependency was chosen and about what the library can do.",
+  "scope": {
+    "in": [
+      "ADR 0009: replace the Feldman/Pedersen decisive factor with the reason that actually holds — maintenance, adoption and licensing, plus sharks's five-year silence",
+      "ADR 0009: correct the VSS claims in Decision Drivers, Consequences, and the sharks/sss-rs pros and cons, since the same false premise appears there",
+      "ADR 0009: point forward to ADR 0012 for how share verification is actually achieved",
+      "Keep ADR 0009 status accepted, as ADR 0012 stipulates: only the justification changes, not the outcome"
+    ],
+    "out": [
+      "Changing the chosen dependency or the GF(256) API decision — the outcome of 0009 stands",
+      "Changing ADR 0009's status to superseded or deprecated, or renumbering it",
+      "Editing ADR 0012, which is already correct",
+      "Any file under crates/ — the rustdoc in threshold.rs and lib.rs was already corrected during T-004 verification, and integrity.rs rustdoc belongs to T-011",
+      "README.md, which already carries the qualified claim and the \"What that is not\" subsection"
+    ]
+  },
+  "dod": [
+    {
+      "check": "ADR 0009 no longer claims Feldman or Pedersen as a reason for the choice, in any section",
+      "verify": "! grep -niE 'feldman|pedersen' docs/adr/0009-vsss-rs-for-threshold-sharing.md"
+    },
+    {
+      "check": "ADR 0009 no longer requires VSS as a decision driver nor faults sharks and sss-rs for lacking it",
+      "verify": "! grep -nE 'Must support VSS|offers no VSS|force a library change|having VSS in the' docs/adr/0009-vsss-rs-for-threshold-sharing.md"
+    },
+    {
+      "check": "ADR 0009 links the reader to ADR 0012 for how share verification is actually achieved",
+      "verify": "grep -qE '\\]\\(0012-share-integrity-without-vss\\.md\\)' docs/adr/0009-vsss-rs-for-threshold-sharing.md"
+    },
+    {
+      "check": "ADR 0009 keeps status accepted and the index still agrees with it",
+      "verify": "grep -qE '^status: accepted' docs/adr/0009-vsss-rs-for-threshold-sharing.md && make validate-tasks"
+    },
+    {
+      "check": "The corrected decisive factor states a reason that is true and sufficient on its own, and the ADR still reads as one coherent argument rather than a patched one",
+      "verify": "manual"
+    },
+    {
+      "check": "Format, lint, tests and harness all green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "grep -niE 'feldman|pedersen|VSS' docs/adr/0009-vsss-rs-for-threshold-sharing.md",
+      "expect": "before the work: hits on lines 17, 24, 40, 41, 55, 77 and 84. After the work: no hits at all, or only a pointer to ADR 0012"
+    },
+    {
+      "step": "sed -n '/## Decision Outcome/,/### Consequences/p' docs/adr/0009-vsss-rs-for-threshold-sharing.md",
+      "expect": "read it yourself: the decisive factor now rests on maintenance, adoption and licensing, and would still justify the choice with no mention of verification"
+    },
+    {
+      "step": "make verify T=T-007",
+      "expect": "5 pass and 1 manual once the work is done; criteria 1 and 2 fail today, before it"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0009",
+    "0012"
+  ],
+  "estimate_h": 1,
+  "notes": "Rewritten on 2026-09-10 after make verify showed the original premise was stale. The original task warned that sharing had no integrity check; T-004 closed that gap under ADR 0012 and T-010 added the domain-separation and share-order guards. The threshold.rs and lib.rs rustdoc and the README were rewritten during T-004's verification, so three of the four original criteria passed with no work done. Only the ADR 0009 correction remained, and ADR 0012's More Information section explicitly leaves it here. Scoped away from crates/ entirely so this can run in parallel with T-011: T-007 touches only docs/adr/0009-*.md, T-011 only crates/core/src/integrity.rs and its own task file.",
+  "log": [
+    {
+      "ts": "2026-09-09T15:00:00Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Observación del verifier en T-003: la limitación no está en la documentación de usuario"
+    },
+    {
+      "ts": "2026-09-10T15:24:39Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Premise stale, task rewritten and narrowed. make verify T=T-007 returned 3 pass, 0 fail, 1 manual before any work: criteria 1 and 3 passed because T-004's verification rewrote the threshold.rs and lib.rs rustdoc, and criterion 2 was satisfied by the README's 'Checking a share without reconstructing the secret' section and its 'What that is not' subsection. A task whose criteria all pass before work starts is decorative, so the scope is now the one thing genuinely undone: ADR 0009's false Feldman justification. Title, why, scope, DoD and manual_check rewritten in English per ADR 0010. New criteria 1 and 2 are negative greps that fail today and die if the false claim is reinstated. Also partitioned against T-011: T-007 no longer touches crates/ at all."
+    },
+    {
+      "ts": "2026-09-10T15:28:10Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-09-10T15:31:08Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Corrected the false Feldman/Pedersen justification in ADR 0009 in all seven places the planner identified: (1) decisive factor, now 'the only candidate both currently maintained and widely adopted' under an ADR-0001-compatible license; (2) decision driver 'Must support VSS' replaced by 'Broad adoption, so the code has had many eyes on it' plus 'Shares a byte string directly, without imposing a field element's size'; (3) the Context paragraph that framed VSS as a requirement this choice had to cover now defers share verification to ADR 0012 and states it is not a property this choice can supply; (4) the Consequences bullet claiming the dependency tree was 'the price of having VSS in the same library' is now a Neutral bullet explaining the schemes are unreachable from the GF(256) API and meaningless over it (256-element field has no hard discrete log), plus a Bad bullet stating the tree is bought for maintenance and adoption alone; (5) the sharks con 'offers no VSS: it would force a library change in T-004' removed, its five-year silence kept and marked disqualifying on its own; (6) the sss-rs con 'offers no VSS either' removed, low adoption kept as the real fault; (7) removed the first Good consequence's clause tying T-004's verification to the same dependency. Added a More Information section linking ADR 0012 as the corrector and stating the outcome is unchanged so 0009 stays accepted. Status remains accepted and the ADR index still agrees (make check verifies this). All figures kept exact: 1,794,868 downloads / 2026-07-31 / Apache-2.0 OR MIT, sharks 2021-03-14, sss-rs 35,465 / 2025-04-27. DoD 1-4 pass (exit 0), 6 passes: make check green end to end, exit 0. DoD 5 is manual and needs the verifier's reading. Scope respected: only docs/adr/0009 edited; crates/, README.md and ADR 0012 untouched. Note for the verifier: an early make check run failed split_id_depends_on_share_order in crates/core/tests/integrity.rs; that was a stale test binary compiled while the parallel T-011 implementer was mid-write, not a defect. It passes deterministically now (3 consecutive full-suite runs plus an isolated run) and T-011's committed diff is comment-only. Not committed, not moved to done."
+    },
+    {
+      "ts": "2026-09-10T15:37:13Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
+    }
+  ]
+}

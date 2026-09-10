@@ -1,0 +1,64 @@
+{
+  "id": "T-012",
+  "title": "Isolate harness fixtures from the live task tree",
+  "why": "The harness self-tests write fixture task files into the live docs/tasks/ tree and then run the whole-repo validator. Any concurrent change to docs/tasks/ corrupts the run, so the harness misfires whenever two agents work in parallel — which happened during T-007's verification, where a run failed on a fixture test that had nothing to do with the change under review. A test suite that fails for reasons unrelated to the code teaches people to ignore it, and this one is what guards the DoD discipline.",
+  "scope": {
+    "in": [
+      "Harness fixtures write to a temporary directory, never to docs/tasks/",
+      "The validator can be pointed at a directory so fixtures do not require the live tree",
+      "A test proving two concurrent validator runs do not interfere",
+      "Leftover fixture files (T-99x) cannot survive a failed or interrupted run"
+    ],
+    "out": [
+      "Changing the task schema or any DoD",
+      "Changing how state transitions work",
+      "Rewriting DoD criteria of tasks already in done"
+    ]
+  },
+  "dod": [
+    {
+      "check": "No harness test writes into docs/tasks/",
+      "verify": "! grep -nE 'docs/tasks/[a-z-]+/T-99' scripts/test_tasks.py"
+    },
+    {
+      "check": "The harness passes while the live task tree changes underneath it",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   concurrent validation does not interfere'"
+    },
+    {
+      "check": "A fixture left behind by an interrupted run does not break the next one",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   a stale fixture does not break a later run'"
+    },
+    {
+      "check": "Format, lint, tests and harness all green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0006"
+  ],
+  "estimate_h": 2,
+  "manual_check": [
+    {
+      "step": "git status --short docs/tasks/",
+      "expect": "no T-99x fixture files anywhere"
+    },
+    {
+      "step": "python3 scripts/test_tasks.py",
+      "expect": "all green, including the two concurrency checks"
+    },
+    {
+      "step": "make check",
+      "expect": "green end to end"
+    }
+  ],
+  "notes": "Found by the verifier during T-007. The failing test was 'more than 4 steps blocks on an open task' at scripts/test_tasks.py:277, which writes T-996.json into the live tree and validates the whole repo. It ran green 6 of 7 times; the failure coincided with T-011 moving between states in parallel. The test itself is correct — the isolation is what is missing.",
+  "log": [
+    {
+      "ts": "2026-09-10T15:38:19Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Harness fixtures share mutable state with the live task tree, so parallel agents make the suite misfire"
+    }
+  ]
+}
