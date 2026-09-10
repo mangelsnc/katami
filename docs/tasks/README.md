@@ -59,3 +59,41 @@ make board
   history.
 * **Every DoD criterion points at the test that proves it**, so it fails
   independently. See [`SCHEMA.md`](SCHEMA.md).
+
+* **A grep proves which words appear, never that they are true.** Where a
+  criterion is about a *property* — a hash construction, a security guarantee,
+  an invariant — make it execute the property. In T-011 a false claim about
+  which fields two digests absorb passed its greps twice; only a numeric
+  derivation caught it. Prefer a test that computes the thing over a grep for
+  its name.
+
+* **A task whose criteria pass before any work is a decorative task.** Before
+  starting, run `make verify T=T-NNN`. If it is already green, the task is
+  stale: rewrite it around what is actually undone, or close it as obsolete
+  with the reasoning in the log. Do not invent filler to justify it. T-007 was
+  found this way — 3 pass, 0 fail, and its one manual criterion satisfied too.
+
+* **A mutation command must assert that it mutated.** A `replace` that finds
+  nothing is a silent no-op, so the criterion passes while verifying nothing.
+  Two criteria in this project shipped that way. Always
+  `assert m != s, 'mutation did not apply'`.
+
+* **Check the mutation string against the real code when you write it.** Code
+  moves; a criterion pinned to a literal string rots. Record in `notes` the
+  date you checked it.
+
+* **When something is measured, carry the measurement forward.** Do not make
+  the next agent re-derive it. Three agents in a row explained the same
+  digest-separation mechanism, and two got it wrong, because each reasoned from
+  scratch instead of reading the test that specifies it. Put the numbers in
+  the prompt and say *do not re-derive this*.
+
+* **Correcting a false premise must not remove a true drawback.** When you
+  rewrite a justification, check that the inconvenient admissions survive. A
+  cleanup that quietly drops a real limitation is worse than the error it
+  fixed.
+
+* **Documentation is part of the claim boundary.** If a design deliberately
+  does *not* provide something, the README and the rustdoc must say so, not
+  just the ADR. T-004 was returned because the README still promised a fix
+  that had already shipped as something else.

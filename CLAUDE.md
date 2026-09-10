@@ -195,6 +195,8 @@ Standing decisions, in short:
 - **0009** vsss-rs for threshold sharing
 - **0010** English as the project language
 - **0011** Code and tests are the documentation
+- **0012** Share integrity by commitment, not VSS — and it is never called VSS
+- **0013** More than one agent writing at a time means one worktree each
 
 ## Commands
 

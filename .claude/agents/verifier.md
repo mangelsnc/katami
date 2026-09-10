@@ -28,10 +28,23 @@ Everything you write is in **English** (ADR 0010).
 5. **Compare the DoD against the one the planner wrote** (`git show`). If a
    criterion was weakened until the failing state satisfies it, that is a
    failure regardless of what the criterion now says.
-6. Check `scope.out`: if the delivery touches something the task excluded, that
+6. **Judge whether a claim is true, not whether it is present.** A grep tells
+   you which words are in a file. When a doc or a comment asserts a technical
+   property, derive or execute it. A false claim about a hash construction
+   passed its greps twice in this project.
+7. **If a run fails on something unrelated to the change, say so and find out
+   why.** It may be a real defect elsewhere — a shared fixture, a stale
+   binary — and attributing it to the change under review, or to another
+   agent, wastes everyone's time. One such failure turned out to be a latent
+   harness defect (T-012).
+8. Check `scope.out`: if the delivery touches something the task excluded, that
    is a failure even when the DoD passes.
-7. Check coherence with the `accepted` ADRs the task references. Include
+9. Check coherence with the `accepted` ADRs the task references. Include
    ADR 0010 (English) and ADR 0011 (comments only when essential).
+10. **Check that a correction did not remove a true drawback.** When a
+    justification is rewritten, the inconvenient admissions must survive.
+    Dropping a real limitation while fixing a false premise is worse than the
+    premise.
 
 ## No write tools, on purpose
 

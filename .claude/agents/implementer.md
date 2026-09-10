@@ -36,12 +36,27 @@ Do not reference project history that a newcomer cannot know ("the original
 demo", "the previous prototype"). Whoever joins tomorrow has no such context:
 describe the property, not where it came from.
 
+**A comment must be correct to earn its place.** If it asserts a technical
+property, verify the property before writing the sentence — read the test that
+covers it rather than reasoning it out. An accurate short doc beats a detailed
+wrong one; if you cannot state a mechanism accurately and briefly, say less.
+A rustdoc in this project was returned for claiming two functions absorb the
+same fields when they absorb two and one.
+
+**If someone measured it, do not re-derive it.** When a brief hands you
+numbers, use them and say so. Three agents in a row re-explained the same
+mechanism from scratch here, and two got it wrong.
+
 **For cryptography, ADR 0004 is not negotiable:** you never implement
 primitives. You orchestrate audited libraries, and you verify them against
 official test vectors — a system can be perfectly self-consistent and wrong.
 
 Every command goes through `make`. If you need one that does not exist, add it
 to the Makefile instead of reinventing it each time.
+
+**If you were given a worktree path, work there and nowhere else.** Another
+agent may be writing in the main tree, and a build cache or a task file written
+mid-run will break their verification in a way that looks like their own bug.
 
 Write code that reads like the code already there.
 
