@@ -280,6 +280,87 @@ def test_manual_check_is_required_but_does_not_break_closed_tasks():
     )
 
 
+def test_a_prose_satisfiable_grep_is_rejected():
+    """A grep for a bare term over a file that also carries prose survives the
+    removal of what it verifies: any sentence mentioning the term satisfies it.
+
+    Checked end to end through `scripts/tasks.py validate`, not by calling the
+    predicate: a criterion that only asserted a label could be satisfied with
+    no validator behind it, which is the very defect this rule exists to kill.
+    """
+    import json
+    import subprocess
+    import os
+
+    def validate(state, verify):
+        path = f"docs/tasks/{state}/T-995.json"
+        task = {
+            "id": "T-995",
+            "title": "prose-satisfiable grep fixture",
+            "why": "fixture",
+            "scope": {"in": ["fixture"], "out": []},
+            "dod": [{"check": "integrity uses sha2", "verify": verify}],
+            "manual_check": [
+                {"step": "make board", "expect": "T-995 on the board"},
+                {"step": "make validate-tasks", "expect": "reports the grep"},
+            ],
+            "log": [
+                {
+                    "ts": "2026-09-09T12:00:00Z",
+                    "agent": "planner",
+                    "action": "created",
+                    "note": "fixture",
+                }
+            ],
+        }
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(task, fh, indent=2, ensure_ascii=False)
+        r = subprocess.run(
+            ["python3", "scripts/tasks.py", "validate"], capture_output=True, text=True
+        )
+        os.remove(path)
+        return r.returncode, r.stdout
+
+    rc, out = validate("backlog", "grep -qE '(sha2|Sha256)' crates/core/src/integrity.rs")
+    check(
+        "prose-satisfiable grep is rejected",
+        rc != 0 and "criterion 1 is a prose-satisfiable grep" in out,
+        f"rc={rc}",
+    )
+
+    rc, out = validate("done", "grep -qE '(sha2|Sha256)' crates/core/src/integrity.rs")
+    check(
+        "on a closed task it only warns",
+        rc == 0 and "prose-satisfiable grep" in out,
+        f"rc={rc}",
+    )
+
+    rc, out = validate("backlog", "grep -qE '^use sha2::' crates/core/src/integrity.rs")
+    check(
+        "an anchored grep raises nothing",
+        rc == 0 and "T-995" not in out,
+        f"rc={rc}",
+    )
+
+    rc, out = validate(
+        "backlog", "grep -q 'status: accepted' docs/adr/0007-offline-core.md"
+    )
+    check(
+        "a key-value assertion is not a bare term",
+        rc == 0 and "T-995" not in out,
+        f"rc={rc}",
+    )
+
+    rc, out = validate(
+        "backlog", "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   alias validate'"
+    )
+    check(
+        "a grep over command output raises nothing",
+        rc == 0 and "T-995" not in out,
+        f"rc={rc}",
+    )
+
+
 def test_the_repo_tasks_are_valid():
     """The repo must always be green: it is the quality gate."""
     import io
@@ -313,6 +394,9 @@ if __name__ == "__main__":
 
     print("\nDuplicates in the DoD")
     test_an_exact_duplicate_is_detected_even_when_not_generic()
+
+    print("\nProse-satisfiable greps")
+    test_a_prose_satisfiable_grep_is_rejected()
 
     print("\nManual verification")
     test_manual_check_is_required_but_does_not_break_closed_tasks()

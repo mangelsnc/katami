@@ -7,7 +7,8 @@
 
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
-use eternia_core::{split, verify, Digest32, Share, SplitParams};
+use eternia_core::integrity::{commit, split_id};
+use eternia_core::{split, verify, Digest32, Share, SplitParams, COMMITMENT_LEN};
 
 const CREATED: &str = "2026-09-09T12:00:00Z";
 
@@ -196,6 +197,96 @@ fn commitment_survives_serialization() {
         assert!(
             json.contains(&share.commitment.to_hex()),
             "the commitment must travel in a form a human can read: {json}"
+        );
+    }
+}
+
+/// The commitment binds only if its input encoding is unambiguous. Without a
+/// length prefix per field, `("Ana", "Bruno-x")` and `("AnaBruno", "-x")`
+/// absorb the same byte string, so two different shares would share a
+/// commitment and the commitment would no longer bind anything.
+#[test]
+fn framing_prevents_digest_collisions() {
+    let split = Digest32::from_bytes([7u8; COMMITMENT_LEN]);
+
+    let boundaries: [(&[u8], &[u8]); 4] = [
+        (b"Ana", b"Bruno-material"),
+        (b"AnaBruno", b"-material"),
+        (b"", b"AnaBruno-material"),
+        (b"AnaBruno-material", b""),
+    ];
+    let commitments: Vec<Digest32> = boundaries
+        .iter()
+        .map(|(participant, material)| commit(&split, participant, material))
+        .collect();
+
+    for (i, a) in commitments.iter().enumerate() {
+        for (j, b) in commitments.iter().enumerate() {
+            if i != j {
+                assert_ne!(
+                    a, b,
+                    "tuples {:?} and {:?} concatenate to the same bytes and must \
+                     still commit differently",
+                    boundaries[i], boundaries[j]
+                );
+            }
+        }
+    }
+
+    // The same ambiguity one level down: the split id absorbs per-share
+    // digests, and the domain label is absorbed as a field too.
+    let first: Vec<(&[u8], &[u8])> = vec![(b"A", b"BC")];
+    let second: Vec<(&[u8], &[u8])> = vec![(b"AB", b"C")];
+    assert_ne!(
+        split_id(&first),
+        split_id(&second),
+        "two different material tuples must not yield the same split id"
+    );
+}
+
+/// Guards the wiring of the constant-time comparison, not its timing.
+///
+/// A timing measurement cannot be made stable here: the difference between an
+/// early-exit compare over 32 bytes and a constant-time fold is tens of
+/// nanoseconds, below the noise of the test environment. The behavioural
+/// property rests on `subtle` (ADR 0004). What this test does prove is that
+/// the constant-time path has not been refactored away — the regression is
+/// someone replacing the hand-written `PartialEq` with a derive, or comparing
+/// the digest bytes with `==`.
+#[test]
+fn constant_time_comparison_is_still_wired() {
+    let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/integrity.rs"))
+        .expect("the source of the module under guard must be readable");
+
+    let eq_impl = source
+        .split("impl PartialEq for Digest32")
+        .nth(1)
+        .and_then(|rest| rest.split("\n}").next())
+        .expect("Digest32 must keep a hand-written `PartialEq` impl");
+
+    assert!(
+        eq_impl.contains("ct_eq"),
+        "the `PartialEq` impl for Digest32 must compare through `ct_eq`: {eq_impl}"
+    );
+
+    let derives: Vec<&str> = source
+        .lines()
+        .filter(|l| l.trim_start().starts_with("#[derive("))
+        .collect();
+    for derive in &derives {
+        assert!(
+            !derive.contains("PartialEq"),
+            "`PartialEq` must not be derived anywhere in the module, or the \
+             constant-time impl would be bypassed: {derive}"
+        );
+    }
+
+    for (i, line) in source.lines().enumerate() {
+        let code = line.split("//").next().unwrap_or("");
+        assert!(
+            !(code.contains(".0 ==") || code.contains("== other.0")),
+            "line {} compares digest bytes with `==` instead of `ct_eq`: {line}",
+            i + 1
         );
     }
 }

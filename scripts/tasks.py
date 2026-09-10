@@ -5,6 +5,8 @@ A task's state is the directory it lives in. Changing state means moving the
 file with `git mv`, so the history stays in git.
 """
 import json
+import re
+import shlex
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -77,6 +79,104 @@ VERIFY_ALIASES = {
     "docker compose run --rm dev cargo clippy --all-targets -- -D warnings": "make lint",
     "docker compose run --rm dev cargo fmt --check": "make fmt-check",
 }
+
+
+# A grep proves a property only if its pattern cannot match narrative text
+# that mentions the same term. A criterion forbidding hand-rolled arithmetic
+# came to be satisfied by a module-doc line naming the library the hashing
+# used to come from: the pattern was a bare term, and prose contains terms.
+#
+# What makes a pattern safe is a constraint prose does not satisfy by
+# accident: a line anchor, a declaration keyword, or a key-value shape like
+# `status: accepted` whose match is an assertion about a field rather than a
+# mention of a word.
+PROSE_FILES = (".md", ".json", ".txt")
+
+# Sources whose doc comments and string literals can mention any term a
+# criterion cares about, so a grep over them needs a constraint too.
+CODE_FILES = (".rs", ".py", ".sh", ".js", ".ts")
+
+STRUCTURAL_ANCHORS = ("^", "$", "\\b", "fn ", "impl ", "use ", "pub ", "//!", "///")
+
+
+def _is_bare_term(pattern: str) -> bool:
+    """Is this pattern a word, or an alternation of words, and nothing more?
+
+    A bare term matches wherever the word appears, prose included. Anything
+    carrying its own constraint — an anchor, a keyword, a `key: value` shape,
+    a multi-word phrase — is not bare.
+    """
+    body = pattern.strip("()")
+    for branch in body.split("|"):
+        branch = branch.strip()
+        if not branch:
+            return False
+        # A `key: value` match asserts a field's content, not a mention.
+        if ":" in branch or "=" in branch:
+            return False
+        # A phrase of several words is a sentence-level claim; treating it as
+        # bare would flag criteria whose artifact genuinely IS the prose.
+        if len(branch.split()) > 1:
+            return False
+        if not re.fullmatch(r"[\w.*+?\[\]-]+", branch):
+            return False
+    return True
+
+
+# The guard the DoD of the task that introduced this rule mutates away, to
+# prove the harness fixture behind it is not a hardcoded label. Renaming it
+# silently disables that proof.
+PROSE_SATISFIABLE_MARKER = True
+
+
+def prose_satisfiable(verify: str) -> str:
+    """Why this `verify` can be satisfied by narrative text, or "" if it cannot.
+
+    Only greps that read a file are considered: one fed by a pipe checks the
+    output of a command, and prose in the repository cannot forge that.
+    """
+    if not PROSE_SATISFIABLE_MARKER:
+        return ""
+
+    v = " ".join(verify.split())
+    if not re.search(r"(^|\s)grep\b", v):
+        return ""
+
+    for segment in re.split(r"&&|\|\||;", v):
+        seg = segment.strip()
+        if not re.match(r"^!?\s*grep\b", seg):
+            continue
+        # `! grep` asserts absence. Prose can break it, but it cannot make it
+        # pass while the property is broken, which is the defect at issue.
+        if seg.startswith("!"):
+            continue
+
+        try:
+            tokens = shlex.split(seg)
+        except ValueError:
+            continue
+
+        operands = [t for t in tokens[1:] if not t.startswith("-")]
+        if len(operands) < 2:
+            continue
+        pattern, files = operands[0], operands[1:]
+
+        if any(a in pattern for a in STRUCTURAL_ANCHORS) or not _is_bare_term(pattern):
+            continue
+
+        for f in files:
+            if f.endswith(PROSE_FILES):
+                return (
+                    f"greps the bare term '{pattern}' in {f}, a document whose "
+                    "narrative text can contain it while the property is broken"
+                )
+            if f.endswith(CODE_FILES):
+                return (
+                    f"greps the bare term '{pattern}' in {f}, which a doc comment "
+                    "mentioning it satisfies. Anchor the pattern (for example "
+                    "'^use sha2::') or point the criterion at a test instead"
+                )
+    return ""
 
 
 def canonical(verify: str) -> str:
@@ -322,6 +422,17 @@ def cmd_validate():
                     problems.append(
                         f"{rel}: criterion {i} has no 'verify' (use \"manual\" for human judgement)"
                     )
+
+            # A grep that narrative text can satisfy proves nothing: it
+            # survives the removal of the property it names. On `done` it
+            # warns, like every other inherited defect, because the DoD of a
+            # closed task is not rewritten.
+            for i, c in enumerate(dod, 1):
+                why = prose_satisfiable(c.get("verify") or "")
+                if not why:
+                    continue
+                msg = f"{rel}: criterion {i} is a prose-satisfiable grep: it {why}"
+                (warnings if state == "done" else problems).append(msg)
 
             # Two different criteria sharing a command are not proven
             # separately: if only one held, both would pass anyway.

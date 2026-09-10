@@ -1,0 +1,115 @@
+{
+  "id": "T-009",
+  "title": "Close the three DoD blind spots the T-004 verification exposed",
+  "why": "Three criteria in T-004 pass while the property they name is broken, all proven by mutation. Removing the length-prefix framing makes the commitment non-binding — two different field tuples collide — and all ten criteria stay green. Criterion 9 forbids hand-rolled arithmetic yet its grep matches module-doc prose, so replacing SHA-256 with an XOR fold passes it and the seven integrity tests. And the constant-time comparison is protected by nothing. A criterion that survives the removal of what it verifies is decorative, and this is the fifth instance in this project.",
+  "scope": {
+    "in": [
+      "A test that catches a non-binding commitment: two different field tuples must not collide",
+      "A structural guard test asserting the constant-time comparison is still wired into Digest32 (ct_eq used, PartialEq not derived, digest bytes not compared with ==)",
+      "Resolve the near-duplicate reconstruction tests T-004 had to add",
+      "A validator rule in scripts/tasks.py that rejects a DoD `verify` which is a prose-satisfiable grep, guarded by a line starting with PROSE_SATISFIABLE_MARKER so its removal is detectable",
+      "A harness fixture in scripts/test_tasks.py, named 'prose-satisfiable grep is rejected', that round-trips such a task through `scripts/tasks.py validate`",
+      "Report to the human which criteria of closed tasks are affected, without editing them"
+    ],
+    "out": [
+      "Changing the commitment design (ADR 0012 is accepted)",
+      "Re-verifying T-004, which is closed on its own terms",
+      "Rewriting DoD criteria of tasks already in done",
+      "A statistical timing test of the digest comparison: not stable in a container on a laptop, see notes"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A test proves two different field tuples cannot produce the same commitment",
+      "verify": "docker compose run --rm dev cargo test --test integrity framing_prevents_digest_collisions -- --exact"
+    },
+    {
+      "check": "Removing the length-prefix framing makes the collision test fail",
+      "verify": "cp crates/core/src/integrity.rs /tmp/t9.bak && python3 -c \"p='crates/core/src/integrity.rs';s=open(p).read();m=s.replace('hasher.update((field.len() as u64).to_be_bytes());','',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && docker compose run --rm dev cargo test --test integrity framing_prevents_digest_collisions -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t9.bak crates/core/src/integrity.rs; test $rc -ne 0"
+    },
+    {
+      "check": "A test asserts the constant-time comparison is still wired into Digest32: `ct_eq` is used in the `PartialEq` impl, `PartialEq` is not derived on the struct, and the digest bytes are not compared with `==`. This is a STRUCTURAL guard over the source of `integrity.rs`, not a timing measurement: it proves the constant-time path has not been refactored away, and does NOT prove absence of an early exit at runtime",
+      "verify": "docker compose run --rm dev cargo test --test integrity constant_time_comparison_is_still_wired -- --exact"
+    },
+    {
+      "check": "Replacing `ct_eq` with `==` in the Digest32 PartialEq impl makes the structural guard fail",
+      "verify": "cp crates/core/src/integrity.rs /tmp/t9ct.bak && python3 -c \"p='crates/core/src/integrity.rs';s=open(p).read();m=s.replace('self.0.ct_eq(&other.0).into()','self.0 == other.0',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && docker compose run --rm dev cargo test --test integrity constant_time_comparison_is_still_wired -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t9ct.bak crates/core/src/integrity.rs; test $rc -ne 0"
+    },
+    {
+      "check": "The validator rejects a DoD criterion whose `verify` is a grep that prose can satisfy (a grep over a .md/task file for a term that appears in narrative text, rather than over code structure). Proven by a harness fixture that runs `scripts/tasks.py validate` over a task carrying such a criterion and asserts a non-zero exit naming the criterion",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -qE 'OK +prose-satisfiable grep is rejected'"
+    },
+    {
+      "check": "Removing the new prose-satisfiable-grep rule from scripts/tasks.py makes the harness fixture fail, so the criterion above cannot be satisfied by a hardcoded label",
+      "verify": "cp scripts/tasks.py /tmp/t9h.bak && python3 -c \"import re;p='scripts/tasks.py';s=open(p).read();m=re.sub(r'(?m)^(\\s*)(PROSE_SATISFIABLE_MARKER.*)$',r'\\1pass  # disabled',s,count=1);assert m!=s,'marker not found: the rule must be guarded by a line starting with PROSE_SATISFIABLE_MARKER';open(p,'w').write(m)\" && python3 scripts/test_tasks.py >/dev/null 2>&1; rc=$?; cp /tmp/t9h.bak scripts/tasks.py; test $rc -ne 0"
+    },
+    {
+      "check": "Format, lint, tests and harness all green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0012"
+  ],
+  "estimate_h": 5,
+  "manual_check": [
+    {
+      "step": "docker compose run --rm dev cargo test --test integrity",
+      "expect": "all integrity tests pass, among them framing_prevents_digest_collisions and constant_time_comparison_is_still_wired"
+    },
+    {
+      "step": "python3 scripts/test_tasks.py",
+      "expect": "ends in 'all green', and the list includes 'OK   prose-satisfiable grep is rejected'"
+    },
+    {
+      "step": "make check",
+      "expect": "green end to end"
+    }
+  ],
+  "notes": "Comes from the T-004 verification. The verifier proved each blind spot by mutation and built a probe showing the collision digest (670f9a2e...). None of it is the implementer's fault: the code is correct, the criteria are blind.\n\nOn the constant-time criterion: a functional test cannot prove constant-time behaviour. It can prove the comparison returns the right answer, which other tests already do, but not that there is no early exit. A statistical timing test is rejected deliberately: the signal that separates an early-exit memcmp over 32 bytes from a constant-time fold is tens of nanoseconds, far below the noise of a Docker container on a laptop with a shared scheduler and frequency scaling. Making it stable would need millions of iterations and a t-test, and it would still flip under load — a flaky criterion gets muted, which is worse than an honest structural one. A trybuild compile-fail test was also rejected: it can prove some other type fails to compile, not that Digest32's own PartialEq is the constant-time one.\n\nSo criterion 3 demands what is actually verifiable: that the constant-time path is still WIRED. That is the real risk named by the verifier — someone later replaces the hand-written PartialEq with #[derive(PartialEq)], or compares .0 == other.0, and nothing notices. The check text says structural because the check is structural. The behavioural absence of an early exit rests on `subtle`, an audited dependency (ADR 0004), not on our tests, and the module doc should say so.\n\nOn criterion 5: its earlier form grepped for a harness test-name string, which an implementer could satisfy with a hardcoded check(label, True) and no validator behind it — the same defect the criterion exists to kill. It now demands a behavioural round-trip through `scripts/tasks.py validate`, and criterion 6 mutates the validator rule away to prove the fixture is not decorative. The PROSE_SATISFIABLE_MARKER name is part of the contract: criterion 6's mutation needs a stable line to disable, and it fails loudly if the marker is absent.\n\nCriterion 2's mutation string was re-checked against crates/core/src/integrity.rs on 2026-09-10 and matches the real line in `absorb` verbatim.",
+  "log": [
+    {
+      "ts": "2026-09-09T14:39:17Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Three DoD blind spots proven by mutation during the T-004 verification"
+    },
+    {
+      "ts": "2026-09-09T14:43:35Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Two of this task's own criteria were decorative — in the task created to fix decorative criteria. Criterion 2's mutation targeted a string that does not exist (the parameter is `field`, not `value`), so the replace was a silent no-op; it now asserts the mutation applied. Criterion 4 grepped `\\^use sha2::` and was satisfied by the log prose recommending that very fix, and it targeted a task already in done, contradicting this task's own scope.out. Replaced with a harness check, which is the general fix rather than a per-criterion patch"
+    },
+    {
+      "ts": "2026-09-10T10:58:47Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Reworked criterion 3 and criterion 4 before implementation. Criterion 3 asked a functional test to prove constant-time behaviour, which no functional test can do: it would have been satisfied by a test named digest_equality_is_constant_time that only checked equal digests compare equal — the seventh decorative criterion. Rejected a statistical timing test (signal is tens of nanoseconds, below container-on-laptop noise; stabilising it needs millions of iterations and it still flips under load) and a trybuild compile-fail test (proves another type fails to compile, not that Digest32's own PartialEq is the constant-time one). Criterion 3 now demands a STRUCTURAL guard, and says so in its check text: ct_eq used in the PartialEq impl, PartialEq not derived, digest bytes not compared with ==. That is the regression the verifier actually identified, it is mutation-killable, and it is named honestly. Added criterion 4 as its mutation proof (ct_eq -> ==), verified by probe to pass on current code and fail under both the == swap and the derive(PartialEq) refactor. Old criterion 4 (now 5) grepped for a harness test-name string, satisfiable by a hardcoded check(label, True) with no validator behind it — the defect it exists to kill; it now demands a fixture round-trip through `scripts/tasks.py validate`, with new criterion 6 mutating the validator rule away to prove the fixture is not decorative. Re-checked criterion 2's mutation string against integrity.rs: it matches the line in `absorb` verbatim. DoD goes from 5 to 7 criteria; estimate raised 3h -> 5h. Moving to ready: no human decision is pending."
+    },
+    {
+      "ts": "2026-09-10T10:58:47Z",
+      "agent": "planner",
+      "action": "note",
+      "note": ""
+    },
+    {
+      "ts": "2026-09-10T11:00:39Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-09-10T11:07:02Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Added framing_prevents_digest_collisions (4 tuples that concatenate identically, plus the split_id level) and constant_time_comparison_is_still_wired (structural guard reading integrity.rs: hand-written PartialEq present, ct_eq inside it, PartialEq derived nowhere, no == on digest bytes). Resolved the near-duplicate reconstruction tests by merging them into the single name T-004's closed DoD greps: any_k_reconstructs now carries the stronger body (the assert_eq!(tried, 10) completeness check) and the weaker any_k_shares_reconstruct_the_secret is gone. Deleting the T-004-named test was not an option; keeping two tests of the same property was not worth it. make verify T=T-004 is back to 10/10 automated, 1 manual. Added a prose_satisfiable() rule to scripts/tasks.py guarded by PROSE_SATISFIABLE_MARKER, wired into cmd_validate: it flags a DoD verify whose grep is a BARE TERM (a word or alternation of words, no anchor, no key:value shape, not a multi-word phrase) over a file that also carries narrative text (.md/.json/.txt, or a source file whose doc comments can mention the term). Greps over piped command output are exempt (prose cannot forge a command's output). On done it warns, on open tasks it blocks, matching how manual_check and shared-command defects are already handled, so make check stays green. Added the harness fixture 'prose-satisfiable grep is rejected' plus four sibling assertions, all round-tripping through scripts/tasks.py validate rather than calling the predicate. MUTATION RESULTS, each applied alone and reverted: remove the length prefix in absorb() -> criterion 1's test FAILS (rc 101); swap ct_eq for == -> criterion 3's guard FAILS (rc 101); replace the hand-written PartialEq with #[derive(PartialEq)] -> criterion 3's guard FAILS ('Digest32 must keep a hand-written PartialEq impl'), which is the refactor the verifier actually named; neutralise PROSE_SATISFIABLE_MARKER -> the harness fixture FAILS. No criterion survived its mutation. 7/7 criteria pass, make check green end to end, 44 tests. CLOSED-TASK CRITERIA THE NEW RULE FLAGS, reported not edited (scope.out): T-004 criterion 9 only, greps the bare term '(sha2|Sha256)' in crates/core/src/integrity.rs -- the exact defect that motivated this task. WHAT I COULD NOT DO: the rule does NOT catch T-008 criterion 1 (grep -qiE 'falle por separado|--exact' over docs/tasks/SCHEMA.md), which is genuinely prose-satisfiable. Multi-word phrases are deliberately exempt because T-007 criteria 1 and 3 grep for doc-comment sentences where the prose IS the artifact under test; without that exemption those two open criteria became blocking errors, and rewriting them is outside this task's scope. Narrowing the exemption is a follow-up for the planner. Not committed, not moved to done."
+    },
+    {
+      "ts": "2026-09-10T11:12:34Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
+    }
+  ]
+}

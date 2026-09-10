@@ -20,29 +20,10 @@ fn secret() -> Vec<u8> {
     (0u8..32).collect()
 }
 
-/// The name criterion 7 of the T-004 DoD names: reconstruction must keep
-/// working across the share format change.
+/// Every group of exactly the threshold size reconstructs, whichever
+/// custodians it is made of.
 #[test]
 fn any_k_reconstructs() {
-    let people = custodians(&["Ana", "Bruno", "Carla", "Diego", "Elena"]);
-    let shares = split(&secret(), &params("inheritance", &people, 3)).unwrap();
-
-    for i in 0..5 {
-        for j in (i + 1)..5 {
-            for k in (j + 1)..5 {
-                let group = vec![shares[i].clone(), shares[j].clone(), shares[k].clone()];
-                assert_eq!(
-                    combine(&group).unwrap_or_else(|e| panic!("group {i},{j},{k} failed: {e}")),
-                    secret(),
-                    "group {i},{j},{k}"
-                );
-            }
-        }
-    }
-}
-
-#[test]
-fn any_k_shares_reconstruct_the_secret() {
     let people = custodians(&["Ana", "Bruno", "Carla", "Diego", "Elena"]);
     let shares = split(&secret(), &params("inheritance", &people, 3)).unwrap();
     assert_eq!(shares.len(), 5);
