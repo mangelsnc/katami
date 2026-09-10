@@ -58,6 +58,24 @@
       "agent": "planner",
       "action": "created",
       "note": "Two surviving mutations found by the verifier during T-009: domain separation and split-id ordering are unguarded"
+    },
+    {
+      "ts": "2026-09-10T15:09:32Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-09-10T15:14:49Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Added domain_labels_separate_the_contexts and split_id_depends_on_share_order to crates/core/tests/integrity.rs. Both verified killed by the mutation they name: removing the domain label from digest_of makes the first fail with two contexts producing byte-identical digests; sorting the per-share digests in split_id makes the second fail on all five permutations. Suite 44 -> 46, make check green. One thing I could not do within the public API as it stood: the label-removal mutation is NOT observable through commit() plus split_id() alone. Proved by exhaustive search over the reachable digest space (both variants, nesting depth 3): the share-commitment and split-id contexts never collide even unlabelled, because commit always absorbs 3 fields with a 32-byte first field while split_id absorbs n 32-byte fields one nesting level deeper, so field count and width separate them structurally, not by label. The collision the mutation actually creates is between the material and split-id contexts -- unlabelled, material_digest(d1,d2) is byte-identical to the split id of the two-share set with digests d1,d2 -- and that sat one level below the public API. So material_digest was made pub (rustdoc states why) to make the property observable from an integration test. This widens the public surface by one function; it changes no domain label, no field layout and no digest, so the ADR 0012 commitment design is untouched and scope.out is respected. If the verifier judges the wider surface unacceptable, the alternative is a #[cfg(test)] unit test inside the module, which the task's scope ruled out by requiring the test reach the code through the public integrity module."
+    },
+    {
+      "ts": "2026-09-10T15:20:46Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }

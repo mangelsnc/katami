@@ -91,7 +91,11 @@ fn digest_of(domain: &[u8], fields: &[&[u8]]) -> Digest32 {
 ///
 /// The split id cannot be part of this digest: the id is derived from the
 /// shares, so anything feeding it must be computable before the id exists.
-fn material_digest(participant: &[u8], material: &[u8]) -> Digest32 {
+///
+/// Public so that the separation between this context and the split-id context
+/// can be checked from outside the module: both absorb the same fields, and
+/// only their domain label keeps them apart.
+pub fn material_digest(participant: &[u8], material: &[u8]) -> Digest32 {
     digest_of(MATERIAL_DOMAIN, &[participant, material])
 }
 

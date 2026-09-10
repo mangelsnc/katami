@@ -1,0 +1,63 @@
+{
+  "id": "T-011",
+  "title": "Add the missing mutation criterion for the share-order guard",
+  "why": "T-010's DoD has a mutation criterion for the domain-separation guard but none for the share-order guard: criterion 3 only asserts its test passes. If that test were later gutted, the DoD would stay green. The guard is currently protected by convention rather than by the contract, which is the asymmetry that lets decorative criteria appear.",
+  "scope": {
+    "in": [
+      "A DoD criterion that mutates split_id into an order-insensitive form and requires the guard to fail",
+      "The mutation must assert it applied, so it cannot silently no-op",
+      "Also correct the material_digest rustdoc: it says only the domain label separates the contexts, without naming which pair, and gives no warning that the value must not be used as a commitment"
+    ],
+    "out": [
+      "Changing the commitment design (ADR 0012 is accepted)",
+      "Rewriting DoD criteria of tasks already in done — T-010 included",
+      "Re-verifying T-010, closed on its own terms"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A criterion exists that mutates split_id ordering and requires the guard to fail",
+      "verify": "grep -q 'sorted_materials\\|order-insensitive' docs/tasks/*/T-011.json"
+    },
+    {
+      "check": "Making split_id order-insensitive makes the order guard fail",
+      "verify": "cp crates/core/src/integrity.rs /tmp/t11.bak && python3 -c \"p='crates/core/src/integrity.rs';s=open(p).read();m=s.replace('let fields: Vec<&[u8]> = per_share.iter().map(|d| d.0.as_slice()).collect();','let mut sorted_materials = per_share.clone(); sorted_materials.sort_by(|a,b| a.0.cmp(&b.0)); let fields: Vec<&[u8]> = sorted_materials.iter().map(|d| d.0.as_slice()).collect();',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && docker compose run --rm dev cargo test --test integrity split_id_depends_on_share_order -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t11.bak crates/core/src/integrity.rs; test $rc -ne 0"
+    },
+    {
+      "check": "The material_digest rustdoc names the pair the label protects and warns it is not a commitment",
+      "verify": "manual"
+    },
+    {
+      "check": "Format, lint, tests and harness all green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0012"
+  ],
+  "estimate_h": 1,
+  "manual_check": [
+    {
+      "step": "make verify T=T-011",
+      "expect": "3 pass, 1 manual"
+    },
+    {
+      "step": "grep -B6 'pub fn material_digest' crates/core/src/integrity.rs",
+      "expect": "rustdoc names the material/split-id pair and warns the value is not a commitment"
+    },
+    {
+      "step": "make check",
+      "expect": "green end to end"
+    }
+  ],
+  "notes": "Found by the verifier while approving T-010, outside that DoD. The mutation string was checked against the real line in split_id on 2026-09-10. Note Digest32 may need Clone for the mutation to compile; if so, that is part of the work, not a reason to weaken the criterion.",
+  "log": [
+    {
+      "ts": "2026-09-10T15:21:55Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "The share-order guard has no mutation criterion, unlike its domain-separation counterpart"
+    }
+  ]
+}

@@ -7,7 +7,7 @@
 
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
-use eternia_core::integrity::{commit, split_id};
+use eternia_core::integrity::{commit, material_digest, split_id};
 use eternia_core::{split, verify, Digest32, Share, SplitParams, COMMITMENT_LEN};
 
 const CREATED: &str = "2026-09-09T12:00:00Z";
@@ -289,4 +289,88 @@ fn constant_time_comparison_is_still_wired() {
             i + 1
         );
     }
+}
+
+/// The three commitment contexts absorb overlapping field layouts, so only the
+/// domain label keeps a digest computed for one purpose from being a valid
+/// digest for another (ADR 0012).
+///
+/// The sharp case is the material context against the split-id context: a
+/// per-share material digest over `(d1, d2)` absorbs exactly the fields a
+/// split id absorbs for a two-share set whose per-share digests are `d1` and
+/// `d2`. Drop the label and the two become the same value, so a material
+/// digest can be presented as the id of a split that was never made.
+#[test]
+fn domain_labels_separate_the_contexts() {
+    let shares: [(&[u8], &[u8]); 2] = [(b"Ana", b"material-one"), (b"Bruno", b"material-two")];
+
+    let d1 = material_digest(shares[0].0, shares[0].1);
+    let d2 = material_digest(shares[1].0, shares[1].1);
+    let of_two_shares = split_id(&shares);
+
+    assert_ne!(
+        material_digest(d1.as_bytes(), d2.as_bytes()),
+        of_two_shares,
+        "a material digest over two per-share digests absorbs the same fields \
+         as the split id of those two shares, and must not equal it"
+    );
+
+    // The same overlap one level up: a one-share split id absorbs a single
+    // 32-byte field, exactly as a material digest does over an empty
+    // participant and a 32-byte material.
+    let single: [(&[u8], &[u8]); 1] = [(b"Ana", b"material-one")];
+    assert_ne!(
+        split_id(&single),
+        material_digest(b"", d1.as_bytes()),
+        "a one-share split id and a material digest over the same field must \
+         not collide"
+    );
+
+    // And the share-commitment context against the other two, over the very
+    // same bytes.
+    let as_split = Digest32::from_bytes(*d1.as_bytes());
+    let committed = commit(&as_split, shares[1].0, shares[1].1);
+    assert_ne!(
+        committed, of_two_shares,
+        "a share commitment must not equal a split id"
+    );
+    assert_ne!(
+        committed,
+        material_digest(shares[1].0, shares[1].1),
+        "a share commitment must not equal the material digest of the same share"
+    );
+}
+
+/// The split id is derived from the shares in the order they were generated.
+/// Without that dependence two different assignments of material to custodians
+/// would share an id, and the id would no longer pin down which share belongs
+/// where (ADR 0012).
+#[test]
+fn split_id_depends_on_share_order() {
+    let ana: (&[u8], &[u8]) = (b"Ana", b"material-one");
+    let bruno: (&[u8], &[u8]) = (b"Bruno", b"material-two");
+    let carla: (&[u8], &[u8]) = (b"Carla", b"material-three");
+
+    let forward = split_id(&[ana, bruno, carla]);
+
+    for permuted in [
+        [ana, carla, bruno],
+        [bruno, ana, carla],
+        [bruno, carla, ana],
+        [carla, ana, bruno],
+        [carla, bruno, ana],
+    ] {
+        assert_ne!(
+            forward,
+            split_id(&permuted),
+            "a permutation of the same shares must not reproduce the split id"
+        );
+    }
+
+    // Two shares suffice: a swap of a pair must already change the id.
+    assert_ne!(
+        split_id(&[ana, bruno]),
+        split_id(&[bruno, ana]),
+        "swapping two shares must change the split id"
+    );
 }
