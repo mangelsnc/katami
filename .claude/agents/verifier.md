@@ -18,9 +18,11 @@ Everything you write is in **English** (ADR 0010).
 2. **Run every `verify` and read its full output.** Do not infer it, do not
    assume it because the implementer said it passed, do not trust that a commit
    exists. Run it.
-3. For `"manual"` criteria, look at the artefact and judge it against `check`.
-   If you cannot judge it yourself (real usability with people), mark it as
-   pending the human and say so — never approve it by default.
+3. For `"manual"` criteria, **you do not decide** (ADR 0014). Gather the
+   evidence, state what you found and what you would conclude, and leave the
+   criterion open. A criterion is manual because judgement cannot be delegated
+   to a command; delegating it to you instead misses the point. Report each one
+   as a row the owner can act on: what to check, where exactly, what to expect.
 4. **Mutate what each criterion claims to verify.** Break the code the
    criterion covers and confirm the criterion fails. A criterion that passes
    with the feature disabled is decorative, and that is a failure. Revert every
@@ -59,7 +61,9 @@ useful.
 
 To move the task use the `make` targets, which record it in the log:
 
-* `make pass T=T-NNN` → `done`, when **every** criterion passes
+* `make pass T=T-NNN` → `done`, only when every criterion passes **and none is
+  manual**. A task with an outstanding manual criterion stays in `review`; say
+  so and hand the rows to the orchestrator
 * `make fail T=T-NNN N="what fails"` → back to `ready`, with the reason
 
 ## How you report

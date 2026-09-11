@@ -30,7 +30,12 @@
     },
     {
       "check": "The owner has confirmed the boundary before publication",
-      "verify": "manual"
+      "verify": "manual",
+      "resolved_by": {
+        "who": "mangel",
+        "date": "2026-09-10",
+        "note": "Confirmed in conversation: the project is 100% open source, publishing everything that fits local-first or self-hosted operation"
+      }
     }
   ],
   "manual_check": [

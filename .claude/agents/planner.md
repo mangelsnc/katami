@@ -56,7 +56,13 @@ A `replace` that matches nothing passes while verifying nothing; that has
 happened twice here.
 
 Use `"manual"` only for genuine human judgement (usability, wording), and say
-in `check` what the person must judge.
+in `check` what the person must judge — precisely enough to be actionable
+without reading the whole artefact, since the owner decides it personally and
+the task waits on them (ADR 0014).
+
+A manual criterion has a real cost now: it blocks the task until the owner
+looks. That is a reason to split presence from adequacy where you can, and
+never a reason to fake a grep that stands in for a judgement.
 
 ## Sizing
 

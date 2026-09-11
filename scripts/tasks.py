@@ -17,6 +17,10 @@ TASKS = ROOT / "docs" / "tasks"
 STATES = ["backlog", "ready", "in-progress", "review", "done", "blocked"]
 AGENTS = {"planner", "implementer", "verifier", "human"}
 
+# Closed before ADR 0014, when the verifier judged manual criteria itself. A new
+# rule does not retroactively invalidate work that was verified with evidence.
+PRE_0014_TASKS = {"T-004", "T-007", "T-011"}
+
 
 def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -459,6 +463,25 @@ def cmd_validate(tasks_dir: Path = None):
                     problems.append(
                         f"{rel}: criterion {i} has no 'verify' (use \"manual\" for human judgement)"
                     )
+
+            # A manual criterion is the owner's to close (ADR 0014), so a
+            # task cannot be done while one is unresolved.
+            if state == "done":
+                for i, c in enumerate(dod, 1):
+                    if (c.get("verify") or "").strip() != "manual":
+                        continue
+                    if c.get("resolved_by"):
+                        continue
+                    # Tasks closed before ADR 0014 were judged by the verifier.
+                    # A new rule does not retroactively invalidate work that was
+                    # verified with evidence, so those warn; anything closed
+                    # afterwards is an error.
+                    closed_before_the_rule = t.get("id", "") in PRE_0014_TASKS
+                    msg = (
+                        f"{rel}: criterion {i} is manual and unresolved. "
+                        "The owner closes it (ADR 0014)"
+                    )
+                    (warnings if closed_before_the_rule else problems).append(msg)
 
             # A grep that narrative text can satisfy proves nothing: it
             # survives the removal of the property it names. On `done` it

@@ -24,9 +24,10 @@ Statuses: `proposed` · `accepted` · `rejected` · `deprecated` · `superseded 
 | [0005](0005-two-activation-mechanisms.md) | Two recovery activation mechanisms | accepted |
 | [0006](0006-tasks-as-versioned-json.md) | Tasks as versioned JSON in the repository | accepted |
 | [0007](0007-offline-core-no-trusted-operator.md) | Offline-capable core, no trusted operator | accepted |
-| [0008](0008-self-hosted-companion.md) | Optional self-hosted companion | **proposed** |
+| [0008](0008-self-hosted-companion.md) | Optional self-hosted companion | accepted |
 | [0009](0009-vsss-rs-for-threshold-sharing.md) | vsss-rs for threshold sharing | accepted |
 | [0010](0010-english-as-project-language.md) | English as the project language | accepted |
 | [0011](0011-code-as-documentation.md) | Code and tests are the documentation | accepted |
 | [0012](0012-share-integrity-without-vss.md) | Share integrity by commitment, not VSS | accepted |
 | [0013](0013-parallel-agents-need-isolation.md) | Parallel agents need an isolated tree | accepted |
+| [0014](0014-manual-criteria-belong-to-the-human.md) | Manual criteria belong to the human | accepted |

@@ -99,6 +99,9 @@ invites the agent to satisfy your paraphrase instead of the contract.
   user, and softening a returned verdict defeats the point of having it.
 * **Hand over the `manual_check`** when a task closes, so the user can see the
   work themselves.
+* **Never close a manual criterion yourself** (ADR 0014). A task with
+  outstanding manual criteria stays in `review`. Say plainly that the loop is
+  blocked on the owner, and end the handover with the table below.
 
 ### Parallelism: one writer per tree
 
@@ -155,6 +158,24 @@ with the feature disabled is decorative.
 Every task also carries a `manual_check`: the commands the human runs to see
 the work themselves, and what to expect. When a task closes, hand that script
 over in the chat.
+
+### Manual criteria block the task (ADR 0014)
+
+A criterion is `manual` because no command can decide it. An agent may gather
+evidence and recommend; **only the owner closes one**. Until they confirm, the
+task stays in `review` and the loop is blocked — say so explicitly rather than
+moving on.
+
+End every such handover with this table, one row per outstanding criterion:
+
+| # | What to check | How | Expected |
+|---|---|---|---|
+| 3 | Each manual equivalent reaches the same outcome | Read `docs/adr/0008-self-hosted-companion.md`, section `### Manual equivalence` | Six rows; judge whether a user following the manual column lands where the automated column would |
+| 5 | The metadata table is complete and honest | Same file, `### Observed metadata` | Eleven rows; judge what is **missing**, not only whether what is there is true |
+
+Where the check is reading a passage, name the file and the section — never
+"review the ADR". Where it is a command, give the exact command and what its
+output should look like.
 
 ```sh
 make board                      # board

@@ -1,0 +1,74 @@
+{
+  "id": "T-017",
+  "title": "Design the signed-renewal format and the custodian disagreement protocol",
+  "plan_step": 5,
+  "why": "Mechanism B (ADR 0005) rests on the holder issuing signed renewals that custodians check locally. Two things are undesigned and both decide whether the mechanism is safe: what a renewal looks like on the wire, and what happens when custodians disagree about whether one is still valid. Disagreement is not an edge case: clocks drift, and a renewal reaches some custodians and not others, so at any moment the set can legitimately hold different views. Left unspecified, each client resolves it differently and the quorum guarantee stops meaning one thing. ADR 0005 names both as still to design.",
+  "scope": {
+    "in": [
+      "Wire format of a signed renewal: what it binds, what it does not, how validity is expressed",
+      "How a custodian's client decides locally whether its renewal is current, without a server clock",
+      "Behaviour when custodians disagree about validity: clock skew, and renewals some received and others did not",
+      "How disagreement interacts with quorum, delay and veto, the three safeguards ADR 0005 keeps",
+      "Whether ADR 0005 needs a superseding ADR or an amendment to record the outcome"
+    ],
+    "out": [
+      "Implementing renewal issuance or checking",
+      "Companion transport concerns: blob format, mailboxes, expiry and escalation are T-006",
+      "Re-deciding the two mechanisms themselves: ADR 0005 is accepted",
+      "Any change under crates/"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The renewal design is recorded in an ADR whose status field reads accepted or rejected, and which is listed in the index",
+      "verify": "make check-adr-index"
+    },
+    {
+      "check": "The design states the disagreement rule as a decision procedure a client can follow, not as a description of the problem: given a set of custodian views it yields one outcome",
+      "verify": "manual"
+    },
+    {
+      "check": "The design keeps quorum, delay and veto intact under disagreement, rather than resolving deadlock by weakening one of them. The human checks each safeguard still binds in the disagreement case",
+      "verify": "manual"
+    },
+    {
+      "check": "The core still has no network dependencies",
+      "verify": "make check-no-network"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema all green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make adr",
+      "expect": "0005 accepted; no ADR yet records the renewal format, which is what this task adds"
+    },
+    {
+      "step": "grep -n 'Still to design' docs/adr/0005-two-activation-mechanisms.md",
+      "expect": "names the signed-renewal format and custodian disagreement: the two items this task closes"
+    },
+    {
+      "step": "make board",
+      "expect": "T-017 under BACKLOG, after T-006"
+    }
+  ],
+  "depends_on": [
+    "T-006"
+  ],
+  "adr": [
+    "0005",
+    "0008"
+  ],
+  "estimate_h": 5,
+  "notes": "Split out of T-006 on 2026-09-11. T-006 was carrying two separable design problems and ADR 0008's 'More Information' parked this one under it by mistake: the signed-renewal format and custodian disagreement are ADR 0005's open items, not ADR 0008's. Depends on T-006 because whether renewals travel through the companion at all is settled when ADR 0008 resolves. The two manual criteria are genuine judgement: whether a stated rule is a decision procedure, and whether a safeguard still binds, are both read-and-decide questions.",
+  "log": [
+    {
+      "ts": "2026-09-11T13:05:51Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Split from T-006: the signed-renewal format and custodian disagreement are ADR 0005 open items and a separate design problem. T-006 was over one session with both"
+    }
+  ]
+}
