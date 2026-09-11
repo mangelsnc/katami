@@ -51,8 +51,15 @@ criterion 2 is won.
 
 ### Confirmation
 
-`make build-all` produces binaries for all three targets.
-`make verify-repro` checks that two builds of the same commit are identical.
+**Not yet confirmable.** `make build-all` and `make verify-repro` are the
+targets this decision will be measured by, and neither exists: nothing in the
+project builds a binary yet, so there is nothing to compare. Until they do, the
+cross-platform and reproducibility claims of contest rule 2 rest on the choice
+of stack alone, which is an argument rather than evidence.
+
+`make check` does confirm the part that is real today: the toolchain is pinned
+(`rust-toolchain.toml`) and the whole build runs in a container (ADR 0003), so
+the inputs are deterministic even though no output is yet produced.
 
 ## Pros and Cons of the Options
 

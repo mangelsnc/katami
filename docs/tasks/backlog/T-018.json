@@ -1,0 +1,63 @@
+{
+  "id": "T-018",
+  "title": "Make the ADR table criteria prove the right table is intact",
+  "why": "T-006's criterion 2 passes with the Manual-equivalence table deleted entirely: its regex runs forward and matches the Observed-metadata table instead, reporting '17 functions ok'. It also passes with a row's manual-equivalent cell blanked, because the table has three columns and the check only requires two non-empty cells. Criterion 4's heading regex matches a renamed heading, and its floor of three rows sits far below the seventeen present, so fourteen rows can vanish. Both prove a table exists somewhere, not that the table they name is intact — the decorative-criterion pattern this project has hit repeatedly.",
+  "scope": {
+    "in": [
+      "A check that anchors to the named heading and stops at the next heading, so one table cannot satisfy another's criterion",
+      "A check that every column of every row is non-empty, not a count of non-empty cells",
+      "Row floors that reflect what the table must contain rather than an arbitrary minimum",
+      "The checks must die when the table they name is deleted, renamed, or has a cell blanked"
+    ],
+    "out": [
+      "Rewriting DoD criteria of tasks already in done",
+      "Changing what the tables say: this is about verifying them, not editing them"
+    ]
+  },
+  "dod": [
+    {
+      "check": "Deleting the named table makes its own criterion fail",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   a deleted table fails its own criterion'"
+    },
+    {
+      "check": "Blanking any cell of any row makes the criterion fail",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   a blank cell fails the criterion'"
+    },
+    {
+      "check": "Renaming the heading makes the criterion fail",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   a renamed heading fails the criterion'"
+    },
+    {
+      "check": "Format, lint, tests and harness all green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0008"
+  ],
+  "estimate_h": 2,
+  "manual_check": [
+    {
+      "step": "python3 scripts/test_tasks.py",
+      "expect": "all green, including the three table checks"
+    },
+    {
+      "step": "make verify T=T-006",
+      "expect": "still 5 pass, 2 manual: T-006's contract is unchanged"
+    },
+    {
+      "step": "make check",
+      "expect": "exit 0"
+    }
+  ],
+  "notes": "Found by the verifier across T-006's fourth and fifth rounds, outside that DoD. It is the harness's own weakness, not the ADR's: the tables themselves are correct. Verified 2026-09-11.",
+  "log": [
+    {
+      "ts": "2026-09-11T13:41:28Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "T-006's table criteria pass with the table they name deleted; they prove a table exists, not the right one"
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "id": "T-019",
+  "title": "Write the user-facing guide and record its Spanish exception to ADR 0010",
+  "plan_step": 8,
+  "why": "Contest rule 3 requires user documentation aimed at non-technical people, and criterion 2 ranks ease of use above technical quality. Before that document can be written for a jury it has to be written for the owner, who must be able to check that the project is what he believes it is. Two gaps made this urgent: the owner did not know what the companion was, and did not know there is no runnable application yet. A reader who cannot tell built from designed cannot check alignment at all.",
+  "scope": {
+    "in": [
+      "One self-contained HTML document at docs/guia-usuario.html: no external requests, no CDN, no JavaScript, printable",
+      "Every claim traced to the README, an accepted ADR, the code in crates/core, or an actual run of the suite",
+      "An explicit three-way status marker on every feature: exists in code, designed but not built, not designed",
+      "A scoped exception in scripts/check_language.py so this one Spanish file does not break make check"
+    ],
+    "out": [
+      "The English edition. Required before this becomes a contest deliverable, not before the owner can read it",
+      "Documenting the GUI, which does not exist",
+      "Changing any ADR. ADR 0010 still says English everywhere; this is a recorded exception to it, not an amendment"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The guide exists and is self-contained: no external requests of any kind",
+      "verify": "test -f docs/guia-usuario.html && ! grep -qiE '<script|src=\"http|href=\"http[^\"]*\\.css|@import|cdn\\.' docs/guia-usuario.html"
+    },
+    {
+      "check": "The language guard skips this file explicitly and still fails on Spanish anywhere else",
+      "verify": "grep -q 'docs/guia-usuario.html' scripts/check_language.py && make check-language"
+    },
+    {
+      "check": "The test count stated in the guide is the one the suite actually reports",
+      "verify": "test \"$(docker compose run --rm dev cargo test 2>&1 | grep -oE '^test result: ok\\. [0-9]+' | grep -oE '[0-9]+' | paste -sd+ - | bc)\" = 46 && grep -q '46 pruebas' docs/guia-usuario.html"
+    },
+    {
+      "check": "The guide never claims the commitment is VSS or defends against a dishonest dealer, which ADR 0012 forbids repository-wide",
+      "verify": "! grep -qiE 'es (un |una )?(VSS|reparto verificable)|verifiable secret sharing' docs/guia-usuario.html && grep -q 'NO es' docs/guia-usuario.html"
+    },
+    {
+      "check": "Format, lint, tests and harness all green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0005",
+    "0007",
+    "0008",
+    "0010",
+    "0012"
+  ],
+  "estimate_h": 3,
+  "manual_check": [
+    {
+      "step": "Open docs/guia-usuario.html in a browser with the network disabled",
+      "expect": "It renders fully styled. Nothing is missing, because nothing is fetched"
+    },
+    {
+      "step": "Print it to PDF",
+      "expect": "No table, box or code block is split across a page boundary; the contents list ends its own page"
+    },
+    {
+      "step": "Read only the status markers, ignoring the prose",
+      "expect": "A reader can tell built from designed from not-designed without reading a sentence: vault, split, combine, verify, split id and commitments are green; delay, veto, ceremony, mechanism B, companion and printable kit are amber; GUI, reproducible build and duress mode are red"
+    },
+    {
+      "step": "Read section 8 as somebody deciding whether to trust this with a real secret",
+      "expect": "No audit, silent corruption under plain Shamir, not VSS, no defence against a dishonest dealer, the share-plus-commitment substitution bounded only by the split id, and companion metadata are each stated plainly, with what they cost"
+    }
+  ],
+  "notes": "The Spanish is a deliberate, scoped exception to ADR 0010, taken because the reader is the owner and the purpose is verification of alignment. It is recorded in three places so it cannot be lost: the comment above SKIP_FILES in scripts/check_language.py, a box at the top of the guide, and its footer. If this document becomes part of the contest deliverable it must be produced in English too, and at that point the right move is probably an English edition alongside it rather than a translation replacing it. Two source contradictions found while writing, both corrected in the guide rather than repeated: the suite reports 46 tests, not the 55 that was briefed; and quorum, enforced delay and veto window have no implementation whatsoever in crates/core (grep for delay/veto/quorum in src returns nothing), so they are marked designed-not-built even though the README presents them in the present tense.",
+  "log": [
+    {
+      "ts": "2026-09-11T15:41:36Z",
+      "agent": "implementer",
+      "action": "created",
+      "note": "Owner asked for a user-facing guide after discovering he did not know what the companion was, nor that no runnable application exists"
+    },
+    {
+      "ts": "2026-09-11T15:41:36Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Wrote docs/guia-usuario.html: ten sections, self-contained, inline CSS, no JS, with @media print rules. Every feature carries one of three status badges so built, designed and not-designed are separable at a glance. Two corrections to what I was briefed to write, both from the sources: (1) the brief said 55 tests, the suite reports 46 (20 threshold + 11 crypto + 11 integrity + 4 vectors) and the guide says 46 with a note that the authority is the command, not any document; (2) quorum, enforced delay and veto window are described in the README in the present tense but have no code at all in crates/core, so they are marked designed-not-built. Added SKIP_FILES to scripts/check_language.py with a comment recording why the exception exists and what obligation it carries, because the file would otherwise fail make check-language and therefore make check."
+    }
+  ]
+}

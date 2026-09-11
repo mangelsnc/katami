@@ -26,12 +26,17 @@ the people you choose. *k* of *n* are needed to reconstruct it: a single share
 reveals nothing.
 
 When somebody needs to recover the secret, a ceremony opens with three
-safeguards:
+safeguards. **These are designed, not built** — see Status below:
 
 - **Quorum:** enough custodians have to concur.
 - **Enforced delay:** time passes between the request and the reconstruction.
 - **Veto window:** during that time you can cancel it from any device that
   holds your key.
+
+Today only the splitting and the share checking exist in code. The ceremony
+that would enforce these three is specified in
+[ADR 0005](docs/adr/0005-two-activation-mechanisms.md) and has no
+implementation yet.
 
 ## Cryptography
 
@@ -79,6 +84,18 @@ that. Precisely:
 
 See [ADR 0012](docs/adr/0012-share-integrity-without-vss.md) for the full
 reasoning and the rejected alternatives.
+
+## Status: what exists and what does not
+
+| | |
+|---|---|
+| **In code** | The vault (Argon2id → HKDF → AES-256-GCM), threshold splitting and recombination over GF(256), per-share commitments a custodian can check alone. 46 tests, including official vectors from RFC 5869, RFC 9106 and NIST CAVP |
+| **Designed, not built** | The recovery ceremony and its three safeguards ([ADR 0005](docs/adr/0005-two-activation-mechanisms.md)); the self-hosted companion ([ADR 0008](docs/adr/0008-self-hosted-companion.md)) |
+| **Not started** | Any user interface, the printable paper kit, cross-platform binaries |
+
+There is no application to run. `make test` exercises the library; there is
+nothing to open. Anything this README describes in the present tense and this
+table does not list as *in code* is a design, not a feature.
 
 ## What is not protected yet
 

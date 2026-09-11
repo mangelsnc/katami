@@ -63,8 +63,13 @@ identifier**, both computed with SHA-256 from the already-audited `sha2`
 dependency.
 
 Concretely, at split time the tool computes for each share a commitment
-`SHA-256(domain_label || split_id || participant_id || share_bytes)` and a
-`split_id` derived from the ordered set of commitments. A custodian's share
+`SHA-256(enc(domain_label, split_id, participant_id, share_bytes))` and a
+`split_id` derived from the ordered set of commitments. `enc` frames each field
+with its length before hashing, so two different field tuples cannot produce
+the same byte string — the notation matters, because the unframed form would
+let `("ab", "c")` and `("a", "bc")` collide. That framing is what
+`crates/core/src/integrity.rs` implements and
+`framing_prevents_digest_collisions` guards. A custodian's share
 travels with its own commitment; verification recomputes the hash over the
 share material they hold and compares it in constant time. Nothing secret is
 involved, so nothing secret has to be stored to verify.

@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eternia — Documentación técnica</title>
+<style>
+  :root {
+    --tinta: #14181d;
+    --tinta-suave: #4a545f;
+    --borde: #d7dde3;
+    --fondo: #ffffff;
+    --fondo-codigo: #f5f7f9;
+    --acento: #1f4e79;
+    --aviso-fondo: #fff8e6;
+    --aviso-borde: #d9a441;
+    --limite-fondo: #fdf0ee;
+    --limite-borde: #c05a45;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0 auto;
+    max-width: 46rem;
+    padding: 2.5rem 1.5rem 5rem;
+    background: var(--fondo);
+    color: var(--tinta);
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 17px;
+    line-height: 1.62;
+    hyphens: auto;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    line-height: 1.25;
+    color: var(--tinta);
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  h1 { font-size: 2.1rem; margin: 0 0 .4rem; letter-spacing: -.02em; }
+  h2 {
+    font-size: 1.45rem;
+    margin: 3rem 0 1rem;
+    padding-top: .9rem;
+    border-top: 2px solid var(--tinta);
+  }
+  h3 { font-size: 1.12rem; margin: 2rem 0 .6rem; }
+  h4 { font-size: 1rem; margin: 1.4rem 0 .4rem; color: var(--tinta-suave); }
+
+  p, li { orphans: 3; widows: 3; }
+
+  .subtitulo {
+    font-size: 1.05rem;
+    color: var(--tinta-suave);
+    margin: 0 0 1.6rem;
+  }
+
+  .meta {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: .82rem;
+    color: var(--tinta-suave);
+    border: 1px solid var(--borde);
+    border-radius: 4px;
+    padding: .8rem 1rem;
+    margin-bottom: 2rem;
+  }
+  .meta div { margin: .15rem 0; }
+
+  code, pre, kbd {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: .84em;
+  }
+
+  code {
+    background: var(--fondo-codigo);
+    padding: .1em .32em;
+    border-radius: 3px;
+    border: 1px solid var(--borde);
+    hyphens: none;
+    word-break: break-word;
+  }
+
+  pre {
+    background: var(--fondo-codigo);
+    border: 1px solid var(--borde);
+    border-left: 3px solid var(--acento);
+    border-radius: 3px;
+    padding: .85rem 1rem;
+    overflow-x: auto;
+    line-height: 1.5;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  pre code { background: none; border: none; padding: 0; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.2rem 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: .87rem;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  caption {
+    caption-side: bottom;
+    text-align: left;
+    font-size: .8rem;
+    color: var(--tinta-suave);
+    padding-top: .5rem;
+  }
+  th, td {
+    border: 1px solid var(--borde);
+    padding: .45rem .6rem;
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: var(--fondo-codigo); font-weight: 600; }
+
+  table.larga { break-inside: auto; page-break-inside: auto; }
+  table.larga tr { break-inside: avoid; page-break-inside: avoid; }
+
+  nav.indice {
+    border: 1px solid var(--borde);
+    border-radius: 4px;
+    padding: 1rem 1.4rem;
+    background: var(--fondo-codigo);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: .9rem;
+    break-inside: avoid;
+  }
+  nav.indice h2 {
+    border: none;
+    margin: 0 0 .5rem;
+    padding: 0;
+    font-size: 1rem;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--tinta-suave);
+  }
+  nav.indice ol { margin: 0; padding-left: 1.4rem; }
+  nav.indice li { margin: .22rem 0; }
+  nav.indice a { color: var(--acento); text-decoration: none; }
+  nav.indice a:hover { text-decoration: underline; }
+
+  a { color: var(--acento); }
+
+  .aviso, .limite, .nota {
+    border-radius: 3px;
+    padding: .8rem 1rem;
+    margin: 1.2rem 0;
+    font-size: .95rem;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .aviso  { background: var(--aviso-fondo); border-left: 4px solid var(--aviso-borde); }
+  .limite { background: var(--limite-fondo); border-left: 4px solid var(--limite-borde); }
+  .nota   { background: var(--fondo-codigo); border-left: 4px solid var(--tinta-suave); }
+  .aviso p:first-child, .limite p:first-child, .nota p:first-child { margin-top: 0; }
+  .aviso p:last-child, .limite p:last-child, .nota p:last-child { margin-bottom: 0; }
+
+  .etiqueta {
+    display: inline-block;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: .7rem;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    font-weight: 700;
+    padding: .1rem .4rem;
+    border-radius: 3px;
+    background: var(--tinta);
+    color: #fff;
+    vertical-align: .1em;
+  }
+  .etiqueta.no { background: var(--limite-borde); }
+  .etiqueta.si { background: #2c6b4f; }
+
+  figure { margin: 1.6rem 0; break-inside: avoid; page-break-inside: avoid; }
+  figure svg { max-width: 100%; height: auto; display: block; }
+  figcaption {
+    font-size: .8rem;
+    color: var(--tinta-suave);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    margin-top: .5rem;
+  }
+
+  hr { border: none; border-top: 1px solid var(--borde); margin: 2.5rem 0; }
+
+  .pie {
+    font-size: .85rem;
+    color: var(--tinta-suave);
+    border-top: 1px solid var(--borde);
+    padding-top: 1rem;
+    margin-top: 3rem;
+  }
+
+  @media print {
+    body { font-size: 11pt; max-width: none; padding: 0; }
+    h2 { break-before: page; page-break-before: page; }
+    h2#s1 { break-before: avoid; page-break-before: avoid; }
+    nav.indice { break-after: page; page-break-after: page; }
+    a { color: var(--tinta); text-decoration: none; }
+    pre { font-size: 8.5pt; }
+    table { font-size: 8.5pt; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Eternia</h1>
+<p class="subtitulo">Documentación técnica del núcleo criptográfico y del protocolo diseñado</p>
+
+<div class="meta">
+  <div><strong>Proyecto:</strong> Eternia (repositorio <code>cryptografree</code>) — custodia repartida de secretos a largo plazo</div>
+  <div><strong>Estado del código:</strong> en desarrollo. Solo existe el núcleo criptográfico (<code>crates/core</code>). Sin GUI, sin binarios, sin companion implementado.</div>
+  <div><strong>Licencia:</strong> MIT (ADR 0001)</div>
+  <div><strong>Auditoría externa:</strong> ninguna</div>
+  <div><strong>Fecha de este documento:</strong> 11 de septiembre de 2026, contra el árbol de trabajo de esa fecha</div>
+</div>
+
+<div class="aviso">
+  <p><strong>Sobre el idioma de este documento.</strong> La ADR 0010 fija el inglés como idioma del repositorio, incluidos código, comentarios, nombres de test y documentación. Este documento es una <em>excepción deliberada y acotada</em>: está escrito en castellano porque su destinatario inmediato es el propietario del proyecto, que lo revisa antes de que el proyecto avance más. Si este texto llega a formar parte del entregable del concurso, debe producirse además en inglés, y el original inglés es el que manda. La ADR 0010 ya contempla esa forma: traducción <em>adicional</em>, nunca sustitutiva.</p>
+</div>
+
+<div class="limite">
+  <p><strong>No usar con secretos reales.</strong> El núcleo no ha sido auditado por terceros, las interfaces siguen moviéndose y el producto no está terminado. Lo que sigue describe lo que hay, no lo que se promete.</p>
+</div>
+
+<nav class="indice">
+  <h2>Contenido</h2>
+  <ol>
+    <li><a href="#s1">Qué es Eternia y qué problema resuelve</a></li>
+    <li><a href="#s2">Arquitectura</a></li>
+    <li><a href="#s3">La construcción criptográfica</a></li>
+    <li><a href="#s4">Por qué Feldman VSS no es aplicable sobre GF(256)</a></li>
+    <li><a href="#s5">Qué da y qué no da el compromiso</a></li>
+    <li><a href="#s6">Metodología de verificación</a></li>
+    <li><a href="#s7">Los dos mecanismos de activación</a></li>
+    <li><a href="#s8">El protocolo del companion (diseñado, no construido)</a></li>
+    <li><a href="#s9">Modelo de amenaza y límites</a></li>
+    <li><a href="#s10">Builds reproducibles y arnés de desarrollo</a></li>
+    <li><a href="#s11">Estado actual: qué existe y qué no</a></li>
+    <li><a href="#s12">Índice de decisiones (ADR)</a></li>
+  </ol>
+</nav>
+
+<h2 id="s1">1. Qué es Eternia y qué problema resuelve</h2>
+
+<p>Hay secretos que tienen que sobrevivir a la pérdida de un dispositivo, o a la de su dueño: la frase de recuperación de una cartera, la contraseña maestra de un gestor, claves de firma, documentos, instrucciones. Las opciones actuales son malas en dos direcciones distintas. Confiar en una empresa, que puede cerrar, ser comprada o ser obligada a entregar lo que guarda. O imprimir un papel y esconderlo, donde se pierde, se quema o lo encuentra quien no debe.</p>
+
+<p>Eternia cifra el secreto y lo reparte en <em>shares</em> entre custodios — las personas que el dueño elige. Hacen falta <em>k</em> de <em>n</em> para reconstruirlo; una sola share no revela nada. Cuando alguien necesita recuperar el secreto, se abre una ceremonia con tres salvaguardas: <strong>quórum</strong> (suficientes custodios de acuerdo), <strong>retardo forzoso</strong> (pasa tiempo entre la petición y la reconstrucción) y <strong>ventana de veto</strong> (durante ese tiempo el dueño puede cancelarla desde cualquier dispositivo que tenga su clave).</p>
+
+<p>El principio arquitectónico que gobierna todo lo demás no es «sin servidor», es <strong>sin operador de confianza</strong> (ADR 0007): ningún componente de la arquitectura puede leer los secretos del usuario, ni ser un punto único cuya incautación o cierre rompa la herramienta.</p>
+
+<div class="nota">
+  <p><strong>Una corrección que conviene conocer.</strong> La primera versión de la ADR 0007 afirmaba que las reglas del concurso prohibían usar servidores. <strong>Es falso</strong>: las reglas no imponen ninguna restricción sobre servidores o infraestructura de red — de hecho «red», «redes distribuidas» e «Internet» son tres de las once categorías válidas. La restricción se inventó al plantear las opciones del <em>dead man's switch</em>, no se heredó de ningún requisito. Lo que sigue en pie es el argumento de diseño, y es lo que sostiene la decisión ahora. La ADR conserva la corrección en el texto en lugar de reescribir la historia.</p>
+</div>
+
+<h2 id="s2">2. Arquitectura</h2>
+
+<h3>2.1 El workspace</h3>
+
+<p>El repositorio es un workspace de Cargo con un único miembro real hoy:</p>
+
+<pre><code>cryptografree/
+├── Cargo.toml              workspace, edition 2021, rust-version 1.90, license MIT
+├── rust-toolchain.toml     channel 1.90.0 fijado + rustfmt, clippy
+├── Makefile                la única interfaz de comandos del proyecto
+├── docker-compose.yml      servicio "dev": todo se ejecuta en contenedor
+├── docker/Dockerfile.dev   FROM rust:1.90-bookworm
+├── crates/
+│   └── core/               eternia-core 0.1.0 — el único crate que existe
+│       ├── src/{lib,keys,vault,threshold,integrity,error}.rs
+│       └── tests/{crypto,integrity,threshold,vectors}.rs
+├── docs/adr/               14 ADR en formato MADR
+├── docs/tasks/             tablero de tareas en JSON, el estado es el directorio
+└── scripts/                tasks.py, test_tasks.py, check_language.py</code></pre>
+
+<p>El perfil de release está orientado a reproducibilidad y tamaño: <code>opt-level = "z"</code>, <code>lto = true</code>, <code>codegen-units = 1</code>, <code>panic = "abort"</code>, <code>strip = true</code>. La elección de <code>codegen-units = 1</code> no es solo por tamaño: elimina una fuente de no determinismo en el enlazado.</p>
+
+<h3>2.2 Los módulos del núcleo</h3>
+
+<table>
+  <thead><tr><th>Módulo</th><th>Responsabilidad</th><th>Líneas</th></tr></thead>
+  <tbody>
+    <tr><td><code>keys.rs</code></td><td>Contraseña → clave maestra (Argon2id) → subclaves (HKDF-SHA256)</td><td>127</td></tr>
+    <tr><td><code>vault.rs</code></td><td>Cifrado autenticado de cada ítem con AES-256-GCM y AAD</td><td>101</td></tr>
+    <tr><td><code>threshold.rs</code></td><td>Reparto k-de-n sobre GF(256), metadatos de share y serialización</td><td>250</td></tr>
+    <tr><td><code>integrity.rs</code></td><td>Compromisos SHA-256 sin clave, identificador de reparto, comparación en tiempo constante</td><td>167</td></tr>
+    <tr><td><code>error.rs</code></td><td>Errores deliberadamente opacos en la parte criptográfica</td><td>43</td></tr>
+  </tbody>
+  <caption>Recuento de líneas sobre el árbol del 11-09-2026.</caption>
+</table>
+
+<h3>2.3 Por qué la red vivirá en un crate aparte</h3>
+
+<p>La ADR 0007 establece que la herramienta debe funcionar <strong>completa y correctamente sin red</strong>. Esa afirmación es fácil de hacer y difícil de sostener, porque una dependencia de red se cuela por transitividad sin que nadie lo decida. La forma de que sea estructural y no una promesa es doble:</p>
+
+<ol>
+  <li><strong>Cualquier capacidad de red vive en un crate separado.</strong> El companion (ADR 0008) es su propio crate; el núcleo no lo referencia. La separación es del grafo de dependencias, no de la disciplina del desarrollador.</li>
+  <li><strong>Hay un comando que lo comprueba.</strong> <code>make check-no-network</code> falla si <code>crates/core/Cargo.toml</code> declara <code>reqwest</code>, <code>hyper</code>, <code>tokio-tungstenite</code>, <code>ureq</code> o <code>curl</code>.</li>
+</ol>
+
+<div class="nota">
+  <p><strong>Límite honesto de esa comprobación.</strong> <code>check-no-network</code> es un <code>grep</code> sobre las dependencias directas declaradas en el manifiesto del núcleo. No inspecciona el árbol transitivo ni detecta una dependencia de red con otro nombre. Es una barrera contra la regresión evidente, no una prueba de ausencia. Lo que sí es estructural es que el companion sea otro crate, y que sea ahí donde vivan tanto el transporte como la identidad asimétrica que el núcleo no tiene.</p>
+</div>
+
+<p>Consecuencia concreta de esa separación, y quizá la más interesante: el núcleo <strong>no tiene ninguna clave asimétrica</strong>. Todo su material de clave es simétrico y derivado de contraseña. El par X25519 de larga duración que el protocolo del companion necesita pertenece al crate del companion y solo se genera en clientes que lo habilitan. Un usuario que nunca active el companion nunca genera esa clave, y el formato de share no cambia por ello.</p>
+
+<figure>
+<svg viewBox="0 0 660 250" role="img" aria-label="Diagrama de capas: núcleo local sin red, companion opcional en crate aparte">
+  <rect x="8" y="8" width="644" height="234" fill="none" stroke="#d7dde3"/>
+
+  <rect x="28" y="30" width="290" height="190" fill="#f5f7f9" stroke="#1f4e79" stroke-width="2" rx="4"/>
+  <text x="44" y="54" font-family="sans-serif" font-size="13" font-weight="700" fill="#14181d">crates/core — eternia-core</text>
+  <text x="44" y="72" font-family="sans-serif" font-size="10.5" fill="#4a545f">obligatorio · sin red · sin operador</text>
+
+  <rect x="44" y="86" width="120" height="34" fill="#fff" stroke="#4a545f" rx="3"/>
+  <text x="54" y="107" font-family="monospace" font-size="11" fill="#14181d">keys.rs</text>
+  <rect x="176" y="86" width="126" height="34" fill="#fff" stroke="#4a545f" rx="3"/>
+  <text x="186" y="107" font-family="monospace" font-size="11" fill="#14181d">vault.rs</text>
+  <rect x="44" y="128" width="120" height="34" fill="#fff" stroke="#4a545f" rx="3"/>
+  <text x="54" y="149" font-family="monospace" font-size="11" fill="#14181d">threshold.rs</text>
+  <rect x="176" y="128" width="126" height="34" fill="#fff" stroke="#4a545f" rx="3"/>
+  <text x="186" y="149" font-family="monospace" font-size="11" fill="#14181d">integrity.rs</text>
+  <rect x="44" y="170" width="258" height="30" fill="#fff" stroke="#4a545f" rx="3"/>
+  <text x="54" y="190" font-family="monospace" font-size="11" fill="#14181d">error.rs</text>
+
+  <rect x="366" y="30" width="264" height="86" fill="#fff" stroke="#c05a45" stroke-width="2" stroke-dasharray="5 3" rx="4"/>
+  <text x="382" y="54" font-family="sans-serif" font-size="13" font-weight="700" fill="#14181d">crate companion</text>
+  <text x="382" y="72" font-family="sans-serif" font-size="10.5" fill="#4a545f">opcional · autoalojado · NO IMPLEMENTADO</text>
+  <text x="382" y="90" font-family="sans-serif" font-size="10.5" fill="#4a545f">solo mueve blobs sellados</text>
+  <text x="382" y="106" font-family="sans-serif" font-size="10.5" fill="#4a545f">poderes: retener y observar</text>
+
+  <rect x="366" y="134" width="264" height="86" fill="#fff" stroke="#4a545f" stroke-dasharray="5 3" rx="4"/>
+  <text x="382" y="158" font-family="sans-serif" font-size="13" font-weight="700" fill="#14181d">GUI Tauri (ADR 0002)</text>
+  <text x="382" y="176" font-family="sans-serif" font-size="10.5" fill="#4a545f">NO IMPLEMENTADA</text>
+  <text x="382" y="194" font-family="sans-serif" font-size="10.5" fill="#4a545f">Windows · macOS · GNU/Linux</text>
+
+  <line x1="318" y1="90" x2="366" y2="82" stroke="#4a545f" stroke-width="1.5" stroke-dasharray="3 3"/>
+  <line x1="318" y1="160" x2="366" y2="172" stroke="#4a545f" stroke-width="1.5" stroke-dasharray="3 3"/>
+</svg>
+<figcaption>Lo dibujado con línea continua existe. Lo dibujado con línea discontinua está decidido y documentado, y no está escrito.</figcaption>
+</figure>
+
+<h2 id="s3">3. La construcción criptográfica</h2>
+
+<p>La regla que gobierna esta sección es la ADR 0004: <strong>aquí no se implementa ninguna primitiva criptográfica</strong>. Se orquestan primitivas de bibliotecas auditadas y mantenidas. No es modestia, es gestión de riesgo: el desarrollador está aprendiendo criptografía aplicada, no hay presupuesto para una auditoría externa, y el reparto de Shamir es el caso de libro de algoritmo trivial de escribir y fácil de escribir mal (aritmética de campo finito, fugas por canal lateral en la interpolación).</p>
+
+<h3>3.1 Dependencias reales</h3>
+
+<table>
+  <thead><tr><th>Para</th><th>Crate</th><th>Versión declarada</th></tr></thead>
+  <tbody>
+    <tr><td>Contraseña → clave maestra</td><td><code>argon2</code></td><td>0.5</td></tr>
+    <tr><td>Derivación de subclaves</td><td><code>hkdf</code> + <code>sha2</code></td><td>0.12 / 0.10</td></tr>
+    <tr><td>Cifrado autenticado de ítems</td><td><code>aes-gcm</code></td><td>0.10</td></tr>
+    <tr><td>Reparto de umbral</td><td><code>vsss-rs</code></td><td>6.0 (bloqueada en 6.0.1)</td></tr>
+    <tr><td>Aleatoriedad criptográfica</td><td><code>rand</code></td><td>0.10</td></tr>
+    <tr><td>Comparación en tiempo constante</td><td><code>subtle</code></td><td>2.6</td></tr>
+    <tr><td>Borrado de memoria sensible</td><td><code>zeroize</code></td><td>1 (feature <code>zeroize_derive</code>)</td></tr>
+    <tr><td>Serialización y codificación</td><td><code>serde</code>, <code>serde_json</code>, <code>base64</code></td><td>1 / 1 / 0.22</td></tr>
+  </tbody>
+</table>
+
+<h3>3.2 Argon2id: contraseña → clave maestra</h3>
+
+<p>La clave maestra se deriva de la contraseña humana con Argon2id, versión 0x13, parámetros fijos:</p>
+
+<pre><code>const ARGON2_TIME_COST:  u32 = 3;        // t = 3
+const ARGON2_MEMORY_KIB: u32 = 65_536;   // m = 64 MiB
+const ARGON2_LANES:      u32 = 4;        // p = 4
+const KEY_LEN:  usize = 32;              // salida de 256 bits
+const SALT_LEN: usize = 16;              // sal de 128 bits</code></pre>
+
+<p>Dos propiedades que importan y que los tests fijan. Primera: la derivación es <strong>determinista</strong> — la misma contraseña y la misma sal producen siempre la misma clave. Eso es lo que permite abrir la bóveda en otro dispositivo guardando únicamente la sal, sin ningún depósito de claves. Segunda: los parámetros <strong>forman parte del formato de la bóveda</strong>. Cambiarlos invalida las bóvedas existentes, de modo que están versionados junto con el fichero, no ajustados sobre la marcha.</p>
+
+<p>Una sal de longitud incorrecta se rechaza antes de llamar a Argon2, con un error que dice exactamente cuántos bytes esperaba y cuántos recibió (<code>Error::BadSaltLength</code>). Ese error sí es explícito porque es un error de formato, no de secretos.</p>
+
+<h3>3.3 HKDF-SHA256: separación de subclaves, y por qué</h3>
+
+<p>De la clave maestra salen dos subclaves independientes:</p>
+
+<pre><code>const INFO_AUTH:  &[u8] = b"eternia:auth-key:v1";
+const INFO_VAULT: &[u8] = b"eternia:vault-key:v1";
+
+pub fn split(&self) -> (AuthKey, VaultKey) {
+    let hkdf = Hkdf::&lt;Sha256&gt;::new(None, &self.0);
+    // expand con info distinto por subclave
+}</code></pre>
+
+<ul>
+  <li><strong><code>AuthKey</code></strong> no cifra nada. Solo sirve para demostrar conocimiento de la contraseña sin revelar la clave de la bóveda. Su <code>verifier()</code> es un SHA-256 sobre una clave que ya es salida de Argon2id, y puede guardarse junto a la bóveda para detectar una contraseña equivocada sin intentar descifrar nada.</li>
+  <li><strong><code>VaultKey</code></strong> es la que cifra, y no sale nunca del dispositivo.</li>
+</ul>
+
+<p><strong>Por qué HKDF y no <code>sha256(clave || etiqueta)</code>.</strong> Este es un corolario explícito de la ADR 0004, y corrige lo que hacía una demo anterior del proyecto. Hashear una clave concatenada con una etiqueta <em>no es una función de derivación de claves</em>:</p>
+
+<ul>
+  <li>Hereda el comportamiento de <strong>extensión de longitud</strong> de SHA-256: quien conozca <code>sha256(k || etiqueta)</code> y la longitud de la entrada puede calcular <code>sha256(k || etiqueta || relleno || sufijo)</code> sin conocer <code>k</code>. Esa es una propiedad de las construcciones Merkle–Damgård, y SHA-256 la tiene.</li>
+  <li>No ofrece ninguna <strong>garantía de separación de dominios</strong>. La concatenación sin marco es ambigua: las etiquetas <code>"auth"</code> y <code>"authx"</code> con entradas distintas pueden colisionar en el mismo flujo de bytes, y nada en la construcción lo impide.</li>
+</ul>
+
+<p>HKDF (RFC 5869) es la construcción diseñada exactamente para esto: extrae y expande con un HMAC, y el parámetro <code>info</code> da separación de dominios real. Es la que se usa. Conocer una subclave no dice nada sobre la otra, y el test <code>hkdf_keeps_the_two_subkeys_independent</code> fija esa propiedad.</p>
+
+<p>Aquí <code>salt</code> es <code>None</code>. Es correcto: el IKM ya es la salida de Argon2id sobre una sal de 128 bits, así que la aleatorización ya ocurrió aguas arriba, y el caso 3 del RFC 5869 (sin sal) es precisamente el que se verifica contra vector oficial.</p>
+
+<h3>3.4 AES-256-GCM por ítem de bóveda</h3>
+
+<p>Cada ítem de la bóveda se cifra por separado con AES-256-GCM, nonce de 96 bits (el tamaño recomendado por NIST SP 800-38D), generado fresco en cada operación de cifrado:</p>
+
+<pre><code>pub struct SealedItem {
+    pub v: u8,          // versión de formato, para migrar en vez de romper
+    pub nonce: String,  // base64, único por operación de cifrado
+    pub ct: String,     // base64: ciphertext con el tag de autenticación
+}</code></pre>
+
+<p>La pieza que hace algo más que cifrar es el <strong>AAD</strong>. Los datos asociados se autentican pero no se cifran: viajan en claro y quedan ligados al ciphertext. Se usan para atar un ítem a su contexto — por ejemplo, el identificador del paquete al que pertenece — de modo que <strong>mover el ítem a otro sitio invalida la autenticación</strong>. Un ítem extraído de un paquete y pegado en otro no descifra; falla, no devuelve basura. El test <code>the_aad_binds_an_item_to_its_package</code> lo fija.</p>
+
+<p>Los errores criptográficos son deliberadamente opacos. <code>Error::Decryption</code> no distingue «contraseña equivocada» de «datos manipulados», porque esa distinción es exactamente la información útil para quien intenta abrir una bóveda que no es suya.</p>
+
+<h3>3.5 Reparto de umbral sobre GF(256)</h3>
+
+<p>El reparto viene de <code>vsss-rs</code> 6.0 a través de la API GF(256) (<code>Gf256::split_bytes</code> / <code>Gf256::combine_bytes</code>), no de la API genérica sobre campos primos. La razón es directa: el secreto es una cadena de bytes, y GF(256) la reparte byte a byte sin forzarla al tamaño de un escalar de curva elíptica.</p>
+
+<p><code>vsss-rs</code> se eligió (ADR 0009) por un factor decisivo: <strong>es el único candidato que está a la vez mantenido y ampliamente adoptado</strong>, bajo una licencia compatible con MIT. Cifras comprobadas el 09-09-2026: 1.794.868 descargas, última actualización 31-07-2026, licencia <code>Apache-2.0 OR MIT</code>. <code>sharks</code> queda fuera de plano — su última versión es de marzo de 2021, cinco años de silencio en un crate criptográfico — y <code>sss-rs</code>, aunque mantenido, tiene dos órdenes de magnitud menos de descargas, o sea muchos menos ojos sobre el código.</p>
+
+<p>El coste real, que la ADR recoge: arrastra un árbol de dependencias grande (curvas elípticas, <code>sha3</code>) del que solo se usa una parte. Se paga por mantenimiento y adopción, no por ninguna capacidad extra.</p>
+
+<p>Lo que añade <code>threshold.rs</code> encima de la biblioteca es todo lo que hace que una share sea usable años después: quién la tiene, a qué paquete pertenece, cuántas hacen falta, cuándo se generó, y su serialización.</p>
+
+<pre><code>pub struct Share {
+    pub v: u8,                 // SHARE_VERSION = 2
+    pub package: String,       // paquete al que pertenece el secreto
+    pub custodian: String,     // nombre legible, NO una identidad criptográfica
+    pub threshold: u8,         // k
+    pub total: u8,             // n
+    pub created: String,       // ISO-8601, suministrado por quien llama
+    pub data: String,          // material de la share en base64 (incluye el id de participante)
+    pub split_id: Digest32,    // identificador del reparto, común a todas sus shares
+    pub commitment: Digest32,  // compromiso público a esta share
+}</code></pre>
+
+<p>Los metadatos viajan en claro a propósito: un custodio tiene que poder leer de qué va su share sin reunir al grupo, y no revelan nada del secreto. La fecha la suministra quien llama, no el módulo, de modo que el núcleo no queda atado a un reloj y los tests pueden fijarla.</p>
+
+<p>Las validaciones de <code>split</code> merecen leerse porque cada una corresponde a un test:</p>
+
+<table class="larga">
+  <thead><tr><th>Rechazo</th><th>Por qué</th></tr></thead>
+  <tbody>
+    <tr><td>Secreto vacío</td><td>No hay nada que repartir</td></tr>
+    <tr><td>Menos de 2 custodios</td><td>Repartir entre uno no significa nada</td></tr>
+    <tr><td>Más de 255 custodios</td><td>GF(256): el id de participante es un byte y el 0 está reservado</td></tr>
+    <tr><td>Umbral &lt; 2</td><td>Un umbral de 1 no reparte nada: una sola share abriría el secreto</td></tr>
+    <tr><td>Umbral &gt; número de custodios</td><td>Sería irrecuperable por construcción</td></tr>
+  </tbody>
+</table>
+
+<p>Y en <code>combine</code>: se rechaza mezclar paquetes distintos, mezclar umbrales declarados distintos, versiones de formato no soportadas, tener menos shares que el umbral, y <strong>shares duplicadas</strong> — dos del mismo custodio no aportan información y hacen fallar la interpolación de forma poco clara, así que se detecta antes. El material decodificado se limpia con <code>zeroize</code> tras reconstruir.</p>
+
+<h3>3.6 Compromisos SHA-256 sin clave, con marcado por longitud</h3>
+
+<p>El reparto de Shamir <strong>no autentica</strong>. Combinar una share alterada tiene éxito y devuelve un secreto <em>equivocado</em>, en silencio. Ese es el fallo que mata la custodia a largo plazo, porque nadie se entera hasta el día en que hace falta el secreto — y ese día ya es tarde.</p>
+
+<p>La respuesta (ADR 0012) es que cada share viaje con un <strong>compromiso hash público sin clave</strong>. La construcción completa, tal y como está en <code>integrity.rs</code>:</p>
+
+<pre><code>// Marcado de campo: longitud u64 big-endian antes de cada campo.
+fn absorb(hasher: &mut Sha256, field: &[u8]) {
+    hasher.update((field.len() as u64).to_be_bytes());
+    hasher.update(field);
+}
+
+// Todo digest absorbe primero su etiqueta de dominio, también marcada.
+fn digest_of(domain: &[u8], fields: &[&[u8]]) -> Digest32 { ... }
+
+const SHARE_DOMAIN:    &[u8] = b"eternia/share-commitment/v1";
+const MATERIAL_DOMAIN: &[u8] = b"eternia/share-material/v1";
+const SPLIT_DOMAIN:    &[u8] = b"eternia/split-id/v1";</code></pre>
+
+<p>Sobre esa base hay tres valores:</p>
+
+<table class="larga">
+  <thead><tr><th>Valor</th><th>Campos absorbidos</th><th>Para qué sirve</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>material_digest(p, m)</code></td>
+      <td>etiqueta, participante, material <em>(2 campos)</em></td>
+      <td>Solo para derivar el <code>split_id</code>. <strong>No es un compromiso y no debe usarse como tal</strong>: no liga el <code>split_id</code>, así que no distingue una share fresca de una caducada.</td>
+    </tr>
+    <tr>
+      <td><code>split_id(materiales)</code></td>
+      <td>etiqueta, y un campo de 32 bytes por share <em>(n campos)</em></td>
+      <td>Identificador del reparto. Dos repartos del mismo secreto tienen ids distintos porque el material de share es aleatorio fresco cada vez. El dueño lo guarda por su cuenta.</td>
+    </tr>
+    <tr>
+      <td><code>commit(split_id, p, m)</code></td>
+      <td>etiqueta, split_id, participante, material <em>(3 campos)</em></td>
+      <td>El valor que un custodio comprueba. Ligar el <code>split_id</code> es lo que da frescura: material de un reparto anterior del mismo secreto se compromete a otro valor, así que una share caducada se detecta en vez de aceptarse en silencio.</td>
+    </tr>
+  </tbody>
+</table>
+
+<p><strong>Por qué el marcado por longitud es imprescindible.</strong> Sin prefijo de longitud, <code>("ab", "c")</code> y <code>("a", "bc")</code> hashean exactamente los mismos bytes, y dos shares distintas compartirían compromiso — con lo cual el compromiso deja de ligar nada. Con el prefijo la codificación es inyectiva: leyendo de izquierda a derecha, los primeros ocho bytes dan la longitud exacta del primer campo, de ahí su extensión, de ahí el comienzo del segundo, y así hasta el final. La decodificación es única, luego dos secuencias de campos distintas no pueden compartir codificación. El test <code>framing_prevents_digest_collisions</code> fija esa propiedad con cuatro tuplas que concatenan idénticamente, y la vuelve a fijar un nivel más abajo, en <code>split_id</code>.</p>
+
+<p><strong>Por qué un compromiso y no un MAC.</strong> Esta es la pregunta que la ADR 0012 considera decisiva, y la respuesta es corta: un MAC obliga a preguntar dónde vive su clave, y ninguna respuesta funciona. Una clave que viaja con la share que protege no protege nada. Una clave que solo tiene el dueño no puede ser comprobada por el custodio a solas — que es el requisito entero. Un compromiso a un valor <strong>no necesita clave alguna</strong>: su carácter vinculante viene de la resistencia a colisiones, no del secreto. Quitar la clave elimina toda la cuestión de custodia de claves, y no se pierde nada frente a un manipulador que no la tiene: contra él, un compromiso sin clave ya es suficiente.</p>
+
+<p>La comparación es en tiempo constante vía <code>subtle::ConstantTimeEq</code>, con un <code>PartialEq</code> escrito a mano en lugar de derivado, para que una comparación de compromisos no filtre por temporización cuánto de un valor falsificado ha coincidido.</p>
+
+<p>Y la verificación, que es lo que un custodio ejecuta:</p>
+
+<pre><code>pub fn verify(share: &Share) -> Result&lt;()&gt;</code></pre>
+
+<p>Toma <strong>una share y nada más</strong>: ninguna otra share, ningún umbral, ninguna reconstrucción, ninguna red. Un custodio puede ejecutarla cada año sobre su propia copia. Comprueba primero la versión de formato — una share v1 se rechaza con un mensaje que dice que hay que regenerarla — y después recomputa el compromiso y lo compara en tiempo constante.</p>
+
+<h2 id="s4">4. Por qué Feldman VSS no es aplicable sobre GF(256)</h2>
+
+<p>Un lector con formación criptográfica se preguntará por qué no se usó VSS de verdad, teniendo <code>vsss-rs</code> — una biblioteca que literalmente se llama así — entre las dependencias. La respuesta no es «no dio tiempo». La razón merece precisión, porque además <strong>corrige una premisa falsa</strong> que sostenía la ADR 0009 antes de que la ADR 0012 la revisara.</p>
+
+<p>La ADR 0009 eligió <code>vsss-rs</code> sobre <code>sharks</code> con un argumento decisivo: la biblioteca trae Feldman VSS, que la siguiente tarea necesitaría para verificar una share sin reconstruir el secreto. <strong>Ese argumento no se sostiene.</strong> Verificado en el código fuente de <code>vsss-rs</code> 6.0.1:</p>
+
+<ul>
+  <li><code>Gf256::split_bytes</code> / <code>combine_bytes</code> — la API que se usa — no exponen ninguna función de verificación. El único candidato, <code>Gf256::are_shares_valid</code>, es privado y no comprueba nada criptográfico: que haya al menos dos shares, que una share tenga al menos dos bytes, y que todas tengan la misma longitud.</li>
+  <li><code>Feldman&lt;S, V&gt;</code> exige <code>V: ShareVerifier&lt;S&gt;</code>, y todo verificador concreto es <code>ValueGroup&lt;G: Group + GroupEncoding&gt;</code>: un elemento de grupo de curva elíptica. El trait necesita <code>Mul&lt;S::Identifier&gt;</code> y <code>Neg</code>, y los compromisos son puntos de curva.</li>
+</ul>
+
+<p>Feldman y la API GF(256) son, por tanto, <strong>mutuamente excluyentes</strong> en esta biblioteca. Y esto no es un accidente de empaquetado que una versión posterior pueda arreglar. Feldman se compromete a los coeficientes del polinomio publicando <code>g^a_i</code> <strong>en un grupo donde el logaritmo discreto es difícil</strong>. GF(256) tiene 256 elementos. No hay ningún logaritmo discreto difícil en el que esconder un coeficiente: enumerar el grupo entero cuesta 256 operaciones.</p>
+
+<div class="limite">
+  <p><strong>Feldman sobre GF(256) no es una funcionalidad no implementada: carece de sentido.</strong> Ninguna versión de biblioteca y ninguna alternativa orientada a bytes cambia eso. Cualquier VSS real exigiría abandonar GF(256) y mover el reparto a la API sobre campos primos.</p>
+</div>
+
+<p>La ADR 0009 conserva su conclusión — <code>vsss-rs</code> sobre GF(256) — porque sigue siendo la dependencia correcta por mantenimiento, adopción y licencia, y el silencio de cinco años de <code>sharks</code> sigue siendo descalificante. Lo que cambió fue el <em>razonamiento</em>: por eso 0009 queda en <code>accepted</code> y no en <code>superseded</code>, con la afirmación sobre Feldman corregida en las siete partes del documento donde aparecía.</p>
+
+<p>La alternativa completa — mover el reparto a campos primos y usar Feldman de verdad — se evaluó y se rechazó, y las razones están en la ADR 0012. Dos de ellas son las que pesan: el secreto tendría que codificarse en elementos de campo, y como la bóveda debe repartir secretos de longitud arbitraria, eso obliga a <em>trocear</em> — marcado escrito a mano sobre una API criptográfica, que es exactamente la clase de código que la ADR 0004 quiere evitar escribir. Y cada custodio tendría que conservar durante años un vector de <em>k</em> puntos de curva, frente a una share más un hash. Para el criterio 2 del concurso (facilidad de uso), que pesa más que el criterio 3 (calidad técnica), esa es la peor opción de la mesa.</p>
+
+<h2 id="s5">5. Qué da y qué no da el compromiso</h2>
+
+<p>Esta sección existe para que nadie tenga que deducirlo. La ADR 0012 exige que la frontera de lo que se afirma esté escrita en el formato de share, en el rustdoc y en la documentación de usuario, no solo en la ADR.</p>
+
+<h3>Lo que sí da</h3>
+
+<table>
+  <tbody>
+    <tr><td><span class="etiqueta si">sí</span></td><td>El titular de <strong>una</strong> share puede confirmar, sin conexión y sin ninguna otra share, que el material que tiene es byte a byte el que se le entregó para este reparto.</td></tr>
+    <tr><td><span class="etiqueta si">sí</span></td><td>Detecta corrupción de bits, error de transcripción y sustitución de la share.</td></tr>
+    <tr><td><span class="etiqueta si">sí</span></td><td>Detecta una share <strong>sobrante de un reparto anterior</strong>, porque el compromiso liga el <code>split_id</code>.</td></tr>
+    <tr><td><span class="etiqueta si">sí</span></td><td>Detecta manipulación de los metadatos cubiertos, no solo del material.</td></tr>
+    <tr><td><span class="etiqueta si">sí</span></td><td>La comprobación no revela nada del secreto, y funciona por debajo del umbral: un solo custodio, a solas, para siempre.</td></tr>
+  </tbody>
+</table>
+
+<h3>Lo que no da</h3>
+
+<table>
+  <tbody>
+    <tr><td><span class="etiqueta no">no</span></td><td><strong>No es verifiable secret sharing, y este proyecto no lo llamará así.</strong> Llamarlo VSS sería mentir al jurado.</td></tr>
+    <tr><td><span class="etiqueta no">no</span></td><td>No demuestra que las shares sean <strong>consistentes entre sí</strong>, luego no demuestra que el conjunto reconstruya el secreto pretendido. Solo la reconstrucción, o un VSS real, demuestran eso.</td></tr>
+    <tr><td><span class="etiqueta no">no</span></td><td>No detecta a un repartidor que se comprometa honestamente a shares del secreto <strong>equivocado</strong>.</td></tr>
+    <tr><td><span class="etiqueta no">no</span></td><td>Quien tenga <strong>a la vez</strong> una share y su compromiso puede sustituir ambos de forma coherente. Lo que acota eso es el <code>split_id</code>, que el dueño registra por separado y puede leerle a un custodio: sustituir el par cambia el conjunto de compromisos y deja de casar con el <code>split_id</code> que el dueño guarda. <strong>Eso acota el ataque, no lo elimina</strong>, y la documentación tiene que decirlo.</td></tr>
+  </tbody>
+</table>
+
+<p>La propiedad tiene nombre y conviene usarlo: <strong>integridad y frescura de una share</strong>. No otra cosa.</p>
+
+<h2 id="s6">6. Metodología de verificación</h2>
+
+<p>Esta es probablemente la parte del proyecto que más distingue su proceso, y merece una sección propia porque no es un detalle de implementación: es la razón por la que las afirmaciones anteriores se pueden creer.</p>
+
+<h3>6.1 Contra vectores oficiales, no solo contra sí mismo</h3>
+
+<p><strong>Un sistema puede ser perfectamente consistente consigo mismo y estar equivocado.</strong> Si cifro con mi implementación y descifro con mi implementación, el round-trip pasa aunque la primitiva esté mal. Por eso <code>crates/core/tests/vectors.rs</code> comprueba las primitivas contra su especificación:</p>
+
+<table>
+  <thead><tr><th>Test</th><th>Fuente del vector</th></tr></thead>
+  <tbody>
+    <tr><td><code>hkdf_sha256_rfc5869_case_1</code></td><td>RFC 5869, apéndice A.1</td></tr>
+    <tr><td><code>hkdf_sha256_rfc5869_case_3_without_salt</code></td><td>RFC 5869, apéndice A.3 (sal e info vacíos)</td></tr>
+    <tr><td><code>argon2id_rfc9106</code></td><td>RFC 9106, sección 5.3</td></tr>
+    <tr><td><code>aes_256_gcm_nist_vector</code></td><td>NIST CAVP (caso de texto claro y AAD vacíos: la salida es solo el tag de 16 bytes)</td></tr>
+  </tbody>
+</table>
+
+<p>El vector de Argon2id fija los parámetros del RFC, no los de Eternia, e incluye un <em>secret</em> y datos asociados que Eternia no usa pero el RFC sí. Es deliberado: lo que se comprueba ahí es que la biblioteca implementa el algoritmo correctamente, no que la configuración del producto sea la que es.</p>
+
+<h3>6.2 Cada guarda se somete a prueba por mutación</h3>
+
+<p>La regla, escrita en <code>docs/tasks/README.md</code>: <strong>un criterio tiene que morir si rompes lo que verifica.</strong> La prueba consiste en mutilar el código y comprobar que el criterio falla. Un criterio que pasa con la funcionalidad desactivada es decorativo.</p>
+
+<p>Una regla derivada, que salió de un incidente: <strong>un comando de mutación tiene que afirmar que ha mutado.</strong> Un <code>replace</code> que no encuentra nada es un no-op silencioso, así que el criterio pasa sin verificar nada. Dos criterios del proyecto se entregaron así. La regla ahora es <code>assert m != s, 'mutation did not apply'</code>.</p>
+
+<p>Y otra: <strong>un <code>grep</code> demuestra qué palabras aparecen, nunca que sean verdad.</strong> Cuando un criterio trata de una <em>propiedad</em> — una construcción de hash, una garantía, una invariante — tiene que ejecutar la propiedad. Es mejor un test que compute la cosa que un grep de su nombre.</p>
+
+<h3>6.3 Defectos reales que este proceso encontró</h3>
+
+<p>Los siguientes no son hipotéticos. Están en los logs de tarea y en las ADR, con fecha y agente.</p>
+
+<table class="larga">
+  <thead><tr><th>Qué se encontró</th><th>Cómo</th><th>Dónde consta</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>Un IKM transcrito con 21 bytes en lugar de 22.</strong> Dos vectores de HKDF fallaron. No era un fallo de la biblioteca: era un error de transcripción al copiar el vector del RFC.</td>
+      <td>El vector oficial. Un test contra sí mismo habría pasado.</td>
+      <td>T-002, log del implementer</td>
+    </tr>
+    <tr>
+      <td><strong>Criterios que pasaban con la funcionalidad desactivada.</strong> En T-008 el verificador sustituyó el chequeo cronológico entero por <code>if False</code> y <em>ningún</em> criterio falló: la mitad del alcance de la tarea era comprobable a cero. Agravante: el criterio se había debilitado respecto al del planner — «los logs están en orden», que bloqueaba, se reescribió a uno que el estado incumplido satisfacía.</td>
+      <td>Mutación aplicada por el verificador.</td>
+      <td>T-008, dos devoluciones</td>
+    </tr>
+    <tr>
+      <td><strong>Un rustdoc que afirmaba que dos funciones absorben los mismos campos.</strong> Decía que <code>material_digest</code> y <code>split_id</code> «absorben el mismo número de campos, de las mismas anchuras». Falso: el id de un reparto de una share absorbe <strong>un</strong> campo de 32 bytes; <code>material_digest</code> absorbe <strong>dos</strong> (participante, material). Como la codificación marcada es libre de prefijos, los dos flujos no pueden ser nunca iguales: para longitud total igual haría falta <code>|p|+|m| = 24</code>, mientras que el flujo del split abre con <code>be64(32)</code>, forzando <code>|p| = 32</code>. Contradicción. La afirmación pasó sus greps <strong>dos veces</strong>; solo la cazó una derivación numérica.</td>
+      <td>Cálculo numérico con la propia construcción del módulo.</td>
+      <td>T-011, devolución del verificador</td>
+    </tr>
+    <tr>
+      <td><strong>Una README que prometía lo contrario de lo que se había entregado.</strong> Tras implementar el compromiso, la README seguía diciendo que una share alterada no se detecta y que cerrar esa brecha «necesita VSS, planificado, no implementado» — apuntando al lector hacia VSS justo después de cerrar la brecha con algo que deliberadamente <em>no</em> lo era.</td>
+      <td>Criterio manual de frontera de afirmaciones.</td>
+      <td>T-004, devolución del verificador</td>
+    </tr>
+    <tr>
+      <td><strong>Una derivación de mailbox que no podía arrancar.</strong> El mailbox del companion se salaba con <code>split_id</code>, que se deriva de los materiales de las shares y por tanto no existe hasta después del reparto. Un custodio no podía derivar la dirección donde iba a llegarle su primera share sin tener ya esa share. «Distribuir shares a custodios» es la fila 1 de la tabla de equivalencia manual y la razón de que el companion exista.</td>
+      <td>Revisión del diseño contra el código del núcleo.</td>
+      <td>T-006, primera devolución</td>
+    </tr>
+    <tr>
+      <td><strong>Concatenación sin marco en las derivaciones del protocolo.</strong> <code>package</code> es una cadena elegida por el usuario y viajaba junto a <code>epoch</code> en <code>info</code> sin prefijo de longitud: <code>package="a"</code> con <code>epoch=12</code> y <code>package="a1"</code> con <code>epoch=2</code> derivaban <strong>una sola dirección para dos paquetes distintos</strong>.</td>
+      <td>Revisión del diseño; se corrigió adoptando la regla de marcado que el núcleo ya aplicaba.</td>
+      <td>T-006, segunda devolución</td>
+    </tr>
+    <tr>
+      <td><strong>Un criterio que no podía fallar.</strong> En T-012, «un fixture caducado no rompe una ejecución posterior» era indecidible: <code>TemporaryDirectory</code> da una ruta única a cada ejecución, así que ningún resto es legible después. Se reescribió apuntando al riesgo que <em>sí</em> es alcanzable — un fixture escribiendo <em>dentro</em> del árbol vivo — en lugar de eliminarlo.</td>
+      <td>El propio implementer, al no poder hacerlo morir.</td>
+      <td>T-012, nota del planner</td>
+    </tr>
+    <tr>
+      <td><strong>Una tarea entera decorativa.</strong> T-007 se encontró con 3 criterios en verde y 0 en rojo <em>antes de empezar el trabajo</em>, y su criterio manual también satisfecho. De ahí la regla: ejecutar <code>make verify</code> antes de empezar; si ya está verde, la tarea está caducada.</td>
+      <td><code>make verify</code> previo al trabajo.</td>
+      <td>T-007</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>6.4 Un caso que muestra dónde está el límite de los tests</h3>
+
+<p>La comparación en tiempo constante <strong>no se verifica midiendo tiempos</strong>, y el test lo dice en su propio rustdoc. La diferencia entre una comparación con salida temprana sobre 32 bytes y un plegado en tiempo constante es de decenas de nanosegundos, por debajo del ruido de un contenedor sobre un portátil; estabilizarla exige millones de iteraciones y aun así se voltea bajo carga. También se rechazó un test <em>compile-fail</em>, porque demuestra que otro tipo no compila, no que el <code>PartialEq</code> de <code>Digest32</code> sea el de tiempo constante.</p>
+
+<p>Lo que hace <code>constant_time_comparison_is_still_wired</code> es una <strong>guarda estructural</strong>: lee el fuente del módulo y comprueba que existe un <code>PartialEq</code> escrito a mano, que contiene <code>ct_eq</code>, que <code>PartialEq</code> no está derivado en ninguna parte y que los bytes del digest no se comparan con <code>==</code>. La propiedad de comportamiento descansa en <code>subtle</code> (ADR 0004); lo que el test impide es que alguien refactorice el camino de tiempo constante hasta hacerlo desaparecer. Esa distinción — entre lo que se prueba y lo que se guarda contra regresión — está escrita en el test, no supuesta.</p>
+
+<div class="nota">
+  <p>Hay otra limitación registrada como hueco conocido, no como bloqueante: en T-015, el test de procedencia de timestamps enumera seis cadenas literales, de modo que la propiedad «ningún valor del llamante llega a <code>ts</code>» se comprueba <em>por muestreo</em>, no exhaustivamente. Sondas que decodifiquen un <code>ts</code> forjado (base64, ISO invertido, otros formatos de <code>strptime</code>) se escaparían. Está anotado en el log en vez de presentado como cobertura total.</p>
+</div>
+
+<h3>6.5 El conjunto de tests como especificación</h3>
+
+<p>La ADR 0011 lo formula así: <strong>los tests son la especificación</strong>. El nombre de un test enuncia una propiedad; el cuerpo muestra cómo se ejercita. Si un comportamiento necesita prosa para entenderse, el primer intento debe ser un test más claro, no un comentario más largo. Por eso los nombres se leen como frases.</p>
+
+<table>
+  <thead><tr><th>Fichero</th><th>Tests</th><th>Qué fija</th></tr></thead>
+  <tbody>
+    <tr><td><code>tests/crypto.rs</code></td><td>11</td><td>Determinismo de la derivación, independencia de subclaves, round-trip de sellado, rechazo de ciphertext manipulado, ligadura AAD–paquete, unicidad de nonce, verificador de contraseña</td></tr>
+    <tr><td><code>tests/threshold.rs</code></td><td>20</td><td>Cualquier k reconstruye; k−1 no revelan nada (también saltándose la validación); shares supervivientes a JSON; rechazo de paquetes mezclados, duplicados, umbral 1, umbral &gt; n, custodio único, secreto vacío</td></tr>
+    <tr><td><code>tests/integrity.rs</code></td><td>11</td><td>Verificación de una share a solas; detección de <em>cada</em> alteración de un solo byte; rechazo de share de otro reparto; manipulación de metadatos; verificación por debajo del umbral; marcado contra colisiones; separación por etiqueta de dominio; dependencia del orden en el <code>split_id</code>; guarda estructural de tiempo constante</td></tr>
+    <tr><td><code>tests/vectors.rs</code></td><td>4</td><td>Vectores oficiales de RFC 5869, RFC 9106 y NIST CAVP</td></tr>
+    <tr><td><strong>Total</strong></td><td><strong>46</strong></td><td></td></tr>
+  </tbody>
+  <caption>Recuento obtenido de <code>cargo test</code> sobre el árbol del 11-09-2026: 11 + 20 + 11 + 4 = 46 tests, todos en verde, más 0 doc-tests y 0 tests unitarios en <code>src/lib.rs</code>.</caption>
+</table>
+
+<div class="aviso">
+  <p><strong>Discrepancia registrada.</strong> Circula en el proyecto la cifra de <strong>55</strong> tests. El recuento real sobre este árbol es <strong>46</strong>. La cifra intermedia documentada es la del log de T-010, que registra el salto «44 → 46» al añadir dos tests. No se ha encontrado ningún estado del repositorio con 55. Este documento usa 46, que es lo que imprime <code>cargo test</code>, y deja constancia de la diferencia en lugar de escoger la cifra más favorable.</p>
+</div>
+
+<h2 id="s7">7. Los dos mecanismos de activación</h2>
+
+<p>Una recuperación tiene que habilitarse de algún modo. La ADR 0005 fija cuál es el riesgo que manda sobre todos los demás: <strong>el falso positivo</strong> — una recuperación que se activa mientras el titular está vivo y bien — es el fallo catastrófico y existencial de este producto. Todas las opciones se miden contra eso.</p>
+
+<h3>Mecanismo A — Los custodios como reloj (por defecto)</h3>
+
+<p>No hay temporizador. La recuperación la inician los custodios; las salvaguardas hacen el resto. Elimina el falso positivo por completo: nadie es declarado muerto porque un correo cayó en spam.</p>
+
+<h3>Mecanismo B — DMS mínimo, con el temporizador en manos de los custodios</h3>
+
+<p>El titular emite <em>renovaciones firmadas</em> con un periodo de validez limitado y las distribuye. El cliente de cada custodio comprueba al abrirse si su propia renovación ha caducado; si ha caducado, ese custodio pasa a ser elegible para iniciar una recuperación. El temporizador no vive ni en la máquina del titular ni en un servicio central, porque el núcleo debe funcionar sin red y ninguno de los dos podría despertarse solo.</p>
+
+<p>Lo importante: <strong>una validez caducada no revela nada por sí sola</strong>. Sigue exigiendo quórum, retardo y veto. Un viaje largo o un ingreso hospitalario no filtran el secreto.</p>
+
+<p>El coste, dicho como tal: B exige que el titular siga renovando, que es exactamente la carga que A elimina. Es un intercambio, no una mejora; por eso es opcional y A es el predeterminado.</p>
+
+<h3>Las tres salvaguardas compartidas</h3>
+
+<figure>
+<svg viewBox="0 0 660 128" role="img" aria-label="Las tres salvaguardas: quórum, retardo forzoso y ventana de veto">
+  <rect x="12" y="20" width="190" height="86" fill="#f5f7f9" stroke="#1f4e79" stroke-width="2" rx="4"/>
+  <text x="28" y="46" font-family="sans-serif" font-size="13" font-weight="700" fill="#14181d">1 · Quórum</text>
+  <text x="28" y="68" font-family="sans-serif" font-size="11" fill="#4a545f">k de n custodios han de</text>
+  <text x="28" y="84" font-family="sans-serif" font-size="11" fill="#4a545f">coincidir</text>
+
+  <rect x="236" y="20" width="190" height="86" fill="#f5f7f9" stroke="#1f4e79" stroke-width="2" rx="4"/>
+  <text x="252" y="46" font-family="sans-serif" font-size="13" font-weight="700" fill="#14181d">2 · Retardo forzoso</text>
+  <text x="252" y="68" font-family="sans-serif" font-size="11" fill="#4a545f">pasa tiempo entre petición</text>
+  <text x="252" y="84" font-family="sans-serif" font-size="11" fill="#4a545f">y reconstrucción</text>
+
+  <rect x="460" y="20" width="190" height="86" fill="#f5f7f9" stroke="#1f4e79" stroke-width="2" rx="4"/>
+  <text x="476" y="46" font-family="sans-serif" font-size="13" font-weight="700" fill="#14181d">3 · Ventana de veto</text>
+  <text x="476" y="68" font-family="sans-serif" font-size="11" fill="#4a545f">el titular cancela desde</text>
+  <text x="476" y="84" font-family="sans-serif" font-size="11" fill="#4a545f">cualquier dispositivo con su clave</text>
+
+  <line x1="202" y1="63" x2="236" y2="63" stroke="#4a545f" stroke-width="1.5"/>
+  <line x1="426" y1="63" x2="460" y2="63" stroke="#4a545f" stroke-width="1.5"/>
+</svg>
+<figcaption>Las tres se aplican a los dos mecanismos. Son ellas, y no el mecanismo de activación, las que hacen segura la herramienta.</figcaption>
+</figure>
+
+<p>Queda por diseñar — y la ADR lo dice — el formato y la distribución de las renovaciones firmadas, y qué ocurre cuando los custodios discrepan sobre si una renovación sigue siendo válida. Es la pieza de diseño más delicada del proyecto y sigue abierta (tarea T-017, en <code>backlog</code>).</p>
+
+<h2 id="s8">8. El protocolo del companion (diseñado, no construido)</h2>
+
+<div class="aviso">
+  <p><strong>Nada de esta sección está implementado.</strong> El protocolo está especificado en la ADR 0008, que pasó a <code>accepted</code> el 11-09-2026 tras dos devoluciones del verificador. No existe crate de companion, ni servidor, ni cliente. Se documenta porque el diseño <em>es</em> el entregable de esa tarea y porque sus límites explican decisiones del núcleo.</p>
+</div>
+
+<h3>8.1 Qué es y qué poderes tiene</h3>
+
+<p>El companion es un <strong>buzón de entrega direccionado por contenido</strong>. Los clientes hacen <code>PUT</code> de un blob opaco en un mailbox y <code>GET</code> de los blobs que esperan en un mailbox. No hay más verbos que importen: sin búsqueda, sin listado de mailboxes, sin cuentas, sin acuse de recibo que el emisor pueda leer. El servidor guarda bytes durante un tiempo acotado y los olvida.</p>
+
+<p><strong>Todo estado que importa a una recuperación — quórum, retardo, veto — lo evalúan los clientes</strong>, a partir de material firmado que va dentro de los blobs. Al companion nunca se le consulta si una recuperación puede avanzar, y sus respuestas no son entrada de esa decisión.</p>
+
+<div class="limite">
+  <p><strong>Los únicos dos poderes del companion son retener y observar.</strong> Esa es la razón estructural por la que un companion comprometido u hostil no puede provocar una recuperación: puede impedir que un mensaje llegue, y puede ver metadatos. No puede fabricar quórum, no puede acortar el retardo, no puede anular un veto y no puede descifrar nada. Cualquier avance de una recuperación exige k custodios, el retardo completo y ausencia de veto, y las tres cosas se comprueban con firmas, fuera de línea, sin él.</p>
+</div>
+
+<p>La comprobación de que esa regla es real y no aspiracional: <strong>ningún cliente acepta un mensaje por el hecho de que lo haya transportado el companion.</strong> Todo payload se autentica por firma y se verifica fuera de línea. Si un payload solo pudiera validarse fiándose del servidor, el camino manual sería imposible, y ese payload no estaría en el protocolo.</p>
+
+<h3>8.2 La regla que lo gobierna: el camino manual es de primera clase</h3>
+
+<p>Todo lo que hace el companion se puede hacer a mano, y la aplicación guía para hacerlo. El companion <strong>automatiza lo que ya era posible; no desbloquea nada nuevo</strong>. Una share entregada por el companion y la misma share entregada en un USB son los mismos bytes, y <code>verify</code> no puede distinguirlas.</p>
+
+<p>Corolario práctico, y está escrito en la ADR: <strong>el modo manual es el que se prueba de verdad y el que se demuestra al jurado.</strong> Si lo manual funciona, lo automático es un extra; al revés no se sostiene.</p>
+
+<h3>8.3 Direccionamiento en dos fases</h3>
+
+<p>Este es el punto donde el diseño fue devuelto y corregido, y por eso vale la pena seguirlo. <strong>Ninguna derivación puede crear el primer contacto de la nada.</strong> Antes de que exista un reparto no hay <code>split_id</code>, ni compromiso, ni secreto compartido. Lo único que existe es que el titular sabe quiénes son sus custodios y tiene alguna forma de llegar a cada uno — porque si no, tampoco podría entregarles una share.</p>
+
+<h4>Fase 1 — Mailbox de inscripción</h4>
+
+<p>La inscripción es un paso <strong>explícito fuera de banda</strong>, enunciado en vez de supuesto. La app del titular genera por custodio un <em>secreto de encuentro</em> aleatorio de 32 bytes y lo muestra como código corto y QR. El titular se lo da al custodio por el mismo canal por el que le habría entregado la share a mano: en persona, por correo postal, leído en voz alta en una llamada cuya voz reconoce. <strong>La autenticidad de ese canal es lo que autentica todo lo que viene después, y la app lo dice con esas palabras.</strong></p>
+
+<pre><code>enrolment_mailbox = HKDF-SHA256(
+    ikm  = rendezvous_secret,
+    salt = "",
+    info = enc("eternia/mailbox/enrol/v1", package)
+)[0..32]</code></pre>
+
+<p>Cada lado escribe un blob con su clave pública estática X25519. Como todavía no hay clave pública a la que sellar, ese único blob se protege simétricamente: XChaCha20-Poly1305 bajo una segunda clave derivada del mismo secreto de encuentro con otro <code>info</code> marcado. Los dos lados muestran después la huella de la clave resultante para poder compararla en voz alta, que es lo que caza a un atacante que sí interceptó el código. El mailbox de inscripción es de <strong>un solo uso</strong> y sus blobs llevan el TTL más corto del protocolo: 7 días.</p>
+
+<p>Lo que esto cuesta, dicho claro: <strong>el companion no elimina el paso fuera de banda, lo encoge.</strong> El camino manual entrega un fichero de share por custodio, cada vez que se regenera el reparto. El camino con companion entrega un código corto por custodio, una vez. Es un ahorro real, pero un usuario que no tenga ningún canal fiable para llegar a sus custodios no gana nada con el companion y debería usar el camino manual.</p>
+
+<h4>Fase 2 — Mailbox de régimen y mailbox de traspaso</h4>
+
+<pre><code>mailbox = HKDF-SHA256(
+    ikm  = X25519(sender_static_sk, recipient_static_pk),
+    salt = split_id,
+    info = enc("eternia/mailbox/v1", package, u64_be(epoch))
+)[0..32]
+
+handoff_mailbox = HKDF-SHA256(
+    ikm  = X25519(sender_static_sk, recipient_static_pk),
+    salt = enc("eternia/handoff/v1"),
+    info = enc("eternia/mailbox/handoff/v1", package, u64_be(epoch_handoff))
+)[0..32]</code></pre>
+
+<p>El IKM es el secreto compartido entre las dos partes, así que ambas calculan el mismo mailbox y ningún tercero puede. La clave pública en bruto del destinatario nunca aparece en el cable: una clave pública desnuda como dirección permitiría a cualquiera que la haya visto una vez reconocer su tráfico en cualquier instancia, para siempre.</p>
+
+<p>Salar con <code>split_id</code> acota la dirección a un reparto, y ese acotamiento es <strong>absoluto</strong> en las dos direcciones: ningún material de un reparto se escribe jamás en el espacio de direcciones de otro. Eso es precisamente lo que <em>obliga</em> a una tercera dirección. Un reparto regenerado tiene el mismo problema de primer contacto que el original, pero volver a inscribirse tampoco hace falta, porque las dos partes ya tienen las claves estáticas de la otra. De ahí el <strong>mailbox de traspaso</strong>: mismo secreto compartido, misma rotación por épocas, distinta sal, lo que lo mantiene fuera de todo espacio de direcciones de reparto en vez de dentro del anterior.</p>
+
+<p>Y el precio se enuncia en lugar de esconderse: el mailbox de traspaso es <strong>una dirección por custodio y paquete que persiste entre regeneraciones</strong>, la única del protocolo cuya rotación no está además acotada por un reparto. Un operador que correlacione a través de una frontera de regeneración tiene una relación continua que seguir donde las direcciones de régimen habrían quedado a oscuras.</p>
+
+<h4>La codificación marcada</h4>
+
+<p>Todo argumento multicampo va prefijado por longitud, nunca concatenado en bruto:</p>
+
+<pre><code>F(x)        := u64_be(len(x)) || x
+enc(a,b,..) := F(a) || F(b) || ...</code></pre>
+
+<p>Es la misma disciplina que <code>integrity.rs</code> ya aplica, adoptada deliberadamente en lugar de inventar otra. No es decorativa: <code>package</code> es una cadena de longitud arbitraria elegida por el usuario, y está junto a <code>epoch</code> en dos de las derivaciones. Sin marco, <code>package="a"</code> con <code>epoch=12</code> y <code>package="a1"</code> con <code>epoch=2</code> producen bytes idénticos, y por tanto <strong>una dirección para dos paquetes distintos</strong>: un blob escrito para uno aterrizando donde el custodio del otro consulta. El marco lo hace imposible, no improbable. Una etiqueta de dominio no separa campos <em>dentro</em> de una derivación; solo separa una derivación de otra.</p>
+
+<h3>8.4 La época de 30 días y el techo de TTL de 30 días</h3>
+
+<p>Los mailboxes rotan cada 30 días. <code>epoch</code> es el número entero de periodos completos de 30 días desde una fecha de referencia — la <code>created</code> del reparto propio para un mailbox de régimen, la fecha de inscripción para uno de traspaso. Los clientes consultan la época actual y la anterior.</p>
+
+<div class="aviso">
+  <p><strong>Ese acoplamiento es portante, no una coincidencia.</strong> El techo de TTL <em>iguala</em> la época a propósito: 30 días de TTL por defecto y 30 días de techo, y el servidor rechaza una cabecera que pida más. Como los clientes consultan dos épocas, un blob cuyo TTL excediera una época podría seguir vivo en una dirección que ya nadie consulta. Una versión anterior de este diseño permitía un techo de 90 días junto a una época de 30, lo que dejaba un blob escrito al final de una época <strong>inalcanzable hasta 60 días</strong> mientras seguía sin borrar en el servidor. O la época acota el TTL, o la ventana de consulta tiene que abarcar el techo del TTL. Este diseño acota el TTL, porque consultar más épocas significa presentar más direcciones por consulta y darle al operador una vista más ancha de una sola relación.</p>
+</div>
+
+<p>Lo que ese acotamiento cuesta, dicho tal cual: un custodio que no abra la aplicación durante más de dos meses <strong>se pierde la entrega</strong>, y al emisor se le dice que expiró sin recogerse y que tiene que enviarla otra vez. Ese es el intercambio deliberado — una entrega fallida de la que el titular se entera, en vez de una share sentada en un servidor durante un trimestre.</p>
+
+<p><strong>La expiración no es una salvaguarda.</strong> Un blob que expira sin recogerse significa que falló una entrega, y el cliente se lo dice al usuario. La consecuencia es que el usuario lo envíe por otra vía, nunca que una recuperación avance.</p>
+
+<h3>8.5 Blobs sellados</h3>
+
+<pre><code>blob   := header || ciphertext
+header := { v, mailbox, expires_at, size }</code></pre>
+
+<ul>
+  <li><strong>Sellado</strong> con X25519 + XChaCha20-Poly1305 (<em>sealed boxes</em>, biblioteca auditada, ADR 0004). Cada blob lleva una <strong>clave pública efímera fresca</strong>, de modo que dos blobs no son enlazables entre sí por sus claves de transporte. La clave estática del emisor solo se usa para derivar la dirección del mailbox y para firmar el payload interior: nunca aparece en el cable.</li>
+  <li>El texto en claro es un <strong>sobre de payload</strong>: <code>{ kind, package, issued_at, body, signature }</code>, donde <code>kind</code> es <code>share</code>, <code>renewal</code>, <code>recovery_notice</code> o <code>verification_reminder</code>. La firma es de la clave de larga duración del emisor, así que el destinatario autentica el mensaje sin que el servidor tenga parte alguna.</li>
+  <li><strong>El relleno es obligatorio</strong>: el ciphertext se rellena al siguiente múltiplo de 4 KiB. Sin él, la longitud del blob distingue una share de una renovación de un aviso, y el operador lee el tipo de mensaje gratis. El relleno no esconde el <em>número</em> de blobs, solo su clase.</li>
+  <li><strong>El servidor solo valida la cabecera</strong>: versión, buena formación del mailbox, techo de tamaño (256 KiB tras el relleno) y expiración en rango. Nunca parsea el ciphertext, y no tiene ninguna clave que le permitiera hacerlo.</li>
+  <li><strong>Un blob leído se borra</strong>, tras el acuse del cliente con el hash de contenido del blob. El acuse es la única escritura que hace un lector. Sin archivo, sin copia de respaldo, sin registro de auditoría de blobs borrados: un transporte que recuerda es una base de datos con mejor nombre.</li>
+</ul>
+
+<h3>8.6 La escalera de escalado</h3>
+
+<p>La ADR 0005 advierte de que el DMS multicanal reintroduce el falso positivo que el mecanismo A eliminaba. La escalera está diseñada por tanto para que <strong>tanto el fallo como la suplantación de una notificación sean inertes</strong>. Corre del lado del <em>titular</em> cuando aparece una petición de recuperación, para asegurar que la ventana de veto se note de verdad.</p>
+
+<table>
+  <thead><tr><th>Nivel</th><th>Canal</th><th>Se abre en</th><th>Por defecto</th></tr></thead>
+  <tbody>
+    <tr><td>0</td><td>Aviso en app, en cualquier dispositivo con la clave del titular</td><td>T+0</td><td><span class="etiqueta si">activo</span></td></tr>
+    <tr><td>1</td><td>Correo a las direcciones del propio titular</td><td>T+0</td><td><span class="etiqueta si">activo</span></td></tr>
+    <tr><td>2</td><td>SMS a los números del propio titular</td><td>T+24 h</td><td><span class="etiqueta no">desactivado</span></td></tr>
+    <tr><td>3</td><td>Llamada de voz automatizada a los números del titular</td><td>T+72 h</td><td><span class="etiqueta no">desactivado</span></td></tr>
+    <tr><td>4</td><td>Correo a los contactos de emergencia que el titular nombró</td><td>T+7 días</td><td><span class="etiqueta no">desactivado</span></td></tr>
+  </tbody>
+  <caption>Los niveles 2 a 4 están desactivados por defecto y el usuario tiene que encenderlos uno a uno.</caption>
+</table>
+
+<p>Qué la detiene: <strong>un veto, o que transcurra el retardo. Nada más.</strong> Un nivel que falla al enviar se registra localmente y la escalera continúa al siguiente. La escalera nunca acorta el retardo y nunca cuenta para el quórum.</p>
+
+<p>Tres propiedades la hacen aceptable:</p>
+
+<ol>
+  <li><strong>La notificación es una salida, nunca una entrada.</strong> Ningún mensaje de la escalera, y ningún acuse de uno, es consumido por ninguna decisión de recuperación. No existe en ningún punto del diseño una regla del tipo «el titular no respondió, luego proceder». Una notificación perdida, bloqueada, suplantada o falsificada no cambia nada sobre si la recuperación está permitida.</li>
+  <li><strong>El nivel 4 es un relevo humano, no un voto.</strong> A los contactos de emergencia se les dice que vayan a buscar al titular. No pueden autorizar, iniciar ni acelerar nada, y el mensaje que reciben no contiene material de share ni forma de actuar sobre la recuperación. Su posición en la agenda no es una posición criptográfica.</li>
+  <li><strong>El veto es barato y siempre está disponible.</strong> Es una firma de la clave del titular desde cualquier dispositivo que la tenga, y no necesita companion: un paquete vetado es uno que los clientes de los custodios se niegan a reconstruir, y el veto les llega por los mismos canales que las shares, incluido a mano.</li>
+</ol>
+
+<p>Y el coste, enunciado: la escalera compra la atención del titular al precio de <strong>un canal de correlación con forma de notificación</strong>. El operador de la instancia — y los proveedores de SMS y voz, que son terceros elegidos por el usuario — aprenden que empezó una recuperación de algún paquete, cuándo, y qué números y direcciones considera suyos el titular. Los proveedores lo aprenden del sobre aunque el cuerpo sea genérico. Esto no lo elimina el autoalojamiento, y es la razón concreta de que los niveles 2 y superiores estén apagados por defecto.</p>
+
+<p>Un segundo coste que la escalera no puede defender: <strong>un atacante que prediga la escalera puede cronometrar un intento de recuperación para cuando el titular esté ilocalizable.</strong> Contra eso defiende el retardo, que el titular elige para que sobreviva al periodo más largo que espera estar ilocalizable. Quien viaja un mes debería fijar un retardo mayor de un mes.</p>
+
+<h2 id="s9">9. Modelo de amenaza y límites</h2>
+
+<h3>9.1 Sin auditoría externa</h3>
+
+<p>No la hay, y no hay presupuesto para una. Esto no es una salvedad de estilo: es el motivo por el que la ADR 0004 prohíbe implementar primitivas y por el que la verificación se hace contra vectores oficiales. Es también el motivo por el que este documento no afirma ninguna garantía fuerte. Lo que se puede decir honestamente es qué código está auditado (las primitivas de RustCrypto y <code>vsss-rs</code>, por sus respectivos revisores) y qué no lo está (todo lo que orquesta esas primitivas, es decir, este proyecto).</p>
+
+<h3>9.2 El repartidor malicioso está explícitamente fuera de alcance</h3>
+
+<p>La decisión y su razón, de la ADR 0012: <strong>el repartidor es el dueño del secreto, en su propia máquina.</strong> No hay un escenario de partes mutuamente desconfiadas y no hay generación distribuida de claves. Un dueño que quiera que la recuperación falle no necesita shares inconsistentes: puede simplemente no ejecutar la herramienta, o destruir las shares. Feldman defiende la posición del repartidor contra un adversario que en este producto no existe.</p>
+
+<p>Lo que <em>sí</em> existe, y es lo que el compromiso detecta: corrupción de bits, error de transcripción, una share caducada de un reparto anterior, y manipulación por quien haya accedido a la copia del custodio.</p>
+
+<h3>9.3 Sustitución de share más compromiso: acotada, no eliminada</h3>
+
+<p>Repetido aquí porque es el límite que más fácilmente se suaviza al contarlo. Quien tenga a la vez la share y su compromiso puede sustituir ambos de forma coherente, y la verificación pasará. Lo que lo acota es el <code>split_id</code>: el dueño lo registra por separado del conjunto de shares y puede leérselo a un custodio por teléfono. Sustituir el par cambia el conjunto de compromisos, y por tanto el <code>split_id</code> deja de casar con el que el dueño tiene. <strong>Eso acota el ataque. No lo elimina</strong>, y depende de que el dueño conserve el <code>split_id</code> en otro sitio y de que alguien se moleste en compararlo.</p>
+
+<h3>9.4 Qué observa el companion</h3>
+
+<p>La ADR 0008 enumera esto fila a fila en lugar de resumirlo en una frase. Lo esencial:</p>
+
+<table class="larga">
+  <thead><tr><th>Observable</th><th>Qué permite inferir</th></tr></thead>
+  <tbody>
+    <tr><td>Identificadores de mailbox con tráfico</td><td>Cuenta los corresponsales distintos. Un paquete con n custodios muestra n direcciones: el número de custodios, y por tanto una cota superior del umbral, se lee del tráfico solo</td></tr>
+    <tr><td>Marca de tiempo de cada PUT y GET</td><td>Reconstruye el ritmo de actividad: cuándo hubo reparto, cuándo se emiten renovaciones, cuándo se conectó cada custodio por última vez. Una cadencia de renovación expone el periodo del DMS, que es la ventana de ilocalización esperada del titular</td></tr>
+    <tr><td>Correlación PUT → GET posterior en el mismo mailbox</td><td>Empareja emisor con receptor sin conocer a ninguno, y confirma que un mensaje fue recogido. Repetido durante semanas construye un grafo de relaciones estable incluso con rotación mensual</td></tr>
+    <tr><td>El mailbox de traspaso, que sobrevive a la regeneración</td><td>Une las direcciones antiguas y nuevas a través de una frontera de regeneración: dice «las mismas dos partes, vueltas a repartir» donde las direcciones de régimen solas habrían parecido una relación terminada y otra nueva sin relación</td></tr>
+    <tr><td>La propia frontera de rotación mensual</td><td>Agrupa como un solo paquete los mailboxes que rotan juntos. La rotación hace efímera una dirección; no oculta que cinco direcciones nuevas aparecieron el mismo día que pararon cinco viejas</td></tr>
+    <tr><td>Tamaño del blob tras el relleno</td><td>Distingue un payload mayor de 4 KiB de uno pequeño. La share de un secreto grande sigue siendo visiblemente grande</td></tr>
+    <tr><td><strong>IP de origen y huella TLS de cada conexión</strong></td><td>Localiza y reidentifica clientes entre sesiones y a través de las rotaciones de mailbox, <strong>derrotando la rotación por completo</strong> para un cliente que no use Tor o VPN. Es la fila más fuerte de la tabla</td></tr>
+    <tr><td>Tráfico de aviso de recuperación</td><td>Revela que empezó una recuperación y aproximadamente cuándo, porque los niveles 0 y 1 se abren en abanico hacia todos los mailboxes del paquete a la vez. El contenido sigue sellado; el evento no</td></tr>
+    <tr><td><strong>Ausencia</strong> de tráfico en un mailbox conocido</td><td>El silencio es un observable, y no es ausencia de información. Un mailbox que deja de recibir dice que un custodio se cayó, murió, o recibió instrucciones de parar. Nada en este diseño rellena ni cubre el silencio</td></tr>
+    <tr><td><strong>Ausencia</strong> de consulta de un cliente que solía consultar</td><td>Distingue a un custodio ilocalizable de uno que se niega. Combinado con el tráfico de aviso de recuperación, dice qué custodios <em>no</em> fueron a recoger un aviso — exactamente el conjunto que un atacante querría saber que no está mirando</td></tr>
+    <tr><td>Respuestas de error y patrones de reintento</td><td>Identifican qué cliente está mal configurado o en versión antigua, y toman huella del build. El ritmo de reintentos es una huella de comportamiento que sobrevive a la rotación de mailbox</td></tr>
+    <tr><td>Configuración presente en el host</td><td>Quien tenga el host lee las credenciales de proveedor, las direcciones de notificación y la lista de contactos de emergencia de la propia configuración de la instancia, <strong>sin tocar un solo blob</strong></td></tr>
+    <tr><td>Sobres del lado de los proveedores para los niveles 2-4</td><td>Los proveedores de SMS y voz — terceros elegidos por el usuario pero no operados por él — aprenden los números del titular, los de los contactos de emergencia y el momento del escalado. Está fuera de la instancia y ningún autoalojamiento lo elimina</td></tr>
+  </tbody>
+</table>
+
+<p>Nada de esto revela material de share, el secreto, el valor del umbral en sí, ni quién tiene qué share por su nombre. Todo lo demás es un canal de correlación, y el resumen honesto es: <strong>el companion no puede leer los mensajes, y puede construir un mapa duradero de quién habla con quién, con qué frecuencia, y cuándo dejan de hacerlo.</strong></p>
+
+<div class="limite">
+  <p><strong>El autoalojamiento no es una mitigación de esto, y la ADR no lo reclama como tal.</strong> Cambia quién es el observador por defecto; no cambia nada de lo observable. El día en que el host sea incautado, requerido judicialmente o comprometido, el adversario hereda una máquina construida para ser confiada por su propio usuario, con todas las correlaciones de la tabla intactas y sin que nadie haya diseñado nunca contra un operador adversario. Concentrar los datos en una caja que controla el titular los hace <em>más</em> fáciles de alcanzar para quien pueda alcanzar al titular, no menos.</p>
+  <p>Lo que sobrevive es confidencialidad del contenido, no inobservabilidad de la relación, y son garantías distintas — porque quien oiga «el servidor no puede leer nada» va a dar por hecho que tiene las dos. Quien tenga análisis de tráfico del host en su modelo de amenaza debe usar el modo manual, que es el predeterminado y con el que abre la documentación.</p>
+</div>
+
+<h3>9.5 Otros límites conocidos</h3>
+
+<ul>
+  <li><strong>Sin defensa contra un dispositivo comprometido.</strong> Si la máquina del dueño está comprometida en el momento del reparto o de la apertura de la bóveda, no hay nada que este diseño pueda hacer.</li>
+  <li><strong>El campo <code>custodian</code> no es una identidad criptográfica.</strong> Es el nombre que el dueño escribió, para que una persona reconozca su propia share. No autentica a nadie.</li>
+  <li><strong>El máximo de 255 custodios</strong> viene de GF(256) y es irrelevante para el caso de uso, pero se valida con un error claro en vez de fallar en algún punto interno.</li>
+  <li><strong>El falso positivo del mecanismo B sigue existiendo</strong> aunque las tres salvaguardas lo contengan. La ADR 0005 lo registra como consecuencia mala, no lo despacha.</li>
+  <li><strong>Las interfaces se están moviendo.</strong> El formato de share ya subió de la versión 1 a la 2 al añadir <code>split_id</code> y <code>commitment</code>, y una share v1 se rechaza pidiendo su regeneración. Eso fue aceptable porque ninguna share se había entregado a un custodio real.</li>
+</ul>
+
+<h2 id="s10">10. Builds reproducibles y arnés de desarrollo</h2>
+
+<h3>10.1 Contenedores y cadena de herramientas fijada</h3>
+
+<p>Todo el desarrollo ocurre en contenedores (ADR 0003). No es solo comodidad: un entorno de construcción determinista y contenerizado <strong>es</strong> la evidencia que pide el criterio 5 del concurso. Un tercero puede reproducir la construcción sin fiarse de la máquina de nadie.</p>
+
+<ul>
+  <li><code>docker/Dockerfile.dev</code>: <code>FROM rust:1.90-bookworm</code>, versión fijada.</li>
+  <li><code>rust-toolchain.toml</code>: canal <code>1.90.0</code> con <code>rustfmt</code> y <code>clippy</code>. Cambiar el canal cambia los binarios, así que la versión es parte del contrato de reproducibilidad.</li>
+  <li><code>docker-compose.yml</code>: un servicio <code>dev</code>, con volúmenes persistentes para el registro de Cargo y para <code>target/</code>, que es lo que mitiga la latencia de arrancar un contenedor por cada invocación.</li>
+</ul>
+
+<p>Límite conocido y sin resolver, recogido en la ADR 0003: la construcción final para macOS y Windows no puede hacerse entera dentro de contenedores Linux (firma, webview del sistema). Probablemente CI con runners nativos. Nix daría una reproducibilidad más fuerte, pero añade su propia curva de aprendizaje que no cabe en el presupuesto de horas; queda para reconsiderar si Docker resulta insuficiente.</p>
+
+<h3>10.2 Qué ejecuta <code>make check</code> exactamente</h3>
+
+<pre><code>check: fmt-check lint test test-harness validate-tasks check-language check-adr-index</code></pre>
+
+<table class="larga">
+  <thead><tr><th>Objetivo</th><th>Qué ejecuta</th></tr></thead>
+  <tbody>
+    <tr><td><code>fmt-check</code></td><td><code>cargo fmt --check</code> en contenedor: comprueba formato sin modificar</td></tr>
+    <tr><td><code>lint</code></td><td><code>cargo clippy --all-targets -- -D warnings</code>: los avisos son errores</td></tr>
+    <tr><td><code>test</code></td><td><code>cargo test</code>: los 46 tests</td></tr>
+    <tr><td><code>test-harness</code></td><td><code>python3 scripts/test_tasks.py</code>: tests del propio arnés de tareas</td></tr>
+    <tr><td><code>validate-tasks</code></td><td>Comprueba que cada fichero de tarea cumple <code>SCHEMA.md</code> y que ningún id está duplicado entre estados</td></tr>
+    <tr><td><code>check-language</code></td><td><code>python3 scripts/check_language.py</code>: falla si queda texto en castellano (ADR 0010), excluyendo entradas de log anteriores a esa ADR, que son append-only y no se reescriben</td></tr>
+    <tr><td><code>check-adr-index</code></td><td>El índice de ADR concuerda con el <code>status</code> de cada ADR</td></tr>
+  </tbody>
+</table>
+
+<p>Fuera de <code>check</code>, pero parte de las reglas del concurso: <code>make check-license</code> (LICENSE presente, MIT, y <code>license = "MIT"</code> en Cargo.toml), <code>make check-no-network</code> (el núcleo sin dependencias de red) y <code>make audit</code> (<code>cargo audit</code> sobre vulnerabilidades conocidas).</p>
+
+<h3>10.3 El arnés de tareas y la disciplina de DoD</h3>
+
+<p>Una tarea es un fichero JSON, y <strong>el directorio en el que vive es su estado</strong>. Cambiar de estado significa mover el fichero, y eso se hace con <code>make</code>, nunca a mano: los objetivos registran la transición en el log de la tarea y mueven el fichero con <code>git mv</code>, de modo que la historia queda en git, junto al código que la resuelve (ADR 0006).</p>
+
+<pre><code>backlog → ready → in-progress → review → done
+                                    ↘ blocked (salida lateral desde cualquiera)</code></pre>
+
+<p>Tres agentes se turnan — planner, implementer, verifier — y saben a quién le toca mirando el tablero: algo en <code>ready</code> es turno del implementer; algo en <code>review</code>, del verifier; <code>ready</code> vacío o algo desbloqueable, del planner.</p>
+
+<h4>Las reglas que no se rompen</h4>
+
+<table class="larga">
+  <thead><tr><th>Regla</th><th>De dónde salió</th></tr></thead>
+  <tbody>
+    <tr><td><strong>El log es append-only.</strong> Una entrada no se edita ni se borra nunca. Si una entrada antigua está equivocada, se corrige <em>por adición</em>.</td><td>En T-008 se editaron los <code>ts</code> de seis entradas para arreglar fechas incoherentes. El verificador lo devolvió: la regla estaba escrita y se incumplía mientras se dejaba intacta en el SCHEMA. Se restauraron los valores originales y se corrigió por adición</td></tr>
+    <tr><td><strong>El DoD no lo cambia quien lo implementa.</strong> Si está mal, la tarea se bloquea y se dice por qué. Ajustar el DoD a lo construido vacía la verificación de significado</td><td>En T-008 un criterio bloqueante («los logs están en orden») se reescribió a uno que el estado fallido satisfacía</td></tr>
+    <tr><td><strong>Un criterio debe morir si rompes lo que verifica.</strong></td><td>Es la regla central de la sección 6</td></tr>
+    <tr><td><strong>Nadie aprueba su propio trabajo.</strong> El verificador no tiene herramientas de escritura, precisamente para no poder arreglar lo que juzga</td><td>Diseño del arnés</td></tr>
+    <tr><td><strong>Cada criterio apunta al test que lo prueba</strong>, y falla de forma independiente. Dos criterios no pueden compartir comando: si el comando falla, no sabes cuál de los dos falló</td><td><code>SCHEMA.md</code>; <code>make validate-tasks</code> lo rechaza</td></tr>
+    <tr><td><strong>Una tarea cuyos criterios pasan antes de trabajar es una tarea decorativa.</strong> Ejecuta <code>make verify</code> antes de empezar</td><td>T-007 se encontró así: 3 pasan, 0 fallan</td></tr>
+    <tr><td><strong>Cuando algo se mide, la medición se lleva adelante.</strong> No hagas que el siguiente agente la vuelva a derivar</td><td>Tres agentes seguidos explicaron el mismo mecanismo de separación de digests y dos lo hicieron mal, porque cada uno razonó desde cero en lugar de leer el test que lo especifica</td></tr>
+    <tr><td><strong>Corregir una premisa falsa no puede eliminar un inconveniente verdadero.</strong> Al reescribir una justificación, hay que comprobar que sobreviven las admisiones incómodas</td><td>Una limpieza que deja caer en silencio una limitación real es peor que el error que arregla</td></tr>
+    <tr><td><strong>Nunca revertir una mutación con <code>git checkout</code>.</strong> Copia el fichero aparte y restaura con <code>cp</code></td><td>Un agente verificando T-012 destruyó así una implementación completa y solo la recuperó porque existía una copia por casualidad</td></tr>
+    <tr><td><strong>La documentación es parte de la frontera de afirmaciones.</strong> Si un diseño deliberadamente <em>no</em> da algo, la README y el rustdoc tienen que decirlo, no solo la ADR</td><td>T-004 fue devuelta porque la README seguía prometiendo un arreglo que ya se había entregado como otra cosa</td></tr>
+    <tr><td><strong>Los criterios manuales los decide la persona.</strong> Un agente puede reunir evidencia y recomendar; no puede cerrar uno. Una tarea con criterios manuales pendientes no puede llegar a <code>done</code></td><td>ADR 0014. En T-004 un criterio manual de frontera de afirmaciones pasó mientras la README decía lo contrario de lo entregado</td></tr>
+    <tr><td><strong>Más de un agente escribiendo a la vez significa un worktree por agente.</strong></td><td>ADR 0013. Dos implementers en paralelo con ficheros disjuntos rompieron igualmente: uno recogió un binario de test compilado a mitad de ejecución por el otro, y un verificador falló por un autotest del arnés que escribe fixtures en el árbol vivo de tareas</td></tr>
+  </tbody>
+</table>
+
+<h2 id="s11">11. Estado actual: qué existe y qué no</h2>
+
+<h3>Existe</h3>
+
+<table>
+  <tbody>
+    <tr><td><span class="etiqueta si">sí</span></td><td><strong>La biblioteca núcleo</strong> <code>eternia-core</code> 0.1.0: derivación de claves, bóveda, reparto de umbral, integridad de shares y errores. 705 líneas de <code>src/</code>.</td></tr>
+    <tr><td><span class="etiqueta si">sí</span></td><td><strong>46 tests</strong> en 4 ficheros de integración, todos en verde, incluidos 4 contra vectores oficiales.</td></tr>
+    <tr><td><span class="etiqueta si">sí</span></td><td><strong>14 ADR</strong>, todas en estado <code>accepted</code>, con las correcciones de premisas falsas conservadas en el texto.</td></tr>
+    <tr><td><span class="etiqueta si">sí</span></td><td><strong>El arnés de desarrollo</strong>: tablero de tareas en JSON con estado por directorio, validador de esquema, autotests del arnés, comprobador de idioma, comprobador del índice de ADR, y el <code>Makefile</code> como única interfaz de comandos.</td></tr>
+    <tr><td><span class="etiqueta si">sí</span></td><td><strong>El entorno contenerizado</strong> con la cadena de herramientas fijada en 1.90.0.</td></tr>
+    <tr><td><span class="etiqueta si">sí</span></td><td><strong>El protocolo del companion, diseñado y escrito</strong> en la ADR 0008 (658 líneas), incluyendo su enumeración de metadatos observables.</td></tr>
+  </tbody>
+</table>
+
+<h3>No existe</h3>
+
+<table>
+  <tbody>
+    <tr><td><span class="etiqueta no">no</span></td><td><strong>Ninguna interfaz gráfica.</strong> Tauri está decidido (ADR 0002) y no hay una línea escrita.</td></tr>
+    <tr><td><span class="etiqueta no">no</span></td><td><strong>Ningún binario.</strong> No hay <code>make build-all</code> ni <code>make verify-repro</code> implementados; la ADR 0002 los nombra como confirmación futura.</td></tr>
+    <tr><td><span class="etiqueta no">no</span></td><td><strong>Ninguna implementación del companion.</strong> No hay crate, ni servidor, ni cliente, ni imagen Docker del companion. Solo el diseño.</td></tr>
+    <tr><td><span class="etiqueta no">no</span></td><td><strong>Ningún mecanismo de activación implementado.</strong> Ni A ni B. La ADR 0005 describe ambos y sus tests están enunciados como confirmación pendiente, no escritos. El formato de las renovaciones firmadas sigue sin diseñar.</td></tr>
+    <tr><td><span class="etiqueta no">no</span></td><td><strong>Ninguna ceremonia de recuperación.</strong> Quórum, retardo forzoso y ventana de veto están especificados en las ADR y no existen en código.</td></tr>
+    <tr><td><span class="etiqueta no">no</span></td><td><strong>Ninguna persistencia de bóveda.</strong> <code>vault.rs</code> sella y abre ítems individuales; no hay formato de fichero de bóveda, ni gestión de paquetes, ni almacenamiento.</td></tr>
+    <tr><td><span class="etiqueta no">no</span></td><td><strong>Ningún kit imprimible.</strong> Las ADR lo mencionan repetidamente como el artefacto que el custodio conserva; no está construido.</td></tr>
+    <tr><td><span class="etiqueta no">no</span></td><td><strong>Ninguna auditoría externa.</strong></td></tr>
+  </tbody>
+</table>
+
+<p>Tablero al 11-09-2026: 14 tareas en <code>done</code>, 1 en <code>review</code> (T-006, el protocolo del companion), 3 en <code>backlog</code>, ninguna en <code>ready</code>, <code>in-progress</code> ni <code>blocked</code>.</p>
+
+<h2 id="s12">12. Índice de decisiones (ADR)</h2>
+
+<p>Formato MADR, un fichero por decisión, en <code>docs/adr/</code>. Los números no se reutilizan nunca. Todas están en <code>accepted</code>.</p>
+
+<table class="larga">
+  <thead><tr><th>#</th><th>Decisión</th><th>Lo que conviene retener</th></tr></thead>
+  <tbody>
+    <tr><td>0001</td><td>Licencia MIT para todo el proyecto</td><td>Irreversible en la práctica: lo publicado bajo MIT que llegue al espejo de RootedCON no se puede retirar</td></tr>
+    <tr><td>0002</td><td>Tauri + Rust como stack de cliente</td><td>El desarrollador no tenía experiencia previa en Rust; se mitiga porque no se escribe criptografía</td></tr>
+    <tr><td>0003</td><td>Todo el desarrollo en contenedores</td><td>El entorno determinista <em>es</em> la evidencia del criterio 5, no una comodidad</td></tr>
+    <tr><td>0004</td><td>Nunca escribir criptografía propia</td><td>Corolario aplicado: subclaves con HKDF-SHA256, nunca con <code>sha256(clave || etiqueta)</code></td></tr>
+    <tr><td>0005</td><td>Dos mecanismos de activación de recuperación</td><td>El falso positivo es el fallo existencial. A lo elimina; B lo reintroduce y las tres salvaguardas lo contienen</td></tr>
+    <tr><td>0006</td><td>Tareas como JSON versionado en el repositorio</td><td>La historia de las tareas queda en git, junto al código que las resuelve</td></tr>
+    <tr><td>0007</td><td>Núcleo capaz de funcionar sin red, sin operador de confianza</td><td><strong>Contiene una corrección</strong>: las reglas del concurso nunca prohibieron los servidores. El argumento que sostiene la decisión es de diseño, no normativo</td></tr>
+    <tr><td>0008</td><td>Companion opcional autoalojado</td><td><strong>Contiene dos correcciones</strong>: el autoalojamiento disuelve las objeciones de coste, y el direccionamiento derivado no puede arrancar solo. Poderes del companion: retener y observar</td></tr>
+    <tr><td>0009</td><td><code>vsss-rs</code> para el reparto de umbral</td><td><strong>Su razonamiento fue corregido por la 0012.</strong> La conclusión sobrevive; la afirmación sobre Feldman era falsa para la API elegida</td></tr>
+    <tr><td>0010</td><td>Inglés como idioma del proyecto</td><td>Incluidos los nombres de test. Los logs anteriores quedan en castellano porque son append-only</td></tr>
+    <tr><td>0011</td><td>El código y los tests son la documentación</td><td>Solo comentarios esenciales: el <em>porqué</em>, un riesgo no obvio, un puntero externo. Los tests son la especificación</td></tr>
+    <tr><td>0012</td><td>Integridad de share por compromiso, no VSS</td><td><strong>Corrige la 0009.</strong> Feldman sobre GF(256) no es una funcionalidad ausente: carece de sentido</td></tr>
+    <tr><td>0013</td><td>Los agentes en paralelo necesitan árbol aislado</td><td>La regla es sobre <em>escritores</em>, no sobre solapamiento de ficheros</td></tr>
+    <tr><td>0014</td><td>Los criterios manuales pertenecen a la persona</td><td>Un agente puede recomendar; no puede cerrar un criterio manual</td></tr>
+  </tbody>
+</table>
+
+<hr>
+
+<div class="pie">
+  <p><strong>Nota sobre la fiabilidad de este documento.</strong> Cada afirmación técnica de aquí se comprobó contra el código fuente o contra el texto de la ADR que la sostiene, sobre el árbol de trabajo del 11 de septiembre de 2026. Donde el código y una cifra que circulaba en el proyecto discrepaban — el recuento de tests — el documento usa lo que imprime <code>cargo test</code> y deja constancia de la diferencia. Donde una ADR corrigió una premisa falsa anterior, la corrección se reproduce aquí en lugar de presentarse el resultado ya limpio.</p>
+  <p>Eternia · Licencia MIT · Repositorio <code>cryptografree</code></p>
+</div>
+
+</body>
+</html>

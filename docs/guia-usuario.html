@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eternia — Guía de usuario</title>
+<style>
+  :root {
+    --tinta: #1a1c20;
+    --tinta-suave: #4a4f57;
+    --fondo: #fdfdfc;
+    --borde: #dcdcd6;
+    --acento: #2f5d7c;
+    --aviso-fondo: #fdf6e8;
+    --aviso-borde: #c9a24a;
+    --peligro-fondo: #fcf0ee;
+    --peligro-borde: #b4503f;
+    --ok-fondo: #eef5ef;
+    --ok-borde: #5a8a63;
+    --codigo-fondo: #f2f2ee;
+  }
+
+  * { box-sizing: border-box; }
+
+  html { font-size: 17px; }
+
+  body {
+    margin: 0 auto;
+    max-width: 46rem;
+    padding: 2.5rem 1.5rem 6rem;
+    background: var(--fondo);
+    color: var(--tinta);
+    font-family: Georgia, "Iowan Old Style", "Times New Roman", serif;
+    line-height: 1.7;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3 {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    line-height: 1.25;
+    color: var(--tinta);
+  }
+
+  h1 {
+    font-size: 2.1rem;
+    margin: 0 0 .4rem;
+    letter-spacing: -.02em;
+  }
+
+  h2 {
+    font-size: 1.42rem;
+    margin: 3.2rem 0 .9rem;
+    padding-bottom: .4rem;
+    border-bottom: 2px solid var(--borde);
+  }
+
+  h3 {
+    font-size: 1.1rem;
+    margin: 2rem 0 .6rem;
+    color: var(--acento);
+  }
+
+  p { margin: 0 0 1rem; }
+
+  ul, ol { margin: 0 0 1.1rem; padding-left: 1.4rem; }
+  li { margin-bottom: .45rem; }
+
+  a { color: var(--acento); }
+
+  code, .mono {
+    font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    font-size: .86em;
+    background: var(--codigo-fondo);
+    padding: .1em .35em;
+    border-radius: 3px;
+  }
+
+  pre {
+    background: var(--codigo-fondo);
+    border: 1px solid var(--borde);
+    border-radius: 4px;
+    padding: .9rem 1rem;
+    overflow-x: auto;
+    font-size: .82rem;
+    line-height: 1.5;
+  }
+  pre code { background: none; padding: 0; font-size: 1em; }
+
+  .subtitulo {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: 1.02rem;
+    color: var(--tinta-suave);
+    margin: 0 0 1.6rem;
+  }
+
+  .caja {
+    border-left: 4px solid var(--borde);
+    background: var(--codigo-fondo);
+    padding: .9rem 1.1rem;
+    margin: 1.4rem 0;
+    border-radius: 0 4px 4px 0;
+  }
+  .caja p:last-child { margin-bottom: 0; }
+  .caja .titulo {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    font-weight: 700;
+    font-size: .82rem;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    display: block;
+    margin-bottom: .4rem;
+  }
+
+  .aviso { background: var(--aviso-fondo); border-left-color: var(--aviso-borde); }
+  .aviso .titulo { color: #8a6a1e; }
+  .peligro { background: var(--peligro-fondo); border-left-color: var(--peligro-borde); }
+  .peligro .titulo { color: var(--peligro-borde); }
+  .ok { background: var(--ok-fondo); border-left-color: var(--ok-borde); }
+  .ok .titulo { color: #3f6b48; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.3rem 0;
+    font-size: .92rem;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  th, td {
+    border: 1px solid var(--borde);
+    padding: .55rem .7rem;
+    text-align: left;
+    vertical-align: top;
+    line-height: 1.5;
+  }
+  th { background: var(--codigo-fondo); font-weight: 700; }
+
+  .indice {
+    background: var(--codigo-fondo);
+    border: 1px solid var(--borde);
+    border-radius: 5px;
+    padding: 1.1rem 1.4rem;
+    margin: 2rem 0 2.5rem;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: .94rem;
+  }
+  .indice h2 {
+    font-size: .82rem;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    margin: 0 0 .7rem;
+    border: 0;
+    padding: 0;
+    color: var(--tinta-suave);
+  }
+  .indice ol { margin: 0; padding-left: 1.3rem; }
+  .indice li { margin-bottom: .3rem; }
+
+  .estado {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    display: inline-block;
+    font-size: .74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    padding: .15em .55em;
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+  .existe { background: var(--ok-fondo); color: #3f6b48; border: 1px solid var(--ok-borde); }
+  .disenado { background: var(--aviso-fondo); color: #8a6a1e; border: 1px solid var(--aviso-borde); }
+  .nada { background: var(--peligro-fondo); color: var(--peligro-borde); border: 1px solid var(--peligro-borde); }
+
+  dl { margin: 1.2rem 0; }
+  dt {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    font-weight: 700;
+    margin-top: 1.1rem;
+    color: var(--tinta);
+  }
+  dt .en {
+    font-weight: 400;
+    color: var(--tinta-suave);
+    font-style: italic;
+  }
+  dd { margin: .25rem 0 0; padding-left: 0; }
+
+  .pasos { counter-reset: paso; list-style: none; padding-left: 0; }
+  .pasos > li {
+    counter-increment: paso;
+    position: relative;
+    padding-left: 2.4rem;
+    margin-bottom: .9rem;
+  }
+  .pasos > li::before {
+    content: counter(paso);
+    position: absolute;
+    left: 0;
+    top: .05rem;
+    width: 1.7rem;
+    height: 1.7rem;
+    border-radius: 50%;
+    background: var(--acento);
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: .82rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  footer {
+    margin-top: 4rem;
+    padding-top: 1.2rem;
+    border-top: 1px solid var(--borde);
+    font-size: .85rem;
+    color: var(--tinta-suave);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+
+  @media print {
+    html { font-size: 11.5pt; }
+    body { max-width: none; padding: 0; background: #fff; }
+    h2 { break-after: avoid; page-break-after: avoid; }
+    h3 { break-after: avoid; page-break-after: avoid; }
+    table, tr, td, th, pre, .caja, dl > div { break-inside: avoid; page-break-inside: avoid; }
+    .indice { break-after: page; page-break-after: always; }
+    a { color: var(--tinta); text-decoration: none; }
+    .caja, table, pre { border-color: #999; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Eternia</h1>
+<p class="subtitulo">Guía de usuario · Repartir un secreto entre personas de confianza, de forma que ninguna pueda leerlo sola y un grupo suficiente pueda recuperarlo.</p>
+
+<div class="caja peligro">
+  <span class="titulo">Lee esto antes que nada</span>
+  <p><strong>Hoy no existe ninguna aplicación que puedas ejecutar.</strong> Lo que hay es el
+  núcleo criptográfico, escrito como biblioteca de Rust y cubierto por 46 tests, más las
+  decisiones de diseño. No hay interfaz gráfica: no se ha empezado. No ha habido auditoría
+  externa. <strong>No pongas secretos reales en esto todavía.</strong></p>
+  <p>Este documento distingue en todo momento entre <span class="estado existe">existe en código</span>,
+  <span class="estado disenado">diseñado, sin construir</span> y <span class="estado nada">ni diseñado</span>.
+  Si una función no lleva etiqueta verde, no está hecha.</p>
+</div>
+
+<div class="caja aviso">
+  <span class="titulo">Nota sobre el idioma</span>
+  <p>Este documento está en castellano como <strong>excepción deliberada y acotada</strong>.
+  La decisión ADR 0010 obliga a que todo el repositorio esté en inglés. Esta guía se escribe
+  en castellano porque su lector es el propietario del proyecto, que la usa para comprobar
+  si el proyecto es lo que él cree que es. <strong>Si esta guía llega a formar parte de la
+  entrega al concurso, tendrá que existir también en inglés</strong>, porque la regla 3 del
+  concurso exige documentación de usuario y el jurado es internacional.</p>
+</div>
+
+<nav class="indice">
+  <h2>Contenido</h2>
+  <ol>
+    <li><a href="#que-es">Qué es Eternia</a></li>
+    <li><a href="#problema">El problema que resuelve</a></li>
+    <li><a href="#como-funciona">Cómo funciona, sin criptografía</a></li>
+    <li><a href="#glosario">Glosario</a></li>
+    <li><a href="#mecanismos">Los dos mecanismos de activación</a></li>
+    <li><a href="#companion">El acompañante (companion)</a></li>
+    <li><a href="#casos">Casos de uso, paso a paso</a></li>
+    <li><a href="#no-protege">Contra qué NO protege</a></li>
+    <li><a href="#estado">Estado actual, sin adornos</a></li>
+    <li><a href="#concurso">El concurso: #cryptograFREE</a></li>
+  </ol>
+</nav>
+
+<h2 id="que-es">1. Qué es Eternia</h2>
+
+<p>Eternia es una herramienta para guardar un secreto —una contraseña, una frase de
+recuperación, un documento— <strong>repartiéndolo entre varias personas de confianza</strong>.
+Ninguna de ellas puede leerlo por su cuenta. Solo cuando se juntan las suficientes, el
+secreto se puede reconstruir.</p>
+
+<p>No hay empresa detrás guardando nada. No hay cuenta, ni contraseña de servicio, ni
+suscripción. El programa funciona <strong>sin conexión a internet</strong>, y quien lo
+escribió no puede leer lo que guardas aunque quisiera.</p>
+
+<p>La idea, en una frase: en vez de confiar en una empresa o en un papel escondido,
+confías en <em>un grupo de personas de las que ninguna, sola, tiene poder sobre tu
+secreto</em>.</p>
+
+<h2 id="problema">2. El problema que resuelve</h2>
+
+<p>Hay secretos que tienen que sobrevivir a la pérdida de un dispositivo, o a la muerte
+de su dueño:</p>
+
+<ul>
+  <li>la <strong>frase de recuperación</strong> de una cartera de criptomonedas (esas doce
+  o veinticuatro palabras que son, literalmente, el dinero);</li>
+  <li>la <strong>contraseña maestra</strong> de un gestor de contraseñas, de la que cuelga
+  todo lo demás;</li>
+  <li><strong>claves de firma</strong> de un proyecto o una empresa;</li>
+  <li><strong>documentos e instrucciones</strong> que alguien debe poder leer cuando tú
+  ya no estés.</li>
+</ul>
+
+<p>Hoy hay dos opciones y las dos son malas:</p>
+
+<table>
+  <thead>
+    <tr><th>Opción de hoy</th><th>Por qué falla</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Confiar en una empresa</strong> (un servicio de custodia, un banco, un gestor con recuperación)</td>
+      <td>La empresa puede cerrar, ser comprada, cambiar de política, o ser obligada por una orden judicial a entregar lo que guarda. Tu secreto depende de que alguien siga pagando servidores dentro de veinte años.</td>
+    </tr>
+    <tr>
+      <td><strong>Imprimir un papel y esconderlo</strong></td>
+      <td>Se pierde, se quema, se moja, o lo encuentra quien no debe. Y si lo escondes muy bien, es posible que tus herederos no lo encuentren nunca.</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Eternia propone una tercera vía: repartir el secreto entre personas, sin que ninguna
+tenga el secreto entero, y sin que haya un intermediario al que comprar, cerrar o
+presionar.</p>
+
+<h2 id="como-funciona">3. Cómo funciona, sin criptografía</h2>
+
+<p>Imagina que tu secreto es una frase. El programa no la parte en trozos —eso sería
+peligroso, porque cada trozo enseñaría una parte—. Lo que hace es convertirla en varias
+<strong>piezas</strong> con una propiedad matemática curiosa:</p>
+
+<ul>
+  <li>Cada pieza, por sí sola, <strong>no dice absolutamente nada</strong> sobre el secreto.
+  Ni un carácter. Es indistinguible del ruido.</li>
+  <li>Tampoco dicen nada dos piezas, ni tres, ni cualquier cantidad <strong>por debajo del
+  número que tú elijas</strong>.</li>
+  <li>En cuanto se juntan <strong>ese número</strong> de piezas, el secreto aparece entero.</li>
+</ul>
+
+<p>Tú decides dos números al principio:</p>
+
+<ul>
+  <li><strong>Cuántas piezas repartes</strong> (por ejemplo, 5: una para cada hijo y una
+  para tu hermana).</li>
+  <li><strong>Cuántas hacen falta</strong> para reconstruir (por ejemplo, 3).</li>
+</ul>
+
+<p>Con «3 de 5» has comprado dos seguridades a la vez: dos personas confabulando no
+pueden abrir nada, y si dos piezas se pierden —alguien se muda, alguien fallece, un
+disco se estropea— el secreto sigue siendo recuperable.</p>
+
+<div class="caja ok">
+  <span class="titulo">Esta parte sí existe</span>
+  <p>El reparto y la reconstrucción <span class="estado existe">existen en código</span> y
+  están probados. Los tests comprueban que <em>cualquier</em> combinación de k piezas
+  reconstruye el secreto, y que con k−1 no se obtiene nada —ni siquiera saltándose las
+  validaciones del programa.</p>
+</div>
+
+<h2 id="glosario">4. Glosario</h2>
+
+<p>El código del proyecto está en inglés (decisión ADR 0010), así que cada término lleva
+entre paréntesis la palabra que verás si abres el repositorio.</p>
+
+<dl>
+
+<dt>Secreto <span class="en">(secret)</span></dt>
+<dd>Lo que quieres proteger. Una frase de recuperación, una contraseña, un texto, un
+fichero. Para el programa es simplemente una secuencia de bytes de cualquier longitud.</dd>
+
+<dt>Paquete <span class="en">(package)</span></dt>
+<dd>El nombre que le pones a un conjunto: «herencia», «cartera-fría», «instrucciones-para-los-niños».
+Sirve para dos cosas: que un custodio sepa de qué es la pieza que guarda, y que el programa
+se niegue a mezclar piezas de repartos distintos. Cada paquete tiene sus propios custodios
+y su propio umbral.
+<span class="estado existe">existe en código</span></dd>
+
+<dt>Custodio <span class="en">(custodian)</span></dt>
+<dd>Una de las personas entre las que repartes el secreto. Guarda una pieza. No necesita
+saber criptografía, ni tener el programa abierto, ni hacer nada en el día a día. Su nombre
+se escribe tal cual en la pieza para que pueda reconocerla; <strong>no es una identidad
+criptográfica</strong>, es una etiqueta legible por humanos.
+<span class="estado existe">existe en código</span></dd>
+
+<dt>Pieza o fragmento <span class="en">(share)</span></dt>
+<dd>Lo que recibe cada custodio. Es un fichero pequeño (y, en el diseño, también una hoja
+imprimible con un QR) que contiene el material criptográfico más los datos visibles: de
+qué paquete es, quién es el custodio, cuántas piezas hacen falta, cuántas se repartieron,
+cuándo se generó, el identificador del reparto y el compromiso. <strong>Esos datos visibles
+no revelan nada del secreto</strong>: están en claro a propósito, para que el custodio
+entienda qué tiene sin necesidad de reunir al grupo.
+<span class="estado existe">existe en código</span></dd>
+
+<dt>Umbral <span class="en">(threshold)</span></dt>
+<dd>El número mínimo de piezas necesarias para reconstruir. La «k» de «k de n». El programa
+rechaza un umbral de 1 (una sola pieza abriría el secreto, con lo cual no habrías repartido
+nada) y rechaza un umbral mayor que el número de custodios (sería irrecuperable por
+construcción).
+<span class="estado existe">existe en código</span></dd>
+
+<dt>Quórum <span class="en">(quorum)</span></dt>
+<dd>El grupo concreto de custodios que se junta en un momento dado. Si el umbral es 3, el
+quórum son esos tres que efectivamente han concurrido. En el vocabulario del proyecto el
+umbral es el número, el quórum es la gente.
+<span class="estado existe">existe en código</span> como número mínimo en el reparto;
+<span class="estado disenado">diseñado, sin construir</span> como salvaguarda de una
+ceremonia de recuperación.</dd>
+
+<dt>Repartir <span class="en">(split)</span></dt>
+<dd>La operación de convertir un secreto en n piezas con umbral k. La haces tú, una vez,
+en tu propio ordenador. Si la repites sobre el mismo secreto obtienes piezas
+<strong>completamente distintas</strong>, porque el material es aleatorio nuevo cada vez —y
+por eso las piezas viejas quedan invalidadas y hay que repartirlas de nuevo.
+<span class="estado existe">existe en código</span></dd>
+
+<dt>Reconstruir <span class="en">(combine)</span></dt>
+<dd>La operación inversa: a partir de k piezas, recuperar el secreto. El programa se niega
+si las piezas son de paquetes distintos, si declaran umbrales distintos, si hay piezas
+duplicadas del mismo custodio, o si no llegan al umbral.
+<span class="estado existe">existe en código</span></dd>
+
+<dt>Identificador del reparto <span class="en">(split_id)</span></dt>
+<dd>Un código de 64 caracteres hexadecimales que identifica <em>este</em> reparto concreto.
+Todas las piezas del mismo reparto lo llevan igual. <strong>Tú, como dueño, debes guardarlo
+por separado</strong> —anotarlo, imprimirlo— porque es lo que te permite comprobar por
+teléfono que la pieza que tiene un custodio es de tu reparto vigente y no de uno anterior.
+<span class="estado existe">existe en código</span></dd>
+
+<dt>Compromiso <span class="en">(commitment)</span></dt>
+<dd>Una huella digital de 64 caracteres que viaja junto a cada pieza. Sirve para que el
+custodio pueda comprobar, <strong>él solo y sin conexión</strong>, que su pieza sigue siendo
+exactamente la que le dieron. No revela nada del secreto, así que puede imprimirse al lado
+de la pieza o leerse en voz alta por teléfono. Existe porque el reparto de umbral clásico
+<em>no detecta alteraciones</em>: si una pieza se corrompe, la reconstrucción no falla —
+devuelve, silenciosamente, un secreto equivocado.
+<span class="estado existe">existe en código</span></dd>
+
+<dt>Verificar <span class="en">(verify)</span></dt>
+<dd>La operación que hace un custodio sobre su propia pieza para saber si sigue intacta.
+No requiere el grupo, ni el umbral, ni reconstruir nada, ni internet. Detecta una pieza
+corrompida, alterada, o sobrante de un reparto anterior.
+<span class="estado existe">existe en código</span></dd>
+
+<dt>Retardo forzado <span class="en">(enforced delay)</span></dt>
+<dd>El tiempo que tiene que pasar obligatoriamente entre que alguien solicita una
+recuperación y el momento en que las piezas pueden juntarse de verdad. Tú lo eliges. Es la
+salvaguarda que da tiempo a enterarte y a reaccionar. La recomendación del diseño es que
+sea <strong>más largo que el periodo más largo que esperas estar ilocalizable</strong>: si
+te vas un mes de viaje, el retardo debería pasar del mes.
+<span class="estado disenado">diseñado, sin construir</span></dd>
+
+<dt>Ventana de veto <span class="en">(veto window)</span></dt>
+<dd>El periodo, dentro de ese retardo, en el que tú puedes cancelar la recuperación desde
+cualquier dispositivo que tenga tu clave. Un veto es una firma tuya que los programas de
+los custodios verifican; puede llegarles por cualquier vía, incluso leída por teléfono.
+Si vetas, los custodios se niegan a reconstruir.
+<span class="estado disenado">diseñado, sin construir</span></dd>
+
+<dt>Renovación <span class="en">(renewal)</span></dt>
+<dd>Solo en el mecanismo B. Un mensaje firmado por ti, con fecha de caducidad, que envías
+periódicamente a tus custodios: una prueba de vida. Mientras la renovación de un custodio
+siga vigente, ese custodio no puede iniciar una recuperación.
+<span class="estado disenado">diseñado, sin construir</span> —y además, el formato exacto
+de la renovación todavía no está decidido.</dd>
+
+<dt>Acompañante <span class="en">(companion)</span></dt>
+<dd>Un servidor opcional que tú mismo alojas, que reparte mensajes cifrados entre tú y tus
+custodios y que te avisa si alguien inicia una recuperación. No es obligatorio y no
+desbloquea ninguna función: todo lo que hace puede hacerse a mano.
+<span class="estado disenado">diseñado, sin construir</span></dd>
+
+<dt>Enrolamiento <span class="en">(enrolment)</span></dt>
+<dd>Solo si usas el acompañante. El primer contacto con un custodio: le das un código corto
+(o un QR) <strong>en persona, por correo postal, o por una llamada en la que reconozcas su
+voz</strong>, y con eso los dos programas se intercambian sus claves. Ese canal fuera de
+banda es lo que autentica todo lo que venga después, y la aplicación lo dice con esas
+palabras.
+<span class="estado disenado">diseñado, sin construir</span></dd>
+
+<dt>Bóveda <span class="en">(vault)</span></dt>
+<dd>El almacén cifrado local donde guardas los elementos antes de repartirlos. Cada elemento
+se cifra con su propia clave derivada de tu contraseña maestra, y queda atado a su contexto:
+si alguien copia un elemento cifrado y lo mete en otro paquete, deja de descifrarse.
+<span class="estado existe">existe en código</span></dd>
+
+</dl>
+
+<h2 id="mecanismos">5. Los dos mecanismos de activación</h2>
+
+<p>Una recuperación tiene que habilitarse de alguna manera. Eternia te da a elegir, y la
+elección se hace <strong>por paquete</strong>: puedes tener «herencia» con un mecanismo y
+«cartera-fría» con otro.</p>
+
+<p>Elijas el que elijas, las <strong>tres salvaguardas son las mismas</strong>, y son ellas
+las que hacen que la herramienta sea segura:</p>
+
+<ol>
+  <li><strong>Quórum</strong>: tienen que concurrir k custodios.</li>
+  <li><strong>Retardo forzado</strong>: tiene que pasar el tiempo que tú fijaste.</li>
+  <li><strong>Ventana de veto</strong>: durante ese tiempo tú puedes cancelar.</li>
+</ol>
+
+<h3>Mecanismo A — Los custodios son el reloj <em>(el predeterminado)</em></h3>
+
+<p>No hay temporizador de ningún tipo. Cuando haga falta recuperar el secreto —porque has
+muerto, porque has perdido el dispositivo, porque estás incapacitado— <strong>son tus
+custodios quienes inician el proceso</strong>. A partir de ahí corren las tres salvaguardas.</p>
+
+<h3>Mecanismo B — Interruptor de hombre muerto mínimo</h3>
+
+<p>Para quien prefiera que la recuperación se habilite por <em>inactividad</em> y no por
+iniciativa ajena. Funciona así: tú emites periódicamente renovaciones firmadas con fecha
+de caducidad y se las haces llegar a tus custodios. El programa de cada custodio comprueba,
+<strong>al abrirse</strong>, si su renovación ha caducado. Si ha caducado, ese custodio
+queda habilitado para iniciar la recuperación —y entonces siguen haciendo falta quórum,
+retardo y veto.</p>
+
+<p>El temporizador no vive en tu ordenador ni en la nube, sino repartido en los programas
+de los custodios. Esa es la única forma de tener un temporizador sin servidor: nada puede
+«despertarse solo» si tú dejas de abrir la aplicación.</p>
+
+<h3>El intercambio, dicho sin rodeos</h3>
+
+<table>
+  <thead>
+    <tr><th></th><th>Mecanismo A</th><th>Mecanismo B</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Quién inicia</strong></td>
+      <td>Un custodio, cuando lo cree necesario</td>
+      <td>Un custodio, pero solo si su renovación ha caducado</td>
+    </tr>
+    <tr>
+      <td><strong>Temporizador</strong></td>
+      <td>Ninguno</td>
+      <td>En los programas de los custodios</td>
+    </tr>
+    <tr>
+      <td><strong>Falsos positivos</strong></td>
+      <td><strong>Ninguno.</strong> Nadie es declarado muerto porque un correo cayera en spam</td>
+      <td>Los reintroduce: un descuido tuyo puede habilitar a un custodio</td>
+    </tr>
+    <tr>
+      <td><strong>Qué te exige</strong></td>
+      <td>Estar alerta durante la ventana de veto</td>
+      <td><strong>Renovar, para siempre.</strong> Si dejas de hacerlo, el mecanismo se dispara</td>
+    </tr>
+    <tr>
+      <td><strong>Coste asumido</strong></td>
+      <td>Si estás ilocalizable justo durante la ventana, no puedes vetar</td>
+      <td>La carga de renovar es exactamente la que A elimina</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="caja aviso">
+  <span class="titulo">Por qué A es el predeterminado</span>
+  <p>El fallo catastrófico de una herramienta como esta es el <strong>falso positivo</strong>:
+  que una recuperación se active estando tú vivo y perfectamente bien. El mecanismo A lo
+  elimina de raíz, porque no hay nada automático que pueda equivocarse. El mecanismo B es
+  <em>un intercambio, no una mejora</em>, y el diseño dice que la aplicación debe decírtelo
+  en el momento de elegir.</p>
+  <p>Con todo, una caducidad accidental —un viaje largo, un ingreso hospitalario— <strong>no
+  revela nada por sí sola</strong>: sigue haciendo falta que se junte el quórum, que pase el
+  retardo entero y que tú no vetes.</p>
+</div>
+
+<h2 id="companion">6. El acompañante (companion)</h2>
+
+<p>El núcleo funciona sin red, y eso deja cuatro problemas prácticos sin resolver:
+cómo haces llegar cinco ficheros a cinco personas; cómo te enteras de que alguien ha
+iniciado una recuperación (si no te enteras, la ventana de veto es una salvaguarda de
+papel); cómo llegan las renovaciones del mecanismo B durante años; y cómo se acuerda
+alguien, en 2031, de comprobar una pieza generada en 2026.</p>
+
+<p>El acompañante es la respuesta: <strong>un servidor pequeño que tú mismo alojas</strong>
+—una imagen de Docker, un comando— que reparte mensajes cifrados y envía avisos.</p>
+
+<h3>La regla que lo gobierna</h3>
+
+<div class="caja ok">
+  <span class="titulo">La vía manual es de primera clase</span>
+  <p><strong>Todo lo que hace el acompañante se puede hacer a mano, y la aplicación te guía
+  para hacerlo.</strong> El acompañante <em>automatiza lo que ya era posible; no desbloquea
+  nada nuevo</em>. Una pieza que llegó por el acompañante y la misma pieza que llegó en un
+  USB son los mismos bytes, y el programa no puede distinguirlas.</p>
+  <p>La vía manual es la que se prueba de verdad y la que se le enseñará al jurado. Si
+  funciona la manual, la automática es un extra; al revés no se sostiene.</p>
+</div>
+
+<table>
+  <thead>
+    <tr><th>Función del acompañante</th><th>Equivalente manual</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Repartir las piezas a los custodios</td>
+      <td>La aplicación genera un fichero y una hoja imprimible con QR por custodio; tú los entregas, envías o llevas en mano</td>
+    </tr>
+    <tr>
+      <td>Avisarte de que alguien ha iniciado una recuperación</td>
+      <td>El programa del custodio que inicia produce un aviso firmado como fichero y código corto, y le dice que te llame por teléfono</td>
+    </tr>
+    <tr>
+      <td>Llevar las renovaciones del mecanismo B</td>
+      <td>La aplicación genera un fichero de renovación por custodio, con la fecha de caducidad visible, y te avisa según el calendario que fijaste</td>
+    </tr>
+    <tr>
+      <td>Escalado multicanal (correo, SMS, llamada)</td>
+      <td>Nombras a las mismas personas como contactos de emergencia y les explicas una vez qué hacer; la aplicación imprime esa hoja de instrucciones</td>
+    </tr>
+    <tr>
+      <td>Recordar a los custodios que verifiquen su pieza</td>
+      <td>La hoja imprimible lleva impresa la fecha de verificación, y el custodio ejecuta la comprobación sobre su copia, sin conexión</td>
+    </tr>
+    <tr>
+      <td>Entregar un veto a los custodios</td>
+      <td>Tu veto firmado es un fichero y un código corto, entregable por cualquier canal, incluso leído en voz alta</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Lo que el acompañante sí ve: metadatos</h3>
+
+<div class="caja peligro">
+  <span class="titulo">Esto hay que entenderlo bien</span>
+  <p>El acompañante <strong>no puede leer los mensajes</strong>. Pero <strong>sí puede
+  construir un mapa duradero de quién habla con quién, con qué frecuencia, y cuándo dejan
+  de hacerlo.</strong> Son dos garantías distintas, y quien oye «el servidor no puede leer
+  nada» tiende a suponer que tiene las dos.</p>
+</div>
+
+<p>Que tú mismo lo alojes <strong>cambia quién es el observador, no cambia qué es
+observable</strong>. Y el observador no siempre eres tú: puede ser quien incaute, requise o
+comprometa la máquina. Concretamente, quien controle el servidor puede ver:</p>
+
+<ul>
+  <li><strong>Cuántos corresponsales tienes.</strong> Un paquete con cinco custodios muestra
+  cinco direcciones, así que el número de custodios —y por tanto una cota superior del
+  umbral— se lee del tráfico.</li>
+  <li><strong>El ritmo de actividad</strong>: cuándo hiciste el reparto, cada cuánto emites
+  renovaciones (lo que revela tu ventana esperada de ausencia), cuándo se conectó cada
+  custodio por última vez.</li>
+  <li><strong>Que una recuperación ha empezado</strong>, y aproximadamente cuándo, porque el
+  aviso se abre en abanico hacia todas las direcciones a la vez. El contenido sigue cifrado;
+  el hecho no.</li>
+  <li><strong>La IP y la huella de conexión de cada cliente</strong>, que reidentifica a la
+  gente aunque las direcciones roten mensualmente. Este es el dato más fuerte de todos: para
+  un cliente que no use Tor o VPN, anula la rotación por completo.</li>
+  <li><strong>El silencio.</strong> Que una dirección deje de recibir dice que un custodio se
+  cayó, murió o dejó de participar. Nada en el diseño tapa el silencio.</li>
+  <li><strong>Las credenciales y los contactos que hay en la propia máquina</strong>, sin
+  tocar un solo mensaje.</li>
+  <li>Si activas SMS o llamadas, <strong>los proveedores</strong> (Twilio o similar) aprenden
+  tus números, los de tus contactos de emergencia, y el momento de una escalada.
+  <strong>Alojarlo tú no elimina esto</strong>, y por eso esos niveles vienen desactivados
+  y hay que encenderlos uno a uno.</li>
+</ul>
+
+<p>Lo que <em>no</em> se ve: el material de las piezas, el secreto, el valor del umbral, ni
+quién tiene qué pieza por su nombre.</p>
+
+<p><strong>Si tu modelo de amenaza incluye que alguien analice el tráfico de esa máquina,
+usa la vía manual.</strong> Por eso la vía manual es la predeterminada y la que la
+documentación pone por delante.</p>
+
+<h3>Lo que el acompañante nunca hace</h3>
+
+<ul>
+  <li>No decide si una recuperación puede seguir adelante. Esa decisión la toman los
+  programas de los custodios, a partir de material firmado. <strong>Un acompañante hostil o
+  comprometido no puede provocar una recuperación</strong>: solo puede retener mensajes y
+  observar.</li>
+  <li>No guarda un archivo histórico. Los mensajes caducan a los 30 días y se borran al
+  leerse. Un transporte que recuerda es una base de datos con otro nombre.</li>
+  <li>No hay cuentas ni registro de usuarios.</li>
+  <li>No hay servidor por defecto: la aplicación no viene apuntando a ninguna máquina. O
+  pones la tuya, o vas en modo manual.</li>
+</ul>
+
+<h2 id="casos">7. Casos de uso, paso a paso</h2>
+
+<div class="caja aviso">
+  <span class="titulo">Recordatorio</span>
+  <p>Los dos recorridos que siguen describen <strong>cómo está diseñado que funcione</strong>.
+  Las operaciones de repartir, verificar y reconstruir existen hoy como biblioteca; la
+  interfaz que te guiaría por estos pasos <strong>no está construida</strong>.</p>
+</div>
+
+<h3>Caso 1 — Repartir la frase de una cartera entre la familia</h3>
+
+<p>Carmen tiene una cartera de bitcoin. Su frase de recuperación son 24 palabras. Si se
+mueren ella y el papel, el dinero desaparece para siempre. Quiere que sus tres hijos y su
+hermana puedan recuperarlo, pero no quiere que ninguno pueda hacerlo solo, ni que dos se
+pongan de acuerdo a sus espaldas.</p>
+
+<ol class="pasos">
+  <li><strong>Elige el paquete y los números.</strong> Le pone de nombre «cartera-fría».
+  Custodios: sus tres hijos y su hermana, cuatro personas. Umbral: 3. Con eso, dos personas
+  no pueden hacer nada, y si una pieza se pierde quedan tres, que es exactamente lo que hace
+  falta.</li>
+
+  <li><strong>Introduce el secreto.</strong> Teclea las 24 palabras en la aplicación, en su
+  propio ordenador, sin conexión. Quedan cifradas en la bóveda local con su contraseña
+  maestra.</li>
+
+  <li><strong>Reparte.</strong> La aplicación genera cuatro piezas. Cada una lleva a la
+  vista: el paquete «cartera-fría», el nombre del custodio, que hacen falta 3 de 4, la fecha,
+  el identificador del reparto y el compromiso. El material del secreto va en un bloque que
+  no significa nada para quien lo mire.</li>
+
+  <li><strong>Anota el identificador del reparto.</strong> Carmen lo guarda ella, aparte de
+  las piezas —en una libreta, en su caja fuerte—. Es lo que le permitirá comprobar por
+  teléfono, dentro de cinco años, que la pieza de un hijo es de <em>este</em> reparto.</li>
+
+  <li><strong>Entrega las piezas.</strong> La aplicación imprime una hoja por custodio, con
+  la pieza en QR y las instrucciones escritas para alguien que nunca haya usado el programa.
+  Carmen se las da en mano en la comida del domingo. <em>No las envía por WhatsApp</em>: el
+  diseño existe precisamente para que no tenga que hacerlo.</li>
+
+  <li><strong>Elige el mecanismo.</strong> Se queda con el A, el predeterminado: no quiere
+  tener que renovar nada cada tres meses. Fija un retardo de 30 días: si algún día alguien
+  pide una recuperación, ella tiene un mes para enterarse y cancelar.</li>
+
+  <li><strong>Explica en voz alta lo que pasa.</strong> Les dice: «si me muero o me quedo
+  incapaz, tres de vosotros cuatro juntáis vuestras hojas y seguís las instrucciones. Si lo
+  intentáis estando yo bien, me voy a enterar y lo voy a cancelar.» Esa frase es la mitad
+  de la seguridad del sistema.</li>
+</ol>
+
+<h3>Caso 2 — Un custodio comprueba, cinco años después, que su pieza sigue buena</h3>
+
+<p>Es 2031. Diego, uno de los hijos, encuentra la hoja en un cajón. ¿Sigue sirviendo? El
+papel se ha podido mojar, el fichero se ha podido copiar mal entre ordenadores, o la carpeta
+puede tener una pieza vieja de un reparto que Carmen rehízo en 2028 y de la que él no se
+acuerda.</p>
+
+<ol class="pasos">
+  <li><strong>Abre su propia pieza en la aplicación.</strong> Escanea el QR o abre el
+  fichero. No necesita llamar a nadie, ni juntar al grupo, ni tener internet.</li>
+
+  <li><strong>Ejecuta la verificación.</strong> El programa recalcula la huella sobre el
+  material que Diego tiene y la compara con el compromiso impreso en la hoja.</li>
+
+  <li><strong>Lee el resultado.</strong> Hay exactamente dos respuestas:
+    <ul>
+      <li><em>Correcta</em>: el material es byte a byte el que le entregaron para este
+      reparto. Diego cierra el cajón y se olvida otro año.</li>
+      <li><em>No coincide</em>: o la pieza se ha alterado, o es de un reparto anterior. En
+      cualquiera de los dos casos, <strong>no sirve</strong> y hay que pedirle a Carmen que
+      le dé una nueva.</li>
+    </ul>
+  </li>
+
+  <li><strong>Si quiere estar del todo seguro, llama a Carmen</strong> y le lee el
+  identificador del reparto. Si coincide con el que ella anotó, la pieza es del reparto
+  vigente. Esto añade algo que la verificación sola no da —ver la sección siguiente.</li>
+</ol>
+
+<p><strong>Lo importante de este caso:</strong> Diego ha comprobado la salud del sistema sin
+que el secreto se haya acercado ni un centímetro a estar expuesto. No se ha reconstruido
+nada, no se ha juntado el quórum, no ha hecho falta Carmen ni los hermanos. Esto es
+exactamente lo que mata la custodia a largo plazo cuando no existe: que nadie descubre que
+una pieza se estropeó hasta el día en que hace falta, que es el peor día posible para
+descubrirlo.</p>
+
+<h2 id="no-protege">8. Contra qué NO protege</h2>
+
+<p>Esta sección importa tanto como el resto. Una frase segura de sí misma sobre algo que la
+herramienta no hace es el peor resultado posible.</p>
+
+<h3>No hay auditoría externa</h3>
+<p>Nadie de fuera ha revisado este código. Las primitivas criptográficas que se usan
+—Argon2id, HKDF-SHA256, AES-256-GCM, SHA-256— sí están auditadas y son estándar, y aquí no
+se inventa ninguna: se orquestan bibliotecas ajenas. Pero <em>la orquestación</em> no la ha
+mirado nadie independiente. Por eso el estado del proyecto dice lo que dice: no pongas
+secretos reales todavía.</p>
+
+<h3>El reparto de umbral no tiene integridad propia</h3>
+<p>El esquema clásico de reparto —Shamir— no autentica nada. Si combinas una pieza alterada,
+la operación <strong>no falla</strong>: devuelve, en silencio, un secreto equivocado. Nadie
+se entera hasta el día en que intentan usarlo. <strong>Esa es la razón exacta de que exista
+el compromiso</strong>, y es la razón de que verificar sea una operación de primera clase
+en vez de una comodidad.</p>
+
+<h3>El compromiso NO es «reparto verificable de secretos» (VSS)</h3>
+<p>El proyecto no lo llamará así en ningún sitio. Con precisión, lo que sí y lo que no:</p>
+
+<table>
+  <thead>
+    <tr><th>Sí detecta</th><th>No detecta / no demuestra</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Una pieza corrompida (bits que se pudrieron, una transcripción mal hecha)</td>
+      <td>Que el conjunto de piezas sea coherente entre sí. <strong>Solo la reconstrucción demuestra que el grupo reconstruye el secreto correcto</strong></td>
+    </tr>
+    <tr>
+      <td>Una pieza cambiada por otra</td>
+      <td>Un <em>repartidor deshonesto</em>: alguien que se compromete honradamente a piezas de un secreto <em>equivocado</em> desde el principio</td>
+    </tr>
+    <tr>
+      <td>Una pieza sobrante de un reparto anterior</td>
+      <td>Que tus custodios sigan vivos, sigan teniendo la pieza, o sigan queriendo cooperar</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Lo del repartidor deshonesto está <strong>deliberadamente fuera de alcance</strong>, y el
+motivo es sensato: el repartidor eres tú, repartiendo tu propio secreto en tu propia máquina.
+Un dueño que quiera que la recuperación fracase no necesita piezas inconsistentes —le basta
+con no ejecutar el programa, o destruir las piezas. Defenderse de eso sería defenderse de un
+adversario que no existe en este producto.</p>
+
+<h3>Quien tenga la pieza Y su compromiso puede sustituir las dos</h3>
+<p>Un atacante que acceda a la copia de un custodio tiene delante la pieza y el compromiso
+juntos. Puede generar una pieza falsa con su compromiso coherente, y la verificación de ese
+custodio dirá que todo está bien.</p>
+<p><strong>Lo que acota ese ataque es el identificador del reparto</strong>, que tú guardas
+por separado: sustituir el par cambia el conjunto de compromisos, y por tanto ya no cuadra
+con el identificador que tú tienes anotado. Por eso la guía insiste en que lo anotes aparte
+y en que se pueda leer por teléfono. <strong>Pero esto acota el ataque, no lo elimina</strong>:
+si el custodio nunca te llama para contrastar, nunca se detecta.</p>
+
+<h3>El acompañante ve metadatos</h3>
+<p>Ya desarrollado en la <a href="#companion">sección 6</a>. En resumen: no lee los mensajes,
+pero construye un mapa de relaciones, ritmos y silencios. Alojarlo tú no lo arregla: cambia
+quién mira, no qué se puede mirar. Y concentrar todo eso en una máquina que tú controlas lo
+hace <em>más</em> fácil de alcanzar para quien pueda alcanzarte a ti, no menos.</p>
+
+<h3>Un atacante que sepa predecir los avisos puede elegir el momento</h3>
+<p>Si alguien conoce el calendario de avisos, puede lanzar el intento de recuperación
+justamente cuando tú estás ilocalizable. El sistema de avisos no defiende contra esto y no
+puede. Lo que defiende es <strong>el retardo</strong>, y por eso lo eliges tú: debe durar más
+que el periodo más largo que esperas estar sin poder reaccionar.</p>
+
+<h3>No protege contra tus custodios coordinados</h3>
+<p>Si k de tus custodios se ponen de acuerdo, reconstruyen el secreto. Eso no es un fallo:
+es exactamente el diseño. La elección de <em>quiénes</em> y de <em>cuántos</em> es tuya y es
+la decisión más importante que vas a tomar con esta herramienta. Un umbral bajo con custodios
+que se ven todos los domingos es un umbral bajo de verdad.</p>
+
+<h3>No protege contra lo que pase en tu propio ordenador</h3>
+<p>Si tienes un programa espía en el momento en que escribes el secreto o la contraseña
+maestra, no hay criptografía que lo arregle.</p>
+
+<h2 id="estado">9. Estado actual, sin adornos</h2>
+
+<div class="caja peligro">
+  <span class="titulo">No hay aplicación</span>
+  <p>No existe nada que puedas descargar, instalar y abrir. Ni en Windows, ni en macOS, ni
+  en Linux. <strong>La interfaz gráfica no se ha empezado.</strong></p>
+</div>
+
+<h3>Qué existe hoy</h3>
+
+<table>
+  <thead>
+    <tr><th>Pieza</th><th>Estado</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Bóveda local cifrada (Argon2id → HKDF → AES-256-GCM)</td><td><span class="estado existe">existe en código</span></td></tr>
+    <tr><td>Reparto k de n entre custodios</td><td><span class="estado existe">existe en código</span></td></tr>
+    <tr><td>Reconstrucción a partir de k piezas</td><td><span class="estado existe">existe en código</span></td></tr>
+    <tr><td>Verificación de una pieza sin reconstruir</td><td><span class="estado existe">existe en código</span></td></tr>
+    <tr><td>Identificador de reparto y compromisos</td><td><span class="estado existe">existe en código</span></td></tr>
+    <tr><td>Retardo forzado y ventana de veto</td><td><span class="estado disenado">diseñado, sin construir</span></td></tr>
+    <tr><td>Ceremonia de recuperación guiada</td><td><span class="estado disenado">diseñado, sin construir</span></td></tr>
+    <tr><td>Mecanismo B (renovaciones firmadas)</td><td><span class="estado disenado">diseñado, sin construir</span> — y el formato de la renovación aún sin decidir</td></tr>
+    <tr><td>Acompañante autoalojado y su protocolo</td><td><span class="estado disenado">diseñado, sin construir</span></td></tr>
+    <tr><td>Kit imprimible con QR</td><td><span class="estado disenado">diseñado, sin construir</span></td></tr>
+    <tr><td>Interfaz gráfica (Tauri) en los tres sistemas</td><td><span class="estado nada">ni diseñado</span></td></tr>
+    <tr><td>Build reproducible verificable por el usuario</td><td><span class="estado nada">ni diseñado</span></td></tr>
+    <tr><td>Modo coerción / borrado de pánico</td><td><span class="estado nada">ni diseñado</span> — fuera del MVP</td></tr>
+  </tbody>
+</table>
+
+<h3>Qué enseña <code>make test</code></h3>
+
+<p>El comando que comprueba el proyecto es:</p>
+
+<pre><code>make test</code></pre>
+
+<p>Levanta un contenedor Docker —no necesitas Rust instalado— y ejecuta la batería de
+pruebas. Hoy da <strong>46 pruebas, todas pasando</strong>, repartidas así:</p>
+
+<table>
+  <thead>
+    <tr><th>Fichero</th><th>Pruebas</th><th>Qué comprueba</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>threshold.rs</code></td><td>20</td>
+      <td>Que cualquier combinación de k piezas reconstruye; que k−1 no revelan nada, ni siquiera saltándose las validaciones; que no se mezclan paquetes ni piezas duplicadas; que un umbral de 1 o mayor que n se rechaza</td>
+    </tr>
+    <tr>
+      <td><code>crypto.rs</code></td><td>11</td>
+      <td>Que la misma contraseña y sal dan la misma clave; que un texto cifrado manipulado se rechaza; que una clave equivocada no descifra; que cada cifrado usa un número único; que un elemento queda atado a su paquete</td>
+    </tr>
+    <tr>
+      <td><code>integrity.rs</code></td><td>11</td>
+      <td>Que una pieza válida se verifica sola; que <em>cualquier</em> byte alterado se detecta; que una pieza de otro reparto se rechaza; que se puede verificar estando por debajo del umbral; que la comparación es de tiempo constante</td>
+    </tr>
+    <tr>
+      <td><code>vectors.rs</code></td><td>4</td>
+      <td>Que las primitivas dan los resultados oficiales: RFC 5869 para HKDF, RFC 9106 para Argon2id, vectores NIST CAVP para AES-GCM</td>
+    </tr>
+  </tbody>
+</table>
+
+<p><strong>Qué significa esto y qué no.</strong> Significa que las operaciones criptográficas
+que existen hacen lo que dicen que hacen, y que están contrastadas contra los resultados
+oficiales publicados —no solo consigo mismas, que es un error clásico: un sistema puede ser
+perfectamente coherente consigo mismo y estar perfectamente equivocado.</p>
+
+<p>No significa que haya un producto. Significa que hay unos cimientos verificados sobre los
+que todavía no se ha construido la casa. Los nombres de los tests son, deliberadamente,
+frases que describen propiedades: si abres el fichero, estás leyendo la especificación de lo
+que la herramienta garantiza hoy.</p>
+
+<div class="caja aviso">
+  <span class="titulo">Sobre el número 46</span>
+  <p>Si en algún sitio has leído «55 tests», es un dato desactualizado o equivocado. El
+  recuento del 11 de septiembre de 2026, ejecutando la suite, es <strong>46</strong>
+  (20 + 11 + 11 + 4). El número correcto es el que salga de ejecutar <code>make test</code>,
+  no el que figure en ningún documento.</p>
+</div>
+
+<h2 id="concurso">10. El concurso: #cryptograFREE</h2>
+
+<p>Eternia se construye para presentarse a <strong>#cryptograFREE</strong>, un concurso
+internacional de software de privacidad organizado por la Asociación RootedCON. Es la
+primera edición.</p>
+
+<h3>Calendario</h3>
+
+<table>
+  <thead><tr><th>Hito</th><th>Fecha</th></tr></thead>
+  <tbody>
+    <tr><td>Propuesta por correo (cuatro campos)</td><td>hasta el 28 de diciembre de 2026</td></tr>
+    <tr><td><strong>MVP funcional</strong></td><td><strong>10 de febrero de 2027</strong></td></tr>
+    <tr><td>Fallo del jurado</td><td>28 de febrero de 2027</td></tr>
+    <tr><td>Ceremonia (RootedCON, ANON Track)</td><td>6 de marzo de 2027</td></tr>
+  </tbody>
+</table>
+
+<p>Premios de 5.000 €, 3.000 € y 2.000 €. El jurado puede declararlos desiertos.</p>
+
+<h3>Las cuatro reglas eliminatorias</h3>
+
+<ol>
+  <li><strong>Licencia permisiva aprobada por OSI</strong> (MIT o Apache 2.0), con publicación
+  <em>irrevocable</em> y espejo permanente de RootedCON. Eternia es MIT. Lo que se publique
+  no se puede retirar nunca.</li>
+  <li><strong>Windows, macOS y Linux</strong>, con binarios verificables y build reproducible
+  documentada.</li>
+  <li><strong>Diseñada para público no técnico</strong>, con documentación de usuario.</li>
+  <li><strong>Estrictamente legal</strong>: sin explotar vulnerabilidades ni sistemas de
+  terceros.</li>
+</ol>
+
+<h3>Los criterios de valoración, en su orden publicado</h3>
+
+<p>El concurso no publica pesos numéricos. <strong>El orden es la única señal de prioridad
+que hay</strong>, y explica casi todas las decisiones raras de este proyecto:</p>
+
+<table>
+  <thead>
+    <tr><th>#</th><th>Criterio</th><th>Qué decisión de diseño explica</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1</td><td>Impacto en anonimato y privacidad</td>
+      <td>Sin operador de confianza. Ningún componente puede leer tus secretos, ni siquiera el acompañante, ni siquiera quien escribió el programa. No hay nada que incautar, comprar ni obligar</td>
+    </tr>
+    <tr>
+      <td>2</td><td><strong>Facilidad de uso para público no técnico</strong> — por delante de la calidad técnica</td>
+      <td>Es la razón de que la vía manual sea de primera clase y de que el acompañante sea opcional. Una herramienta cuya función esencial exija «levanta un Docker y date de alta en Twilio» excluye justo al público que el concurso más valora. También explica que el compromiso sea un hash imprimible y no un vector de puntos de curva elíptica: lo que un custodio tiene que guardar durante años debe caber en un papel</td>
+    </tr>
+    <tr>
+      <td>3</td><td>Calidad técnica y del código</td>
+      <td>Primitivas auditadas, nunca criptografía propia. Contraste contra vectores oficiales. Decisiones registradas como ADR</td>
+    </tr>
+    <tr>
+      <td>4</td><td>Cobertura de categorías y carácter extremo a extremo</td>
+      <td>El acompañante opcional abre las categorías «red» e «Internet» sin sacrificar el criterio 1</td>
+    </tr>
+    <tr>
+      <td>5</td><td>Documentación y verificabilidad de los binarios</td>
+      <td>Build reproducible en contenedor y, en el diseño, verificación expuesta en la propia aplicación: casi todos los proyectos la dejan enterrada en el CI</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>El hueco que se ataca</h3>
+
+<p>No existe nada que sea, a la vez, de código abierto, multiplataforma y con interfaz
+gráfica para recuperación social de umbral de secretos genéricos. Lo que hay es CLI para
+expertos (<code>ssss</code>, <code>keyfork</code>), propietario y centrado en criptomonedas
+(Vault12), atado a blockchain (Argent, Safe) o académico (Horcrux).</p>
+
+<p>El reparto de Shamir es trivial y está resuelto desde hace décadas. <strong>El valor no
+está en la criptografía: está en la experiencia de uso del problema real</strong> —custodia
+durante años, ceremonia de recuperación guiada, verificación sin reconstruir, coerción.
+Eso es también lo que explica que el criterio 2 mande sobre el 3 en casi todas las
+discusiones de este proyecto.</p>
+
+<footer>
+  <p><strong>Eternia</strong> · Licencia MIT · Documento generado el 11 de septiembre de 2026,
+  a partir del README, las decisiones ADR 0005, 0007, 0008, 0010 y 0012, el código de
+  <code>crates/core</code> y la ejecución real de la suite de pruebas.</p>
+  <p>Este documento está en castellano como excepción acotada a la decisión ADR 0010
+  (inglés como idioma del proyecto). Si pasa a formar parte de la entrega al concurso,
+  deberá existir también en inglés.</p>
+</footer>
+
+</body>
+</html>

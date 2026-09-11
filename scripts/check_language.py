@@ -19,6 +19,12 @@ SKIP_SUFFIXES = {".lock", ".json"}
 # This file is skipped because its Spanish word list is data, not prose.
 SKIP_NAMES = {"LICENSE", "Cargo.toml", "check_language.py"}
 SKIP_DIRS = {"docs/tasks"}
+# Scoped, deliberate exception to ADR 0010. This one document is written in
+# Spanish because its reader is the project owner, checking whether the project
+# is what he believes it is. If it ever becomes part of the contest deliverable,
+# an English edition must exist too (contest rule 3) and this entry stays as the
+# record of why the Spanish one is allowed to remain.
+SKIP_FILES = {"docs/guia-usuario.html", "docs/documentacion-tecnica.html"}
 
 
 def tracked_files():
@@ -36,6 +42,8 @@ def main() -> int:
         if path.suffix in SKIP_SUFFIXES or path.name in SKIP_NAMES:
             continue
         if any(rel.startswith(d) for d in SKIP_DIRS):
+            continue
+        if rel in SKIP_FILES:
             continue
         try:
             lines = path.read_text(encoding="utf-8").splitlines()

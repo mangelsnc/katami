@@ -1,0 +1,94 @@
+{
+  "id": "T-020",
+  "title": "Write the technical documentation and record its Spanish exception to ADR 0010",
+  "plan_step": 8,
+  "why": "T-019 gave the owner a guide he could read as a user. This is its counterpart for a technical reader: a developer joining the project, or a contest judge who will check the claims against the code. Such a reader needs the architecture, the cryptographic construction, what is proven and how it is proven, and where the honest limits are, in one document they can finish and then go read the source with. The verification methodology in particular is a differentiator that lives scattered across ADRs and task logs, and nowhere as a single account.",
+  "scope": {
+    "in": [
+      "One self-contained HTML document at docs/documentacion-tecnica.html: no external requests, no CDN, no JavaScript, printable to PDF",
+      "Every claim traced to the code in crates/core, an accepted ADR, a task log, or an actual run of the suite",
+      "The corrections of false premises carried by ADR 0007, 0008, 0009 and 0012, reproduced rather than smoothed away",
+      "A scoped exception in scripts/check_language.py so this one Spanish file does not break make check"
+    ],
+    "out": [
+      "The English edition. Required before this becomes a contest deliverable, not before the owner can review it",
+      "Re-documenting what T-019's user guide covers for a non-technical reader",
+      "Changing any ADR. ADR 0010 still says English everywhere; this is a recorded exception to it, not an amendment",
+      "Implementing anything. This task writes a document about the code that exists"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The document exists and is self-contained: no external requests of any kind",
+      "verify": "test -f docs/documentacion-tecnica.html && ! grep -qiE '<script|src=\"http|href=\"http[^\"]*\\.css|@import|cdn\\.' docs/documentacion-tecnica.html"
+    },
+    {
+      "check": "The language guard skips this file explicitly and still fails on Spanish anywhere else",
+      "verify": "grep -q 'docs/documentacion-tecnica.html' scripts/check_language.py && make check-language"
+    },
+    {
+      "check": "The test count stated in the document is the one the suite actually reports",
+      "verify": "test \"$(docker compose run --rm dev cargo test 2>&1 | grep -oE '^test result: ok\\. [0-9]+' | grep -oE '[0-9]+' | paste -sd+ - | bc)\" = 46 && grep -q '46 tests' docs/documentacion-tecnica.html"
+    },
+    {
+      "check": "The document never claims the commitment is VSS, which ADR 0012 forbids repository-wide, and states the property by its real name",
+      "verify": "! grep -qiE 'es (un |una )?(VSS|reparto verificable)|is verifiable secret sharing' docs/documentacion-tecnica.html && grep -q 'integridad y frescura' docs/documentacion-tecnica.html"
+    },
+    {
+      "check": "The Argon2id parameters stated in the document are the ones the code compiles",
+      "verify": "grep -q 'ARGON2_MEMORY_KIB: u32 = 65_536' crates/core/src/keys.rs && grep -q 'ARGON2_TIME_COST:  u32 = 3' docs/documentacion-tecnica.html"
+    },
+    {
+      "check": "The document states the companion's only two powers, which is what makes a hostile companion unable to advance a recovery",
+      "verify": "grep -q 'retener y observar' docs/documentacion-tecnica.html"
+    },
+    {
+      "check": "Format, lint, tests and harness all green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0004",
+    "0005",
+    "0007",
+    "0008",
+    "0009",
+    "0010",
+    "0012"
+  ],
+  "estimate_h": 4,
+  "manual_check": [
+    {
+      "step": "Open docs/documentacion-tecnica.html in a browser with the network disabled",
+      "expect": "It renders fully styled, including the two inline SVG diagrams. Nothing is missing, because nothing is fetched"
+    },
+    {
+      "step": "Print it to PDF",
+      "expect": "No table, box, diagram or code block is split across a page boundary; the contents list ends its own page and each section starts a new one"
+    },
+    {
+      "step": "Read section 4 as somebody who wonders why real VSS was not used",
+      "expect": "It answers that Feldman commits to polynomial coefficients in a group with a hard discrete log, that GF(256) has 256 elements, and therefore that Feldman over GF(256) is meaningless rather than unimplemented, with the correction of ADR 0009 stated as a correction"
+    },
+    {
+      "step": "Read section 6.3 and pick one defect at random, then find it in the task log it cites",
+      "expect": "The defect is there with the same substance: the 21-byte IKM in T-002, the if-False mutation in T-008, or the two-fields-versus-one rustdoc claim in T-011"
+    }
+  ],
+  "notes": "The Spanish is a deliberate, scoped exception to ADR 0010, taken for the same reason and on the same terms as T-019: the reader is the owner, reviewing before the project goes further. It is recorded in three places so it cannot be lost: the comment above SKIP_FILES in scripts/check_language.py, a box at the top of the document, and its footer. If this becomes part of the contest deliverable it must be produced in English too, and an English edition alongside is the right move rather than a translation replacing it.\n\nThe brief again said 55 tests; the suite reports 46, independently confirming what T-019 found. The document states 46, cites the command as the authority, and records the discrepancy in a box rather than silently picking a number. The only intermediate figure documented anywhere is T-010's '44 -> 46'; no repository state with 55 was found.\n\nOne genuine code-versus-ADR divergence found and stated in the document rather than repeated: ADR 0008's own log entry from 2026-09-11T13:10:21Z describes the expiry design as '30-day default, 90-day ceiling', which the ADR body later corrects to a 30-day ceiling equal to the epoch, with the reasoning for why the coupling is load-bearing. The ADR body is the authority; the log entry is append-only and stays as written.",
+  "log": [
+    {
+      "ts": "2026-09-11T15:44:44Z",
+      "agent": "implementer",
+      "action": "created",
+      "note": "Owner asked for the technical counterpart to T-019's user guide, aimed at a developer joining or a RootedCON judge checking claims against the code"
+    },
+    {
+      "ts": "2026-09-11T15:44:44Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Wrote docs/documentacion-tecnica.html: twelve sections, self-contained, inline CSS, no JS, two hand-written inline SVG diagrams, @media print rules that keep tables, code blocks and diagrams off page boundaries. Added the file to SKIP_FILES in scripts/check_language.py alongside the guide, under the comment that already records why such an exception exists and what obligation it carries. Contents traced to source throughout: Argon2id t=3/64 MiB/p=4 and the HKDF info labels read from keys.rs; the three domain labels, the u64 big-endian framing and the field counts (material_digest 2, commit 3, split_id n) read from integrity.rs; the Share fields and every split/combine rejection read from threshold.rs; the AAD binding read from vault.rs; dependency versions from the two Cargo.toml files and vsss-rs 6.0.1 from Cargo.lock; make check's exact target list from the Makefile. Test count is 46 per cargo test, not the 55 briefed, and the discrepancy is stated in a box. Section 6.3 tabulates seven real defects with the task each is recorded in, and section 6.4 states the one place a property is guarded structurally rather than proven, because a timing measurement is not stabilisable here. The claim boundary of ADR 0012 is reproduced as a two-table yes/no split, the companion's powers are named as withhold and observe with the structural reason a recovery cannot be advanced, and the metadata table keeps the rows that hurt most: source IP and TLS fingerprint defeating rotation, absence as an observable, and configuration on the host readable without touching a blob."
+    }
+  ]
+}
