@@ -605,6 +605,62 @@ def test_a_note_never_rewrites_an_earlier_entry():
         )
 
 
+def test_a_note_timestamp_comes_from_the_script():
+    """The note's `ts` is produced by the script's clock at the moment of the call.
+
+    Two independent readings: the entry carries whatever `tasks.now` returns
+    when `annotate` runs, and with the real clock it lands inside a window
+    measured around the call. A hardcoded literal fails both.
+    """
+    sentinel = "2030-04-05T06:07:08Z"
+    with fixture_tree() as tree:
+        path = note_fixture(tree, "ready", [])
+        real_now = tasks.now
+        try:
+            tasks.now = lambda: sentinel
+            with contextlib.redirect_stdout(io.StringIO()):
+                tasks.annotate("T-996", "planner", "from the sentinel", tree)
+        finally:
+            tasks.now = real_now
+        from_clock = json.loads(path.read_text(encoding="utf-8"))["log"][-1]
+
+        before = tasks.now()
+        with contextlib.redirect_stdout(io.StringIO()):
+            tasks.annotate("T-996", "planner", "from the real clock", tree)
+        after = tasks.now()
+        live = json.loads(path.read_text(encoding="utf-8"))["log"][-1]
+
+    check(
+        "a note timestamp comes from the script",
+        from_clock["ts"] == sentinel and before <= live["ts"] <= after,
+        f"sentinel={from_clock['ts']} live={live['ts']} window={before}..{after}",
+    )
+
+
+def test_an_unknown_agent_is_rejected():
+    """An agent outside AGENTS aborts instead of being recorded as the author.
+
+    A note exists to attribute a change, so an unrecognised author must stop
+    the write rather than land in the log unchallenged.
+    """
+    with fixture_tree() as tree:
+        path = note_fixture(tree, "ready", [])
+        err = io.StringIO()
+        code = None
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                with contextlib.redirect_stderr(err):
+                    tasks.annotate("T-996", "ghost", "unattributable", tree)
+        except SystemExit as e:
+            code = e.code
+        log = json.loads(path.read_text(encoding="utf-8"))["log"]
+    check(
+        "an unknown agent is rejected",
+        code not in (None, 0) and log == [] and "ghost" in err.getvalue(),
+        f"code={code} log={log} stderr={err.getvalue().strip()}",
+    )
+
+
 def test_only_the_live_tree_test_reads_the_live_tree():
     reaching = _functions_reaching_the_live_tree(Path(__file__).resolve())
     check(
@@ -657,6 +713,8 @@ if __name__ == "__main__":
     print("\nSame-state notes")
     test_a_note_is_appended_without_changing_state()
     test_a_note_never_rewrites_an_earlier_entry()
+    test_a_note_timestamp_comes_from_the_script()
+    test_an_unknown_agent_is_rejected()
 
     print("\nFixture isolation")
     test_concurrent_validation_does_not_interfere()

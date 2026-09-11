@@ -1,0 +1,58 @@
+{
+  "id": "T-015",
+  "title": "Close the caller-supplied timestamp gap in note provenance",
+  "why": "T-014's criterion 1 promises a note's timestamp comes from the script 'not from the caller', but only the first half is tested. The verifier patched annotate() to honour a timestamp embedded in the note text, forged a 1970 entry into a real log, and the whole suite stayed green. The log's value is being an accurate chronological record, and a forged date is the one thing that destroys it while looking correct.",
+  "scope": {
+    "in": [
+      "A test that fails if annotate() lets any caller-supplied value reach the ts field",
+      "The test must be killed by a mutation that routes a caller value into the timestamp"
+    ],
+    "out": [
+      "Authenticating agent identity: A= stays caller-declared",
+      "Detecting notes hand-written directly into a task file, which bypasses the harness entirely",
+      "Rewriting DoD criteria of tasks already in done"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A caller-supplied value cannot reach a note's timestamp",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   a caller cannot supply a note timestamp'"
+    },
+    {
+      "check": "Routing a caller value into the timestamp makes that test fail",
+      "verify": "cp scripts/tasks.py /tmp/t15.bak && python3 -c \"p='scripts/tasks.py';s=open(p).read();m=s.replace('    log_entry(t, agent, \\\"note\\\", note)','    import re as _r; _m=_r.match(r\\\"^@(\\\\S+) \\\", note);'+chr(10)+'    log_entry(t, agent, \\\"note\\\", note)'+chr(10)+'    _m and t[\\\"log\\\"][-1].__setitem__(\\\"ts\\\", _m.group(1))',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && python3 scripts/test_tasks.py >/dev/null 2>&1; rc=$?; cp /tmp/t15.bak scripts/tasks.py; test $rc -ne 0"
+    },
+    {
+      "check": "Format, lint, tests and harness all green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0006"
+  ],
+  "estimate_h": 1,
+  "manual_check": [
+    {
+      "step": "python3 scripts/test_tasks.py",
+      "expect": "all green, including the caller-timestamp check"
+    },
+    {
+      "step": "make note T=T-006 A=human N='@1970-01-01T00:00:00Z forged'",
+      "expect": "the entry is written with today's date, not 1970"
+    },
+    {
+      "step": "make check",
+      "expect": "exit 0"
+    }
+  ],
+  "notes": "Found by the verifier while approving T-014, outside that DoD. The mutation string for criterion 2 targets the log_entry call inside annotate(); verified against the real code on 2026-09-11. Note the honest limit: nothing stops someone editing a task JSON by hand, which is why that case is out of scope — the harness guards its own path, not the filesystem.",
+  "log": [
+    {
+      "ts": "2026-09-11T11:12:21Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "T-014's criterion promises more than it verifies: a caller-supplied timestamp ships green"
+    }
+  ]
+}

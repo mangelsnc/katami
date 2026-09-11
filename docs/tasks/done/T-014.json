@@ -58,6 +58,30 @@
       "agent": "planner",
       "action": "created",
       "note": "Two mutations survive T-013's DoD: a fabricated note timestamp and an unvalidated agent both ship green"
+    },
+    {
+      "ts": "2026-09-11T11:05:50Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-09-11T11:07:20Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "Criterion 2 mutates log_entry(), shared by annotate() and move(), so it alone cannot prove note-timestamp isolation. The test therefore adds a reading the criterion does not ask for: it monkeypatches tasks.now to a sentinel around annotate() and asserts the entry carries it, plus a real-clock window check. Verified by a third mutation that sets ts only inside move(): the note test stays green, so its failure attributes to the note path and not to shared breakage."
+    },
+    {
+      "ts": "2026-09-11T11:07:25Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Two tests added to scripts/test_tasks.py: 'a note timestamp comes from the script' and 'an unknown agent is rejected'. Mutation evidence: hardcoding the timestamp kills only the first (1 failure); deleting the AGENTS membership check in annotate() kills only the second (1 failure, and the unattributable entry is visibly written to the log). All 4 DoD criteria pass and make check is green. Nothing left undone; no scope.out touched — no identity authentication added, no existing note reattributed, no done-task DoD altered."
+    },
+    {
+      "ts": "2026-09-11T11:11:42Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }
