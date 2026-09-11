@@ -1,0 +1,63 @@
+{
+  "id": "T-014",
+  "title": "Guard note provenance: generated timestamp and known agent",
+  "why": "Two mutations survive T-013's entire DoD. Making annotate() write a hardcoded date instead of now() ships green, so a note with a fabricated timestamp passes every check — in a log whose value is being an accurate chronological record. Deleting the agent validation also ships green, which leaves untested the one guard behind T-013's own goal: that a note records who wrote it, so a hand-edited field can be attributed. Both were found by mutation, not speculation.",
+  "scope": {
+    "in": [
+      "A test that fails if a note's timestamp does not come from now()",
+      "A test that fails if annotate() accepts an agent outside AGENTS",
+      "Both must be killed by the mutation they name, verified before submitting"
+    ],
+    "out": [
+      "Authenticating who an agent really is: the harness has no identity, and A= stays caller-declared",
+      "Retroactively attributing notes already hand-written",
+      "Rewriting DoD criteria of tasks already in done"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A note's timestamp comes from the script, not from the caller",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   a note timestamp comes from the script'"
+    },
+    {
+      "check": "Hardcoding the timestamp in annotate makes that test fail",
+      "verify": "cp scripts/tasks.py /tmp/t14a.bak && python3 -c \"p='scripts/tasks.py';s=open(p).read();m=s.replace('{\\\"ts\\\": now(), \\\"agent\\\": agent','{\\\"ts\\\": \\\"1999-01-01T00:00:00Z\\\", \\\"agent\\\": agent',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && python3 scripts/test_tasks.py >/dev/null 2>&1; rc=$?; cp /tmp/t14a.bak scripts/tasks.py; test $rc -ne 0"
+    },
+    {
+      "check": "An agent outside AGENTS is rejected rather than silently recorded",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   an unknown agent is rejected'"
+    },
+    {
+      "check": "Format, lint, tests and harness all green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0006"
+  ],
+  "estimate_h": 1,
+  "manual_check": [
+    {
+      "step": "python3 scripts/test_tasks.py",
+      "expect": "all green, including the two provenance checks"
+    },
+    {
+      "step": "make note T=T-006 A=robot N=x",
+      "expect": "error: unknown agent 'robot' — nothing written"
+    },
+    {
+      "step": "make check",
+      "expect": "exit 0"
+    }
+  ],
+  "notes": "Found by the verifier while approving T-013, outside that DoD. The mutation string for criterion 2 targets the log entry built in log_entry(); verified against the real code on 2026-09-11. Note the attribution guard can only ever check membership — the harness cannot authenticate an agent, and that limit is stated in T-013's log rather than pretended away.",
+  "log": [
+    {
+      "ts": "2026-09-11T10:56:33Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Two mutations survive T-013's DoD: a fabricated note timestamp and an unvalidated agent both ship green"
+    }
+  ]
+}

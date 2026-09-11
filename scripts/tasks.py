@@ -22,9 +22,10 @@ def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def find(task_id: str):
+def find(task_id: str, tasks_dir: Path = None):
     """Returns (path, state) of a task, or aborts if it is missing or duplicated."""
-    hits = [(p, s) for s in STATES for p in TASKS.glob(f"{s}/{task_id}.json")]
+    root = TASKS if tasks_dir is None else Path(tasks_dir)
+    hits = [(p, s) for s in STATES for p in root.glob(f"{s}/{task_id}.json")]
     if not hits:
         die(f"task {task_id} does not exist")
     if len(hits) > 1:
@@ -326,6 +327,25 @@ def move(task_id: str, target: str, agent: str, action: str, note: str = ""):
         print(f"  {note}")
 
 
+def annotate(task_id: str, agent: str, note: str, tasks_dir: Path = None):
+    """Appends a log note to a task without moving it.
+
+    A note is not a transition: it records something about a task and leaves it
+    in whatever state it is already in. It never stands in for a state change
+    the work needs — rewriting a DoD goes back to `ready`, not into a note.
+    """
+    if agent not in AGENTS:
+        die(f"unknown agent '{agent}'. One of: {', '.join(sorted(AGENTS))}")
+    if not note:
+        die('a note needs text: make note T-NNN A=agent N="what happened"')
+    path, state = find(task_id, tasks_dir)
+    t = load(path)
+    log_entry(t, agent, "note", note)
+    save(path, t)
+    print(f"{task_id}: note added ({state}, {agent})")
+    print(f"  {note}")
+
+
 def cmd_next_task():
     """Next free id, considering every state."""
     ids = [
@@ -578,6 +598,8 @@ USAGE = """usage: tasks.py <command> [args]
   validate [dir]           check the schema (default: docs/tasks)
   next-task | next-adr     next free id
 
+  note T-NNN <agent> <text>  append a log note, no state change
+
   ready T-NNN [note]       backlog -> ready        (planner)
   start T-NNN              -> in-progress          (implementer)
   submit T-NNN [note]      -> review               (implementer)
@@ -587,8 +609,10 @@ USAGE = """usage: tasks.py <command> [args]
   unblock T-NNN [note]     blocked -> ready        (planner)
 """
 
+# Keyed on the target state, so only real transitions belong here. A note has
+# no target — it stays where it is — and lives in `annotate` instead.
 MOVES = {
-    "ready":   ("ready",       "planner",     "note"),
+    "ready":   ("ready",       "planner",     "readied"),
     "start":   ("in-progress", "implementer", "started"),
     "submit":  ("review",      "implementer", "submitted"),
     "pass":    ("done",        "verifier",    "passed"),
@@ -618,6 +642,10 @@ def main():
         if not args:
             die(f"{cmd} needs a task id")
         (cmd_show if cmd == "show" else cmd_verify)(args[0])
+    elif cmd == "note":
+        if len(args) < 2:
+            die('note needs a task id and an agent: make note T-NNN A=agent N="what"')
+        annotate(args[0], args[1], " ".join(args[2:]))
     elif cmd in MOVES:
         if not args:
             die(f"{cmd} needs a task id")

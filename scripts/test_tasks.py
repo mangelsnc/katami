@@ -9,6 +9,7 @@ Run: python3 scripts/test_tasks.py
 """
 import ast
 import contextlib
+import io
 import json
 import subprocess
 import sys
@@ -525,6 +526,85 @@ def _functions_reaching_the_live_tree(module: Path) -> set:
     return reaching
 
 
+def note_fixture(tree: Path, state: str, log: list) -> Path:
+    return write_task(
+        tree,
+        state,
+        {
+            "id": "T-996",
+            "title": "Note fixture",
+            "why": "fixture",
+            "scope": {"in": ["fixture"], "out": []},
+            "dod": [{"check": "a", "verify": "make check"}],
+            "manual_check": [{"step": "make board", "expect": "T-996 listed"}],
+            "log": log,
+        },
+    )
+
+
+def test_a_note_is_appended_without_changing_state():
+    """A note annotates a task wherever it is; it is not a transition."""
+    created = {
+        "ts": "2026-09-09T12:00:00Z",
+        "agent": "planner",
+        "action": "created",
+        "note": "x",
+    }
+    for state, agent in [
+        ("ready", "planner"),
+        ("in-progress", "implementer"),
+        ("review", "verifier"),
+        ("done", "human"),
+    ]:
+        with fixture_tree() as tree:
+            path = note_fixture(tree, state, [dict(created)])
+            with contextlib.redirect_stdout(io.StringIO()):
+                tasks.annotate("T-996", agent, "an observation", tree)
+            after = json.loads(path.read_text(encoding="utf-8"))
+            still_there = path.exists() and path.parent.name == state
+            entry = after["log"][-1]
+            check(
+                f"a note is appended without changing state ({state})",
+                still_there
+                and len(after["log"]) == 2
+                and entry["action"] == "note"
+                and entry["agent"] == agent
+                and entry["note"] == "an observation",
+                f"state={path.parent.name} log={after['log']}",
+            )
+
+
+def test_a_note_never_rewrites_an_earlier_entry():
+    """The log is append-only: earlier entries survive a note untouched."""
+    earlier = [
+        {
+            "ts": "2026-09-09T12:00:00Z",
+            "agent": "planner",
+            "action": "created",
+            "note": "first",
+        },
+        {
+            "ts": "2026-09-09T13:00:00Z",
+            "agent": "implementer",
+            "action": "started",
+            "note": "second",
+        },
+    ]
+    with fixture_tree() as tree:
+        path = note_fixture(tree, "in-progress", [dict(e) for e in earlier])
+        with contextlib.redirect_stdout(io.StringIO()):
+            tasks.annotate("T-996", "verifier", "third", tree)
+            tasks.annotate("T-996", "planner", "fourth", tree)
+        log = json.loads(path.read_text(encoding="utf-8"))["log"]
+        check(
+            "a note never rewrites an earlier entry",
+            len(log) == 4
+            and log[:2] == earlier
+            and [e["note"] for e in log[2:]] == ["third", "fourth"],
+            f"log={log}",
+        )
+
+
 def test_only_the_live_tree_test_reads_the_live_tree():
     reaching = _functions_reaching_the_live_tree(Path(__file__).resolve())
     check(
@@ -539,8 +619,6 @@ def test_the_repo_tasks_are_valid():
 
     This one reads the live tree on purpose: its subject IS `docs/tasks/`.
     """
-    import io
-
     output = io.StringIO()
     code = 0
     try:
@@ -575,6 +653,10 @@ if __name__ == "__main__":
 
     print("\nManual verification")
     test_manual_check_is_required_but_does_not_break_closed_tasks()
+
+    print("\nSame-state notes")
+    test_a_note_is_appended_without_changing_state()
+    test_a_note_never_rewrites_an_earlier_entry()
 
     print("\nFixture isolation")
     test_concurrent_validation_does_not_interfere()

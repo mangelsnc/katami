@@ -94,6 +94,13 @@ next-task: ## Next free task id
 now: ## Current date in the log format (never make dates up)
 	@date -u +"%Y-%m-%dT%H:%M:%SZ"
 
+# A note records something about a task without moving it: it is not a
+# transition, so it never substitutes for a state change the work needs.
+.PHONY: note
+note: ## append a log note, no state change (T=T-NNN, A=agent, N="what happened")
+	@test -n "$(T)" -a -n "$(A)" -a -n "$(N)" || { echo 'usage: make note T=T-001 A=implementer N="what happened"'; exit 2; }
+	@$(TASKS) note $(T) $(A) "$(N)"
+
 # State transitions. They record in the log and move the file with git mv.
 .PHONY: ready start submit pass fail block unblock
 ready: ## backlog -> ready (T=T-NNN)

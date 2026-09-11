@@ -63,6 +63,30 @@
       "agent": "planner",
       "action": "created",
       "note": "Same-state notes are hand-written because no make target reaches the existing MOVES entry"
+    },
+    {
+      "ts": "2026-09-11T10:48:31Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-09-11T10:51:14Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "Modelled the note outside MOVES: that table is keyed on the target state, and a note has no target. Added annotate() next to move(), and corrected the stale 'note' action label on the ready transition to 'readied'."
+    },
+    {
+      "ts": "2026-09-11T10:51:26Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Added make note: annotate() appends a log note in place, for any agent and any state. Modelled outside MOVES, which is keyed on the target state and cannot express 'stays where it is'; move() also hard-aborts when state == target, so the old ready->ready entry was doubly unreachable. Its stale 'note' action label is now 'readied'. Two harness tests cover all four states and append-only ordering; the mutation criterion turns the append into a clobbering write and fails exactly those five checks. README says a note records something about a task and never substitutes for a state change, citing the T-012 fail->ready->submit route. Legal transitions unchanged; existing hand-written notes left unattributed. 5/5 DoD pass, make check green. Not committed."
+    },
+    {
+      "ts": "2026-09-11T10:55:38Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }

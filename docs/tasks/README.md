@@ -37,7 +37,24 @@ make board
 ## Rules that do not get broken
 
 * **The log is append-only.** An entry is never edited or deleted: it is the
-  record of why a task is where it is.
+  record of why a task is where it is. To add one, use `make note`:
+
+  ```sh
+  make note T=T-013 A=implementer N="what happened"
+  ```
+
+  A note is the right move when you are **recording something about a task**
+  and it stays where it is: an observation, a measurement, the attribution of
+  a field somebody changed by hand, a dependency you noticed.
+
+  **A note is not a substitute for a state change the work needs.** Rewriting a
+  DoD, reworking what was delivered or answering a failed verification are not
+  notes: the task goes **back to `ready` instead of a note**, through
+  `make fail`, and comes back with `make submit`. In T-012 a criterion was
+  rewritten while the task sat in `review`, which measured the work against a
+  target moved after submission. The route was `make fail` -> `ready` ->
+  rework -> `make submit`.
+
 * **The DoD is not changed by whoever implements it.** If it is wrong, the task
   gets blocked and the reason stated. Adjusting the DoD to fit what was built
   drains verification of all meaning.
