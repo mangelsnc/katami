@@ -1,0 +1,61 @@
+{
+  "id": "T-016",
+  "title": "Assert note timestamp provenance at the call site, not by sampling note shapes",
+  "why": "T-015's test checks that a caller cannot forge a note's timestamp by enumerating six literal note strings. Exact equality only bites against timestamps those strings contain, so a date encoded in base64, reversed, or written in another format still reaches ts. The fix is not more strings: it is asserting at the call site that ts is the value the clock returned, rather than inferring it from what the note did not contain. Known gap, deliberately deferred when the harness work was closed.",
+  "scope": {
+    "in": [
+      "Assert directly that a note's ts equals what the pinned clock returned on that call",
+      "The assertion must hold regardless of note content, so no fixed corpus of note strings"
+    ],
+    "out": [
+      "Authenticating agent identity: A= stays caller-declared",
+      "Detecting notes hand-written into a task file, which bypasses the harness",
+      "Environment variables and module globals: not caller data, outside the property",
+      "Rewriting DoD criteria of tasks already in done"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A note's timestamp is asserted to be the clock's return value, whatever the note says",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   a note timestamp is what the clock returned'"
+    },
+    {
+      "check": "A base64-encoded date in the note cannot reach the timestamp",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   an encoded date in a note cannot reach the timestamp'"
+    },
+    {
+      "check": "Format, lint, tests and harness all green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0006"
+  ],
+  "estimate_h": 1,
+  "manual_check": [
+    {
+      "step": "python3 scripts/test_tasks.py",
+      "expect": "all green, including the two provenance checks"
+    },
+    {
+      "step": "make check",
+      "expect": "exit 0"
+    }
+  ],
+  "notes": "Found by the verifier while approving T-015, which it recommended queueing rather than reopening: the last harness task is the wrong place to grow this. Four routes escaped its ten probes; two of them (env var, module global) are not caller data and are excluded above. The encoded-note routes are caller data and are the real gap. Verified 2026-09-11.",
+  "log": [
+    {
+      "ts": "2026-09-11T12:07:28Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "T-015 samples six note shapes; an encoded date still reaches ts. Deferred by the verifier's recommendation"
+    },
+    {
+      "ts": "2026-09-11T12:07:37Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Deferred deliberately when the harness work closed. The boundary to state honestly is that the harness cannot be tricked by the note shapes the test covers, not that it cannot be tricked at all"
+    }
+  ]
+}

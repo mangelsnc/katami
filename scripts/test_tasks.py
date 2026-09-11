@@ -637,6 +637,51 @@ def test_a_note_timestamp_comes_from_the_script():
     )
 
 
+def test_a_caller_cannot_supply_a_note_timestamp():
+    """No value the caller controls can become the new entry's `ts`.
+
+    `annotate` takes the agent, the note text and the task id from the caller,
+    and reads a file whose prior log the caller may also have written. Each of
+    those carries a forged timestamp here, in several markup shapes so the test
+    does not describe one particular smuggling syntax. With the clock pinned,
+    the only accepted reading is exact equality with what the clock returned:
+    any route from caller data into `ts` moves it off that value.
+    """
+    sentinel = "2031-02-03T04:05:06Z"
+    forged = "1970-01-01T00:00:00Z"
+    planted = [
+        f"@{forged} note",
+        f"{forged} note",
+        f"ts={forged}",
+        f'{{"ts": "{forged}"}}',
+        f"note\n{forged}",
+        forged,
+    ]
+    prior = [
+        {"ts": forged, "agent": "planner", "action": "created", "note": forged},
+        {"ts": forged, "agent": "planner", "action": "note", "note": "x"},
+    ]
+    observed = []
+    with fixture_tree() as tree:
+        path = note_fixture(tree, "ready", list(prior))
+        real_now = tasks.now
+        try:
+            tasks.now = lambda: sentinel
+            for note in planted:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    tasks.annotate("T-996", "planner", note, tree)
+                log = json.loads(path.read_text(encoding="utf-8"))["log"]
+                observed.append(log[-1]["ts"])
+        finally:
+            tasks.now = real_now
+        untouched = json.loads(path.read_text(encoding="utf-8"))["log"][: len(prior)]
+
+    check(
+        "a caller cannot supply a note timestamp",
+        observed == [sentinel] * len(planted) and untouched == prior,
+        f"observed={observed} expected={sentinel}",
+    )
+
 def test_an_unknown_agent_is_rejected():
     """An agent outside AGENTS aborts instead of being recorded as the author.
 
@@ -714,6 +759,7 @@ if __name__ == "__main__":
     test_a_note_is_appended_without_changing_state()
     test_a_note_never_rewrites_an_earlier_entry()
     test_a_note_timestamp_comes_from_the_script()
+    test_a_caller_cannot_supply_a_note_timestamp()
     test_an_unknown_agent_is_rejected()
 
     print("\nFixture isolation")
