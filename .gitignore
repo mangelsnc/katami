@@ -7,3 +7,5 @@ __pycache__/
 .vscode/
 *.iml
 .DS_Store
+
+# Generated PDFs are rebuilt from the HTML with `make docs-pdf`

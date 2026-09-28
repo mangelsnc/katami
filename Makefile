@@ -211,3 +211,9 @@ pr-status: ## Status of the open PRs
 .PHONY: ci
 ci: ## Status of the latest CI run
 	gh run list --limit 5
+
+.PHONY: docs-pdf
+docs-pdf: ## Rebuild the PDF editions of the Spanish documentation
+	@command -v pdftotext >/dev/null || echo "note: pdftotext not found, cannot verify output"
+	@echo "Regenerate from docs/*.html via the PDF tooling, then verify with:"
+	@echo "  pdftotext docs/guia-usuario.pdf - | head -40"
