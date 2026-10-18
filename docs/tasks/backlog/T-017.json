@@ -69,6 +69,12 @@
       "agent": "planner",
       "action": "created",
       "note": "Split from T-006: the signed-renewal format and custodian disagreement are ADR 0005 open items and a separate design problem. T-006 was over one session with both"
+    },
+    {
+      "ts": "2026-10-18T18:32:17Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Obsolete under ADR 0016 (proposed), which supersedes ADR 0005 after the owner's answers of 2026-10-18: the dead man's switch runs on the owner's instance through check-in links, and there are no custodian-held signed renewals left to design. Not moved: the planner cannot close a task. Recommend the owner retires it once ADR 0016 is accepted."
     }
   ]
 }

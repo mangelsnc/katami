@@ -6,6 +6,14 @@ deciders: [mangel]
 
 # Tauri + Rust as the client stack
 
+> **Supersession pending (2026-10-18).** The owner decided on 2026-10-18 that
+> there is no desktop application: Eternia is a web application each owner
+> hosts. Tauri has no role left. [ADR
+> 0019](0019-rust-server-with-embedded-web-frontend.md) (proposed) supersedes
+> this decision. This status changes to `superseded by 0019` when ADR 0019 is
+> accepted; until then the text below is kept as written and no longer describes
+> the direction of the project.
+
 ## Context and Problem Statement
 
 The contest requires the tool to run on Windows, macOS and GNU/Linux with

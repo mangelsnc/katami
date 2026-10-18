@@ -1,0 +1,72 @@
+{
+  "id": "T-035",
+  "title": "Rewrite the README to the self-hosted web model and its trust boundary",
+  "why": "The README promises properties ADR 0018 (proposed) withdraws: 'It works with no network and no accounts. No operator, not even whoever wrote it, can read what you store', a companion in its status table, and a recovery ceremony that no longer exists as designed. Whatever is published is irreversible (ADR 0001), and the documentation is part of the claim boundary, so the README must state what the owner's instance can see before the repository goes public.",
+  "scope": {
+    "in": [
+      "README.md: the opening claim, How it works, the status table, and a section on what the owner's instance sees and stores (ADR 0018 'The trust model, restated')",
+      "Keep the commitment section's 'What that is not' (ADR 0012) intact"
+    ],
+    "out": [
+      "The Spanish guides docs/guia-usuario.html and docs/documentacion-tecnica.html and their PDFs: under review in T-019 and T-020, and their fate is the owner's decision",
+      "The owner's install guide: T-036",
+      "Any code"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The README no longer claims that it works without a network or that no operator can read what is stored",
+      "verify": "test -f README.md && ! grep -qiE 'works with no network|not even whoever wrote' README.md"
+    },
+    {
+      "check": "The README has a trust-model section",
+      "verify": "grep -qE '^## .*[Tt]rust' README.md"
+    },
+    {
+      "check": "The README's status table no longer lists a companion",
+      "verify": "! grep -qiE '^\\|.*companion' README.md"
+    },
+    {
+      "check": "The ADR 0012 limits survive: the README still says the commitment is not verifiable secret sharing and does not defend against a dishonest dealer",
+      "verify": "grep -qE '^### What that is not' README.md && grep -qi 'dishonest dealer' README.md"
+    },
+    {
+      "check": "Owner judgement: read README.md's trust-model section and its opening paragraph. Judge whether a reader learns, without opening an ADR, that their own server sees the shares and the documents at unlock, stores heir contacts in clear, and must stay online and backed up, and that nothing in the README still promises the withdrawn offline guarantees",
+      "verify": "manual"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "grep -n -iE 'works with no network|not even whoever wrote|companion' README.md",
+      "expect": "before the work: lines 6 and 93 match. After: nothing"
+    },
+    {
+      "step": "make adr",
+      "expect": "0018 is listed; this task waits in backlog until it reads accepted, because it documents that decision"
+    },
+    {
+      "step": "make verify T=T-035",
+      "expect": "after the work: 5 pass, 0 fail, 1 manual awaiting the owner"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0001",
+    "0012",
+    "0018"
+  ],
+  "estimate_h": 2,
+  "notes": "Flagged while reworking the plan after the owner's answers of 2026-10-18. Do not move to ready until ADR 0018 is accepted: documenting a proposed decision as fact would itself be a false claim. Criterion 4 guards the rule that correcting a premise must not remove a true drawback. Also stale but out of scope here: docs/guia-usuario.html and docs/documentacion-tecnica.html (and PDFs) describe the offline core and the companion as the design. Concurrency: touches README.md only; can run alongside anything.",
+  "log": [
+    {
+      "ts": "2026-10-18T18:32:02Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created while reworking the plan after the owner's answers of 2026-10-18 (self-hosted web application). Stays in backlog: see depends_on and notes for what it waits on."
+    }
+  ]
+}

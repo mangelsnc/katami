@@ -351,6 +351,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "Fifth defect fixed: the unframed-concatenation claim is now scoped to this document, and ADR 0012's notation corrected to the framed form. 5 command criteria pass; criteria 3 and 5 are the owner's (ADR 0014)"
+    },
+    {
+      "ts": "2026-10-18T18:32:16Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "ADR 0018 (proposed) supersedes ADR 0008 after the owner's answers of 2026-10-18: the application itself is self-hosted and sends its own notices, so the companion protocol this task designed is withdrawn. State unchanged. Proposed resolution, recorded in ADR 0018 'More Information': the owner closes criteria 3 and 5 as not judged, superseded (resolved_by with that reason), then the verifier passes on the automated criteria. ADR 0008's status changes to superseded by 0018 only after this task is done, because criterion 1 greps for accepted|rejected and would fail while the task is in review."
     }
   ]
 }

@@ -1,0 +1,81 @@
+{
+  "id": "T-024",
+  "title": "Add, list, read and delete text documents in a vault opened with its password",
+  "why": "Card 'Vault' asks for adding an open text (a textarea) to a vault, listing a vault's documents, and deleting one. T-021 seals a document and T-023 stores a vault; this keeps documents on the instance under the vault's data key, so that a copy of the disk reveals neither their bodies nor their titles (ADR 0015).",
+  "scope": {
+    "in": [
+      "Add a document (title, text body) to a vault opened with its password (T-023), sealed with T-021's document sealing",
+      "List a vault's documents (id, title), read one, delete one; all require the vault opened with its password",
+      "The stored bundle stays readable by T-022's recovery: k shares recover the documents added after creation",
+      "Tests in crates/store/tests/documents.rs"
+    ],
+    "out": [
+      "Files other than text: the card asks only for a textarea",
+      "Editing a document in place",
+      "HTTP endpoints and screens: T-029"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A document added, then read after the store is reopened and the vault opened again with its password, returns the same title and body",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test documents document_round_trip_survives_reopen -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Neither a document's title nor its body appears in clear anywhere in the data directory",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test documents document_title_and_body_are_not_stored_in_clear -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Deleting one document leaves the others listed and readable",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test documents deleting_a_document_keeps_the_others -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A document file copied into another vault's directory does not open there",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test documents document_copied_to_another_vault_does_not_open -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Documents added after creation are recovered by k of the shares issued at creation, through T-022's recovery",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test documents documents_added_later_are_recovered_by_original_shares -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-023",
+      "expect": "the dependency; this task stays in backlog until it is done"
+    },
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-store --test documents",
+      "expect": "before the work: the package or the test target does not exist. After: every documents test passes"
+    },
+    {
+      "step": "make verify T=T-024",
+      "expect": "before the work: 1-5 fail, 6 passes. After: 6 pass, 0 fail"
+    }
+  ],
+  "depends_on": [
+    "T-022",
+    "T-023"
+  ],
+  "adr": [
+    "0015"
+  ],
+  "estimate_h": 4,
+  "notes": "Source: owner card 'Vault' (add document as textarea, delete document, list documents). Depends on T-022 because criterion 5 runs its recovery. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: touches crates/store only, so not alongside T-023.",
+  "log": [
+    {
+      "ts": "2026-10-18T17:17:50Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from the owner's Planka board (eternia, Todo column). Stays in backlog: see depends_on and notes for what it waits on."
+    },
+    {
+      "ts": "2026-10-18T18:32:02Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Rewritten by the planner after the owner's answers of 2026-10-18 (web application self-hosted by each owner, no desktop app, no accounts, heirs keep shares, unlock by download). Proposed ADRs 0015-0019 record the model. Documents now need the vault opened with its password, titles are sealed too, and a criterion pins that shares issued at creation still recover documents added later."
+    }
+  ]
+}

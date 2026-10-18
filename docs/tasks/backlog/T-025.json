@@ -1,0 +1,97 @@
+{
+  "id": "T-025",
+  "title": "Create the server crate: configuration file, owner login and secure response headers",
+  "why": "ADR 0018 (proposed) makes Eternia a web application each owner hosts, with one login written in a configuration file and no accounts. ADR 0019 (proposed) puts it in a Rust server crate, the only crate allowed network dependencies. Nothing serves HTTP yet. The login, the session cookie and the content security policy are the boundary every later screen relies on, so they come first and are tested without opening a socket.",
+  "scope": {
+    "in": [
+      "A new crate crates/server (eternia-server) with an established async HTTP framework; the core and the store do not depend on it",
+      "Configuration file: owner username and password, data directory, public base URL, language (en|es); rejected at start when a required field is missing",
+      "POST login and logout; a random session token in a cookie with HttpOnly and SameSite=Strict (Secure when the base URL is https); credentials compared in constant time",
+      "Repeated failed logins are throttled",
+      "Every response carries a content security policy allowing 'self' and no remote origin",
+      "No request body is ever logged, at any level",
+      "A health endpoint",
+      "Tests in crates/server/tests/http.rs that drive the router in process, with no network socket"
+    ],
+    "out": [
+      "Vault, document, switch and unlock endpoints: T-028 onwards",
+      "Serving the built frontend and the container image: T-027",
+      "The switch configuration in the same file: T-030",
+      "TLS termination: the owner's reverse proxy, documented in T-036"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The right credentials set a session cookie marked HttpOnly and SameSite=Strict",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http login_sets_strict_http_only_session_cookie -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A wrong username and a wrong password receive byte-identical responses",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http wrong_user_and_wrong_password_answer_alike -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "An owner endpoint without a session is refused, and the same request with the session from login succeeds",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http owner_api_requires_session -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "After repeated failed logins, a further attempt is refused even with the right password, until the window passes under a pinned clock",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http repeated_failed_logins_are_throttled -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Every response, including errors, carries a content security policy containing 'self' and no http, https, ws or wildcard source",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http every_response_carries_self_only_csp -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A login with a known password, run with tracing captured at its most verbose level, leaves no trace of the password or the request body in the captured output",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http request_bodies_never_reach_the_log -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A configuration file without the owner's username or password is rejected at load",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http config_without_login_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The server depends on an HTTP framework while the core's dependency tree contains no HTTP or async runtime crate",
+      "verify": "out=$(docker compose run --rm dev cargo tree -p eternia-core -e normal) && printf '%s' \"$out\" | grep -q 'eternia-core v' && ! printf '%s' \"$out\" | grep -qE '(axum|hyper|tokio|actix-web|warp) v' && docker compose run --rm dev cargo tree -p eternia-server -e normal | grep -qE '(axum|hyper|actix-web) v'"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make adr",
+      "expect": "0018 and 0019 are listed; this task waits in backlog until both read accepted"
+    },
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-server --test http",
+      "expect": "before the work: package not found. After: every http test passes"
+    },
+    {
+      "step": "make verify T=T-025",
+      "expect": "before the work: 1-8 fail, 9 passes. After: 9 pass, 0 fail"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0004",
+    "0018",
+    "0019"
+  ],
+  "estimate_h": 6,
+  "notes": "Source: owner's answers of 2026-10-18 ('No real accounts. The owner needs to use the user and password configured to access the vault website'). Do not move to ready until ADR 0018 and ADR 0019 are accepted. The password lives in the configuration file in clear; the file also holds provider credentials, so it is sensitive either way, and the login opens no vault (ADR 0015). Config format: TOML, keys in the card's camelCase. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: can run alongside T-023 or T-026 in separate worktrees (ADR 0013); shares the root Cargo.toml members list with T-023.",
+  "log": [
+    {
+      "ts": "2026-10-18T17:17:50Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from the owner's Planka board (eternia, Todo column). Stays in backlog: see depends_on and notes for what it waits on."
+    },
+    {
+      "ts": "2026-10-18T18:32:02Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Rewritten by the planner after the owner's answers of 2026-10-18 (web application self-hosted by each owner, no desktop app, no accounts, heirs keep shares, unlock by download). Proposed ADRs 0015-0019 record the model. Old content (export one kit per heir) is obsolete: heirs no longer receive a bundle file, only a share at creation (T-023). The id now carries the server crate skeleton."
+    }
+  ]
+}

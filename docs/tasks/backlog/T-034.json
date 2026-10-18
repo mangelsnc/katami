@@ -1,0 +1,94 @@
+{
+  "id": "T-034",
+  "title": "Build the heirs' unlock page and the zip download",
+  "why": "Card 'App de desbloqueo' and the owner's answers: heirs get together, enter their keys in one input each, and download the decrypted vault as a zip; nothing is emailed. During unlock the instance holds shares and plaintext in memory (ADR 0018), so the tests pin that nothing of it reaches the disk or the log, and the page gives no per-input feedback and does not show k (ADR 0015).",
+  "scope": {
+    "in": [
+      "An unlock endpoint: raw inputs through T-022's recovery against the vault's stored bundle (T-024), returning a zip of every document",
+      "Nothing written to the data directory and nothing about the inputs logged during unlock",
+      "One opaque failure message whatever the cause",
+      "The page in web/, in both languages, reachable without login once T-033 has opened it: n inputs, no threshold shown, no per-input indicator, one submit",
+      "A warning before the download that the zip holds the documents unencrypted on this device",
+      "Rust tests in crates/server/tests/unlock.rs, frontend tests through make web-test-one"
+    ],
+    "out": [
+      "Emailing the documents: dropped by the owner",
+      "Entering shares from separate devices over time: ADR 0015, assumption 3",
+      "QR or camera input"
+    ]
+  },
+  "dod": [
+    {
+      "check": "k of n heir inputs return a zip containing every document byte for byte",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_with_k_inputs_returns_zip_of_every_document -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Too few shares, a stale split and garbage all fail with the identical response, naming no input",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_failure_is_opaque -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A successful unlock leaves every file of the data directory byte-identical and adds none",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_writes_nothing_to_disk -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "An unlock run with tracing captured at its most verbose level leaves no share text in the captured output",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_inputs_never_reach_the_log -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The page renders exactly one input per heir and no threshold",
+      "verify": "make web-test-one T=unlock_page_renders_one_input_per_heir_without_threshold"
+    },
+    {
+      "check": "Typing an invalid share into one input changes nothing on screen until submit",
+      "verify": "make web-test-one T=unlock_page_gives_no_per_input_feedback"
+    },
+    {
+      "check": "The download is preceded by the unencrypted-on-this-device warning",
+      "verify": "make web-test-one T=download_warns_plaintext_on_device"
+    },
+    {
+      "check": "Owner judgement: acting as two of three heirs, in English and in Spanish, unlock a vault from the link in an outbox notice. Judge whether the page is understandable without the threshold on screen, and whether the failure message tells a non-technical heir what to try next without revealing which input was wrong",
+      "verify": "manual"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-034",
+      "expect": "depends on T-022, T-024, T-026 and T-033; stays in backlog until they are done"
+    },
+    {
+      "step": "after an activation in the outbox setup of T-033, open a notice's link and paste two of three shares",
+      "expect": "after the work: three inputs, no mention of how many are needed; submit offers a zip after the warning, and the zip holds the vault's documents"
+    },
+    {
+      "step": "make verify T=T-034",
+      "expect": "after the work: 8 pass, 0 fail, 1 manual awaiting the owner"
+    }
+  ],
+  "depends_on": [
+    "T-022",
+    "T-024",
+    "T-026",
+    "T-033"
+  ],
+  "adr": [
+    "0014",
+    "0015",
+    "0017",
+    "0018"
+  ],
+  "estimate_h": 7,
+  "notes": "Source: owner card 'App de desbloqueo' and the owner's answers of 2026-10-18 ('Just a download when the keys are inserted'). The zip is built in memory in crates/server, not in the core. Manual criterion 8 is the owner's (ADR 0014). Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Every frontend criterion goes through make web-test-one, which T-026 makes fail when nothing matches. Concurrency: touches crates/server and web/.",
+  "log": [
+    {
+      "ts": "2026-10-18T18:32:02Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created while reworking the plan after the owner's answers of 2026-10-18 (self-hosted web application). Stays in backlog: see depends_on and notes for what it waits on."
+    }
+  ]
+}

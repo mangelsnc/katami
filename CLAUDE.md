@@ -1,9 +1,13 @@
 # Eternia
 
 **Threshold social recovery**: split a secret among people you trust so that no
-single one of them can read it, and a large enough group can recover it. The
-core works offline, with **no trusted operator** — not even whoever runs it.
-Optionally, a user can self-host a companion to automate notices and delivery.
+single one of them can read it, and a large enough group can recover it. It is
+a **web application each owner hosts themselves** (ADR 0018, proposed): the
+owner's instance stores the vaults encrypted, runs the dead man's switch, and
+serves the heirs an unlock page once it activates. The only operator is the
+owner's own instance, and it sees the shares and the plaintext at unlock.
+The offline-capable core with no trusted operator (ADR 0007) is being
+superseded and no longer describes the direction of the project.
 
 Entry for **#cryptograFREE** (RootedCON). Full plan in
 `~/.claude/plans/quiero-participar-en-este-parallel-sketch.md`.
@@ -34,6 +38,7 @@ Entry for **#cryptograFREE** (RootedCON). Full plan in
 * **Every command goes through `make`.** If one does not exist, add it instead
   of reinventing it. Nothing runs outside the container.
 * **Dates come from `make now`**, never from your head.
+* **Questions waiting on the owner go in `docs/tasks/OPEN-QUESTIONS.md`**; keep it current when one is raised or answered (rule at its top).
 
 ## The four contest rules
 
@@ -198,26 +203,42 @@ make new-adr N=kebab-title      # create from template
 Standing decisions, in short:
 
 - **0001** MIT, and what gets published is irreversible
-- **0002** Tauri + Rust
+- **0002** Tauri + Rust (supersession by 0019 pending)
 - **0003** Everything in containers, nothing installed on the machine
 - **0004** **Never implement your own cryptography.** Orchestrate audited
   primitives and verify them against official test vectors
 - **0005** Two activation mechanisms (custodians as the clock + minimal DMS),
-  sharing quorum, delay and veto
+  sharing quorum, delay and veto (supersession by 0016 pending)
 - **0006** Tasks as versioned JSON, not SQLite or Linear
 - **0007** Offline-capable core with no trusted operator; defines what stays out
-  of the contest entry
-- **0008** (`proposed`) Companion **self-hosted by the user** (one-command
-  Docker): delivers shares, notifies the veto window, multichannel DMS with the
-  user's own credentials, and reminds them to verify shares.
-  **Hard rule: the manual path is first class** — the companion automates what
-  could already be done by hand, it does not unlock anything new. Not
-  implemented until it reaches `accepted`
+  of the contest entry (supersession by 0018 pending; the owner called it
+  deprecated)
+- **0008** Optional self-hosted companion with a first-class manual path
+  (supersession by 0018 pending: the application itself is self-hosted, so
+  there is no companion. T-006, which resolved it, still awaits the owner's
+  manual criteria; ADR 0018 proposes how to close it)
 - **0009** vsss-rs for threshold sharing
 - **0010** English as the project language
 - **0011** Code and tests are the documentation
 - **0012** Share integrity by commitment, not VSS — and it is never called VSS
 - **0013** More than one agent writing at a time means one worktree each
+- **0014** Manual criteria belong to the owner; a task with one open stays in
+  `review`
+- **0015** (`proposed`) Vault model: login from the config file, no accounts. A
+  per-vault data key wrapped under a generated vault password shown once and
+  never stored; a destruction key kept only as a verifier, unrecoverable; heirs
+  hold shares of the data key, never stored on the instance; unlock is a page
+  on the owner's instance that returns a zip download
+- **0016** (`proposed`, supersedes 0005) Check-in pipeline: the instance sends
+  the owner a link periodically, falls through providers when a grace period
+  expires, and on activation emails the heirs their unlock link. Providers are
+  pluggable and none is chosen yet
+- **0017** (`proposed`) Vue + TypeScript + Vite frontend, interface in English
+  and Spanish (the Spanish catalogue is a scoped exception to 0010)
+- **0018** (`proposed`, supersedes 0007 and 0008) A self-hosted web
+  application operated only by its owner; states what is lost and what holds
+- **0019** (`proposed`, supersedes 0002) A Rust server embedding the frontend,
+  shipped as one reproducible container image
 
 ## Commands
 
@@ -249,5 +270,6 @@ confirmation.
 - Without an external audit, **claim no strong guarantees**. Be explicit about
   what has not been verified.
 - The core (`crates/core`) **never** gains network dependencies: network
-  capability lives in a separate crate so the separation is structural rather
-  than a promise. `make check-no-network` checks it.
+  capability lives only in the server crate (`crates/server`, ADR 0019) so the
+  separation is structural rather than a promise. `make check-no-network`
+  checks it, and is to cover every crate except the server (T-023).

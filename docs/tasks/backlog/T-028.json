@@ -1,0 +1,95 @@
+{
+  "id": "T-028",
+  "title": "Build the owner's login, vault list and vault creation with its one-time secrets screen",
+  "why": "Card 'Vault' is labelled Frontend: a non-technical owner has to log in, see their vaults, and create one with its heirs and threshold. Creation is where ADR 0015's main usability risk sits: three secrets and n shares shown once and never again. Criterion 2 weighs more than technical quality, and this screen is where it is won or lost.",
+  "scope": {
+    "in": [
+      "Owner endpoints over T-023: list vaults, create vault",
+      "Screens: login, vault list, create-vault form (name, k, one row per heir with name, email and phone), and the one-time secrets screen",
+      "The secrets screen shows the vault password, the destruction key, and each heir's share as copyable text and as a downloadable file; it cannot be left without an explicit confirmation that everything is stored, and nothing on it is shown again",
+      "The create form never allows k above the number of heirs or below 2",
+      "Every string in both catalogues",
+      "Rust tests in crates/server/tests/vaults.rs, frontend tests through make web-test-one"
+    ],
+    "out": [
+      "Opening a vault, documents and destruction: T-029",
+      "The switch status panel: T-037",
+      "Sending shares to heirs by any channel: ADR 0015, assumption 2",
+      "Visual polish beyond clear and usable"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The create endpoint returns the vault password, the destruction key and n shares once, and no later response about that vault contains any of them",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test vaults create_vault_returns_secrets_once -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The create endpoint rejects k above n",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test vaults create_vault_rejects_k_above_n -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Vault endpoints refuse a request without a session",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test vaults vault_endpoints_require_session -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The create form keeps submit disabled while k is above the number of heir rows or below 2",
+      "verify": "make web-test-one T=create_form_rejects_invalid_threshold"
+    },
+    {
+      "check": "The secrets screen cannot be left without the explicit confirmation",
+      "verify": "make web-test-one T=secrets_screen_requires_confirmation"
+    },
+    {
+      "check": "The secrets screen offers every heir's share both as copyable text and as a download",
+      "verify": "make web-test-one T=secrets_screen_offers_each_share"
+    },
+    {
+      "check": "Owner judgement: logged in as the owner, create a vault with 3 heirs and k=2 in English and again in Spanish. Judge whether a non-technical person understands, without help, what each of the three kinds of secret is for, who must keep which, and that none of them can be shown again",
+      "verify": "manual"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-028",
+      "expect": "depends on T-023, T-025 and T-026; stays in backlog until they are done"
+    },
+    {
+      "step": "run the instance (make image && docker compose -f deploy/compose.yml up, or the dev servers), log in, create a vault with 3 heirs and k=2",
+      "expect": "after the work: the secrets screen shows a vault password, a destruction key and three shares; after confirming, the vault appears in the list and the secrets are gone"
+    },
+    {
+      "step": "make verify T=T-028",
+      "expect": "after the work: 7 pass, 0 fail, 1 manual awaiting the owner"
+    }
+  ],
+  "depends_on": [
+    "T-023",
+    "T-025",
+    "T-026"
+  ],
+  "adr": [
+    "0014",
+    "0015",
+    "0017"
+  ],
+  "estimate_h": 7,
+  "notes": "Source: owner card 'Vault' (configuration, create, list) and the owner's answers of 2026-10-18. Manual criterion 7 is the owner's (ADR 0014): tell them which command starts the instance and the steps to try. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Every frontend criterion goes through make web-test-one, which T-026 makes fail when nothing matches. Concurrency: touches crates/server and web/, like T-029, T-032, T-034 and T-037; run those one after another.",
+  "log": [
+    {
+      "ts": "2026-10-18T17:17:50Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from the owner's Planka board (eternia, Todo column). Stays in backlog: see depends_on and notes for what it waits on."
+    },
+    {
+      "ts": "2026-10-18T18:32:02Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Rewritten by the planner after the owner's answers of 2026-10-18 (web application self-hosted by each owner, no desktop app, no accounts, heirs keep shares, unlock by download). Proposed ADRs 0015-0019 record the model. Old content (document screens and kit export in the desktop client) is obsolete. The id now carries login, vault list and creation with the one-time secrets screen."
+    }
+  ]
+}
