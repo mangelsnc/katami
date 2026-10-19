@@ -1,0 +1,71 @@
+{
+  "id": "T-038",
+  "title": "Defend the associated-data framing against a demonstrated cross-vault exploit",
+  "why": "bundle.rs asserts in a doc comment that length prefixes keep the associated data unambiguous, and nothing tests it. The T-021 verifier removed the prefixes and built the colliding pair: with vault-a holding document '1x' and a second vault named 'vault-a1' holding document 'x', the second vault opened the first vault's document. That is cross-vault disclosure of exactly the kind this project has already been bitten by in ADR 0008. The code is correct today; the property is undefended.",
+  "scope": {
+    "in": [
+      "A test over the colliding pair that fails the moment the length prefixes are dropped",
+      "The same defence for integrity.rs, whose absorb() carries the same reasoning in a comment and is undefended at this level",
+      "Tests for the duplicate document id guard and for DataKey::from_bytes rejecting a wrong length"
+    ],
+    "out": [
+      "Changing the framing itself: it is correct, only untested",
+      "The heirs count, which nothing reads back until T-022 consumes it",
+      "Rewriting DoD criteria of tasks already in done"
+    ]
+  },
+  "dod": [
+    {
+      "check": "Colliding (vault, document) pairs cannot open each other's documents",
+      "verify": "docker compose run --rm dev cargo test -p eternia-core --test bundle framing_prevents_cross_vault_collision -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Dropping the length prefixes from associated_data makes that test fail",
+      "verify": "b=$(mktemp) && cp crates/core/src/bundle.rs \"$b\" && python3 -c \"p='crates/core/src/bundle.rs';s=open(p).read();m=s.replace('        out.extend_from_slice(&(field.len() as u64).to_be_bytes());\\n','',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-core --test bundle framing_prevents_cross_vault_collision -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/core/src/bundle.rs; test $rc -ne 0; }"
+    },
+    {
+      "check": "Sealing two documents with the same id is rejected",
+      "verify": "docker compose run --rm dev cargo test -p eternia-core --test bundle duplicate_document_ids_are_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A data key of the wrong length is rejected",
+      "verify": "docker compose run --rm dev cargo test -p eternia-core --test bundle a_data_key_of_the_wrong_length_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [
+    "T-021"
+  ],
+  "adr": [
+    "0004",
+    "0012",
+    "0015"
+  ],
+  "estimate_h": 2,
+  "manual_check": [
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-core --test bundle",
+      "expect": "the bundle tests pass, including the collision guard"
+    },
+    {
+      "step": "make verify T=T-038",
+      "expect": "5 pass, 0 fail"
+    },
+    {
+      "step": "make check",
+      "expect": "exit 0"
+    }
+  ],
+  "notes": "Found by the verifier during T-021, outside that DoD. It demonstrated the exploit under mutation rather than reasoning about it: 'COLLISION EXPLOITED: vault-a1 opened vault-a's document'. The mutation string for criterion 2 targets the length-prefix line in associated_data; re-check it against the real code before relying on the criterion. Also pending, cosmetic: a duplicated assertion at crates/core/tests/bundle.rs:140.",
+  "log": [
+    {
+      "ts": "2026-10-19T17:53:18Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "The T-021 verifier demonstrated cross-vault disclosure when the AAD length prefixes are removed; no test defends the property"
+    }
+  ]
+}
