@@ -1,0 +1,64 @@
+{
+  "id": "T-044",
+  "title": "Make next-task see ids taken on other branches",
+  "why": "make next-task scans the working tree only, so under the pull request flow it hands out an id another branch already used. It happened: T-038, T-039 and T-040 were created on task/T-021 and task/T-022, and a planner working on task/T-023 was handed the same three. Nothing caught it — not the planner, which cannot see other branches, and not make validate-tasks, which validates one tree. Merging both branches would have produced two different tasks sharing an id, and ADR 0006 rests on the task file being the record.",
+  "scope": {
+    "in": [
+      "next-task considers ids present on any local branch, not only the working tree",
+      "validate-tasks reports an id that exists on another branch with different content",
+      "A test for each, using fixture branches rather than the live repository"
+    ],
+    "out": [
+      "Renumbering tasks already created: T-041, T-042 and T-043 were corrected by hand",
+      "Reading remote branches: local ones are enough, and a network call does not belong in the harness",
+      "Changing the task schema or the state machine"
+    ]
+  },
+  "dod": [
+    {
+      "check": "next-task skips an id used on another branch",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   next-task skips an id taken on another branch'"
+    },
+    {
+      "check": "validate-tasks reports an id that differs between branches",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   an id reused on another branch is reported'"
+    },
+    {
+      "check": "Removing the cross-branch lookup makes the first test fail",
+      "verify": "b=$(mktemp) && cp scripts/tasks.py \"$b\" && python3 -c \"p='scripts/tasks.py';s=open(p).read();import re;m=re.sub(r'def branch_ids\\\\(\\\\):', 'def branch_ids():\\\\n    return set()', s, count=1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { python3 scripts/test_tasks.py >/dev/null 2>&1; rc=$?; cp \"$b\" scripts/tasks.py; test $rc -ne 0; }"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0006",
+    "0013"
+  ],
+  "estimate_h": 2,
+  "manual_check": [
+    {
+      "step": "make next-task",
+      "expect": "an id higher than any used on any branch"
+    },
+    {
+      "step": "python3 scripts/test_tasks.py",
+      "expect": "all green, including the two cross-branch checks"
+    },
+    {
+      "step": "make check",
+      "expect": "exit 0"
+    }
+  ],
+  "notes": "Found while merging the mutation-testing tasks into task/T-023. The mutation string for criterion 3 assumes the implementation adds a function named branch_ids(); if it is named otherwise, the criterion must be updated to match before it can be relied on.",
+  "log": [
+    {
+      "ts": "2026-10-19T20:07:30Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "next-task handed out three ids already taken on other branches, and nothing detected it"
+    }
+  ]
+}

@@ -55,6 +55,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-022 | The plan file named in CLAUDE.md does not exist: drop or restore? | Planner step 2 | open |
 | Q-023 | How is a task retired? No transition exists | Q-016, Q-017 | open |
 | Q-024 | Three pre-ADR 0014 manual criteria on done tasks: close or leave? | Nothing; clears three validator warnings | open |
+| Q-025 | Accept ADR 0020 (mutation testing required of the engine, on its own cadence)? | T-041, T-042, T-043 | open |
 
 ## ADRs awaiting acceptance
 
@@ -403,4 +404,32 @@ Recommendations below are the planner's. They are not decisions.
 * **Recorded in:** `scripts/tasks.py` (`PRE_0014_TASKS`); the three task files
   under `docs/tasks/done/`; `make validate-tasks` warnings.
 * **Blocks:** nothing.
+* **Status:** open
+
+### Q-025 Accept ADR 0020: mutation testing required of the cryptographic engine
+
+* **Question:** Accept ADR 0020 as written? It splits the owner's requirement in
+  two: `make mutants` stays the audit tool outside `make check` (the owner's
+  cadence decision, unchanged), and a separate `make mutants-gate` over
+  `crates/core` and `crates/store` makes the coverage **required** — it fails
+  when a surviving mutant is not in `docs/mutants-accepted.txt`. The part most
+  worth the owner's judgement is whether that accepted-survivors file is worth
+  its maintenance. The ADR argues it is, under three rules: every line carries a
+  reason, the gate fails on anything not listed, and **no line may ever sit in a
+  security-relevant path** (constant-time comparison, associated data, salt, key
+  derivation, threshold validation). Rule 3 is what bounds the file; rules 1 and
+  2 only make it honest.
+* **Options:** accept · accept without the gate, leaving `make mutants` as a
+  periodic audit whose findings become tasks · accept with the gate but no
+  accepted-survivors file, requiring zero survivors in the engine · reject.
+  **Recommended: accept.** A one-off audit decays, which is the failure mode the
+  engine cannot afford. Requiring literally zero survivors was considered and
+  rejected: some mutants are unviable or genuinely unobservable (a `Debug`
+  rendering), and a rule that cannot be met is a rule that gets suspended.
+* **Recorded in:** `docs/adr/0020-mutation-testing-for-the-engine.md` (status
+  `proposed`); index row in `docs/adr/README.md`.
+* **Blocks:** T-041, T-042 and T-043 (their notes say they wait on this).
+  T-042 is the least blocked of the three — it writes hand-written criteria for
+  four mutations already found by hand, which stand on their own whatever the
+  owner decides about the tool.
 * **Status:** open
