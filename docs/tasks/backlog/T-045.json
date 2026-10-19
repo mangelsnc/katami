@@ -1,0 +1,71 @@
+{
+  "id": "T-045",
+  "title": "Give the generated secrets the entropy their comment claims",
+  "why": "secret.rs says a generated secret is 160 random bits and justifies a plain SHA-256 verifier on that basis. It is 100. generate() draws 20 bytes and emits one character per byte through a 32-symbol alphabet, so each byte contributes 5 bits and 3 are discarded: 20 x log2(32) = 100. The vault password and the destruction key are both affected. 100 bits is not a practical break, which is why this is a correction rather than an incident — but a false claim about a security property is exactly what this project treats as a defect, and the verifier derived it wrongly and passed it.",
+  "scope": {
+    "in": [
+      "Emit enough characters that the secret's entropy matches what the code claims",
+      "A test asserting the character count and that every character is in the alphabet",
+      "Correct the comment, and the ADR 0015 text if it repeats the figure",
+      "Check whether any other claim in the engine states an entropy figure that was not derived"
+    ],
+    "out": [
+      "Changing the alphabet: excluding 0/O/1/I/l is deliberate, so a secret can be read aloud and copied",
+      "Changing the verifier construction: a plain hash is right for a high-entropy secret, and stays right once the entropy is real",
+      "Migrating secrets already generated: none exist outside tests"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A generated secret carries at least 160 bits of entropy",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store generated_secret_has_the_entropy_it_claims -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Shortening the secret makes that test fail",
+      "verify": "b=$(mktemp) && cp crates/store/src/secret.rs \"$b\" && python3 -c \"import re;p='crates/store/src/secret.rs';s=open(p).read();m=re.sub(r'const SECRET_CHARS: usize = \\\\d+;','const SECRET_CHARS: usize = 20;',s,count=1);assert m!=s,'mutation did not apply: the constant was renamed or removed';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test store generated_secret_has_the_entropy_it_claims -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/src/secret.rs; test $rc -ne 0; }"
+    },
+    {
+      "check": "Every character of a generated secret comes from the intended alphabet",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store generated_secret_uses_only_the_alphabet -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "No comment in the engine claims an entropy figure the code does not produce",
+      "verify": "manual"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [
+    "T-023"
+  ],
+  "adr": [
+    "0004",
+    "0015"
+  ],
+  "estimate_h": 2,
+  "manual_check": [
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-store --test store",
+      "expect": "the store tests pass, including the two entropy checks"
+    },
+    {
+      "step": "grep -n 'random bits' crates/store/src/secret.rs",
+      "expect": "the figure matches what generate() actually emits"
+    },
+    {
+      "step": "make check",
+      "expect": "exit 0"
+    }
+  ],
+  "notes": "Found by the commit security review, and confirmed by deriving it: 20 bytes drawn, one character emitted per byte, 32-symbol alphabet, so 3 bits per byte are discarded. The T-023 verifier checked this same claim and got it wrong, which is worth knowing when weighing how much a derivation in a report is worth without the arithmetic shown.",
+  "log": [
+    {
+      "ts": "2026-10-19T20:08:59Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "secret.rs claims 160 bits and produces 100: each byte is reduced modulo a 32-symbol alphabet"
+    }
+  ]
+}
