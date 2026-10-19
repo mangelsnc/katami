@@ -186,7 +186,7 @@ rules: check-license check-no-network ## Check the contest rules that are alread
 .PHONY: worktree
 worktree: ## Create an isolated worktree (N=name)
 	@test -n "$(N)" || { echo "usage: make worktree N=name"; exit 2; }
-	@git worktree add "../cryptografree-$(N)" -b "$(N)" && 	 echo "worktree at ../cryptografree-$(N) (branch $(N))"
+	@git worktree add "../eternia-$(N)" -b "$(N)" && 	 echo "worktree at ../eternia-$(N) (branch $(N))"
 
 .PHONY: worktree-list
 worktree-list: ## List the active worktrees
@@ -195,7 +195,7 @@ worktree-list: ## List the active worktrees
 .PHONY: worktree-clean
 worktree-clean: ## Remove a worktree (N=name)
 	@test -n "$(N)" || { echo "usage: make worktree-clean N=name"; exit 2; }
-	@git worktree remove "../cryptografree-$(N)" && echo "worktree $(N) removed"
+	@git worktree remove "../eternia-$(N)" && echo "worktree $(N) removed"
 
 # ── GitHub ──────────────────────────────────────────────────────────────────
 

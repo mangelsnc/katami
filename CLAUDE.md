@@ -5,8 +5,13 @@ single one of them can read it, and a large enough group can recover it. The
 core works offline, with **no trusted operator** — not even whoever runs it.
 Optionally, a user can self-host a companion to automate notices and delivery.
 
-Entry for **#cryptograFREE** (RootedCON). Full plan in
-`~/.claude/plans/quiero-participar-en-este-parallel-sketch.md`.
+Entry for **#cryptograFREE** (RootedCON).
+
+The repository lives at `Workspace/cryptografree/eternia`, alongside other
+entries for the same contest. It is self-contained: the ADRs under `docs/adr/`
+are the decision record, and `docs/guia-usuario.html` and
+`docs/documentacion-tecnica.html` describe what exists and what is only
+designed.
 
 **Dates that rule:** proposal by email until **28 Dec 2026** · working MVP on
 **10 Feb 2027**.
@@ -115,7 +120,7 @@ twice, once on a compiled test binary written mid-run and once on a harness
 fixture that lives in the live task tree.
 
 ```sh
-make worktree N=adr-fix        # ../cryptografree-adr-fix, branch adr-fix
+make worktree N=adr-fix        # ../eternia-adr-fix, branch adr-fix
 make worktree-list
 make worktree-clean N=adr-fix  # after merging
 ```
