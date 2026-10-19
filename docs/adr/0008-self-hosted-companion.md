@@ -6,6 +6,16 @@ deciders: [mangel]
 
 # Optional self-hosted companion
 
+> **Supersession pending (2026-10-18).** The owner decided on 2026-10-18 that
+> the application itself is self-hosted and sends its own notices, so there is
+> no separate companion. ADR 0018 lists what of this design survives. T-006,
+> which resolved this ADR, is still in review with two manual criteria open; ADR
+> 0018 proposes how to close it before this status changes. [ADR
+> 0018](0018-self-hosted-web-application.md) (proposed) supersedes this
+> decision. This status changes to `superseded by 0018` when ADR 0018 is
+> accepted; until then the text below is kept as written and no longer describes
+> the direction of the project.
+
 ## Context and Problem Statement
 
 The core works without a network (ADR 0007), but that leaves four practical

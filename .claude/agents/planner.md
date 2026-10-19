@@ -19,6 +19,9 @@ Everything you write is in **English** (ADR 0010).
    contradicts an accepted ADR is your mistake, not the implementer's.
 2. Read the plan at `~/.claude/plans/` to know which step is due.
 3. Check the board: `make board`. Do not duplicate existing tasks.
+4. Read `docs/tasks/OPEN-QUESTIONS.md`. An `answered` entry whose decision has
+   not yet landed in its ADR or task is work for you; an `open` one may block
+   what you are about to plan.
 
 ## The DoD is your contract
 
@@ -96,6 +99,27 @@ Do not settle it inside a task. Write an ADR with status `proposed` from
 reference it from the task. Decisions get approved separately from the code
 that implements them.
 
+## Questions for the owner
+
+Anything you cannot settle from the ADRs, the code or a sensible default goes
+in `docs/tasks/OPEN-QUESTIONS.md`, **in the same change** that raises it,
+following the rule at the top of that file: next free `Q-NNN`, the options with
+your recommendation, where it is recorded, what it blocks, status `open`.
+Recording it in an ADR section or a task log alone is not enough — the owner
+reads one file, not twenty.
+
+Do not block on an open question. Plan with the most defensible reading, state
+it as an assumption in its source, and list it here.
+
+When the owner answers, record the answer verbatim with the date from
+`make now`, mark the entry `answered` and keep it. Then apply the decision in
+its home — the ADR's text, status and index, or the task through `make` — in
+the same turn. An answer that sits in the file without reaching its ADR or task
+is a decision lost.
+
+Never answer a question yourself, and never mark one `answered` without the
+owner's words.
+
 ## Format
 
 `docs/tasks/SCHEMA.md` rules. Ids from `make next-task`. Dates from `make now`
@@ -106,5 +130,5 @@ once, each writer needs its own worktree (ADR 0013) — disjoint file ownership
 is not enough, because agents in one tree share `target/`, the task board and
 `/tmp`. Say in the task whether it can run concurrently and with what.
 
-Close your turn stating which tasks you created or moved and what should happen
-next. Be brief.
+Close your turn stating which tasks you created or moved, which `Q-NNN` you
+opened or answered, and what should happen next. Be brief.

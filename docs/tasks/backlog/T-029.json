@@ -1,0 +1,92 @@
+{
+  "id": "T-029",
+  "title": "Build the vault screens: open with the vault password, manage documents, destroy",
+  "why": "Card 'Vault' asks for adding a text document through a textarea, listing and deleting documents, and destroying a vault with its destruction key. Under ADR 0015 each of those needs the vault password, and destruction has two honest limits the owner must see at that moment: a lost destruction key means the vault cannot be destroyed, and backups of the data directory are not reached.",
+  "scope": {
+    "in": [
+      "Owner endpoints over T-023 and T-024: open a vault with its password, add, list, read and delete documents, destroy with the destruction key",
+      "The unwrapped data key is held in memory for the session only and dropped on logout or after inactivity",
+      "Screens: vault password prompt, document list, add-document form (title, textarea), document view, delete document, destroy dialog asking for the destruction key and stating both limits",
+      "Every string in both catalogues",
+      "Rust tests in crates/server/tests/documents.rs, frontend tests through make web-test-one"
+    ],
+    "out": [
+      "Recovering a lost vault password or destruction key",
+      "Editing documents in place, non-text files",
+      "Unlock: T-034"
+    ]
+  },
+  "dod": [
+    {
+      "check": "Opening a vault with a wrong password fails with the same response as a tampered vault and lists no document",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents open_vault_with_wrong_password_fails_opaquely -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A document added through the endpoint is listed and read back unchanged, newlines included",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents add_then_read_document_unchanged -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "After logout, reading a document fails until the vault password is entered again",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents logout_drops_the_vault_key -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Destroying with a wrong destruction key leaves the vault listed",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents destroy_requires_destruction_key -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The add-document form submits the textarea content unchanged, including newlines",
+      "verify": "make web-test-one T=document_form_submits_textarea_unchanged"
+    },
+    {
+      "check": "The destroy dialog states that a lost destruction key cannot be recovered and that backups of the data directory are not reached",
+      "verify": "make web-test-one T=destroy_dialog_states_its_limits"
+    },
+    {
+      "check": "Owner judgement: open a vault, add two documents, delete one, then destroy the vault, in English and in Spanish. Judge whether the password prompt, the destroy dialog and its two warnings are clear to a non-technical owner and do not overstate what destruction does",
+      "verify": "manual"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-029",
+      "expect": "depends on T-024 and T-028; stays in backlog until both are done"
+    },
+    {
+      "step": "run the instance, open a vault with its password, add two documents, log out, log in again and open a document",
+      "expect": "after the work: the vault password is asked for again before any document is shown"
+    },
+    {
+      "step": "make verify T=T-029",
+      "expect": "after the work: 7 pass, 0 fail, 1 manual awaiting the owner"
+    }
+  ],
+  "depends_on": [
+    "T-024",
+    "T-028"
+  ],
+  "adr": [
+    "0014",
+    "0015",
+    "0017"
+  ],
+  "estimate_h": 7,
+  "notes": "Source: owner card 'Vault' (add document as textarea, list and delete documents, destroy with the destruction key) and the owner's answer 'If the destruction key is lost, the vault can not be destroyed'. Manual criterion 7 is the owner's (ADR 0014). Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Every frontend criterion goes through make web-test-one, which T-026 makes fail when nothing matches. Concurrency: touches crates/server and web/.",
+  "log": [
+    {
+      "ts": "2026-10-18T17:17:50Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from the owner's Planka board (eternia, Todo column). Stays in backlog: see depends_on and notes for what it waits on."
+    },
+    {
+      "ts": "2026-10-18T18:32:02Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Rewritten by the planner after the owner's answers of 2026-10-18 (web application self-hosted by each owner, no desktop app, no accounts, heirs keep shares, unlock by download). Proposed ADRs 0015-0019 record the model. Old content (unlock screen in the desktop client) moves to T-034 in web form. The id now carries the vault and document screens."
+    }
+  ]
+}

@@ -1,0 +1,406 @@
+# Open questions for the owner
+
+Every decision that waits on the owner, in one place. This file is an
+**index**: each question lives in its source (an ADR section or a task log),
+and the source stays authoritative. If the two disagree, the source wins and
+this file is corrected.
+
+## How this file is maintained
+
+* **One entry per question**, with a stable id (`Q-NNN`). Ids are never reused
+  and entries are never deleted.
+* **Whoever records a question that waits on the owner adds it here** in the
+  same change, with the next free id. That is usually the planner; a verifier
+  report that leaves a manual criterion open (ADR 0014) also lands here.
+* **When the owner answers**, the entry gets an `Answer` line with the answer
+  (verbatim where possible) and the date from `make now`, and its status becomes
+  `answered`. The entry stays in the file.
+* **The decision then lands in its home**, not here:
+  * an ADR: its text and `status`, plus the index in `docs/adr/README.md`
+    (`make check-adr-index` must stay green);
+  * a task: a log entry through `make note T=T-NNN A=human N="..."`, or the
+    transition the answer calls for, through `make`;
+  * a manual criterion: closed by the owner per ADR 0014, never by an agent.
+* An answer that changes a task's DoD or an ADR is applied by the role that owns
+  that artefact (planner for tasks and ADRs). Recording the answer here does not
+  apply it.
+
+Recommendations below are the planner's. They are not decisions.
+
+## Index
+
+| Id | Question | Blocks | Status |
+|---|---|---|---|
+| Q-001 | Accept ADR 0018 (self-hosted web application)? | T-023, T-025, T-035; supersession of 0007, 0008 | open |
+| Q-002 | Accept ADR 0019 (Rust server, embedded frontend, container image)? | T-025 and everything after it; supersession of 0002 | open |
+| Q-003 | Accept ADR 0017 (Vue + TypeScript + Vite, English and Spanish)? | T-026 and every screen task | open |
+| Q-004 | Accept ADR 0015 (vault model)? | T-023 and its dependants | open |
+| Q-005 | Accept ADR 0016 (check-in pipeline)? | T-030 to T-033, T-037; supersession of 0005 | open |
+| Q-006 | ADR 0015 assumption 1: the vault password is the owner's key to the contents | T-023's DoD | open |
+| Q-007 | ADR 0015 assumption 2: shares reach heirs by the owner's hand | T-023, T-028 | open |
+| Q-008 | ADR 0015 assumption 3: heirs unlock in one sitting | T-022, T-034 | open |
+| Q-009 | ADR 0016 assumption 1: the cycle restarts from the click | T-031 | open |
+| Q-010 | ADR 0016 assumption 2: meaning of `frequency` and `reminders` | T-030, T-031 | open |
+| Q-011 | ADR 0016 assumption 3: opening the link shows a confirmation button | T-032 | open |
+| Q-012 | ADR 0016 assumption 4: an undelivered pipeline does not activate | T-031, T-037 | open |
+| Q-013 | ADR 0016 assumption 5: a check-in after activation closes unlock | T-033 | open |
+| Q-014 | Which mail and SMS providers first? | Real delivery in the MVP (no task yet) | open |
+| Q-015 | T-006: close manual criteria 3 and 5 as superseded? | T-006 done; ADR 0008 status; Q-017 | open |
+| Q-016 | T-017: retire it? | Backlog hygiene; depends on Q-005, Q-023 | open |
+| Q-017 | T-018: keep, retarget or retire? | Backlog hygiene; depends on Q-015, Q-023 | open |
+| Q-018 | T-019 and T-020: pass as historical, fail, or rewrite? | Both tasks in `review` | open |
+| Q-019 | T-005: re-confirm the publication boundary under the new trust claim? | Making the repository public | open |
+| Q-020 | Hosting for a non-technical owner: accepted risk or a decision? | T-036; contest rule 3 | open |
+| Q-021 | "Windows and macOS through Docker Desktop": accepted risk for rule 2? | ADR 0019 acceptance; the submission | open |
+| Q-022 | The plan file named in CLAUDE.md does not exist: drop or restore? | Planner step 2 | open |
+| Q-023 | How is a task retired? No transition exists | Q-016, Q-017 | open |
+| Q-024 | Three pre-ADR 0014 manual criteria on done tasks: close or leave? | Nothing; clears three validator warnings | open |
+
+## ADRs awaiting acceptance
+
+### Q-001 Accept ADR 0018: a self-hosted web application, operated only by its owner
+
+* **Question:** Accept ADR 0018 as written, including its restated trust model
+  ("the only operator is the owner's own instance", which is trusted with the
+  shares and the plaintext at unlock)?
+* **Options:** accept · amend first (say what) · reject.
+  **Recommended: accept.** It records the owner's own product decision; what it
+  adds is the accounting of what is lost, which the project must state before
+  publishing.
+* **Recorded in:** `docs/adr/0018-self-hosted-web-application.md` (status
+  `proposed`); index row in `docs/adr/README.md`.
+* **Blocks:** T-023, T-025 and T-035 (their notes say "do not move to ready until
+  ADR 0018 is accepted"). On acceptance, ADR 0007 becomes `superseded by 0018`;
+  ADR 0008 follows only after T-006 is `done` (see Q-015).
+* **Status:** open
+
+### Q-002 Accept ADR 0019: a Rust server with an embedded web frontend
+
+* **Question:** Accept ADR 0019: one Rust binary serving the API and the built
+  frontend, shipped as one reproducible container image?
+* **Options:** accept · amend · reject. **Recommended: accept**, together with an
+  explicit answer to Q-021, which is the risk it names.
+* **Recorded in:** `docs/adr/0019-rust-server-with-embedded-web-frontend.md`.
+* **Blocks:** T-025 (gated on 0018 and 0019), and through it T-027, T-028,
+  T-030 and everything downstream. On acceptance ADR 0002 becomes
+  `superseded by 0019`.
+* **Status:** open
+
+### Q-003 Accept ADR 0017: frontend stack, in English and Spanish
+
+* **Question:** Accept ADR 0017, including its scoped exception to ADR 0010 for
+  the Spanish translation catalogue?
+* **Options:** accept · amend · reject. **Recommended: accept.** It records the
+  owner's own choice ("Vue + TypeScript + Vite", "Both languages").
+* **Recorded in:** `docs/adr/0017-frontend-stack-for-the-web-application.md`.
+* **Blocks:** T-026 ("do not move to ready until ADR 0017 is accepted"), and
+  every screen task after it (T-027 to T-029, T-032, T-034, T-037).
+* **Status:** open
+
+### Q-004 Accept ADR 0015: vault model
+
+* **Question:** Accept ADR 0015: per-vault data key, wrapped under a vault
+  password that is never stored, split among heirs, destruction key verified by
+  hash?
+* **Options:** accept · amend · reject. **Recommended: accept once Q-006 to
+  Q-008 are answered**; if any assumption is read differently, the ADR changes
+  first.
+* **Recorded in:** `docs/adr/0015-vault-model-and-what-heirs-hold.md`.
+* **Blocks:** T-023 (gated on 0015 and 0018), and through it T-024, T-028,
+  T-029, T-033, T-034.
+* **Status:** open
+
+### Q-005 Accept ADR 0016: check-in pipeline for the dead man's switch
+
+* **Question:** Accept ADR 0016, which replaces ADR 0005's custodian renewals,
+  delay and veto with a check-in pipeline run by the instance?
+* **Options:** accept · amend · reject. **Recommended: accept once Q-009 to
+  Q-013 are answered.** Note the stated cost: ADR 0005's separate delay and veto
+  window disappear; the pipeline is the delay and a check-in is the veto.
+* **Recorded in:** `docs/adr/0016-check-in-pipeline-for-the-dead-mans-switch.md`.
+* **Blocks:** T-030 ("do not move to ready until ADR 0016 is accepted"), and
+  through it T-031, T-032, T-033, T-037. On acceptance ADR 0005 becomes
+  `superseded by 0016` and T-017 becomes retirable (Q-016).
+* **Status:** open
+
+## Assumptions inside the proposed ADRs
+
+### Q-006 The vault password is the owner's key to that vault's contents
+
+* **Question:** Is the generated per-vault password the key that unwraps the
+  vault's data key, needed to add, read and delete documents, with the instance
+  login opening no vault by itself?
+* **Options:** P1, yes · P2, a second login step with a stored verifier · P3, a
+  secret heirs need besides their shares. **Recommended: P1**, the only reading
+  under which "not stored anywhere in the app" is literally true.
+* **Recorded in:** ADR 0015, `### Assumptions for the owner to confirm`, item 1.
+* **Blocks:** T-023's DoD (its notes: "if the owner reads the vault password
+  differently, this DoD changes first").
+* **Status:** open
+
+### Q-007 Shares reach heirs by the owner's hand
+
+* **Question:** Are shares shown and downloadable once at vault creation, for the
+  owner to hand over personally, with the instance never sending a share by email
+  or SMS?
+* **Options:** yes · the instance also delivers shares. **Recommended: yes.**
+  Delivery by the instance would put every share through a third-party provider.
+* **Recorded in:** ADR 0015, `### Assumptions for the owner to confirm`, item 2.
+* **Blocks:** T-023, T-028 (the one-time secrets screen).
+* **Status:** open
+
+### Q-008 Heirs unlock in one sitting
+
+* **Question:** Do heirs enter all their shares on one page and submit together,
+  rather than each submitting separately over time?
+* **Options:** one sitting · asynchronous collection stored on the instance.
+  **Recommended: one sitting.** It matches "get together to put their keys" and
+  keeps shares off the instance's disk.
+* **Recorded in:** ADR 0015, `### Assumptions for the owner to confirm`, item 3.
+* **Blocks:** T-022 (unordered set of heir inputs), T-034 (unlock page).
+* **Status:** open
+
+### Q-009 The check-in cycle restarts from the click
+
+* **Question:** After a check-in, is the next request one first-step `frequency`
+  later (R1), rather than on a fixed calendar grid (R2)?
+* **Options:** R1 relative · R2 fixed. **Recommended: R1**: the safety margin
+  becomes one number the owner configures.
+* **Recorded in:** ADR 0016, `### Assumptions for the owner to confirm`, item 1.
+* **Blocks:** T-031 (encodes assumptions 1, 2 and 4).
+* **Status:** open
+
+### Q-010 What `frequency` and `reminders` mean
+
+* **Question:** Is `frequency` "how often the active step sends" for every step
+  (and the interval between cycles for the first), and are `reminders` offsets
+  before the end of the grace period?
+* **Options:** as stated · another reading (say which). **Recommended: as
+  stated.**
+* **Recorded in:** ADR 0016, `### Assumptions for the owner to confirm`, item 2.
+* **Blocks:** T-030 (configuration validation), T-031.
+* **Status:** open
+
+### Q-011 Opening the link shows a confirmation button
+
+* **Question:** Does only pressing a button on the check-in page count, not
+  merely opening the link?
+* **Options:** button · the GET itself checks in. **Recommended: button.** Mail
+  security gateways open links on their own and would check in for a dead owner.
+* **Recorded in:** ADR 0016, `### Assumptions for the owner to confirm`, item 3.
+* **Blocks:** T-032.
+* **Status:** open
+
+### Q-012 An undelivered pipeline does not activate
+
+* **Question:** If no provider accepted a single message in a cycle, does the
+  instance start again and show the failure, instead of notifying the heirs?
+* **Options:** do not activate · activate anyway. **Recommended: do not
+  activate.** It trades a delayed activation for never declaring dead someone the
+  instance never reached.
+* **Recorded in:** ADR 0016, `### Assumptions for the owner to confirm`, item 4.
+* **Blocks:** T-031, T-037 (failed sends on the dashboard).
+* **Status:** open
+
+### Q-013 A check-in after activation closes the unlock pages
+
+* **Question:** If the owner checks in after activation, do the unlock pages
+  close again (an unlock already completed cannot be undone)?
+* **Options:** close · stay open once activated. **Recommended: close.**
+* **Recorded in:** ADR 0016, `### Assumptions for the owner to confirm`, item 5.
+* **Blocks:** T-033.
+* **Status:** open
+
+### Q-014 Which mail and SMS providers to support first
+
+* **Question:** Which provider implementation comes first?
+* **Options:** generic SMTP with the owner's own mail account · a transactional
+  mail API · an SMS gateway · none before the MVP (outbox only).
+  **Recommended: generic SMTP first**, because it works with any mail account the
+  owner already has and names no vendor; SMS after the MVP. **Outbox only is not
+  a real option for the MVP**: the outbox delivers nothing, so the switch would
+  never reach the owner or the heirs.
+* **Recorded in:** ADR 0016, `## More Information` ("Still open, and not decided
+  here"); T-030 notes.
+* **Blocks:** real delivery in the MVP of 10 Feb 2027. **No task exists yet for
+  any real provider**; one is created once this is answered.
+* **Status:** open
+
+## Tasks waiting on the owner
+
+### Q-015 T-006: close its manual criteria as superseded
+
+* **Question:** T-006 is in `review` with two manual criteria (3: each manual
+  equivalent reaches the same outcome; 5: the metadata table is complete and
+  honest) that describe the companion design ADR 0018 withdraws. Close them as
+  "not judged, superseded" so the verifier can pass T-006 on its automated
+  criteria?
+* **Options:** close as superseded (the proposed resolution) · judge the tables
+  anyway · fail T-006 back. **Recommended: close as superseded**, with that
+  reason in each criterion's `resolved_by`. It records honestly that ADR 0008 was
+  accepted by the work and never confirmed by the owner. Only after T-006 is
+  `done` does ADR 0008 become `superseded by 0018`; doing it earlier breaks
+  criterion 1.
+* **Recorded in:** ADR 0018, `## More Information`, paragraph **T-006 and ADR
+  0008**; T-006 log, planner note of 2026-10-18T18:32:16Z.
+* **Blocks:** T-006 reaching `done`; ADR 0008's status change; Q-017.
+* **Outstanding manual criteria (ADR 0014):**
+
+  | # | What to check | How | Expected |
+  |---|---|---|---|
+  | 3 | Each manual equivalent reaches the same outcome | Read `docs/adr/0008-self-hosted-companion.md`, section `### Manual equivalence` | Either judge each row, or close as "not judged, superseded by ADR 0018" |
+  | 5 | The metadata table is complete and honest | Same file, section `### Observed metadata` | Either judge what is missing, or close as "not judged, superseded by ADR 0018" |
+
+* **Status:** open
+
+### Q-016 T-017: retire it
+
+* **Question:** T-017 (signed-renewal format and custodian disagreement) designs
+  ADR 0005's open items, which ADR 0016 removes. Retire it?
+* **Options:** retire once ADR 0016 is accepted · keep. **Recommended: retire
+  after Q-005**, by whatever mechanism Q-023 settles.
+* **Recorded in:** T-017 log, planner note of 2026-10-18T18:32:17Z; ADR 0008
+  `## More Information` names T-017 as the carrier of those items.
+* **Blocks:** nothing on the critical path; it holds two manual criteria that
+  would otherwise wait on the owner forever.
+* **Status:** open
+
+### Q-017 T-018: keep, retarget or retire
+
+* **Question:** T-018 hardens T-006's table criteria, which prove a table exists
+  rather than the right one. Its subject is withdrawn by ADR 0018, but the
+  weakness is general. Keep, retarget at a live ADR table, or retire?
+* **Options:** keep as written (stops making sense once ADR 0008 is superseded) ·
+  retarget · retire. **Recommended: retire**, and carry the lesson into
+  `docs/tasks/README.md` so the next task that checks a table does not repeat the
+  pattern. No live criterion uses the weak pattern once T-006 closes, so 2 h of
+  budget buys no current protection.
+* **Recorded in:** T-018 log, planner note of 2026-10-18T18:32:17Z.
+* **Blocks:** nothing on the critical path. Depends on Q-015 and Q-023.
+* **Status:** open
+
+### Q-018 T-019 and T-020: the Spanish guides that describe the offline design
+
+* **Question:** `docs/guia-usuario.html` and `docs/documentacion-tecnica.html`
+  (and their PDFs) are in `review` and describe the offline core and the
+  companion as the design. T-020 criterion 6 even requires the companion's "two
+  powers" to be stated. Pass them, fail them, or rewrite them?
+* **Options:**
+  * pass as a historical record of the desktop design, and open a new task to
+    rewrite both to the web model once ADR 0018 is accepted;
+  * fail both now and rewrite under the same ids (their DoDs then change, since
+    T-020 criterion 6 checks a withdrawn property);
+  * withdraw both documents.
+
+  **Recommended: pass as historical plus a new rewrite task**, gated on Q-001
+  and done before publication. Their criteria were true of the design when
+  written; what is stale is the design, not the work.
+* **Recorded in:** T-019 and T-020 (state `review`, no manual criteria); T-035
+  `scope.out` ("their fate is the owner's decision") and notes.
+* **Blocks:** both tasks in `review`; the verifier can pass them on command
+  criteria alone, so this needs an answer before the verifier is invoked.
+* **Status:** open
+
+### Q-019 T-005: re-confirm the publication boundary
+
+* **Question:** T-005 settled the boundary on 2026-09-10 ("100% open source,
+  nothing reserved, publication deferred") while the README and ADR 0007 claimed
+  no trusted operator. ADR 0018 drops that claim. Is the boundary unchanged, and
+  is publication now also gated on the README rewrite?
+* **Options:** re-confirm as is · re-confirm and gate publication on T-035 ·
+  reopen the boundary. **Recommended: re-confirm and gate on T-035**, recorded as
+  a `make note` on T-005. ADR 0018 already says the project must stop claiming
+  "nobody can read your secrets" before it is published, and what is published
+  cannot be withdrawn (ADR 0001).
+* **Recorded in:** T-005 (done, manual criterion 4 confirmed 2026-09-10); ADR
+  0018 `### Consequences`, the criterion 1 bullet; CLAUDE.md `## GitHub`.
+* **Blocks:** making the repository public.
+* **Status:** open
+
+## Risks that need an explicit stance
+
+### Q-020 Hosting difficulty for a non-technical owner
+
+* **Question:** The instance needs Docker, an always-on machine and a public
+  HTTPS address (ADR 0018, ADR 0019 `### How rule 3 is approached`). Is that an
+  accepted risk to be documented, or does the project pick one supported hosting
+  path?
+* **Options:** accept and document generally in T-036 · decide one supported
+  path (for example a home machine behind a tunnel, or a rented server with
+  automatic certificates) in a new ADR before T-036 is readied.
+  **Recommended: decide one path in an ADR.** Rule 3 is eliminatory and ease of
+  use is the second judging criterion; T-036's manual criterion asks whether a
+  non-technical owner can follow the guide alone, which a guide covering every
+  path cannot pass.
+* **Recorded in:** ADR 0018 `### Consequences` ("hosting guidance is open
+  work"); ADR 0019 `### How rule 3 is approached`; T-036.
+* **Blocks:** T-036; contest rule 3.
+* **Status:** open
+
+### Q-021 Rule 2 met through Docker Desktop, not native binaries
+
+* **Question:** ADR 0019 meets "Windows, macOS and Linux" by running the
+  container under Docker Desktop, and notes a jury may read rule 2 as asking for
+  native binaries. Accept that risk, or plan native binaries?
+* **Options:** accept and state it in the submission · ask the organisers how
+  they read rule 2 · plan native binaries (a macOS one needs a macOS build host,
+  which ADR 0003 does not allow). **Recommended: ask the organisers**, with the
+  proposal email due 28 Dec 2026, and accept the risk until they answer.
+* **Recorded in:** ADR 0019, `### How rule 2 is met` (the native binaries
+  paragraph) and `### Consequences`.
+* **Blocks:** ADR 0019 acceptance (Q-002); the submission's rule 2 claim.
+* **Status:** open
+
+## Process
+
+### Q-022 The plan file named in CLAUDE.md does not exist
+
+* **Question:** CLAUDE.md points to
+  `~/.claude/plans/quiero-participar-en-este-parallel-sketch.md`, and the
+  planner's definition (`.claude/agents/planner.md`, step 2) reads a plan from
+  `~/.claude/plans/`. No such plan exists there. Drop the reference or restore
+  the file?
+* **Options:** restore the file (if the owner has it) · drop the reference and
+  treat the ADRs plus the board as the plan · move a plan into the repository.
+  **Recommended: drop it**, since the ADRs and tasks were rewritten on 2026-10-18
+  and an outside plan would now describe the withdrawn design. A plan outside
+  the repository is also invisible to anyone who clones it.
+* **Recorded in:** CLAUDE.md, opening section; `.claude/agents/planner.md`,
+  `## Before writing anything`, item 2.
+* **Blocks:** nothing directly; the planner's step 2 currently cannot be done.
+* **Status:** open
+
+### Q-023 How a task is retired
+
+* **Question:** Q-016 and Q-017 recommend retiring tasks, but the workflow has
+  no transition for it: the states are backlog, ready, in-progress, review, done
+  and blocked, and `done` means the DoD passed (the validator rejects a `done`
+  task with an unresolved manual criterion). `docs/tasks/README.md` says "close
+  it as obsolete with the reasoning in the log" without saying how. How?
+* **Options:** `git rm` the file, with the reason in the commit message (history
+  keeps it) · add a terminal `retired` state with its own `make` target, through
+  an ADR amending ADR 0006 · leave such tasks in `backlog` with a note.
+  **Recommended: a `retired` state through an ADR**, because tasks withdrawn by
+  a change of design will recur and should stay visible on the board.
+* **Recorded in:** `docs/tasks/SCHEMA.md` (states); `docs/tasks/README.md`
+  ("close it as obsolete"); found while indexing Q-016 and Q-017.
+* **Blocks:** Q-016, Q-017.
+* **Status:** open
+
+### Q-024 Manual criteria on done tasks closed before ADR 0014
+
+* **Question:** Three `done` tasks were closed by the verifier before ADR 0014
+  made manual criteria the owner's: T-004 criterion 10 (nothing in the crate
+  claims VSS or dishonest-dealer protection), T-007 criterion 5 (the corrected
+  ADR 0009 argument is true and coherent), T-011 criterion 3 (the
+  `material_digest` rustdoc names the pair it protects and warns it is not a
+  commitment). `make validate-tasks` warns about each. Close them, or leave them?
+* **Options:** leave them (the harness exempts them on purpose: a new rule does
+  not invalidate work verified with evidence) · the owner judges each and records
+  `resolved_by`. **Recommended: leave them**, unless the owner wants the warnings
+  gone; if so, T-004 criterion 10 is the one worth reading, since it guards a
+  claim that will be published.
+* **Recorded in:** `scripts/tasks.py` (`PRE_0014_TASKS`); the three task files
+  under `docs/tasks/done/`; `make validate-tasks` warnings.
+* **Blocks:** nothing.
+* **Status:** open

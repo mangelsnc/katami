@@ -1,0 +1,99 @@
+{
+  "id": "T-031",
+  "title": "Compute the check-in pipeline's schedule as a pure function under a pinned clock",
+  "why": "Timing errors in the switch are false positives: heirs told to unlock while the owner is alive, the worst failure of the product (ADR 0016). So the schedule is a pure function of configuration, stored state and the current time, tested deterministically before any message is ever sent, including the safety rules ADR 0016 adds for failed sends and downtime.",
+  "scope": {
+    "in": [
+      "A pure schedule over T-030's configuration: given stored state and now, the events due (send check-in request through step P, re-send, reminder, hand-over, hand-over as undelivered, activation) and the next state",
+      "Every rule in ADR 0016 'Semantics', including relative restart from a check-in, grace starting at the first accepted send, undelivered hand-over, and no activation when every step was undelivered",
+      "Clock injected; no I/O; no sending",
+      "Tests in crates/server/tests/pipeline_schedule.rs"
+    ],
+    "out": [
+      "Persisting state, sending, the check-in endpoint: T-032",
+      "What activation does: T-033"
+    ]
+  },
+  "dod": [
+    {
+      "check": "After a check-in, the first step's next request is due exactly one first-step frequency later, not earlier",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule first_request_one_frequency_after_check_in -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The active step re-sends every frequency while its grace period runs",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule active_step_resends_every_frequency -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Reminders fire at the end of the grace period minus each offset",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule reminders_fire_before_grace_end -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A grace period starts at the step's first accepted send, and when it ends the step with the next order becomes active and sends at once",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule grace_expiry_hands_over_to_next_step -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A step with no accepted send one grace period after becoming active hands over as undelivered",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule undelivered_step_hands_over_after_one_grace -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Activation is due exactly once, after the last step, when at least one step had an accepted send",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule activation_fires_once_after_last_step -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "When every step was undelivered there is no activation and the cycle restarts from the first step",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule no_activation_when_every_step_was_undelivered -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A check-in at any point of any step resets to a fresh cycle and cancels activation",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule check_in_resets_the_cycle -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Resuming after downtime longer than every grace period hands over one step at a time: the next step still needs its own accepted send and full grace before activation",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule downtime_cannot_skip_a_step -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Over many generated configurations and event sequences, activation never comes sooner after the last check-in than the first step's frequency plus the sum of every grace period",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule activation_never_precedes_the_configured_margin -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-030",
+      "expect": "the dependency; this task stays in backlog until it is done"
+    },
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule",
+      "expect": "before the work: package or test target not found. After: every schedule test passes"
+    },
+    {
+      "step": "make verify T=T-031",
+      "expect": "before the work: 1-10 fail, 11 passes. After: 11 pass, 0 fail"
+    }
+  ],
+  "depends_on": [
+    "T-030"
+  ],
+  "adr": [
+    "0016"
+  ],
+  "estimate_h": 7,
+  "notes": "Source: owner card 'Dead man switch' and the owner's description of 2026-10-18. Encodes ADR 0016's assumptions 1, 2 and 4 (relative restart, meaning of frequency and reminders, no activation when undelivered); if the owner reads them differently, ADR 0016 changes first and this DoD after. Criterion 10 is a generated (property-style) test over random configurations and send outcomes; a dev-dependency for that in crates/server is fine. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: touches crates/server.",
+  "log": [
+    {
+      "ts": "2026-10-18T17:17:50Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from the owner's Planka board (eternia, Todo column). Stays in backlog: see depends_on and notes for what it waits on."
+    },
+    {
+      "ts": "2026-10-18T18:32:02Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Rewritten by the planner after the owner's answers of 2026-10-18 (web application self-hosted by each owner, no desktop app, no accounts, heirs keep shares, unlock by download). Proposed ADRs 0015-0019 record the model. Semantics now follow ADR 0016 as rewritten: relative restart, grace from the first accepted send, undelivered hand-over, no activation when nothing was delivered, downtime cannot skip a step, and a generated test of the safety margin."
+    }
+  ]
+}

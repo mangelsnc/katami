@@ -1,0 +1,84 @@
+{
+  "id": "T-027",
+  "title": "Embed the frontend in the server and build the container image reproducibly",
+  "why": "Contest rule 2 asks for verifiable binaries and a documented reproducible build on all three systems. ADR 0019 (proposed) answers with one Rust binary that embeds the built frontend, shipped in one container image, and a make verify-repro that fails when two clean builds differ. Rule 3 needs the instance to start with one command. Without this there is nothing to install and nothing for a third party to verify.",
+  "scope": {
+    "in": [
+      "The server embeds web/dist at compile time and serves it from its own origin, with the single-page fallback for non-API paths",
+      "make image builds the instance image (tag eternia:local) from a pinned base",
+      "make verify-repro builds the server binary twice from clean state and writes the two results to dist/repro/a/eternia-server and dist/repro/b/eternia-server, failing if they differ",
+      "deploy/compose.yml: one service, a mounted configuration file and data directory",
+      "Tests in crates/server/tests/assets.rs"
+    ],
+    "out": [
+      "Native Windows and macOS binaries: not part of ADR 0019",
+      "Multi-architecture images and publishing to a registry",
+      "Signing",
+      "The install guide for owners: T-036"
+    ]
+  },
+  "dod": [
+    {
+      "check": "GET / returns the embedded index.html",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test assets root_serves_embedded_index -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "An unknown path under the API prefix answers 404, not the single-page fallback",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test assets api_paths_are_not_swallowed_by_spa_fallback -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "make image builds an image tagged eternia:local",
+      "verify": "make image && docker image inspect eternia:local >/dev/null"
+    },
+    {
+      "check": "make verify-repro produces two non-empty binaries with the same SHA-256",
+      "verify": "make verify-repro && test -s dist/repro/a/eternia-server && test -s dist/repro/b/eternia-server && test \"$(sha256sum < dist/repro/a/eternia-server)\" = \"$(sha256sum < dist/repro/b/eternia-server)\""
+    },
+    {
+      "check": "The deployment compose file is valid",
+      "verify": "docker compose -f deploy/compose.yml config -q"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-027",
+      "expect": "depends on T-025 and T-026; stays in backlog until both are done"
+    },
+    {
+      "step": "make image && docker compose -f deploy/compose.yml up",
+      "expect": "after the work: the instance starts; http://localhost:<port>/ shows the placeholder page with the language switcher"
+    },
+    {
+      "step": "make verify-repro",
+      "expect": "after the work: prints two identical SHA-256 hashes"
+    }
+  ],
+  "depends_on": [
+    "T-025",
+    "T-026"
+  ],
+  "adr": [
+    "0003",
+    "0019"
+  ],
+  "estimate_h": 6,
+  "notes": "Source: contest rules 2 and 3, and ADR 0019. dist/ must be git-ignored. Reproducibility needs SOURCE_DATE_EPOCH, --locked, npm ci and remapped build paths; the criterion compares hashes itself so a verify-repro that only prints OK cannot pass. Concurrency: touches crates/server, docker/, deploy/ and the Makefile; run it alone or in its own worktree.",
+  "log": [
+    {
+      "ts": "2026-10-18T17:17:50Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from the owner's Planka board (eternia, Todo column). Stays in backlog: see depends_on and notes for what it waits on."
+    },
+    {
+      "ts": "2026-10-18T18:32:02Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Rewritten by the planner after the owner's answers of 2026-10-18 (web application self-hosted by each owner, no desktop app, no accounts, heirs keep shares, unlock by download). Proposed ADRs 0015-0019 record the model. Old content (profile and vault screens in the desktop client) is obsolete. The id now carries the embedded frontend and the reproducible image."
+    }
+  ]
+}

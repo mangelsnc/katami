@@ -1,0 +1,105 @@
+{
+  "id": "T-023",
+  "title": "Store vaults on the instance: vault password, destruction key, shares issued once",
+  "why": "Card 'Vault' asks for creating, listing and destroying named vaults with n heirs, a threshold k, each heir's email and phone, a generated password and a destruction key. ADR 0015 (proposed) decides how: the data key is wrapped under a vault password shown once and never stored, the destruction key is kept only as a verifier, and the heirs' shares are handed out at creation and never stored. If any of those secrets lands on disk, a copy of the instance's disk becomes enough to read every vault, which is the one confidentiality claim ADR 0018 keeps.",
+  "scope": {
+    "in": [
+      "A new crate crates/store (eternia-store): file-based under a caller-supplied data directory, no network dependency",
+      "Create a vault from a name, k and n heirs (name, email, phone), with 2 <= k <= n <= 255. Generate the data key (T-021), a vault password of at least 128 bits, a destruction key of at least 128 bits, and the n shares; return all of them once",
+      "Store only: the vault id, name, k, n, heir contacts, the data key wrapped under a key derived from the vault password through the existing Argon2id -> HKDF chain with the vault id as associated data, its salt, the destruction key's SHA-256 verifier, and the current split_id",
+      "Open a vault with its password (unwraps the data key); one opaque error for a wrong password or a tampered wrapped key",
+      "List vaults (id, name, k, n)",
+      "Destroy a vault only with the right destruction key, compared in constant time, removing its files",
+      "make check-no-network checks every crates/*/Cargo.toml except crates/server",
+      "Tests in crates/store/tests/store.rs"
+    ],
+    "out": [
+      "Documents: T-024",
+      "HTTP endpoints and screens: T-028, T-029",
+      "Recovering a lost vault password or a lost destruction key: impossible by design (ADR 0015)",
+      "Encrypting vault names or heir contacts: the instance needs them unattended (ADR 0015)",
+      "Sending anything to heirs"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The vault password and any k of the returned shares yield the same data key",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store vault_password_and_k_shares_yield_the_same_data_key -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A wrong vault password and a tampered wrapped key fail with the identical error",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store wrong_password_and_tampered_key_fail_alike -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "k < 2, k > n and n > 255 are each rejected at creation",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store invalid_threshold_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "After creation, no byte string of the vault password, the destruction key, the data key or any share's data (raw, hex, base64 or the share text form) appears in any file of the data directory",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store no_secret_from_creation_is_stored -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A listing after reopening the store returns each created vault's id, name, k and n",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store list_returns_created_vaults -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Destroying with a wrong destruction key leaves the vault listed and openable",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store wrong_destruction_key_leaves_vault_intact -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Destroying with the right destruction key removes the vault from the listing and its files from disk",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store right_destruction_key_removes_vault -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "make check-no-network covers the store crate: adding a network dependency to it makes the check fail",
+      "verify": "make check-no-network >/dev/null && b=$(mktemp) && cp crates/store/Cargo.toml \"$b\" && printf '\\nreqwest = \"0.12\"\\n' >> crates/store/Cargo.toml && { make check-no-network >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/Cargo.toml; test $rc -ne 0; }"
+    },
+    {
+      "check": "make check-no-network covers any new crate other than crates/server: a probe crate with a network dependency makes it fail",
+      "verify": "make check-no-network >/dev/null && test ! -e crates/zz-probe && mkdir crates/zz-probe && printf '[package]\\nname = \"zz-probe\"\\n\\n[dependencies]\\nhyper = \"1\"\\n' > crates/zz-probe/Cargo.toml && { make check-no-network >/dev/null 2>&1; rc=$?; rm -rf crates/zz-probe; test $rc -ne 0; }"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make adr",
+      "expect": "0015 and 0018 are listed; this task waits in backlog until both read accepted"
+    },
+    {
+      "step": "ls crates",
+      "expect": "before the work: only core. After: core and store"
+    },
+    {
+      "step": "make verify T=T-023",
+      "expect": "before the work: 1-9 fail, 10 passes. After: 10 pass, 0 fail"
+    }
+  ],
+  "depends_on": [
+    "T-021"
+  ],
+  "adr": [
+    "0004",
+    "0012",
+    "0015",
+    "0018"
+  ],
+  "estimate_h": 6,
+  "notes": "Source: owner card 'Vault' (configuration, create, delete, list) and the owner's answers of 2026-10-18. Do not move to ready until ADR 0015 and ADR 0018 are accepted, and if the owner reads the vault password differently (ADR 0015, assumption 1) this DoD changes first. Argon2id on a random 128-bit password adds no strength but reuses the existing chain instead of adding a construction (ADR 0004). Heir email and phone get light syntactic checks only. Criterion 9 creates and removes crates/zz-probe; it refuses to run if that path already exists. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: can run alongside T-025 or T-026 in separate worktrees; T-023 and T-025 both add a workspace member to the root Cargo.toml and may both touch the Makefile, so expect a small merge conflict.",
+  "log": [
+    {
+      "ts": "2026-10-18T17:17:50Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from the owner's Planka board (eternia, Todo column). Stays in backlog: see depends_on and notes for what it waits on."
+    },
+    {
+      "ts": "2026-10-18T18:32:02Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Rewritten by the planner after the owner's answers of 2026-10-18 (web application self-hosted by each owner, no desktop app, no accounts, heirs keep shares, unlock by download). Proposed ADRs 0015-0019 record the model. The local profile is gone (the login lives in the server config, T-025). The vault password now wraps the data key, shares are returned once and never stored, and check-no-network is generalised to every crate but the server."
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "id": "T-026",
+  "title": "Scaffold the Vue + TypeScript + Vite frontend in English and Spanish, built in a container",
+  "why": "Every screen the owner's cards describe needs a frontend to live in, and none exists. ADR 0017 (proposed) records the owner's choice of Vue + TypeScript + Vite and his decision that the interface speaks English and Spanish. This sets up the build, a test runner that cannot pass on a filter matching nothing, and translation catalogues whose parity is tested, so every later screen inherits all three.",
+  "scope": {
+    "in": [
+      "web/ with Vue 3, TypeScript, Vite, vue-i18n and Vitest; package-lock.json committed; installs with npm ci",
+      "Node runs in a container (the dev image or a pinned Node service), nothing on the host (ADR 0003)",
+      "make web-build (output in web/dist), make web-test (whole suite), make web-test-one T=name (one test by name, failing when nothing matches)",
+      "make check runs make web-test",
+      "Catalogues web/src/locales/en.json and es.json; a test named locale_catalogues_have_the_same_keys",
+      "Language from the browser preference, default English, a switcher on every page",
+      "One placeholder page and a test named app_shell_renders"
+    ],
+    "out": [
+      "Any vault, document, switch or unlock screen: T-028, T-029, T-032, T-034, T-037",
+      "Embedding the build in the server binary: T-027",
+      "Exceptions to make check-language beyond the catalogues"
+    ]
+  },
+  "dod": [
+    {
+      "check": "make web-build produces web/dist/index.html",
+      "verify": "make web-build && test -f web/dist/index.html"
+    },
+    {
+      "check": "The single-test runner passes on a real test and fails when its filter matches nothing",
+      "verify": "make web-test-one T=app_shell_renders && ! make web-test-one T=no_such_test_exists"
+    },
+    {
+      "check": "The parity test passes, and removing one key from the Spanish catalogue makes it fail",
+      "verify": "make web-test-one T=locale_catalogues_have_the_same_keys && b=$(mktemp) && cp web/src/locales/es.json \"$b\" && python3 -c \"import json;p='web/src/locales/es.json';d=json.load(open(p));m=dict(d);m.pop(next(iter(d)));assert m!=d,'mutation did not apply';json.dump(m,open(p,'w'))\" && { make web-test-one T=locale_catalogues_have_the_same_keys >/dev/null 2>&1; rc=$?; cp \"$b\" web/src/locales/es.json; test $rc -ne 0; }"
+    },
+    {
+      "check": "Switching the language to Spanish changes the rendered text of the placeholder page",
+      "verify": "make web-test-one T=language_switch_changes_rendered_text"
+    },
+    {
+      "check": "The built index.html loads nothing from another origin",
+      "verify": "test -f web/dist/index.html && ! grep -qE '(src|href)=\"(https?:)?//' web/dist/index.html"
+    },
+    {
+      "check": "The Spanish catalogue is Spanish, and the language guard still inspects web sources: no web path is skipped and .vue and .ts are not skipped suffixes",
+      "verify": "python3 -c \"import json,sys;sys.path.insert(0,'scripts');import check_language as c;s=json.dumps(json.load(open('web/src/locales/es.json')),ensure_ascii=False);assert c.SPANISH.search(s),'es.json is not Spanish';assert not [x for x in c.SKIP_DIRS|c.SKIP_FILES if x.startswith('web')],'web is skipped';assert '.vue' not in c.SKIP_SUFFIXES and '.ts' not in c.SKIP_SUFFIXES,'web suffix skipped'\""
+    },
+    {
+      "check": "make check depends on the frontend suite",
+      "verify": "grep -qE '^check:.*\\bweb-test\\b' Makefile"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make adr",
+      "expect": "0017 is listed; this task waits in backlog until it reads accepted"
+    },
+    {
+      "step": "make help | grep web-",
+      "expect": "before the work: nothing. After: web-build, web-test and web-test-one"
+    },
+    {
+      "step": "make web-build, then open web/dist/index.html through make's preview target or any static server in the container",
+      "expect": "after the work: the placeholder page in English; the switcher turns it Spanish"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0003",
+    "0010",
+    "0017",
+    "0019"
+  ],
+  "estimate_h": 5,
+  "notes": "Source: owner's answers of 2026-10-18 ('Frontend stack: Vue + TypeScript + Vite', 'Both languages'). Do not move to ready until ADR 0017 is accepted. The Spanish catalogue is a scoped exception to ADR 0010 recorded in ADR 0017; .json files are already outside make check-language, so no new skip entry is needed, and criterion 6 fails if one is added for web/. Criterion 3 restores es.json from a copy, never with git checkout. Concurrency: touches web/, the Makefile and the dev image or docker-compose.yml; can run alongside T-021, T-023 or T-025 in separate worktrees (ADR 0013).",
+  "log": [
+    {
+      "ts": "2026-10-18T17:17:50Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from the owner's Planka board (eternia, Todo column). Stays in backlog: see depends_on and notes for what it waits on."
+    },
+    {
+      "ts": "2026-10-18T18:32:02Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Rewritten by the planner after the owner's answers of 2026-10-18 (web application self-hosted by each owner, no desktop app, no accounts, heirs keep shares, unlock by download). Proposed ADRs 0015-0019 record the model. Old content (Tauri client scaffold) is obsolete: there is no desktop application. The id now carries the web frontend scaffold."
+    }
+  ]
+}

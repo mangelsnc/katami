@@ -1,0 +1,67 @@
+{
+  "id": "T-036",
+  "title": "Write the owner's install guide: run the instance, reach it over HTTPS, back it up",
+  "why": "Contest rule 3 is eliminatory: install and use must be simple for non-technical people. ADR 0018 admits the biggest obstacle: the instance must be online, reachable over HTTPS by the owner's mail client and by the heirs, and backed up, or the heirs' shares open nothing. ADR 0019 commits only to one image and one configuration file. A guide that walks an owner from nothing to a reachable, backed-up instance is what turns that into something a non-technical person can do.",
+  "scope": {
+    "in": [
+      "docs/install.md in English: running the image with deploy/compose.yml, the configuration file with every field explained, reaching it over HTTPS through a reverse proxy, backing up and restoring the data directory, choosing the switch's margin",
+      "An example configuration file deploy/eternia.example.toml that the server accepts",
+      "A test that loads the example configuration through the real loader"
+    ],
+    "out": [
+      "A Spanish edition: an owner decision",
+      "Recommending a specific hosting vendor",
+      "Real mail or SMS providers: none is chosen (ADR 0016)"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The example configuration in the repository loads and validates through the server's real loader",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config example_configuration_loads -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The guide has sections for running, configuring, HTTPS, backup and restore",
+      "verify": "python3 -c \"import re,sys;s=open('docs/install.md').read();h=[l.lower() for l in s.splitlines() if l.startswith('## ')];need=['run','config','https','backup','restore'];miss=[n for n in need if not any(n in x for x in h)];sys.exit(f'missing sections: {miss}') if miss else None\""
+    },
+    {
+      "check": "Owner judgement: follow docs/install.md on a clean machine as far as a running instance reachable at an HTTPS address. Judge whether a non-technical owner could do it without asking anyone, and whether the backup section makes clear that losing the data directory makes every heir's share useless",
+      "verify": "manual"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-036",
+      "expect": "depends on T-027 and T-030; stays in backlog until both are done"
+    },
+    {
+      "step": "follow docs/install.md from the top on a machine with Docker",
+      "expect": "after the work: an instance running and answering at the address the guide sets up"
+    },
+    {
+      "step": "make verify T=T-036",
+      "expect": "after the work: 3 pass, 0 fail, 1 manual awaiting the owner"
+    }
+  ],
+  "depends_on": [
+    "T-027",
+    "T-030"
+  ],
+  "adr": [
+    "0018",
+    "0019"
+  ],
+  "estimate_h": 4,
+  "notes": "Source: contest rule 3 and ADR 0018 'Consequences'. Criterion 1 adds a test to T-030's file; that is deliberate, the example must stay loadable as the configuration grows. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: touches docs/, deploy/ and one test in crates/server.",
+  "log": [
+    {
+      "ts": "2026-10-18T18:32:02Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created while reworking the plan after the owner's answers of 2026-10-18 (self-hosted web application). Stays in backlog: see depends_on and notes for what it waits on."
+    }
+  ]
+}

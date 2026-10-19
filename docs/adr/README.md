@@ -18,16 +18,21 @@ Statuses: `proposed` · `accepted` · `rejected` · `deprecated` · `superseded 
 | # | Decision | Status |
 |---|---|---|
 | [0001](0001-mit-license.md) | MIT license for the whole project | accepted |
-| [0002](0002-tauri-rust.md) | Tauri + Rust as the client stack | accepted |
+| [0002](0002-tauri-rust.md) | Tauri + Rust as the client stack (supersession by 0019 pending) | accepted |
 | [0003](0003-everything-in-containers.md) | All development in containers | accepted |
 | [0004](0004-audited-primitives-only.md) | Never write our own cryptography | accepted |
-| [0005](0005-two-activation-mechanisms.md) | Two recovery activation mechanisms | accepted |
+| [0005](0005-two-activation-mechanisms.md) | Two recovery activation mechanisms (supersession by 0016 pending) | accepted |
 | [0006](0006-tasks-as-versioned-json.md) | Tasks as versioned JSON in the repository | accepted |
-| [0007](0007-offline-core-no-trusted-operator.md) | Offline-capable core, no trusted operator | accepted |
-| [0008](0008-self-hosted-companion.md) | Optional self-hosted companion | accepted |
+| [0007](0007-offline-core-no-trusted-operator.md) | Offline-capable core, no trusted operator (supersession by 0018 pending) | accepted |
+| [0008](0008-self-hosted-companion.md) | Optional self-hosted companion (supersession by 0018 pending) | accepted |
 | [0009](0009-vsss-rs-for-threshold-sharing.md) | vsss-rs for threshold sharing | accepted |
 | [0010](0010-english-as-project-language.md) | English as the project language | accepted |
 | [0011](0011-code-as-documentation.md) | Code and tests are the documentation | accepted |
 | [0012](0012-share-integrity-without-vss.md) | Share integrity by commitment, not VSS | accepted |
 | [0013](0013-parallel-agents-need-isolation.md) | Parallel agents need an isolated tree | accepted |
 | [0014](0014-manual-criteria-belong-to-the-human.md) | Manual criteria belong to the human | accepted |
+| [0015](0015-vault-model-and-what-heirs-hold.md) | Vault model: what the instance stores, what the owner keeps, what heirs hold | proposed |
+| [0016](0016-check-in-pipeline-for-the-dead-mans-switch.md) | Check-in pipeline for the dead man's switch (supersedes 0005) | proposed |
+| [0017](0017-frontend-stack-for-the-web-application.md) | Frontend stack for the web application, in English and Spanish | proposed |
+| [0018](0018-self-hosted-web-application.md) | A self-hosted web application, operated only by its owner (supersedes 0007, 0008) | proposed |
+| [0019](0019-rust-server-with-embedded-web-frontend.md) | A Rust server with an embedded web frontend, shipped as a reproducible container image (supersedes 0002) | proposed |

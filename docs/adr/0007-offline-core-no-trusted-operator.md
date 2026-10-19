@@ -6,6 +6,15 @@ deciders: [mangel]
 
 # Offline-capable core, no trusted operator
 
+> **Supersession pending (2026-10-18).** The owner decided on 2026-10-18 that
+> Eternia is a self-hosted web application and called this ADR deprecated.
+> "Works without a network" and "no trusted operator" no longer describe the
+> project. ADR 0018 states what replaces them and what still holds. [ADR
+> 0018](0018-self-hosted-web-application.md) (proposed) supersedes this
+> decision. This status changes to `superseded by 0018` when ADR 0018 is
+> accepted; until then the text below is kept as written and no longer describes
+> the direction of the project.
+
 ## Context and Problem Statement
 
 A tool that holds secrets in custody can be built many ways, from a fully

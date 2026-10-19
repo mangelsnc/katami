@@ -1,0 +1,92 @@
+{
+  "id": "T-022",
+  "title": "Encode a share as one line of text and recover from an unordered set of heir inputs",
+  "why": "On the unlock page (card 'App de desbloqueo', ADR 0015) heirs paste whatever they hold into n inputs: blanks, a duplicate, a share from an older split, a typo. Combining every input as given fails the whole unlock on one bad entry even when k good shares are present, at the worst possible moment for a non-technical heir. Discarding bad inputs with the commitment ADR 0012 already provides, while reporting nothing per input and never the threshold, keeps unlock robust. Heirs also need their share as something they can paste, so the share needs a one-line text form.",
+  "scope": {
+    "in": [
+      "A versioned one-line text encoding of the core's Share (a fixed prefix plus an encoding with no whitespace), with a decoder that rejects anything else",
+      "A core function taking up to n raw text inputs (blanks allowed) and a bundle (T-021), returning the documents or one opaque error",
+      "Inputs are kept only if they decode as a Share, pass threshold::verify, and carry the bundle's vault id and split_id",
+      "The same share entered twice counts once",
+      "The error never names which inputs failed, how many were usable, or the threshold",
+      "Tests in a new file crates/core/tests/recovery.rs"
+    ],
+    "out": [
+      "Any HTTP or UI: T-034",
+      "Gating unlock on the dead man's switch: T-033, in the server",
+      "Hiding threshold and total from the Share format: they are in clear by ADR 0012's design",
+      "Trying subsets of inputs until one decrypts: combinatorial, and it would bypass the commitment check this task relies on"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A share encoded as text is a single line with no whitespace and decodes to an identical Share",
+      "verify": "docker compose run --rm dev cargo test -p eternia-core --test recovery share_text_round_trip_is_one_line -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "k valid inputs plus one corrupted input among n still recover",
+      "verify": "docker compose run --rm dev cargo test -p eternia-core --test recovery corrupted_input_is_ignored_when_k_valid_remain -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A share from a superseded split of the same vault is ignored and k current ones still recover",
+      "verify": "docker compose run --rm dev cargo test -p eternia-core --test recovery stale_split_input_is_ignored -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Blank inputs and non-share text are ignored",
+      "verify": "docker compose run --rm dev cargo test -p eternia-core --test recovery blank_and_garbage_inputs_are_ignored -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "k-1 distinct shares plus a duplicate of one of them fail: a duplicate does not count twice",
+      "verify": "docker compose run --rm dev cargo test -p eternia-core --test recovery duplicate_input_does_not_count_twice -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Three different failure causes produce the identical error, which contains no input index and no threshold",
+      "verify": "docker compose run --rm dev cargo test -p eternia-core --test recovery failure_does_not_identify_inputs_or_threshold -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Making verify accept every share makes the corrupted-input test fail: selection really goes through the commitment",
+      "verify": "docker compose run --rm dev cargo test -p eternia-core --test recovery corrupted_input_is_ignored_when_k_valid_remain -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && b=$(mktemp) && cp crates/core/src/threshold.rs \"$b\" && python3 -c \"p='crates/core/src/threshold.rs';s=open(p).read();m=s.replace('if integrity::matches(','if true || integrity::matches(',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-core --test recovery corrupted_input_is_ignored_when_k_valid_remain -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/core/src/threshold.rs; test $rc -ne 0; }"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-021",
+      "expect": "T-021 is the dependency; this task stays in backlog until it is done"
+    },
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-core --test recovery",
+      "expect": "before the work: error 'no test target named `recovery`'. After: every recovery test passes"
+    },
+    {
+      "step": "make verify T=T-022",
+      "expect": "before the work: 1-7 fail, 8 passes. After: 8 pass, 0 fail"
+    }
+  ],
+  "depends_on": [
+    "T-021"
+  ],
+  "adr": [
+    "0012",
+    "0015"
+  ],
+  "estimate_h": 4,
+  "notes": "Source: owner card 'App de desbloqueo', item 'keys are not validated, and it does not say how many are really needed'. Planner's reading: 'not validated' means no per-input feedback and no threshold shown, not 'skip the integrity check'. Honest limit to keep in the docs: this is presentation, not secrecy; every share states its threshold in clear and verify is public. Mutation string checked against the real code on 2026-10-18: 'if integrity::matches(' occurs exactly once in crates/core/src/threshold.rs, inside verify. Confirm the mutated core compiles before trusting criterion 7: a build failure would make it pass for the wrong reason. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: touches only crates/core, so not alongside T-021.",
+  "log": [
+    {
+      "ts": "2026-10-18T17:17:50Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from the owner's Planka board (eternia, Todo column). Stays in backlog: see depends_on and notes for what it waits on."
+    },
+    {
+      "ts": "2026-10-18T18:32:02Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Rewritten by the planner after the owner's answers of 2026-10-18 (web application self-hosted by each owner, no desktop app, no accounts, heirs keep shares, unlock by download). Proposed ADRs 0015-0019 record the model. Adds the one-line text encoding of a share (heirs paste it into the unlock page) and points the UI and the switch gate at T-034 and T-033."
+    }
+  ]
+}

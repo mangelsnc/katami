@@ -6,6 +6,14 @@ deciders: [mangel]
 
 # Two recovery activation mechanisms
 
+> **Supersession pending (2026-10-18).** The owner decided on 2026-10-18 that
+> the owner's own instance runs the dead man's switch through periodic check-in
+> links. Custodian-held renewals have no client to run in. [ADR
+> 0016](0016-check-in-pipeline-for-the-dead-mans-switch.md) (proposed)
+> supersedes this decision. This status changes to `superseded by 0016` when ADR
+> 0016 is accepted; until then the text below is kept as written and no longer
+> describes the direction of the project.
+
 ## Context and Problem Statement
 
 A recovery has to be enabled somehow. The obvious design is a server-backed

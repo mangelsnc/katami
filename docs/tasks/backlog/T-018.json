@@ -58,6 +58,12 @@
       "agent": "planner",
       "action": "created",
       "note": "T-006's table criteria pass with the table they name deleted; they prove a table exists, not the right one"
+    },
+    {
+      "ts": "2026-10-18T18:32:17Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Its subject, T-006's table criteria over ADR 0008, describes a design ADR 0018 (proposed) withdraws, and once ADR 0008 reads superseded by 0018 the manual_check expectation 'make verify T=T-006 still 5 pass' stops being true (criterion 1 greps for accepted|rejected). The harness weakness it names is real and general; whether to keep it, retarget it at a live ADR table, or retire it is for the owner."
     }
   ]
 }

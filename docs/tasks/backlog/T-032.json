@@ -1,0 +1,92 @@
+{
+  "id": "T-032",
+  "title": "Run the pipeline on the instance and accept check-ins through a confirmation page",
+  "why": "The owner described the switch as a link sent periodically that he clicks to prove he is alive (ADR 0016). T-031 computes what is due; nothing yet sends it, remembers it across restarts, or accepts the click. Mail gateways open links on their own, so opening the link must not count; only the confirmation button does.",
+  "scope": {
+    "in": [
+      "A runner in crates/server that persists the schedule state in the data directory, wakes on time, sends due events through the configured providers (T-030), and records accepted or failed",
+      "Check-in links carry a fresh random token of at least 128 bits, valid for the current cycle only",
+      "GET on the link shows the confirmation page; only POST from its button checks in; used and superseded tokens are refused",
+      "A dashboard check-in endpoint for the logged-in owner",
+      "The confirmation page in web/, in both languages, reachable without login",
+      "Rust tests in crates/server/tests/check_in.rs with a pinned clock and a recording provider"
+    ],
+    "out": [
+      "What activation does: T-033",
+      "The switch status panel: T-037",
+      "Real providers"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A GET on a valid check-in link leaves the cycle unchanged",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in get_on_check_in_link_does_not_check_in -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A POST with the current token checks in and resets the cycle",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in post_with_current_token_checks_in -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A token already used, and a token from an earlier cycle, are both refused",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in used_or_superseded_token_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Two tokens issued in a row differ and each decodes to at least 16 random bytes",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in check_in_token_has_at_least_128_bits -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A runner restarted from the data directory resumes at the same step and does not resend what was already sent",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in schedule_state_survives_restart -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The dashboard check-in refuses a request without a session and resets the cycle with one",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in dashboard_check_in_requires_session -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The confirmation page sends nothing on load and posts only when its button is pressed",
+      "verify": "make web-test-one T=check_in_page_posts_only_on_button"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-032",
+      "expect": "depends on T-031 and T-026; stays in backlog until both are done"
+    },
+    {
+      "step": "run the instance with the outbox provider and a pipeline whose first frequency is one minute; open the link written to the outbox",
+      "expect": "after the work: a confirmation page with one button; the outbox gets no new message until the next frequency after pressing it"
+    },
+    {
+      "step": "make verify T=T-032",
+      "expect": "before the work: 1-7 fail, 8 passes. After: 8 pass, 0 fail"
+    }
+  ],
+  "depends_on": [
+    "T-026",
+    "T-031"
+  ],
+  "adr": [
+    "0016",
+    "0017"
+  ],
+  "estimate_h": 7,
+  "notes": "Source: owner's description of 2026-10-18 ('It sends a link to the user periodically. The user has to click that link during the grace period'). The confirmation button is ADR 0016's assumption 3. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Every frontend criterion goes through make web-test-one, which T-026 makes fail when nothing matches. Concurrency: touches crates/server and web/.",
+  "log": [
+    {
+      "ts": "2026-10-18T17:17:50Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from the owner's Planka board (eternia, Todo column). Stays in backlog: see depends_on and notes for what it waits on."
+    },
+    {
+      "ts": "2026-10-18T18:32:02Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Rewritten by the planner after the owner's answers of 2026-10-18 (web application self-hosted by each owner, no desktop app, no accounts, heirs keep shares, unlock by download). Proposed ADRs 0015-0019 record the model. Old content (SMTP sender) is dropped: the owner has not chosen providers. The id now carries the pipeline runner and the check-in endpoint."
+    }
+  ]
+}
