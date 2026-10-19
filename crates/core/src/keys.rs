@@ -51,6 +51,14 @@ key_bytes!(MasterKey);
 key_bytes!(AuthKey);
 key_bytes!(VaultKey);
 
+impl VaultKey {
+    /// Builds a sealing key from key material that did not come from a
+    /// password, such as a vault's randomly generated data key (ADR 0015).
+    pub fn from_bytes(bytes: [u8; KEY_LEN]) -> Self {
+        Self(bytes)
+    }
+}
+
 /// Generates a random salt for a new vault.
 pub fn generate_salt() -> [u8; SALT_LEN] {
     let mut salt = [0u8; SALT_LEN];
