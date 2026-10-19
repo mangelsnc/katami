@@ -9,3 +9,6 @@ __pycache__/
 .DS_Store
 
 # Generated PDFs are rebuilt from the HTML with `make docs-pdf`
+
+# Local MCP servers are each developer tooling, not project definition (ADR 0006)
+.mcp.json

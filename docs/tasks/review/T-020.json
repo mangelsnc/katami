@@ -89,6 +89,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "Wrote docs/documentacion-tecnica.html: twelve sections, self-contained, inline CSS, no JS, two hand-written inline SVG diagrams, @media print rules that keep tables, code blocks and diagrams off page boundaries. Added the file to SKIP_FILES in scripts/check_language.py alongside the guide, under the comment that already records why such an exception exists and what obligation it carries. Contents traced to source throughout: Argon2id t=3/64 MiB/p=4 and the HKDF info labels read from keys.rs; the three domain labels, the u64 big-endian framing and the field counts (material_digest 2, commit 3, split_id n) read from integrity.rs; the Share fields and every split/combine rejection read from threshold.rs; the AAD binding read from vault.rs; dependency versions from the two Cargo.toml files and vsss-rs 6.0.1 from Cargo.lock; make check's exact target list from the Makefile. Test count is 46 per cargo test, not the 55 briefed, and the discrepancy is stated in a box. Section 6.3 tabulates seven real defects with the task each is recorded in, and section 6.4 states the one place a property is guarded structurally rather than proven, because a timing measurement is not stabilisable here. The claim boundary of ADR 0012 is reproduced as a two-table yes/no split, the companion's powers are named as withhold and observe with the structural reason a recovery cannot be advanced, and the metadata table keeps the rows that hurt most: source IP and TLS fingerprint defeating rotation, absence as an observable, and configuration on the host readable without touching a blob."
+    },
+    {
+      "ts": "2026-10-19T11:59:54Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Same as T-019: the technical document describes the offline architecture as current. The cryptographic sections survive the direction change; the architecture sections do not"
     }
   ]
 }

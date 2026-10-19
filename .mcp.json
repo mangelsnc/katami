@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "planka": {
-      "type": "http",
-      "url": "http://localhost:25478/mcp"
-    }
-  }
-}

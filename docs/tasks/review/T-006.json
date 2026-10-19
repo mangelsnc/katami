@@ -357,6 +357,12 @@
       "agent": "planner",
       "action": "note",
       "note": "ADR 0018 (proposed) supersedes ADR 0008 after the owner's answers of 2026-10-18: the application itself is self-hosted and sends its own notices, so the companion protocol this task designed is withdrawn. State unchanged. Proposed resolution, recorded in ADR 0018 'More Information': the owner closes criteria 3 and 5 as not judged, superseded (resolved_by with that reason), then the verifier passes on the automated criteria. ADR 0008's status changes to superseded by 0018 only after this task is done, because criterion 1 greps for accepted|rejected and would fail while the task is in review."
+    },
+    {
+      "ts": "2026-10-19T11:59:54Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Superseded by the web direction. ADR 0008 is now superseded by 0018, so this task's two manual criteria judge tables describing a design that has been withdrawn. They are not being closed as judged: there is nothing left to judge. Pending a retirement transition (Q-023), the task stays in review as a record"
     }
   ]
 }

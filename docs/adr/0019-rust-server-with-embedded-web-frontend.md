@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-10-18
 deciders: [mangel]
 consulted: []
@@ -75,6 +75,20 @@ container. A macOS binary cannot be built in a Linux container without Apple's
 SDK, whose licence does not permit that, so it would need a macOS build host,
 which ADR 0003 does not allow. If native binaries become necessary, that is a
 new decision.
+
+> **Owner's decision (2026-10-19).** The container is the entry's answer to
+> rule 2, and the organisers will not be asked how they read it. The risk is
+> accepted as stated below rather than resolved.
+>
+> Two things follow, and they are the reason this is a decision rather than an
+> omission. First, the entry must say in its own documentation that Windows and
+> macOS run the image under Docker Desktop, so a jury reads it from us rather
+> than discovering it. Second, the door is narrower than the paragraph above
+> suggests: only **macOS** is actually blocked, by a build host ADR 0003
+> forbids. Linux is the payload and Windows cross-compiles. If the risk turns
+> out to bite, two of the three platforms are recoverable without revisiting
+> this architecture — which is worth knowing before anyone concludes the web
+> direction closed the door.
 
 ### How rule 3 is approached
 

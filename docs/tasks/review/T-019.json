@@ -78,6 +78,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "Wrote docs/guia-usuario.html: ten sections, self-contained, inline CSS, no JS, with @media print rules. Every feature carries one of three status badges so built, designed and not-designed are separable at a glance. Two corrections to what I was briefed to write, both from the sources: (1) the brief said 55 tests, the suite reports 46 (20 threshold + 11 crypto + 11 integrity + 4 vectors) and the guide says 46 with a note that the authority is the command, not any document; (2) quorum, enforced delay and veto window are described in the README in the present tense but have no code at all in crates/core, so they are marked designed-not-built. Added SKIP_FILES to scripts/check_language.py with a comment recording why the exception exists and what obligation it carries, because the file would otherwise fail make check-language and therefore make check."
+    },
+    {
+      "ts": "2026-10-19T11:59:54Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Content partly superseded by the web direction. The guide documents the offline design as fact, and ADR 0018 withdrew it. Its structure and its badge system are worth reusing for the rewrite, but it must not be published as written"
     }
   ]
 }
