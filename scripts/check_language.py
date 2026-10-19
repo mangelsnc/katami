@@ -8,10 +8,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# Words, not characters. A lone "ñ" or an inverted mark can be deliberate test
+# data — `"A body with accents: ñ, á, 漢字"` is English prose exercising UTF-8 —
+# so matching characters alone reports the fixture rather than the violation.
+# Spanish prose is betrayed by its function words, which English does not share.
 SPANISH = re.compile(
-    r"[ñ¿¡]|(?<![\w-])(?:que|los|las|para|como|este|esta|esto|desde|cuando|"
+    r"(?<![\w-])(?:que|los|las|para|como|este|esta|esto|desde|cuando|"
     r"porque|sobre|entre|hacia|hasta|tarea|codigo|debe|cada|nada|solo|"
-    r"aunque|mismo|misma|puede|hacer|tiene|siempre)(?![\w-])",
+    r"aunque|mismo|misma|puede|hacer|tiene|siempre|una|por|del|"
+    r"est[áa]|m[áa]s|pero|porque|cu[áa]l|qu[ée]|a[úu]n)(?![\w-])",
     re.IGNORECASE,
 )
 
