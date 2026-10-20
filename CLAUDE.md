@@ -17,8 +17,22 @@ are the decision record, and `docs/guia-usuario.html` and
 `docs/documentacion-tecnica.html` describe what exists and what is only
 designed.
 
-**Dates that rule:** proposal by email until **28 Dec 2026** · working MVP on
-**10 Feb 2027**.
+## Two deadlines, two different deliverables
+
+**28 Dec 2026 — a document, not a product.** The entry is an email: a
+description of the idea, the categories it acts in, a link to the repository
+if code exists, and contact details. Nothing has to run. What this date needs
+is a written case good enough to pass the first round, and a repository that
+does not contradict it.
+
+**10 Feb 2027 — the working MVP.** This is where the four eliminatory rules
+are judged: it must run on Windows, macOS and GNU/Linux with verifiable
+binaries, be usable by a non-technical person, and carry user documentation.
+
+Do not confuse the two when deciding what to spend effort on. Polish that only
+a jury reading a PDF would see belongs before December; anything that has to
+*work* belongs before February, and the rules that can disqualify the entry
+all live at the second date.
 
 ## Read this before acting
 
