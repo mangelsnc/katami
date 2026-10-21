@@ -9,9 +9,10 @@ use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
-/// Bytes of entropy behind a generated secret: 160 bits, above the 128 that
-/// ADR 0015 requires.
-const SECRET_BYTES: usize = 20;
+/// Characters in a generated secret. The alphabet has 32 symbols, so each
+/// character carries 5 bits: 35 x 5 = 175 bits, above the 128 that ADR 0015
+/// requires. It is a multiple of `GROUP`, so every rendered group is full.
+const SECRET_CHARS: usize = 35;
 
 /// Alphabet without the characters a person confuses when copying by hand:
 /// no 0/O, no 1/I/l.
@@ -28,11 +29,11 @@ impl GeneratedSecret {
     /// Draws a fresh secret from the operating system's CSPRNG.
     pub fn generate() -> Self {
         let mut rng = rand::rng();
-        let mut raw = [0u8; SECRET_BYTES];
+        let mut raw = [0u8; SECRET_CHARS];
         rng.fill_bytes(&mut raw);
 
         // Each byte is reduced modulo an alphabet whose size divides 256, so
-        // the mapping stays uniform.
+        // the mapping stays uniform and one byte yields one character.
         debug_assert_eq!(256 % ALPHABET.len(), 0);
         let mut out = String::new();
         for (i, b) in raw.iter().enumerate() {
@@ -60,7 +61,8 @@ impl From<&str> for GeneratedSecret {
 /// later.
 ///
 /// A plain hash is enough here and would not be for a human password: the
-/// secret is 160 random bits, so there is no dictionary to run (ADR 0015).
+/// secret carries more than 160 random bits, so there is no dictionary to run
+/// (ADR 0015).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(transparent)]
 pub struct Verifier(String);

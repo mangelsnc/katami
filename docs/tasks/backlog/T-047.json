@@ -1,0 +1,62 @@
+{
+  "id": "T-047",
+  "title": "Tie a secret's character count to the bytes actually drawn",
+  "why": "T-045 corrected a secret that claimed 160 bits and carried 100: the loss happened between drawing randomness and rendering it. Its DoD counts emitted characters, so the sibling defect survives — a generate() that drew 20 random bytes and cyclically expanded them to 35 characters passes every criterion while delivering 100 bits. The T-045 verifier applied exactly that mutation and all 9 tests stayed green. The delivered code is correct (one fill_bytes over a [0u8; SECRET_CHARS] buffer, one byte per character), so this closes a gap in the contract, not a defect in the code.",
+  "scope": {
+    "in": [
+      "A test that fails when the drawn bytes are fewer than the emitted characters",
+      "A way to observe the draw width that does not require making ALPHABET or SECRET_CHARS public: the duplicated test-local constants are load-bearing (T-045 criterion 3)",
+      "Check whether any other secret-generating path renders more output than it draws"
+    ],
+    "out": [
+      "Changing generate(): its draw is already one byte per emitted character",
+      "Making ALPHABET or SECRET_CHARS pub so a test can read them: a test that reads them from the crate cannot catch the crate changing them",
+      "Re-opening T-045, which passed on the criteria it was given"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A secret whose characters outnumber the bytes drawn fails a test",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store drawn_bytes_match_emitted_characters -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Stretching 20 drawn bytes across the emitted characters makes that test fail by assertion, not by failing to compile",
+      "verify": "b=$(mktemp) && cp crates/store/src/secret.rs \"$b\" && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();m=s.replace('let mut raw = [0u8; SECRET_CHARS];','let mut raw = [0u8; SECRET_CHARS]; { let mut seed = [0u8; 20]; rand::rng().fill_bytes(&mut seed); for (i, b) in raw.iter_mut().enumerate() { *b = seed[i % seed.len()]; } }',1);assert m!=s,'mutation did not apply: the draw buffer changed shape';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-store --test store drawn_bytes_match_emitted_characters -- --exact 2>&1); rc=$?; cp \"$b\" crates/store/src/secret.rs; test $rc -ne 0 && echo \"$out\" | grep -q 'panicked at'; }"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [
+    "T-045"
+  ],
+  "adr": [
+    "0004",
+    "0015"
+  ],
+  "estimate_h": 2,
+  "manual_check": [
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-store --test store",
+      "expect": "the store tests pass, including the new draw-width check"
+    },
+    {
+      "step": "make verify T=T-047",
+      "expect": "3 pass, 0 fail"
+    },
+    {
+      "step": "make check",
+      "expect": "exit 0"
+    }
+  ],
+  "notes": "Found by the T-045 verifier, which declined to return the task for it: widening a DoD is the planner's call, not the verifier's. The hard part is observability — the test cannot read SECRET_CHARS or ALPHABET from the crate without destroying what T-045's criterion 3 bought. One option is a debug-only accessor behind #[cfg(test)]; another is a statistical check on the distinct-byte count, which is weaker. Whoever implements this should pick deliberately and say why.",
+  "log": [
+    {
+      "ts": "2026-10-21T18:37:01Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "T-045's criteria count emitted characters, not drawn bytes; a cyclic expansion of 20 bytes to 35 characters survives its full DoD"
+    }
+  ]
+}

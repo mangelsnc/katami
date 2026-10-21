@@ -66,6 +66,30 @@
       "agent": "planner",
       "action": "created",
       "note": "secret.rs claims 160 bits and produces 100: each byte is reduced modulo a 32-symbol alphabet"
+    },
+    {
+      "ts": "2026-10-21T16:26:14Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-21T16:26:14Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-21T16:30:10Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "Criterion 4 evidence, for the owner to judge (ADR 0014): I grepped every bit/entropy claim in crates/core and crates/store. Besides secret.rs, four remain: vault id 128 bits (ID_BYTES=16, hex-rendered, no reduction), AES-GCM nonce 96 bits (NONCE_LEN=12), symmetric keys 256 bits (KEY_LEN=32), Argon2id salt 128 bits (SALT_LEN=16). Each is a fixed-size buffer filled by the CSPRNG and used at full width, so bytes x 8 equals the claimed figure; secret.rs was the only place where a rendering step cut entropy below the claim. Neither ADR 0015 nor the HTML docs state a 160-bit figure, so nothing there needed correcting. One finding beyond the task's framing: at 100 bits the old secret also fell below ADR 0015's 'at least 128 random bits' floor, not only below its own comment."
+    },
+    {
+      "ts": "2026-10-21T16:31:09Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "generate() now draws one byte per emitted character, 35 characters over a 32-symbol alphabet, so a secret carries 175 bits instead of 100. SECRET_BYTES became SECRET_CHARS, the comment states the derivation, and two tests in crates/store/tests/store.rs assert the character count and the alphabet for both the vault password and the destruction key. Criterion 4 is manual and stays open for the owner; the audit behind it is in the preceding note."
     }
   ]
 }

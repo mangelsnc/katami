@@ -2,7 +2,7 @@
 
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
-use eternia_store::{Heir, NewVaultRequest, Store};
+use eternia_store::{GeneratedSecret, Heir, NewVaultRequest, Store};
 
 const CREATED: &str = "2026-10-19T00:00:00Z";
 
@@ -273,5 +273,50 @@ fn right_destruction_key_removes_vault() {
             "the destroyed vault's file is still there: {}",
             path.display()
         );
+    }
+}
+
+/// The alphabet `generate()` renders a secret in. Repeated here on purpose: a
+/// test that read the constant from the code could not catch the code
+/// changing it.
+const ALPHABET: &str = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+/// Characters needed for 160 bits, given 32 symbols: each one carries
+/// log2(32) = 5 bits.
+const CHARS_FOR_160_BITS: usize = 32;
+
+fn both_secrets() -> Vec<(&'static str, GeneratedSecret)> {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let people = heirs(3);
+    let new = store.create_vault(&request("Legacy", 2, &people)).unwrap();
+    vec![
+        ("vault password", new.password.clone()),
+        ("destruction key", new.destruction_key.clone()),
+    ]
+}
+
+#[test]
+fn generated_secret_has_the_entropy_it_claims() {
+    for (what, secret) in both_secrets() {
+        let drawn = secret.as_str().chars().filter(|c| *c != '-').count();
+        assert!(
+            drawn >= CHARS_FOR_160_BITS,
+            "the {what} carries {} bits, not the 160 claimed: {drawn} characters of {} symbols",
+            drawn * 5,
+            ALPHABET.len()
+        );
+    }
+}
+
+#[test]
+fn generated_secret_uses_only_the_alphabet() {
+    for (what, secret) in both_secrets() {
+        for c in secret.as_str().chars().filter(|c| *c != '-') {
+            assert!(
+                ALPHABET.contains(c),
+                "the {what} contains {c:?}, which is not in the alphabet"
+            );
+        }
     }
 }
