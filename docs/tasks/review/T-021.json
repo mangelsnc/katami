@@ -116,6 +116,18 @@
       "agent": "planner",
       "action": "note",
       "note": "Criterion 8's mutation now checked end to end: applied to a copy of crates/core outside the tree, the mutated vault.rs compiles (two unused-variable warnings, no error), so criterion 8 can only pass because the vault-binding test fails, never because the build broke. The same check on T-022's mutation (if true || integrity::matches) also compiles. make verify T=T-021 before the work: 1 pass, 8 fail, as expected."
+    },
+    {
+      "ts": "2026-10-19T16:52:31Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-19T16:58:09Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Added crates/core/src/bundle.rs: DataKey (32 bytes from the OS CSPRNG, zeroized on drop, never derived from a password), Document, SealedDocument and a versioned Bundle (v, vault_id, split_id, heirs, documents) with a serde round trip. Bundle::seal seals each document with the existing vault::seal under the data key; Bundle::recover combines the shares and opens every document, mapping every failure to the single opaque Error::Decryption. Associated data is built with the same length-prefixed framing as integrity.rs over (domain, vault_id, document_id). VaultKey::from_bytes added in keys.rs so a key that did not come from a password can seal; no dependency added to crates/core/Cargo.toml. Tests in crates/core/tests/bundle.rs, 7 of them. All 9 DoD criteria pass, including criterion 8: vault.rs is restored byte-for-byte afterwards (git diff empty). Beyond the DoD I mutation-tested every test, and two were initially decorative: (a) swapped_document_ids_fail passed with the document id removed from the associated data, because an opened.id != document.id check inside try_recover caught the swap first; that check is removed, so the AAD binding alone now detects it, and the test fails when the document id is dropped from the AAD. (b) shares_of_another_vault_fail passed with the split_id gate deleted, because the two vaults had different data keys and AES-GCM failed anyway; the test now also covers two splits of the SAME data key, so it fails when the gate is removed. Also confirmed: dropping the vault id from the AAD kills document_moved_to_another_vault_fails, and removing the opaque error mapping kills three tests. Not done, by scope: choosing among heir inputs and share text encoding (T-022), wrapping the data key under the vault password, persistence and the destruction key (T-023)."
     }
   ]
 }
