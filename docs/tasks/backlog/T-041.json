@@ -1,0 +1,107 @@
+{
+  "id": "T-041",
+  "title": "Add make mutants and produce the first survivor map of the engine crates",
+  "why": "The engine (crates/core, crates/store) is the one part of the product whose failure is silent: a green suite can coexist with a removed property. The T-023 verifier proved it by hand, finding four mutations that all seven store tests survived, one of them a complete bypass of the destruction gate. Hand-written criteria only cover what someone thought of. ADR 0020 decides that a tool enumerates the rest, run on its own cadence rather than inside make check. This task delivers that tool and the first map; closing the survivors it finds is separate work, because sizing 'fix all survivors' before anyone has seen the list would be a guess.",
+  "scope": {
+    "in": [
+      "cargo-mutants 27.1.0 installed in docker/Dockerfile.dev at a pinned version, so the tool is in the image and nothing is installed on the machine (ADR 0003)",
+      "A make mutants target, scoped to one crate with P= (make mutants P=core, make mutants P=store), defaulting to both engine crates when P is absent",
+      "make mutants writes its report under a path the developer can read afterwards, and prints the survivor count",
+      "A first full run of both engine crates, with its output triaged into docs/mutants-report.md: every surviving mutant listed with a verdict of 'close with a test' or 'accept, because <reason>'",
+      "docs/mutants-accepted.txt seeded from that triage, one survivor per line with its reason, in the format ADR 0020 requires",
+      "A note in docs/mutants-report.md recording the wall-clock duration of each crate's run, so the next person knows what they are committing to"
+    ],
+    "out": [
+      "Closing any surviving mutant with a new test: that is T-043, sized once this map exists",
+      "The enforced gate make mutants-gate: T-043",
+      "The four survivors T-023's verifier already found by hand: T-042 writes those criteria, independently of what this run reports",
+      "crates/server and the frontend: they do not exist yet",
+      "Running cargo-mutants in CI on a schedule: a separate decision once the run's real cost is known",
+      "Changing any production code in crates/core or crates/store"
+    ]
+  },
+  "dod": [
+    {
+      "check": "cargo-mutants is in the dev image at the pinned version 27.1.0, so it runs without installing anything on the machine (ADR 0003)",
+      "verify": "docker compose run --rm dev cargo mutants --version 2>&1 | grep -q 'cargo-mutants 27.1.0'"
+    },
+    {
+      "check": "make mutants P=store scopes the run to that crate alone: the mutants it lists all come from crates/store and none from crates/core",
+      "verify": "make mutants P=store LIST=1 2>&1 | tee /tmp/t38-list.txt | grep -q 'crates/store/src/' && ! grep -q 'crates/core/src/' /tmp/t38-list.txt"
+    },
+    {
+      "check": "make mutants P=core scopes the run to the core crate alone, so P genuinely selects and is not ignored",
+      "verify": "make mutants P=core LIST=1 2>&1 | tee /tmp/t38-core.txt | grep -q 'crates/core/src/' && ! grep -q 'crates/store/src/' /tmp/t38-core.txt"
+    },
+    {
+      "check": "make mutants rejects a package that is not an engine crate instead of silently running over everything",
+      "verify": "make mutants P=nonexistent-crate >/dev/null 2>&1; test $? -ne 0"
+    },
+    {
+      "check": "A full run over crates/store completes and reports a survivor count, and the report file records it",
+      "verify": "make mutants P=store >/dev/null 2>&1; test -s docs/mutants-report.md && grep -qiE 'crates/store.*(missed|survivor)' docs/mutants-report.md"
+    },
+    {
+      "check": "Every surviving mutant the run reports for the engine crates carries a verdict in docs/mutants-report.md: a script reads mutants.out/missed.txt and fails naming any survivor with no line of its own in the report",
+      "verify": "python3 scripts/check_mutants_report.py"
+    },
+    {
+      "check": "The report-coverage check is not decorative: removing one survivor's entry from docs/mutants-report.md makes it fail naming that survivor",
+      "verify": "cp docs/mutants-report.md /tmp/t38r.bak && python3 -c \"import re,sys;p='docs/mutants-report.md';s=open(p).read();lines=s.split('\\n');hit=[i for i,l in enumerate(lines) if 'crates/store/src/' in l or 'crates/core/src/' in l];assert hit,'the report lists no survivor line to remove';del lines[hit[0]];open(p,'w').write('\\n'.join(lines))\" && python3 scripts/check_mutants_report.py >/dev/null 2>&1; rc=$?; cp /tmp/t38r.bak docs/mutants-report.md; test $rc -ne 0"
+    },
+    {
+      "check": "docs/mutants-accepted.txt obeys ADR 0020's format: every non-comment line names a mutant and carries a reason after a separator, and none of them sits in a security-relevant path (constant-time comparison, associated data, salt, key derivation, threshold validation)",
+      "verify": "python3 scripts/check_mutants_accepted.py"
+    },
+    {
+      "check": "The accepted-file format check dies if the rule is broken: adding a line with no reason makes it fail",
+      "verify": "cp docs/mutants-accepted.txt /tmp/t38a.bak && printf 'crates/core/src/zz_probe.rs:1:1: replace zz with Default::default()\\n' >> docs/mutants-accepted.txt && python3 scripts/check_mutants_accepted.py >/dev/null 2>&1; rc=$?; cp /tmp/t38a.bak docs/mutants-accepted.txt; test $rc -ne 0"
+    },
+    {
+      "check": "The accepted-file check refuses a survivor in a security-relevant path even when it carries a reason, so rule 3 of ADR 0020 is enforced and not merely written",
+      "verify": "cp docs/mutants-accepted.txt /tmp/t38s.bak && printf 'crates/store/src/secret.rs:78:9: replace ct_eq with == | looks harmless\\n' >> docs/mutants-accepted.txt && python3 scripts/check_mutants_accepted.py >/dev/null 2>&1; rc=$?; cp /tmp/t38s.bak docs/mutants-accepted.txt; test $rc -ne 0"
+    },
+    {
+      "check": "make mutants is NOT reachable from make check: the normal cycle does not pay for it (ADR 0020)",
+      "verify": "make -n check 2>&1 | grep -q 'cargo mutants' && exit 1 || exit 0"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make mutants P=store",
+      "expect": "the run finishes printing a line like 'N mutants tested: X missed, Y caught'; it takes minutes, not seconds"
+    },
+    {
+      "step": "head -40 docs/mutants-report.md",
+      "expect": "a table or list of surviving mutants, each with a file:line, the mutation text, and a verdict reading 'close with a test' or 'accept, because ...'"
+    },
+    {
+      "step": "cat docs/mutants-accepted.txt",
+      "expect": "only survivors judged tolerable, each with a reason after the separator; nothing from secret.rs, keys.rs or threshold validation"
+    },
+    {
+      "step": "time make check",
+      "expect": "unchanged from today: no mutation run is triggered"
+    }
+  ],
+  "adr": [
+    "0003",
+    "0004",
+    "0020"
+  ],
+  "estimate_h": 6,
+  "notes": "Do not move to ready until ADR 0020 is accepted (Q-025). Install choice: cargo-mutants goes into docker/Dockerfile.dev with `cargo install cargo-mutants --locked --version 27.1.0`, not fetched per run. Fetching per run would redownload and rebuild the tool on every invocation, which turns an already slow command into an unusable one, and it would also make the toolchain non-deterministic in a project whose reproducibility is contest evidence (ADR 0003). The cost is a longer image build, paid once. cargo-mutants 27.1.0 needs Rust 1.88 and the image pins 1.90. Exit code 2 means surviving mutants and the survivors are listed in mutants.out/missed.txt; make mutants must NOT treat exit 2 as failure, because ADR 0020 makes survivors findings to triage rather than an automatic failure. Criterion 2 and 3 use a LIST=1 switch so the scoping can be proved without paying a full run; make mutants should pass --list through when LIST is set. Baseline file: ADR 0020 argues it is worth it only under three rules, and criteria 8-10 are what make rules 1 and 3 real rather than prose. If the first run reports so many survivors that triage alone exceeds this task's budget, stop at the engine crate with fewer mutants, record the other crate's run as outstanding in the report, and say so in the log rather than lowering the triage standard. Concurrency: T-041 and T-042 touch disjoint files (T-041 the Makefile, Dockerfile, docs and scripts; T-042 crates/store/tests and the T-023 task file), but they must still run in separate worktrees if run at once (ADR 0013).",
+  "log": [
+    {
+      "ts": "2026-10-19T20:00:07Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "From the owner's decision that the cryptographic engine must have mutation testing, and that cargo-mutants is a separate target rather than part of make check. Scoped to producing the map, not closing it: the size of the survivor set is unknown until the first run."
+    }
+  ],
+  "depends_on": []
+}

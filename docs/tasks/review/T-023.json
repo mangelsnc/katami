@@ -100,6 +100,30 @@
       "agent": "planner",
       "action": "note",
       "note": "Rewritten by the planner after the owner's answers of 2026-10-18 (web application self-hosted by each owner, no desktop app, no accounts, heirs keep shares, unlock by download). Proposed ADRs 0015-0019 record the model. The local profile is gone (the login lives in the server config, T-025). The vault password now wraps the data key, shares are returned once and never stored, and check-no-network is generalised to every crate but the server."
+    },
+    {
+      "ts": "2026-10-19T19:19:38Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": "No dependencies pending: this branch comes from main, not from a task under review"
+    },
+    {
+      "ts": "2026-10-19T19:19:38Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-19T19:30:38Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Added crates/store (eternia-store): vault creation returning the password, destruction key, data key and n shares once; the record stores only id, name, k, n, heir contacts, the wrapped data key with its Argon2id salt, the destruction key's SHA-256 verifier and the split id. Opening unwraps with the password through the existing Argon2id->HKDF chain, with the vault id as associated data; a wrong password and a tampered wrapped key both return Error::Opaque. Destroying compares the destruction key in constant time. check-no-network now walks every crates/*/Cargo.toml except crates/server. Criteria 1-9 pass. Criterion 10 (make check) fails ONLY on the task harness gate 'T-023 is in in-progress but T-021 is not in done': T-021 lives in an open PR on another branch, as the task brief anticipated. With depends_on cleared locally, make check runs green end to end (fmt, clippy, all tests, harness, 37 valid tasks, language, ADR index); the task file was restored byte-for-byte afterwards. While mutation-testing I found the store duplicated the 2<=k<=n<=255 validation that threshold::split already performs, so criterion 3's test passed with every store-side guard disabled; the duplicated guards were removed and the test now dies when the rejection is repaired."
+    },
+    {
+      "ts": "2026-10-19T20:09:10Z",
+      "agent": "human",
+      "action": "note",
+      "note": "The commit security review found that secret.rs claims 160 bits of entropy and produces 100: generate() draws 20 bytes and emits one character per byte through a 32-symbol alphabet, discarding 3 bits per byte. Derived and confirmed. The T-023 verifier checked this same claim and passed it, so the claim stood on an incorrect derivation. 100 bits is not a practical break, so this is a correction rather than an incident, and it is queued as T-045 rather than fixed inside a task already in review"
     }
   ]
 }

@@ -164,11 +164,20 @@ check-license: ## Check the MIT license (contest rule 1)
 	@echo "MIT license OK"
 
 .PHONY: check-no-network
-check-no-network: ## Check that the core has no network dependencies (ADR 0007)
-	@if grep -qE '^(reqwest|hyper|tokio-tungstenite|ureq|curl)' crates/core/Cargo.toml; then \
-		echo "the core has network dependencies: this violates ADR 0007"; exit 1; \
+check-no-network: ## No crate but the server may depend on the network (ADR 0018)
+	@offenders=""; \
+	for manifest in crates/*/Cargo.toml; do \
+		case "$$manifest" in crates/server/Cargo.toml) continue;; esac; \
+		if grep -qE '^(reqwest|hyper|tokio-tungstenite|ureq|curl|axum|tonic|isahc|surf)[[:space:]]*=' "$$manifest"; then \
+			offenders="$$offenders $$manifest"; \
+		fi; \
+	done; \
+	if [ -n "$$offenders" ]; then \
+		echo "network dependencies outside crates/server:$$offenders"; \
+		echo "network capability lives only in the server crate (ADR 0018, ADR 0019)"; \
+		exit 1; \
 	fi
-	@echo "core has no network dependencies OK"
+	@echo "no crate outside crates/server depends on the network OK"
 
 .PHONY: audit
 audit: ## Look for known vulnerabilities in the dependencies

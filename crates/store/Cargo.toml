@@ -1,0 +1,22 @@
+[package]
+name = "eternia-store"
+version = "0.1.0"
+description = "Instance storage: vaults on disk, holding ciphertext and verifiers only"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+eternia-core = { path = "../core" }
+# Randomness for vault ids, passwords and destruction keys.
+rand = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+# Constant-time comparison of the destruction key verifier.
+subtle = "2.6"
+zeroize = { version = "1", features = ["zeroize_derive"] }
+
+[dev-dependencies]
+base64 = "0.22"
+tempfile = "3"
