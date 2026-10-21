@@ -1,0 +1,63 @@
+{
+  "id": "T-039",
+  "title": "Teach the validator about dependencies waiting on a pull request",
+  "why": "The harness treats done as the only state that satisfies a dependency. Under the pull request flow a task reaches done only after a human merges it, so a dependent task can never legitimately start while its parent sits in review — even when its branch is based on the parent's and the code is present. T-022 hit this immediately. The rule is right in spirit: work should not build on what was never verified. What it misses is that review plus a branch base is a different thing from unverified.",
+  "scope": {
+    "in": [
+      "A dependency is satisfied when the parent is in done, or in review with its work on the branch this one is based on",
+      "The validator says which of the two it accepted, so the looser case is never silent",
+      "A test for each case, and for the case that must still fail: a parent in backlog or ready"
+    ],
+    "out": [
+      "Changing the state machine or adding states",
+      "Inspecting git from the validator beyond what is already available",
+      "Rewriting DoD criteria of tasks already in done"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A task may be in progress while its dependency is in review",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   a dependency in review does not block a dependent task'"
+    },
+    {
+      "check": "A dependency in backlog or ready still blocks",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   a dependency not yet started still blocks'"
+    },
+    {
+      "check": "Removing the review allowance makes the first test fail",
+      "verify": "b=$(mktemp) && cp scripts/tasks.py \"$b\" && python3 -c \"p='scripts/tasks.py';s=open(p).read();m=s.replace('\\\"review\\\"','\\\"__none__\\\"',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { python3 scripts/test_tasks.py >/dev/null 2>&1; rc=$?; cp \"$b\" scripts/tasks.py; test $rc -ne 0; }"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0006"
+  ],
+  "estimate_h": 1,
+  "manual_check": [
+    {
+      "step": "make validate-tasks",
+      "expect": "no complaint about T-022 depending on a task in review"
+    },
+    {
+      "step": "python3 scripts/test_tasks.py",
+      "expect": "all green, including the two dependency checks"
+    },
+    {
+      "step": "make check",
+      "expect": "exit 0"
+    }
+  ],
+  "notes": "Found while starting T-022 under the pull request flow the owner adopted on 2026-10-19. Also seen in the same session: make ready crashed with FileNotFoundError after moving the file with git mv and then trying to rename it again. Worth fixing in the same pass since both are in move().",
+  "log": [
+    {
+      "ts": "2026-10-19T18:00:50Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "The validator cannot express a dependency satisfied by a branch base while the parent waits for review"
+    }
+  ]
+}
