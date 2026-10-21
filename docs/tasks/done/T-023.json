@@ -124,6 +124,18 @@
       "agent": "human",
       "action": "note",
       "note": "The commit security review found that secret.rs claims 160 bits of entropy and produces 100: generate() draws 20 bytes and emits one character per byte through a 32-symbol alphabet, discarding 3 bits per byte. Derived and confirmed. The T-023 verifier checked this same claim and passed it, so the claim stood on an incorrect derivation. 100 bits is not a practical break, so this is a correction rather than an incident, and it is queued as T-045 rather than fixed inside a task already in review"
+    },
+    {
+      "ts": "2026-10-21T15:46:29Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Approved by the owner and merged into main (PR #4). All criteria passed by command; no manual criterion was outstanding"
+    },
+    {
+      "ts": "2026-10-21T15:46:29Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": "Merged after the owner's approval"
     }
   ]
 }
