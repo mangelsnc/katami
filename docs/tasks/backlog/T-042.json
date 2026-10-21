@@ -9,15 +9,15 @@
       "A test asserting the wrapped data key is bound to its vault id: a wrapped key and salt moved into another vault's record fail to unwrap under the right password",
       "A test asserting two vaults created in a row get different Argon2id salts",
       "Repairing T-023's no_secret_from_creation_is_stored: the vacuity guard must assert that each needle-building step yields a non-empty value derived from the real secret, so that a needle degenerating to an empty or constant string fails the test rather than passing it",
-      "Extending that test's encodings to catch a secret split across a line break, which is what pretty-printed JSON or a wrapped text export produces without anyone intending it",
-      "Updating T-023's task file: the new criteria are added to its DoD and its log records why"
+      "Extending that test's encodings to catch a secret split across a line break, which is what pretty-printed JSON or a wrapped text export produces without anyone intending it"
     ],
     "out": [
       "Changing any production code in crates/store: the implementation is correct and this task only makes its correctness verifiable. If a criterion cannot be satisfied without a production change, stop and record it rather than editing src/",
       "Any timing measurement of the constant-time comparison: ADR 0009's precedent in T-009 settled that the signal sits below the noise floor in a container, so the guard is structural",
       "crates/core's own survivors: T-041 maps those and T-043 closes them",
       "The make mutants target and the gate: T-041 and T-043",
-      "Moving T-023 out of review: a verifier decides that"
+      "Moving T-023 out of review: a verifier decides that",
+      "Changing T-023's DoD or task file: it is in done, and the harness does not rewrite a closed task's contract. The criteria live here instead"
     ]
   },
   "dod": [
@@ -102,7 +102,15 @@
       "agent": "planner",
       "action": "created",
       "note": "From the T-023 verifier's findings: four surviving mutations on correct code, a vacuity guard that does not guard, and a missing line-break encoding. The implementation is correct; only the criteria are missing."
+    },
+    {
+      "ts": "2026-10-21T15:52:32Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Scope corrected by the owner's decision: the four criteria live in this task, and T-023's DoD is left as it was verified. The harness does not rewrite a closed task's contract, and reopening a merged task to widen its DoD would undo an approval. Also now depends on T-045, because both touch secret.rs and T-045 changes what this task guards: the guards should cover the final code, not a version about to be replaced"
     }
   ],
-  "depends_on": []
+  "depends_on": [
+    "T-045"
+  ]
 }
