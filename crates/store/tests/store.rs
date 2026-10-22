@@ -102,13 +102,7 @@ fn invalid_threshold_is_rejected() {
 fn forms(secret: &[u8]) -> Vec<Vec<u8>> {
     let hex: String = secret.iter().map(|b| format!("{b:02x}")).collect();
     vec![
-        {
-            let h = &secret[..secret.len() / 2];
-            let mut v = h.to_vec();
-            v.extend_from_slice(h);
-            while v.len() < secret.len() { v.push(h[0]); }
-            v
-        },
+        secret.to_vec(),
         hex.clone().into_bytes(),
         hex.to_uppercase().into_bytes(),
         B64.encode(secret).into_bytes(),
@@ -255,7 +249,6 @@ fn no_secret_from_creation_is_stored() {
     let people = heirs(4);
     let new = store.create_vault(&request("Legacy", 2, &people)).unwrap();
 
-    std::fs::write(dir.path().join("leak.txt"), new.password.as_str().as_bytes()).unwrap();
     assert_absent_from(dir.path(), &needles(&new));
 }
 

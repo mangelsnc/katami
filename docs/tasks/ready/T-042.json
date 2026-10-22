@@ -158,6 +158,12 @@
       "agent": "human",
       "action": "annotated",
       "note": "Criterion 12 struck by the owner. It required T-023's DoD to carry the five new test names, which this task's own scope.out forbids (\"Changing T-023's DoD or task file: it is in done... The criteria live here instead\") and which the owner's log note of 2026-10-21 overrode. The criterion was written 2026-10-19, before that correction, and is stale text the correction did not sweep up. It is struck because it contradicts the scope, not because it was hard to satisfy: the properties it pointed at are proved by the five tests this task delivers. T-023 is untouched and keeps the DoD it was verified against."
+    },
+    {
+      "ts": "2026-10-22T22:55:16Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "Two surviving mutations show two of the task's central guards are decorative. (1) forms()'s raw plaintext form can be replaced by a lossy full-length derivative (first half repeated to the original length) and ALL 14 tests stay green - including no_secret_from_creation_is_stored with the vault password sitting VERBATIM in a file in the data directory. The vacuity guard checks length >= and difference-from-control, neither of which forces the raw form to equal the secret; add an assertion that forms(secret)[0] == secret. (2) code_only() strips only // line comments, so '/* ct_eq */ self.0.as_bytes().starts_with(other.0.as_bytes())' satisfies constant_time_comparison_is_still_wired and survives all 14 tests, losing the constant-time property undetected; code_only must strip /* */ block comments too. Mutations that correctly die: middle-byte digest skip (position 30), half-length raw form, fixed-position line_broken split. All 12 DoD criteria as written pass (make verify: 12 pass, 0 fail, 0 manual) and git diff main -- crates/store/src/ is empty, so scope holds. SEPARATE REPO-INTEGRITY ISSUE, not T-042's fault: commit d1ea98a ('Carry task notes through the environment') swept an in-flight verifier mutation of crates/store/tests/store.rs into HEAD via a broad git add; HEAD's forms() now contains the lossy mutation. The correct content is 90fb481's version, which is what the working tree holds."
     }
   ],
   "depends_on": [
