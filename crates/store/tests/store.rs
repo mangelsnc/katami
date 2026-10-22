@@ -123,6 +123,15 @@ fn line_broken(secret: &[u8]) -> Vec<u8> {
     out
 }
 
+/// The first form is the secret verbatim, and nothing else in `needles`
+/// forces that: a lossy derivative of the right length passes both the length
+/// and the control checks while letting the secret itself sit on disk unseen.
+#[test]
+fn raw_needle_is_the_secret_itself() {
+    let secret = b"FKAST-ZZZ29-QWERT-MNBVC-HJKLP";
+    assert_eq!(forms(secret)[0], secret.to_vec());
+}
+
 /// Each secret creation hands back, paired with the name an assertion reports.
 fn creation_secrets(new: &eternia_store::NewVault) -> Vec<(String, Vec<u8>)> {
     let mut sources = vec![
@@ -510,28 +519,65 @@ fn destruction_key_is_compared_whole() {
 /// `subtle` (ADR 0004). What this test proves is that the constant-time path
 /// has not been refactored away — the regression is someone comparing the
 /// digests with `==`, or letting the derived `PartialEq` decide a match.
-/// The executable part of a snippet of Rust: line comments and the contents of
-/// string literals removed, so a guard over it cannot be satisfied by a
-/// mention of the construct it looks for inside prose or a message.
+/// The executable part of a snippet of Rust: comments — both `//` and
+/// `/* */`, which may open and close mid-line — and the contents of string
+/// literals removed, so a guard over it cannot be satisfied by a mention of
+/// the construct it looks for inside prose or a message.
 fn code_only(snippet: &str) -> String {
     let mut out = String::new();
-    for line in snippet.lines() {
-        let code = line.split("//").next().unwrap_or("");
-        let mut in_string = false;
-        let mut escaped = false;
-        for c in code.chars() {
-            match c {
-                _ if escaped => escaped = false,
-                '\\' if in_string => escaped = true,
-                '"' => {
-                    in_string = !in_string;
-                    out.push('"');
+    let chars: Vec<char> = snippet.chars().collect();
+    let mut i = 0;
+    let mut in_string = false;
+    let mut block_depth = 0usize;
+    while i < chars.len() {
+        let c = chars[i];
+        let next = chars.get(i + 1).copied();
+        if block_depth > 0 {
+            match (c, next) {
+                ('/', Some('*')) => {
+                    block_depth += 1;
+                    i += 2;
                 }
-                _ if in_string => {}
-                _ => out.push(c),
+                ('*', Some('/')) => {
+                    block_depth -= 1;
+                    i += 2;
+                }
+                _ => i += 1,
+            }
+            continue;
+        }
+        if in_string {
+            match c {
+                '\\' => i += 2,
+                '"' => {
+                    in_string = false;
+                    out.push('"');
+                    i += 1;
+                }
+                _ => i += 1,
+            }
+            continue;
+        }
+        match (c, next) {
+            ('/', Some('/')) => {
+                while i < chars.len() && chars[i] != '\n' {
+                    i += 1;
+                }
+            }
+            ('/', Some('*')) => {
+                block_depth = 1;
+                i += 2;
+            }
+            ('"', _) => {
+                in_string = true;
+                out.push('"');
+                i += 1;
+            }
+            _ => {
+                out.push(c);
+                i += 1;
             }
         }
-        out.push('\n');
     }
     out
 }
