@@ -131,6 +131,11 @@ unblock: ## blocked -> ready (T=T-NNN)
 	@test -n "$(T)" || { echo "usage: make unblock T=T-001"; exit 2; }
 	@$(TASKS) unblock $(T) "$(N)"
 
+retire: ## -> retired, withdrawn unbuilt (T=T-NNN, N="what withdrew it")
+	@test -n "$(T)" || { echo 'usage: make retire T=T-001 N="reason"'; exit 2; }
+	@test -n "$(N)" || { echo 'retiring needs a reason: N="what withdrew it"'; exit 2; }
+	@$(TASKS) retire $(T) "$(N)"
+
 # ── Decisions (ADR) ─────────────────────────────────────────────────────────
 
 .PHONY: adr

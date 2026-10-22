@@ -96,7 +96,9 @@ fn invalid_threshold_is_rejected() {
 }
 
 /// Every form a secret could plausibly reach disk in: the characters
-/// themselves, their bytes hex-encoded, and their bytes base64-encoded.
+/// themselves, their bytes hex-encoded, their bytes base64-encoded, and the
+/// characters split across a line break, which is what a pretty-printer or a
+/// wrapped text export produces without anyone intending it.
 fn forms(secret: &[u8]) -> Vec<Vec<u8>> {
     let hex: String = secret.iter().map(|b| format!("{b:02x}")).collect();
     vec![
@@ -107,7 +109,126 @@ fn forms(secret: &[u8]) -> Vec<Vec<u8>> {
         base64::engine::general_purpose::URL_SAFE_NO_PAD
             .encode(secret)
             .into_bytes(),
+        line_broken(secret),
     ]
+}
+
+/// The secret with a newline inserted at its midpoint. A searcher that only
+/// looks for the contiguous bytes walks straight past this one.
+fn line_broken(secret: &[u8]) -> Vec<u8> {
+    let (head, tail) = secret.split_at(secret.len() / 2);
+    let mut out = head.to_vec();
+    out.push(b'\n');
+    out.extend_from_slice(tail);
+    out
+}
+
+/// Each secret creation hands back, paired with the name an assertion reports.
+fn creation_secrets(new: &eternia_store::NewVault) -> Vec<(String, Vec<u8>)> {
+    let mut sources = vec![
+        (
+            "vault password".to_string(),
+            new.password.as_str().as_bytes().to_vec(),
+        ),
+        (
+            "destruction key".to_string(),
+            new.destruction_key.as_str().as_bytes().to_vec(),
+        ),
+        ("data key".to_string(), new.data_key.as_bytes().to_vec()),
+    ];
+    for (i, share) in new.shares.iter().enumerate() {
+        sources.push((
+            format!("share {i} material"),
+            B64.decode(&share.data).unwrap(),
+        ));
+    }
+    sources
+}
+
+/// A control input of the same length as `bytes`, differing from it in every
+/// position. Encoding it through the same `forms` shows whether a form
+/// carries its source: a form built from a constant comes out identical for
+/// both, and one derived from the bytes cannot.
+fn control_for(bytes: &[u8]) -> Vec<u8> {
+    bytes.iter().map(|b| b ^ 0xff).collect()
+}
+
+/// The byte strings whose absence from disk is the property under test.
+///
+/// The guard lives here rather than at the call site because a needle that
+/// degenerates makes the search pass while proving nothing. Degenerating in
+/// two different ways, so both are checked: a source that renders as nothing
+/// or as the same bytes as another secret, and a form that is the right length
+/// yet built from a constant instead of from its source. The second is caught
+/// by encoding a control of the same length through the same `forms` and
+/// requiring every form of a real secret to differ from the control's.
+fn needles(new: &eternia_store::NewVault) -> Vec<(String, Vec<u8>)> {
+    let sources = creation_secrets(new);
+    let mut seen: Vec<&[u8]> = Vec::new();
+    for (what, bytes) in &sources {
+        assert!(
+            !bytes.is_empty(),
+            "the {what} renders as nothing, so searching for it proves nothing"
+        );
+        assert!(
+            !seen.contains(&bytes.as_slice()),
+            "the {what} is identical to another secret, so it is not derived from its own"
+        );
+        seen.push(bytes);
+    }
+
+    let mut out: Vec<(String, Vec<u8>)> = Vec::new();
+    for (what, bytes) in &sources {
+        let built = forms(bytes);
+        let control = forms(&control_for(bytes));
+        assert_eq!(
+            built.len(),
+            control.len(),
+            "the {what} yields a different number of forms than the control input"
+        );
+        for (i, form) in built.iter().enumerate() {
+            assert!(
+                form.len() >= bytes.len(),
+                "an encoding of the {what} is shorter than the secret itself, \
+                 so it no longer identifies it"
+            );
+            assert_ne!(
+                form, &control[i],
+                "form {i} of the {what} equals the same form of a fixed control \
+                 input, so it is not derived from the secret"
+            );
+            out.push((what.clone(), form.clone()));
+        }
+    }
+    for (i, share) in new.shares.iter().enumerate() {
+        // The share text form: what the owner hands to the heir.
+        out.push((
+            format!("share {i} text"),
+            serde_json::to_vec(share).unwrap(),
+        ));
+        out.push((
+            format!("share {i} data field"),
+            share.data.clone().into_bytes(),
+        ));
+    }
+    out
+}
+
+fn assert_absent_from(dir: &std::path::Path, needles: &[(String, Vec<u8>)]) {
+    let mut files = Vec::new();
+    every_file(dir, &mut files);
+    assert!(!files.is_empty(), "the data directory holds no file at all");
+
+    for path in &files {
+        let bytes = std::fs::read(path).unwrap();
+        for (what, needle) in needles {
+            assert!(
+                !bytes.windows(needle.len()).any(|w| w == needle.as_slice()),
+                "{what} appears in {}",
+                path.display()
+            );
+        }
+    }
 }
 
 fn every_file(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
@@ -128,65 +249,48 @@ fn no_secret_from_creation_is_stored() {
     let people = heirs(4);
     let new = store.create_vault(&request("Legacy", 2, &people)).unwrap();
 
-    let mut needles: Vec<(String, Vec<u8>)> = Vec::new();
-    for (what, bytes) in [
-        ("vault password", new.password.as_str().as_bytes().to_vec()),
-        (
-            "destruction key",
-            new.destruction_key.as_str().as_bytes().to_vec(),
-        ),
-        ("data key", new.data_key.as_bytes().to_vec()),
-    ] {
-        for form in forms(&bytes) {
-            needles.push((what.to_string(), form));
-        }
-    }
-    for (i, share) in new.shares.iter().enumerate() {
-        let material = B64.decode(&share.data).unwrap();
-        for form in forms(&material) {
-            needles.push((format!("share {i} material"), form));
-        }
-        // The share text form: what the owner hands to the heir.
-        needles.push((
-            format!("share {i} text"),
-            serde_json::to_vec(share).unwrap(),
-        ));
-        needles.push((
-            format!("share {i} data field"),
-            share.data.clone().into_bytes(),
-        ));
-    }
+    assert_absent_from(dir.path(), &needles(&new));
+}
 
-    let mut files = Vec::new();
-    every_file(dir.path(), &mut files);
-    assert!(!files.is_empty(), "the data directory holds no file at all");
+/// The line-break form is only worth carrying if it catches a secret the
+/// contiguous forms miss, so it is shown doing exactly that.
+///
+/// The probe leak is written out here rather than through `line_broken`: a
+/// test that builds its leak with the function under test passes however that
+/// function degenerates, because the leak degenerates with it.
+#[test]
+fn line_broken_secret_is_detected() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let people = heirs(4);
+    let new = store.create_vault(&request("Legacy", 2, &people)).unwrap();
 
-    for path in &files {
-        let bytes = std::fs::read(path).unwrap();
-        for (what, needle) in &needles {
-            assert!(
-                !bytes.windows(needle.len()).any(|w| w == needle.as_slice()),
-                "{what} appears in {}",
-                path.display()
-            );
-        }
-    }
+    let password = new.password.as_str();
+    let leak = format!(
+        "{}\n{}",
+        &password[..password.len() / 2],
+        &password[password.len() / 2..]
+    );
+    // The contiguous password is absent from the probe, so only a form that
+    // tolerates the break can find it there.
+    assert!(!leak.contains(password));
+    std::fs::write(dir.path().join("export.txt"), leak.as_bytes()).unwrap();
 
-    // The test would pass vacuously if the needles never matched anything, so
-    // it is checked against bytes the record does hold.
-    let record = std::fs::read(&files[0]).unwrap();
-    for present in [
-        new.record.id.as_bytes().to_vec(),
-        new.record.name.as_bytes().to_vec(),
-        new.record.split_id.to_hex().into_bytes(),
-    ] {
-        assert!(
-            record
-                .windows(present.len())
-                .any(|w| w == present.as_slice()),
-            "the search finds nothing at all, so it proves nothing"
-        );
-    }
+    let root = dir.path().to_path_buf();
+    let needles = needles(&new);
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let swept = std::panic::catch_unwind(move || assert_absent_from(&root, &needles));
+    std::panic::set_hook(previous);
+
+    let complaint = swept
+        .expect_err("a vault password split by a newline went unnoticed")
+        .downcast::<String>()
+        .expect("the sweep must fail through its own assertion");
+    assert!(
+        complaint.contains("vault password") && complaint.contains("export.txt"),
+        "the sweep failed for some other reason: {complaint}"
+    );
 }
 
 #[test]
@@ -319,4 +423,180 @@ fn generated_secret_uses_only_the_alphabet() {
             );
         }
     }
+}
+
+/// A verifier's hex digest, read back through the serialisation the record
+/// uses. The field itself is private, so the digest is only reachable here.
+fn digest_of(secret: &str) -> String {
+    serde_json::from_value(serde_json::to_value(eternia_store::Verifier::of(secret)).unwrap())
+        .unwrap()
+}
+
+/// A verifier holding an arbitrary digest, built through the same
+/// serialisation a record is read with. It lets a test ask whether `matches`
+/// looks at a chosen position of the digest.
+fn verifier_with_digest(digest: &str) -> eternia_store::Verifier {
+    serde_json::from_value(serde_json::Value::String(digest.to_string())).unwrap()
+}
+
+#[test]
+fn destruction_key_is_compared_whole() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let people = heirs(3);
+    let new = store.create_vault(&request("Legacy", 2, &people)).unwrap();
+
+    let real = new.destruction_key.as_str();
+    let verifier = &new.record.destruction_verifier;
+    assert!(verifier.matches(real));
+
+    // Every proper prefix of the real key, extended back to full length with
+    // a character the alphabet does not contain so no candidate can be the
+    // key itself. A comparison examining only a prefix of the digest would
+    // not notice; a comparison examining only a prefix of the key would let
+    // the longest of these through.
+    for cut in 0..real.len() {
+        let candidate = format!("{}{}", &real[..cut], "=".repeat(real.len() - cut));
+        assert!(
+            !verifier.matches(&candidate),
+            "a candidate sharing the first {cut} characters of the destruction key was accepted"
+        );
+    }
+
+    // A comparison that stops at the first byte of the digest accepts one
+    // candidate in sixteen, so a surviving mutation needs a deliberate
+    // collision rather than a batch and a hope. This candidate's digest
+    // begins with the real digest's first byte and differs after it.
+    let target = digest_of(real);
+    let collision = (0u32..)
+        .map(|i| format!("COLLISION-PROBE-{i}"))
+        .find(|c| {
+            let d = digest_of(c);
+            d[..2] == target[..2] && d != target
+        })
+        .expect("a first-byte collision exists among 256 probes with overwhelming probability");
+    assert!(
+        !verifier.matches(&collision),
+        "a candidate whose digest only agrees on its first byte was accepted"
+    );
+
+    // A candidate colliding on everything but one chosen byte cannot be found
+    // by search, so the disagreement is placed in the stored digest instead:
+    // a verifier holding the real digest with position `i` altered must reject
+    // the real key. A comparison skipping any position — the head, the tail or
+    // anything between — accepts it at that position.
+    assert_eq!(target.len(), 64, "the stored digest is no longer SHA-256 hex");
+    for i in 0..target.len() {
+        let mut altered: Vec<char> = target.chars().collect();
+        altered[i] = if altered[i] == '0' { '1' } else { '0' };
+        let altered: String = altered.into_iter().collect();
+        assert!(
+            !verifier_with_digest(&altered).matches(real),
+            "the real key matched a digest differing at position {i}, \
+             so position {i} is not examined"
+        );
+    }
+}
+
+/// Guards the wiring of the constant-time comparison, not its timing.
+///
+/// A timing measurement cannot be made stable here: the difference between an
+/// early-exit compare and a constant-time fold is tens of nanoseconds, below
+/// the noise of the test environment. The behavioural property rests on
+/// `subtle` (ADR 0004). What this test proves is that the constant-time path
+/// has not been refactored away — the regression is someone comparing the
+/// digests with `==`, or letting the derived `PartialEq` decide a match.
+/// The executable part of a snippet of Rust: line comments and the contents of
+/// string literals removed, so a guard over it cannot be satisfied by a
+/// mention of the construct it looks for inside prose or a message.
+fn code_only(snippet: &str) -> String {
+    let mut out = String::new();
+    for line in snippet.lines() {
+        let code = line.split("//").next().unwrap_or("");
+        let mut in_string = false;
+        let mut escaped = false;
+        for c in code.chars() {
+            match c {
+                _ if escaped => escaped = false,
+                '\\' if in_string => escaped = true,
+                '"' => {
+                    in_string = !in_string;
+                    out.push('"');
+                }
+                _ if in_string => {}
+                _ => out.push(c),
+            }
+        }
+        out.push('\n');
+    }
+    out
+}
+
+#[test]
+fn constant_time_comparison_is_still_wired() {
+    let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/secret.rs"))
+        .expect("the source of the module under guard must be readable");
+
+    let body = source
+        .split("pub fn matches(")
+        .nth(1)
+        .and_then(|rest| rest.split("\n    }").next())
+        .map(code_only)
+        .expect("`Verifier::matches` must still be there to guard");
+
+    assert!(
+        body.contains("ct_eq"),
+        "`Verifier::matches` must compare through `ct_eq`: {body}"
+    );
+    assert!(
+        !body.contains("=="),
+        "`Verifier::matches` must not decide the match with `==`: {body}"
+    );
+    assert!(
+        !body.contains("self == ") && !body.contains("== other") && !body.contains("self.eq("),
+        "`Verifier::matches` must not defer to the derived `PartialEq`: {body}"
+    );
+}
+
+#[test]
+fn wrapped_key_does_not_move_between_vaults() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let people = heirs(3);
+    let donor = store.create_vault(&request("Donor", 2, &people)).unwrap();
+    let host = store.create_vault(&request("Host", 2, &people)).unwrap();
+
+    let mut transplanted = host.record.clone();
+    transplanted.wrap_salt = donor.record.wrap_salt.clone();
+    transplanted.wrapped_data_key = donor.record.wrapped_data_key.clone();
+
+    // The donor's own password is the one that unwraps this key in the donor's
+    // record, so only the vault id can be what makes it fail here.
+    let moved = eternia_store::unwrap_data_key(&transplanted, donor.password.as_str());
+    assert!(
+        moved.is_err(),
+        "a wrapped data key unwrapped inside another vault's record"
+    );
+
+    let home = eternia_store::unwrap_data_key(&donor.record, donor.password.as_str()).unwrap();
+    assert_eq!(home.as_bytes(), donor.data_key.as_bytes());
+}
+
+#[test]
+fn each_vault_gets_its_own_salt() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let people = heirs(3);
+
+    let first = store.create_vault(&request("First", 2, &people)).unwrap();
+    let second = store.create_vault(&request("Second", 2, &people)).unwrap();
+
+    assert_ne!(
+        first.record.wrap_salt, second.record.wrap_salt,
+        "two vaults created in a row share an Argon2id salt"
+    );
+    assert!(
+        !first.record.wrap_salt.is_empty(),
+        "a vault carries no salt at all"
+    );
 }

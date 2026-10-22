@@ -363,6 +363,12 @@
       "agent": "human",
       "action": "note",
       "note": "Superseded by the web direction. ADR 0008 is now superseded by 0018, so this task's two manual criteria judge tables describing a design that has been withdrawn. They are not being closed as judged: there is nothing left to judge. Pending a retirement transition (Q-023), the task stays in review as a record"
+    },
+    {
+      "ts": "2026-10-22T22:37:57Z",
+      "agent": "human",
+      "action": "retired",
+      "note": "Withdrawn by the web direction (ADR 0018), not failed: the companion this designed does not exist, so its two manual criteria judge tables describing a withdrawn design. Settles Q-023 and Q-016's premise. The findings that outlive the companion are in docs/notes/salvaged-from-the-companion-design.md"
     }
   ]
 }

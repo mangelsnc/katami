@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TASKS = ROOT / "docs" / "tasks"
-STATES = ["backlog", "ready", "in-progress", "review", "done", "blocked"]
+STATES = ["backlog", "ready", "in-progress", "review", "done", "blocked", "retired"]
 AGENTS = {"planner", "implementer", "verifier", "human"}
 
 # Closed before ADR 0014, when the verifier judged manual criteria itself. A new
@@ -464,6 +464,21 @@ def cmd_validate(tasks_dir: Path = None):
                         f"{rel}: criterion {i} has no 'verify' (use \"manual\" for human judgement)"
                     )
 
+            # Retiring a task withdraws it unbuilt, so the log has to say
+            # what withdrew it. Its criteria are moot: nothing judges a design
+            # that will not be built (ADR 0014 does not apply here).
+            if state == "retired":
+                retired_by = [
+                    entry for entry in (t.get("log") or [])
+                    if (entry.get("action") or "") == "retired"
+                    and (entry.get("note") or "").strip()
+                ]
+                if not retired_by:
+                    problems.append(
+                        f"{rel}: is retired but no log entry with action "
+                        "'retired' says what withdrew it"
+                    )
+
             # A manual criterion is the owner's to close (ADR 0014), so a
             # task cannot be done while one is unresolved.
             if state == "done":
@@ -551,11 +566,18 @@ def cmd_validate(tasks_dir: Path = None):
                     problems.append(f"{rel}: depends on {dep}, which does not exist")
 
     # A task in ready/in-progress with unfinished dependencies breaks the flow.
+    # A retired dependency is not satisfied: it was withdrawn, not delivered, so
+    # whatever depended on it has to be rescoped rather than quietly released.
     for state in ("ready", "in-progress"):
         for path in (tasks_dir / state).glob("*.json"):
             t = load(path)
             for dep in t.get("depends_on") or []:
-                if not (tasks_dir / "done" / f"{dep}.json").exists():
+                if (tasks_dir / "retired" / f"{dep}.json").exists():
+                    problems.append(
+                        f"{report_path(path, tasks_dir)}: is in {state} but "
+                        f"depends on {dep}, which is retired. Rescope it"
+                    )
+                elif not (tasks_dir / "done" / f"{dep}.json").exists():
                     problems.append(
                         f"{report_path(path, tasks_dir)}: is in {state} "
                         f"but {dep} is not in done"
@@ -642,6 +664,7 @@ MOVES = {
     "fail":    ("ready",       "verifier",    "failed"),
     "block":   ("blocked",     "implementer", "blocked"),
     "unblock": ("ready",       "planner",     "unblocked"),
+    "retire":  ("retired",     "human",       "retired"),
 }
 
 

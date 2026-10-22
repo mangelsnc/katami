@@ -108,6 +108,42 @@
       "agent": "human",
       "action": "note",
       "note": "Scope corrected by the owner's decision: the four criteria live in this task, and T-023's DoD is left as it was verified. The harness does not rewrite a closed task's contract, and reopening a merged task to widen its DoD would undo an approval. Also now depends on T-045, because both touch secret.rs and T-045 changes what this task guards: the guards should cover the final code, not a version about to be replaced"
+    },
+    {
+      "ts": "2026-10-22T22:14:00Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-22T22:14:00Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-22T22:20:41Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Added destruction_key_is_compared_whole, constant_time_comparison_is_still_wired (structural, over secret.rs, T-009's precedent), wrapped_key_does_not_move_between_vaults, each_vault_gets_its_own_salt and line_broken_secret_is_detected; repaired no_secret_from_creation_is_stored's vacuity guard so it binds to the needles themselves and added the line-break encoding. No production code under crates/store/src was touched. Criteria 1-11 and 13's fmt/lint/test/language/adr stages verified green; all five mutation criteria (2, 4, 6, 8, 11) were run and each kills its test. NOT DONE: criterion 12 requires adding the new test names to T-023's DoD, which this task's own scope.out forbids ('Changing T-023's DoD or task file') and which the owner's 2026-10-21 log note settled the other way ('the four criteria live in this task, and T-023's DoD is left as it was verified'). I did not edit T-023 and did not alter criterion 12; a decision is needed on which of the two the contract means. ALSO BLOCKED: make check cannot go green because validate-tasks reports 'T-042 is in in-progress but T-045 is not in done' — T-045 is merged into main but held in review by its own unresolved manual criterion, which only the owner closes (ADR 0014). Simulating T-045 in done clears T-042's gate and leaves only that manual criterion. Separately noted, out of scope here: CHARS_FOR_160_BITS and its message at crates/store/tests/store.rs:353-374 still say 160 bits though SECRET_CHARS is now 35 (175 bits); that text belongs to T-045."
+    },
+    {
+      "ts": "2026-10-22T22:32:04Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "Criterion 12 fails (T-023's DoD lacks the five test names), and independent mutation testing shows the task's central properties are not secured: (a) Verifier::matches ignoring the LAST digest byte survives all 14 tests, including destruction_key_is_compared_whole, whose stated purpose is that the comparison cannot examine only part of the key; (b) the repaired vacuity guard still admits the exact T-023 bypass - replacing every needle with a non-matching constant leaves no_secret_from_creation_is_stored green, because the guard constrains the sources but never checks a form is derived from its source; (c) degenerating line_broken() to a constant leaves BOTH no_secret_from_creation_is_stored and line_broken_secret_is_detected green, since the latter builds its leak with the same degenerate function."
+    },
+    {
+      "ts": "2026-10-22T22:32:17Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "Criterion 12 fails (T-023's DoD lacks the five test names - owner's call, see 2026-10-21 log note). Independent mutation testing also shows the task's central properties are not secured: (a) Verifier::matches ignoring the LAST digest byte survives all 14 tests, including destruction_key_is_compared_whole, whose stated purpose is that the comparison cannot examine only part of the key; (b) the repaired vacuity guard still admits the exact T-023 bypass - replacing every needle with a non-matching constant leaves no_secret_from_creation_is_stored green, because the guard constrains the sources but never checks a form is derived from its source; (c) degenerating line_broken() to a constant leaves BOTH no_secret_from_creation_is_stored and line_broken_secret_is_detected green, since the latter builds its leak with the same degenerate function."
+    },
+    {
+      "ts": "2026-10-22T22:33:48Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
     }
   ],
   "depends_on": [
