@@ -56,6 +56,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-023 | How is a task retired? No transition exists | Q-016, Q-017 | **closed 2026-10-23**: `make retire T=... N="reason"`, a terminal state needing a stated reason |
 | Q-024 | Three pre-ADR 0014 manual criteria on done tasks: close or leave? | Nothing; clears three validator warnings | open |
 | Q-025 | Accept ADR 0020 (mutation testing required of the engine, on its own cadence)? | T-041, T-042, T-043 | open |
+| Q-026 | Accept ADR 0021 (when a criterion is manual: people and omissions, not claims about the code)? | T-048; T-045 criterion 4, which blocks the queue | open |
 
 ## ADRs awaiting acceptance
 
@@ -405,6 +406,12 @@ Recommendations below are the planner's. They are not decisions.
   under `docs/tasks/done/`; `make validate-tasks` warnings.
 * **Blocks:** nothing.
 * **Status:** open
+* **Note (2026-10-23, planner):** T-048 automates two of these three criteria —
+  T-004 criterion 10 and T-011 criterion 3 — without editing either closed task,
+  per ADR 0021. If T-048 lands, the claims they guard are proved by a test on
+  every run, which is stronger than a one-off reading and may make "leave them"
+  the easy answer. T-007 criterion 5 is unaffected: it judges whether a written
+  argument is coherent, which stays manual.
 
 ### Q-025 Accept ADR 0020: mutation testing required of the cryptographic engine
 
@@ -432,4 +439,30 @@ Recommendations below are the planner's. They are not decisions.
   T-042 is the least blocked of the three — it writes hand-written criteria for
   four mutations already found by hand, which stand on their own whatever the
   owner decides about the tool.
+* **Status:** open
+
+### Q-026 Accept ADR 0021: when a criterion is manual
+
+* **Question:** Accept ADR 0021? It answers a question ADR 0014 left open. ADR
+  0014 says **who** closes a manual criterion (the owner); 0021 says **when** a
+  criterion should be manual at all: *a criterion is manual when what is judged
+  is whether a person understands something, or whether a document is missing
+  something. A claim about the code is proved by the code.* The wording is the
+  owner's own, recorded on 2026-10-23. The ADR adds the boundary case worth the
+  owner's attention: whether a required sentence is **present** is automated,
+  whether a document is **complete** stays manual, and a criterion mixing the
+  two should be split.
+* **Options:** accept · amend the boundary (say where) · reject and keep every
+  claim-about-the-code criterion manual. **Recommended: accept.** The rule is
+  not a relaxation: it moves work from a human reader to a test that runs every
+  time, and the failure it is written against is real — the T-023 verifier read
+  the "160 random bits" claim, said it derived it, and was wrong; T-045 computed
+  100. It also shortens the owner's queue without touching their authority over
+  what genuinely needs judgement.
+* **Recorded in:** `docs/adr/0021-when-a-criterion-is-manual.md` (status
+  `proposed`); index row in `docs/adr/README.md`.
+* **Blocks:** nothing hard. T-048 implements it and can proceed on the
+  owner's stated decision, but the ADR should not become `accepted` without
+  this answer. Interacts with Q-024: T-048 automates two of that question's
+  three criteria.
 * **Status:** open

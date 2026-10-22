@@ -37,3 +37,4 @@ Statuses: `proposed` · `accepted` · `rejected` · `deprecated` · `superseded 
 | [0018](0018-self-hosted-web-application.md) | A self-hosted web application, operated only by its owner (supersedes 0007, 0008) | accepted |
 | [0019](0019-rust-server-with-embedded-web-frontend.md) | A Rust server with an embedded web frontend, shipped as a reproducible container image (supersedes 0002) | accepted |
 | [0020](0020-mutation-testing-for-the-engine.md) | Mutation testing is required of the cryptographic engine, on its own cadence | proposed |
+| [0021](0021-when-a-criterion-is-manual.md) | When a criterion is manual: people and omissions, not claims about the code | proposed |
