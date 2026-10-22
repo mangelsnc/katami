@@ -3,12 +3,19 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::error::{Error, Result};
-use crate::vault::{self, DataKey, NewVault, NewVaultRequest, VaultRecord, VaultSummary};
+use eternia_core::bundle::{Bundle, Document};
 
-/// Subdirectory of the data directory where vault records live. Documents
-/// will sit beside it, so vaults are not at the root.
+use crate::document::{self, DocumentSummary};
+use crate::error::{Error, Result};
+use crate::vault::{
+    self, random_id, DataKey, NewVault, NewVaultRequest, VaultRecord, VaultSummary,
+};
+
+/// Subdirectory of the data directory where vault records live.
 const VAULTS_DIR: &str = "vaults";
+
+/// Subdirectory holding one sealed document bundle per vault.
+const BUNDLES_DIR: &str = "bundles";
 
 /// Vault storage rooted at a directory the caller supplies.
 pub struct Store {
@@ -20,11 +27,16 @@ impl Store {
     pub fn open(root: impl AsRef<Path>) -> Result<Self> {
         let root = root.as_ref().to_path_buf();
         fs::create_dir_all(root.join(VAULTS_DIR))?;
+        fs::create_dir_all(root.join(BUNDLES_DIR))?;
         Ok(Self { root })
     }
 
     fn path_of(&self, id: &str) -> PathBuf {
         self.root.join(VAULTS_DIR).join(format!("{id}.json"))
+    }
+
+    fn bundle_path_of(&self, id: &str) -> PathBuf {
+        self.root.join(BUNDLES_DIR).join(format!("{id}.json"))
     }
 
     /// Creates a vault and writes its record.
@@ -34,7 +46,15 @@ impl Store {
     /// this machine: none of them reaches the record written here.
     pub fn create_vault(&self, request: &NewVaultRequest<'_>) -> Result<NewVault> {
         let new = vault::create(request)?;
+        let bundle = Bundle::seal(
+            &new.record.id,
+            &document::sealing_key(&new.data_key),
+            &[],
+            &new.shares,
+        )
+        .map_err(|e| Error::InvalidVault(e.to_string()))?;
         self.write(&new.record)?;
+        self.write_bundle(&bundle)?;
         Ok(new)
     }
 
@@ -43,6 +63,25 @@ impl Store {
             .map_err(|e| Error::Format(format!("the record is not serializable: {e}")))?;
         fs::write(self.path_of(&record.id), encoded)?;
         Ok(())
+    }
+
+    fn write_bundle(&self, bundle: &Bundle) -> Result<()> {
+        let encoded = serde_json::to_vec_pretty(bundle)
+            .map_err(|e| Error::Format(format!("the bundle is not serializable: {e}")))?;
+        fs::write(self.bundle_path_of(&bundle.vault_id), encoded)?;
+        Ok(())
+    }
+
+    /// The vault's sealed documents, as the unlock page needs them: the
+    /// bundle opens with k shares and with nothing else.
+    pub fn bundle(&self, id: &str) -> Result<Bundle> {
+        let path = self.bundle_path_of(id);
+        if !path.is_file() {
+            return Err(Error::UnknownVault(id.to_string()));
+        }
+        let bytes = fs::read(path)?;
+        serde_json::from_slice(&bytes)
+            .map_err(|e| Error::Format(format!("unreadable document bundle: {e}")))
     }
 
     pub fn record(&self, id: &str) -> Result<VaultRecord> {
@@ -79,6 +118,52 @@ impl Store {
         Ok(out)
     }
 
+    /// Adds a document to a vault, returning the id it was given.
+    ///
+    /// The password is what produces the data key, so a wrong one adds
+    /// nothing. The vault's split is untouched: shares already handed out
+    /// recover this document too.
+    pub fn add_document(
+        &self,
+        id: &str,
+        password: &str,
+        title: &str,
+        body: &str,
+    ) -> Result<String> {
+        let key = self.open_vault(id, password)?;
+        let mut bundle = self.bundle(id)?;
+        let document = Document {
+            id: random_id(),
+            title: title.to_string(),
+            body: body.to_string(),
+        };
+        document::put(&mut bundle, &key, &document)?;
+        self.write_bundle(&bundle)?;
+        Ok(document.id)
+    }
+
+    /// Lists a vault's documents. Titles are ciphertext on disk, so this
+    /// needs the password as much as reading a body does.
+    pub fn list_documents(&self, id: &str, password: &str) -> Result<Vec<DocumentSummary>> {
+        let key = self.open_vault(id, password)?;
+        document::list(&self.bundle(id)?, &key)
+    }
+
+    pub fn read_document(&self, id: &str, password: &str, document_id: &str) -> Result<Document> {
+        let key = self.open_vault(id, password)?;
+        document::read(&self.bundle(id)?, &key, document_id)
+    }
+
+    /// Deletes one document, leaving the rest of the bundle as it was.
+    pub fn delete_document(&self, id: &str, password: &str, document_id: &str) -> Result<()> {
+        self.open_vault(id, password)?;
+        let mut bundle = self.bundle(id)?;
+        if !bundle.remove(document_id) {
+            return Err(Error::Opaque);
+        }
+        self.write_bundle(&bundle)
+    }
+
     /// Destroys a vault, which requires its destruction key.
     ///
     /// A lost destruction key is unrecoverable and then the vault cannot be
@@ -90,6 +175,10 @@ impl Store {
             return Err(Error::WrongDestructionKey);
         }
         fs::remove_file(self.path_of(id))?;
+        let bundle = self.bundle_path_of(id);
+        if bundle.is_file() {
+            fs::remove_file(bundle)?;
+        }
         Ok(())
     }
 }

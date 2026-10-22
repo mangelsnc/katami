@@ -1,0 +1,66 @@
+{
+  "id": "T-046",
+  "title": "Assert on the shape of what is stored, not on needles that may not align",
+  "why": "T-024's criterion 2 searches stored files for a document's title and body, raw and base64-encoded individually. But the bundle stores base64 of the whole serialised document, so a bare substring only matches when it happens to begin on a 3-byte boundary in the source. The verifier measured it: at offset 27 the needle matches, at other offsets it would not. The check works by luck of alignment. Asserting the shape of what is stored — that a sealed ciphertext does not decode to valid UTF-8 JSON, and that its nonce is present — holds regardless of where a string lands.",
+  "scope": {
+    "in": [
+      "A test asserting every stored SealedDocument's ciphertext does not decode to readable JSON",
+      "The same shape assertion for the wrapped data key in a vault record",
+      "Keep the existing needle searches: they catch a plaintext leak into a separate file, which a shape assertion does not"
+    ],
+    "out": [
+      "Changing how documents or vaults are sealed: the code is correct",
+      "Rewriting the DoD of T-023 or T-024, both closed by then",
+      "Replacing the needle search rather than complementing it"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A stored sealed document's ciphertext does not decode to readable JSON",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test documents stored_ciphertext_is_not_readable -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Storing a document unsealed makes that test fail",
+      "verify": "b=$(mktemp) && cp crates/core/src/bundle.rs \"$b\" && python3 -c \"p='crates/core/src/bundle.rs';s=open(p).read();import re;m=re.sub(r'let sealed = vault::seal\\\\(', 'let sealed = plain_for_mutation(', s, count=1);assert m!=s,'mutation did not apply: the seal call moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test documents stored_ciphertext_is_not_readable -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/core/src/bundle.rs; test $rc -ne 0; }"
+    },
+    {
+      "check": "A vault record's wrapped data key does not decode to readable key material",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store wrapped_key_is_not_readable -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [
+    "T-024"
+  ],
+  "adr": [
+    "0015",
+    "0018"
+  ],
+  "estimate_h": 2,
+  "manual_check": [
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-store",
+      "expect": "the store tests pass, including the two shape assertions"
+    },
+    {
+      "step": "make verify T=T-046",
+      "expect": "4 pass, 0 fail"
+    },
+    {
+      "step": "make check",
+      "expect": "exit 0"
+    }
+  ],
+  "notes": "Found by the T-024 verifier, which declined to return the task for it: the delivered code seals correctly, and a regression that stopped sealing was caught loudly by four other criteria. This closes the class rather than the instance. The mutation string for criterion 2 names a function that does not exist (plain_for_mutation) — it is meant to fail compilation, which is a weaker signal than a failing assertion; whoever implements this should replace it with a mutation that compiles and stores plaintext.",
+  "log": [
+    {
+      "ts": "2026-10-21T16:21:55Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "T-024's criterion 2 matches base64 needles only when they align to a 3-byte boundary; asserting the shape of stored data does not depend on alignment"
+    }
+  ]
+}

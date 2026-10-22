@@ -159,6 +159,55 @@ impl Bundle {
         })
     }
 
+    /// Adds a document, or replaces the one already holding that id.
+    ///
+    /// Takes the data key directly because the owner reaches it through the
+    /// vault password, not through the heirs' shares (ADR 0015). The split
+    /// the bundle records is untouched, so shares already in heirs' hands
+    /// still recover what is added here.
+    pub fn put(&mut self, key: &DataKey, document: &Document) -> Result<()> {
+        let aad = associated_data(&self.vault_id, &document.id);
+        let sealed = SealedDocument {
+            id: document.id.clone(),
+            sealed: vault::seal(&key.sealing_key(), document, &aad)?,
+        };
+        match self.documents.iter_mut().find(|d| d.id == document.id) {
+            Some(existing) => *existing = sealed,
+            None => self.documents.push(sealed),
+        }
+        Ok(())
+    }
+
+    /// Opens one document with the data key.
+    ///
+    /// Fails with [`Error::Decryption`] for an unknown id as well as for a
+    /// wrong key or altered ciphertext: whether an id exists is not told
+    /// apart from whether it opens.
+    pub fn open_one(&self, key: &DataKey, document_id: &str) -> Result<Document> {
+        let sealed = self
+            .documents
+            .iter()
+            .find(|d| d.id == document_id)
+            .ok_or(Error::Decryption)?;
+        let aad = associated_data(&self.vault_id, document_id);
+        vault::open(&key.sealing_key(), &sealed.sealed, &aad).map_err(|_| Error::Decryption)
+    }
+
+    /// Opens every document with the data key, in stored order.
+    pub fn open_all(&self, key: &DataKey) -> Result<Vec<Document>> {
+        self.documents
+            .iter()
+            .map(|d| self.open_one(key, &d.id))
+            .collect()
+    }
+
+    /// Removes a document. Returns whether one was there to remove.
+    pub fn remove(&mut self, document_id: &str) -> bool {
+        let before = self.documents.len();
+        self.documents.retain(|d| d.id != document_id);
+        self.documents.len() != before
+    }
+
     /// Reconstructs the data key from the shares and opens every document.
     ///
     /// Fails with [`Error::Decryption`] whatever went wrong — too few shares,

@@ -8,12 +8,14 @@
 //! No cryptography is implemented here (ADR 0004): every primitive comes from
 //! `eternia-core`, which orchestrates audited ones.
 
+pub mod document;
 pub mod error;
 pub mod secret;
 pub mod vault;
 
 mod store;
 
+pub use document::DocumentSummary;
 pub use error::{Error, Result};
 pub use secret::{GeneratedSecret, Verifier};
 pub use store::Store;
