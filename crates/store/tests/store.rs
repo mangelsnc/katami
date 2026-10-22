@@ -485,7 +485,11 @@ fn destruction_key_is_compared_whole() {
     // a verifier holding the real digest with position `i` altered must reject
     // the real key. A comparison skipping any position — the head, the tail or
     // anything between — accepts it at that position.
-    assert_eq!(target.len(), 64, "the stored digest is no longer SHA-256 hex");
+    assert_eq!(
+        target.len(),
+        64,
+        "the stored digest is no longer SHA-256 hex"
+    );
     for i in 0..target.len() {
         let mut altered: Vec<char> = target.chars().collect();
         altered[i] = if altered[i] == '0' { '1' } else { '0' };
