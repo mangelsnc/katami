@@ -7,6 +7,7 @@ file with `git mv`, so the history stays in git.
 import json
 import re
 import shlex
+import os
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -691,12 +692,14 @@ def main():
     elif cmd == "note":
         if len(args) < 2:
             die('note needs a task id and an agent: make note T-NNN A=agent N="what"')
-        annotate(args[0], args[1], " ".join(args[2:]))
+        annotate(args[0], args[1],
+                 os.environ.get("TASK_NOTE") or " ".join(args[2:]))
     elif cmd in MOVES:
         if not args:
             die(f"{cmd} needs a task id")
         target, agent, action = MOVES[cmd]
-        note = " ".join(args[1:])
+        # TASK_NOTE carries newlines and quotes that a shell word cannot.
+        note = os.environ.get("TASK_NOTE") or " ".join(args[1:])
         if cmd in ("fail", "block") and not note:
             die(f"{cmd} needs a reason: make {cmd} T-NNN \"why\"")
         move(args[0], target, agent, action, note)
