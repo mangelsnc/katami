@@ -205,55 +205,29 @@ fn budgets(sources: &[(String, String)]) -> Vec<Budget> {
     ]
 }
 
-/// How prose relates a figure to the quantity the code produces.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Bound {
-    /// The figure is the quantity itself: "256 bits".
-    Exact,
-    /// The quantity is larger: "more than 160 random bits", "above the 128".
-    Floor,
-    /// The quantity is smaller: "fewer than 160 random bits".
-    Ceiling,
-}
-
-impl Bound {
-    /// Whether a budget of `bits` satisfies a figure of `value` under this
-    /// relation. A floor and a ceiling are checked from opposite directions,
-    /// so a comparative word read without its polarity cannot pass both.
-    fn holds(self, value: usize, bits: usize) -> bool {
-        match self {
-            Bound::Exact => value == bits,
-            Bound::Floor => value < bits,
-            Bound::Ceiling => value > bits,
-        }
-    }
-
-    fn describe(self) -> &'static str {
-        match self {
-            Bound::Exact => "",
-            Bound::Floor => " as a floor the quantity clears",
-            Bound::Ceiling => " as a ceiling the quantity stays under",
-        }
-    }
-}
-
-/// A number stated in prose, with the relation its qualifier gives it.
-struct Figure {
-    value: usize,
-    bound: Bound,
-}
-
-/// Words that place the quantity above the figure they introduce.
-const FLOOR_WORDS: &[&str] = &[
-    "above", "more", "over", "beyond", "least", "exceeds", "greater",
+/// Words that qualify a figure instead of stating it, with the negations that
+/// reverse them.
+///
+/// The scan does not read these: it refuses the figure they introduce. Three
+/// rounds of review showed that deciding what an English comparative asserts
+/// is not something this test can do — `not more than 160` was read as a
+/// floor, and `a minimum of 160` was rejected while true. Refusing by name is
+/// the honest answer, and it is what the engine's qualified claims get until
+/// T-050 holds them as literal sentences.
+const QUALIFIERS: &[&str] = &[
+    "above", "more", "over", "beyond", "least", "exceeds", "greater", "below", "fewer", "less",
+    "under", "most", "within", "minimum", "maximum", "upwards", "not", "no", "roughly",
+    "approximately", "around", "nearly", "almost", "about",
 ];
 
-/// Words that place the quantity below the figure they introduce. They are
-/// listed separately from the floor words rather than sharing a single
-/// "it is a bound" rule: `than` alone is polarity-blind, so reading it without
-/// the comparative in front of it lets "fewer than 160" pass a check built to
-/// catch an inflated claim.
-const CEILING_WORDS: &[&str] = &["below", "fewer", "less", "under", "most", "within"];
+/// Filler a qualifier may hide behind: `more than the 160`, `at least a 128`.
+const FILLER: &[&str] = &["the", "than", "a", "an", "of", "some"];
+
+/// A number stated in prose, with the qualifier in front of it if there is one.
+struct Figure {
+    value: usize,
+    qualifier: Option<String>,
+}
 
 /// Splits prose on everything but letters, digits, `_` and `=`, so that the
 /// `=` of an arithmetic claim survives as a token of its own.
@@ -280,37 +254,38 @@ fn power_of_two_exponent(token: &str) -> Option<usize> {
     (base == "2").then(|| number(exponent))?
 }
 
-/// The relation the words before `at` give the figure there.
+/// The qualifier standing in front of the figure at `at`, if any.
 ///
-/// `than` is skipped over rather than read: on its own it says a comparison is
-/// happening but not in which direction, so the polarity comes from the
-/// comparative in front of it. `more than 160` is a floor and `fewer than 160`
-/// a ceiling, and the two must not resolve alike. Filler the prose puts
-/// between the qualifier and the number (`the`) is skipped too.
-fn qualifying_bound(tokens: &[String], at: usize) -> Bound {
-    const SKIPPED: &[&str] = &["the", "than", "a", "some"];
+/// The walk back crosses only filler, so it cannot reach past the phrase the
+/// figure belongs to, and it keeps walking after the first qualifier it finds
+/// so that the negation in `not more than` is seen rather than hidden behind
+/// the comparative it reverses. All of them are reported.
+fn qualifier_before(tokens: &[String], at: usize) -> Option<String> {
+    let mut found: Vec<&str> = Vec::new();
     let mut p = at;
     while p > 0 {
         p -= 1;
         let word = tokens[p].as_str();
-        if FLOOR_WORDS.contains(&word) {
-            return Bound::Floor;
+        if QUALIFIERS.contains(&word) {
+            found.push(word);
+            continue;
         }
-        if CEILING_WORDS.contains(&word) {
-            return Bound::Ceiling;
-        }
-        if !SKIPPED.contains(&word) {
-            return Bound::Exact;
+        if !FILLER.contains(&word) {
+            break;
         }
     }
-    Bound::Exact
+    if found.is_empty() {
+        return None;
+    }
+    found.reverse();
+    Some(found.join(" "))
 }
 
 /// Every figure in a line of prose that is presented as a count of bits.
 ///
 /// A figure is a bit claim when the word `bits` follows it, directly or across
 /// an adjective ("160 random bits"), when it is written as a power of two, or
-/// when a bound word introduces it in a line already talking about bits
+/// when a qualifier introduces it in a line already talking about bits
 /// ("above the 128 that ADR 0015 requires"). `A x B = C bits` is the same
 /// claim stated with its working shown, so the product is checked here and
 /// only `C` is carried out: `A` and `B` are not themselves bit counts.
@@ -327,7 +302,7 @@ fn bit_figures(line: &str) -> Vec<Figure> {
         if let Some(exponent) = power_of_two_exponent(&tokens[i]) {
             figures.push(Figure {
                 value: exponent,
-                bound: Bound::Exact,
+                qualifier: qualifier_before(&tokens, i),
             });
             i += 1;
             continue;
@@ -353,7 +328,7 @@ fn bit_figures(line: &str) -> Vec<Figure> {
             );
             figures.push(Figure {
                 value: c,
-                bound: Bound::Exact,
+                qualifier: qualifier_before(&tokens, i + 4),
             });
             i += 5;
             continue;
@@ -361,23 +336,23 @@ fn bit_figures(line: &str) -> Vec<Figure> {
 
         let states_bits =
             (1..=2).any(|offset| tokens.get(i + offset).is_some_and(|t| t.starts_with("bit")));
-        let bound = qualifying_bound(&tokens, i);
+        let qualifier = qualifier_before(&tokens, i);
 
-        // A bound stated once carries the unit forward: "35 x 5 = 175 bits,
-        // above the 128 that ADR 0015 requires" claims the code clears 128
-        // bits just as plainly as if it had repeated the word.
-        if states_bits || (bound != Bound::Exact && mentions_bits) {
-            figures.push(Figure { value, bound });
+        // A unit stated once carries forward: "35 x 5 = 175 bits, above the
+        // 128 that ADR 0015 requires" claims something about 128 bits just as
+        // plainly as if it had repeated the word.
+        if states_bits || (qualifier.is_some() && mentions_bits) {
+            figures.push(Figure { value, qualifier });
         }
         i += 1;
     }
     figures
 }
 
-/// Bit claims the engine's doc comments state: two in `secret.rs:13`, the
-/// floor it compares them against, `secret.rs:64`, `store/vault.rs:20`, both
-/// in `core/keys.rs` and `core/vault.rs:13`.
-const CLAIMS_IN_THE_ENGINE: usize = 8;
+/// Bit claims the engine's doc comments state as plain figures, which is all
+/// of them bar the two qualified ones in `secret.rs`: two in `secret.rs:13`,
+/// `store/vault.rs:20`, both in `core/keys.rs` and `core/vault.rs:13`.
+const CLAIMS_IN_THE_ENGINE: usize = 6;
 
 #[test]
 fn every_entropy_claim_matches_the_constant_behind_it() {
@@ -387,6 +362,23 @@ fn every_entropy_claim_matches_the_constant_behind_it() {
 
     for doc in doc_lines(&sources) {
         for figure in bit_figures(&doc.text) {
+            assert!(
+                figure.qualifier.is_none(),
+                "{}:{} qualifies {} bits with `{}`, and this test does not read \
+                 comparatives: it checks a figure for equality against the \
+                 constant that produces it. Rather than guess which direction \
+                 `{}` asserts, it refuses the claim. This is the expected \
+                 handoff, not a defect: T-050 holds the engine's qualified \
+                 claims as literal sentences. If a new plain figure is wanted \
+                 here, state it without a qualifier: {}",
+                doc.file,
+                doc.number,
+                figure.value,
+                figure.qualifier.clone().unwrap_or_default(),
+                figure.qualifier.clone().unwrap_or_default(),
+                doc.text
+            );
+
             let candidates: Vec<&Budget> = budgets
                 .iter()
                 .filter(|b| {
@@ -408,16 +400,13 @@ fn every_entropy_claim_matches_the_constant_behind_it() {
                 doc.text
             );
 
-            let resolved = candidates
-                .iter()
-                .find(|b| figure.bound.holds(figure.value, b.bits));
+            let resolved = candidates.iter().find(|b| figure.value == b.bits);
             assert!(
                 resolved.is_some(),
-                "{}:{} claims {} bits{}, but the code produces {}. Derived from {}: {}",
+                "{}:{} claims {} bits, but the code produces {}. Derived from {}: {}",
                 doc.file,
                 doc.number,
                 figure.value,
-                figure.bound.describe(),
                 candidates
                     .iter()
                     .map(|b| b.bits.to_string())
@@ -447,8 +436,9 @@ fn every_entropy_claim_matches_the_constant_behind_it() {
     // a claim is meant to land here and be acknowledged.
     assert_eq!(
         checked, CLAIMS_IN_THE_ENGINE,
-        "the engine states {CLAIMS_IN_THE_ENGINE} bit claims and {checked} were \
-         resolved. If a claim was added or removed on purpose, update \
-         `CLAIMS_IN_THE_ENGINE`; otherwise the scan has stopped recognising one"
+        "the engine states {CLAIMS_IN_THE_ENGINE} plain bit figures and \
+         {checked} were resolved. If a figure was added or removed on purpose, \
+         update `CLAIMS_IN_THE_ENGINE`; otherwise the scan has stopped \
+         recognising one"
     );
 }
