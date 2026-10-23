@@ -85,6 +85,36 @@
       "agent": "planner",
       "action": "readied",
       "note": "No dependencies: the three claims it checks are all in the engine today and the test target is new. ADR 0021 is proposed (Q-026), but the decision it records is the owner's own, stated 2026-10-23, so the work does not wait on the ADR's status."
+    },
+    {
+      "ts": "2026-10-22T22:53:07Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-22T23:05:23Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Adds crates/store/tests/claims.rs with three tests. every_entropy_claim_matches_the_constant_behind_it scans every doc comment in crates/core/src and crates/store/src for bit figures and resolves each against a budget computed from the constant behind it (SECRET_CHARS over a 32-symbol ALPHABET, ID_BYTES, KEY_LEN, SALT_LEN, NONCE_LEN); a figure it cannot attribute to a budget in its own module FAILS rather than being skipped, verified by inserting an unresolvable 128-bit claim in core/src/vault.rs and watching it fail. It also checks the arithmetic of 'A x B = C bits' in place. the_engine_never_claims_vss_or_dealer_protection requires a negation within eight words before each forbidden phrase (verifiable secret sharing, vss, dishonest dealer, malicious dealer), spanning onto the previous doc line because threshold.rs opens its denial there; the vsss-rs library name is stripped first (ADR 0009). A per-line 'contains a negation anywhere' rule was tried first and was defeated by a probe asserting VSS with 'not' about something else, so the check is position-aware. material_digest_rustdoc_states_its_limits asserts the not-a-commitment caveat, the must-not-be-used-as-one instruction, and the naming of the split-id context as the one pair the domain label protects. All seven DoD criteria pass verbatim and make check exits 0. Seven mutations were applied and restored with cp; no source under crates/ is modified, git diff on crates/core/src and crates/store/src is empty. No false claim was found in the engine, so nothing was rewritten."
+    },
+    {
+      "ts": "2026-10-23T07:09:18Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "Criterion 3's test is defeated by the probe the implementer claimed to have fixed: a doc comment asserting 'It is not yet audited: this is verifiable secret sharing' passes, because the 8-word window finds the 'not' of 'not yet audited', which governs a different clause. The position-aware rewrite narrowed the window but did not make it distinguish what the negation applies to. Also: 'V.S.S.' evades FORBIDDEN_CLAIMS entirely; the entropy floor is 'checked >= 6' against a live count of 7, so one claim can be deleted silently; and figures written '2^N' are invisible to bit_figures, which passes rather than fails. Full probe evidence in the verifier report."
+    },
+    {
+      "ts": "2026-10-23T07:11:40Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-23T07:17:31Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Reworked the two weak checks the verifier falsified. Negation is now clause-scoped: the backward search from a forbidden claim stops at the first clause boundary (. : ; , parens, dashes), so 'It is not yet audited: this is verifiable secret sharing' FAILS - the colon ends the clause the 'not' governs. The cross-line join in threshold.rs survives because the lines are joined by a space, not a boundary. Punctuated abbreviations are normalised before matching (dots between single letters dropped), so 'V.S.S.' FAILS; the vsss-rs strip still leaves a genuine vss intact. The entropy floor is pinned exactly to CLAIMS_IN_THE_ENGINE = 8 instead of '>= 6', so deleting any single claim FAILS. bit_figures now recognises 2^N as an entropy claim with the exponent as its bit count ('nonce entropy is 2^999' FAILS against NONCE_LEN's 96), and recognises a bound-qualified figure whose 'bits' noun is elided, which brings secret.rs:13's 'above the 128 that ADR 0015 requires' under the check rather than exempting it: changing it to 'above the 4096' FAILS. All six probes verified in a throwaway worktree, one mutation at a time with nothing backgrounded; the worktree was removed and no engine source is modified. All 7 DoD criteria pass and make check exits 0. No false claim was found in the engine, so nothing was rewritten."
     }
   ]
 }
