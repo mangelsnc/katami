@@ -132,6 +132,98 @@ fn raw_needle_is_the_secret_itself() {
     assert_eq!(forms(secret)[0], secret.to_vec());
 }
 
+/// Constraining each form says nothing about which forms are looked for. The
+/// searched set has to carry every form the builder produces, for every
+/// secret the creation hands back: a search that drops one lets that encoding
+/// of the secret sit on disk unseen.
+#[test]
+fn every_built_form_is_searched_for() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let people = heirs(4);
+    let new = store.create_vault(&request("Legacy", 2, &people)).unwrap();
+
+    let searched: Vec<Vec<u8>> = needles(&new).into_iter().map(|(_, n)| n).collect();
+    for (what, bytes) in creation_secrets(&new) {
+        for (i, form) in forms(&bytes).into_iter().enumerate() {
+            assert!(
+                searched.contains(&form),
+                "form {i} of the {what} is built but never searched for"
+            );
+        }
+    }
+}
+
+/// A form that is derived from the secret, long enough and unlike a control
+/// can still be any arbitrary mangling. Each one has to be the encoding its
+/// name promises, which is shown by decoding it back to the secret.
+#[test]
+fn each_form_is_the_encoding_it_claims() {
+    let secret = b"FKAST-ZZZ29-QWERT-MNBVC-HJKLP";
+    let built = forms(secret);
+    assert_eq!(
+        built.len(),
+        6,
+        "a form was added or removed without a check"
+    );
+
+    assert_eq!(built[0], secret.to_vec(), "the raw form is not the secret");
+
+    let hex = std::str::from_utf8(&built[1]).expect("the hex form is not text");
+    assert_eq!(
+        decode_hex(hex),
+        secret.to_vec(),
+        "the hex form does not parse back"
+    );
+
+    let upper = std::str::from_utf8(&built[2]).expect("the upper hex form is not text");
+    assert_eq!(
+        upper,
+        hex.to_uppercase(),
+        "the upper hex form is not the hex form upper-cased"
+    );
+    assert_eq!(decode_hex(upper), secret.to_vec());
+
+    assert_eq!(
+        B64.decode(&built[3])
+            .expect("the base64 form is not base64"),
+        secret.to_vec(),
+        "the base64 form does not decode back to the secret"
+    );
+    assert_eq!(
+        base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .decode(&built[4])
+            .expect("the url-safe form is not url-safe base64"),
+        secret.to_vec(),
+        "the url-safe base64 form does not decode back to the secret"
+    );
+
+    // The line-break form is the secret with exactly one newline spliced in:
+    // removing that newline must give the secret back.
+    let broken = &built[5];
+    assert_eq!(broken.iter().filter(|b| **b == b'\n').count(), 1);
+    let rejoined: Vec<u8> = broken.iter().copied().filter(|b| *b != b'\n').collect();
+    assert_eq!(
+        rejoined,
+        secret.to_vec(),
+        "the line-break form is not the secret split"
+    );
+}
+
+fn decode_hex(text: &str) -> Vec<u8> {
+    assert!(
+        text.len().is_multiple_of(2),
+        "a hex encoding has an even length"
+    );
+    text.as_bytes()
+        .chunks(2)
+        .map(|pair| {
+            u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16)
+                .expect("a hex encoding holds only hex digits")
+        })
+        .collect()
+}
+
 /// Each secret creation hands back, paired with the name an assertion reports.
 fn creation_secrets(new: &eternia_store::NewVault) -> Vec<(String, Vec<u8>)> {
     let mut sources = vec![
