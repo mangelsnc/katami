@@ -94,6 +94,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "Added, listed, read and deleted documents in a vault opened with its password. Core gained four additive key-based Bundle methods (put, open_one, open_all, remove) so the owner's path reaches documents through the data key while the AAD binding stays in one place: re-deriving that framing inside crates/store would have been a second copy of a cryptographic binding (ADR 0004). The store now writes one bundle file per vault under bundles/, created empty at vault creation from the shares, so the split the heirs hold is never re-issued when a document is added. Every operation calls open_vault first, so listing and deleting need the password as much as reading does. All 6 DoD criteria pass and make check is green (74 tests). Could not do: mutation evidence by weakening the source, because the sandbox classifier denies running the test suite while weakened crypto sits in the tree; instead criterion 4 was sharpened from the test side to seal a document under the target vault's own data key bound to the source's vault id, which only the binding can reject, with a positive control that the same ciphertext opens where it was sealed. Criterion 4 as first written passed partly for the wrong reason (the two vaults' differing data keys alone would have failed the read); that is what the added case fixes."
+    },
+    {
+      "ts": "2026-10-23T12:40:52Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": "Verified by the verifier: all 6 criteria pass independently, 8 source mutations, none survived. Merged to main in PR #5 (4f7f7a0)."
     }
   ]
 }

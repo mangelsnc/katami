@@ -63,5 +63,13 @@
       "expect": "exit 0"
     }
   ],
-  "notes": "The owner's rule, stated 2026-10-23: a comment stays only when strictly necessary; otherwise ADRs, documentation and tests tell the story. The reasoning is maintenance -- a comment ages and nobody notices, which already happened here.\n\nThis supersedes the approach tried in T-048 for the claim boundary. Three rounds there tried to decide by program whether a negation governs a claim, and English defeated each one: 'The scheme is not audited / and this is verifiable secret sharing' passes a clause-scoped check. Do not attempt grammar. The test here is deliberately dumb: it holds the exact denial sentences as literals and asserts the phrase appears nowhere else. A new legitimate mention then fails the test and a human adds it to the list on purpose, which is the point.\n\nADR 0012:157 currently says the boundary 'is checked by documentation review, not by command'. This task makes that sentence false, so it must be updated in the same change -- the ADR is part of the story that has to stay true."
+  "notes": "The owner's rule, stated 2026-10-23: a comment stays only when strictly necessary; otherwise ADRs, documentation and tests tell the story. The reasoning is maintenance -- a comment ages and nobody notices, which already happened here.\n\nThis supersedes the approach tried in T-048 for the claim boundary. Three rounds there tried to decide by program whether a negation governs a claim, and English defeated each one: 'The scheme is not audited / and this is verifiable secret sharing' passes a clause-scoped check. Do not attempt grammar. The test here is deliberately dumb: it holds the exact denial sentences as literals and asserts the phrase appears nowhere else. A new legitimate mention then fails the test and a human adds it to the list on purpose, which is the point.\n\nADR 0012:157 currently says the boundary 'is checked by documentation review, not by command'. This task makes that sentence false, so it must be updated in the same change -- the ADR is part of the story that has to stay true.",
+  "log": [
+    {
+      "ts": "2026-10-23T12:49:03Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from the owner's rule of 2026-10-23: a comment stays only when strictly necessary; otherwise an ADR, the documentation or a test tells the story, because those are maintained and a comment is not. Supersedes T-048's prose half, which three rounds showed cannot be decided by program."
+    }
+  ]
 }
