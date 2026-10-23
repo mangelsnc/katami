@@ -252,6 +252,18 @@
       "agent": "human",
       "action": "annotated",
       "note": "Four more criteria added by the owner's orchestrator after a fourth return, adopting the verifier's diagnosis rather than closing another instance. Every guard in this task is RELATIVE -- form against control, built against searched, decoded against secret -- and whatever it is measured against is then free to degenerate with it. Four rounds each closed a named instance and the next mutation walked through the same hole. These criteria add absolute anchors: literal expected values that no refactor can move. The fixed secret must contain bytes encoding to '+' and '/' (e.g. 0xfb 0xff 0xbf), because the current test vector differs between the two base64 alphabets only by a padding character, so the alphabet is never exercised."
+    },
+    {
+      "ts": "2026-10-23T12:41:45Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-23T12:48:24Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Added the two absolute anchors criteria 16-19 ask for, in crates/store/tests/store.rs only. crates/store/src/ is untouched: git diff main -- crates/store/src/ is empty.\n\n(1) creation_secrets_are_pinned asserts the swept set as a literal list of seven names — vault password, destruction key, data key, share 0..3 material — written out rather than derived from creation_secrets(). It also asserts no entry is empty and that four of the names carry the secret they name, so a name surviving while its value degenerates is caught too. Mutation evidence (criterion 17, run in a throwaway worktree): deleting the data key line from creation_secrets() now FAILS with 'the swept set is no longer the three vault secrets and one entry per share', left missing 'data key'. It was green across all 17 tests before.\n\n(2) forms_match_their_literal_encodings pins all six encodings of PINNED_SECRET = b\"\\\\xfb\\\\xff\\\\xbfLEAK-PROBE\\\\xfb\\\\xff\\\\xbf\" to literal byte strings. The fb ff bf bytes are the point: they encode to +/+/ under the standard alphabet and -_-_ under the url-safe one, so the two engines differ in their alphabet and not only in padding. Mutation evidence (criterion 19): URL_SAFE_NO_PAD -> STANDARD_NO_PAD now FAILS with 'the url-safe base64 form', left 43 47 43 47 (+/+/) against right 45 95 45 95 (-_-_). It was green before.\n\nThe relative guards are all kept: raw_needle_is_the_secret_itself, every_built_form_is_searched_for, each_form_is_the_encoding_it_claims and needles()'s control-input vacuity guard are unchanged. This adds a floor under them.\n\nVerification: make verify T=T-042 reports 19 pass, 1 fail. All 19 tests in crates/store/tests/store.rs are green. make fmt-check, make lint, make test, make check-language and make check-adr-index are each green on their own.\n\nNOT DONE: criterion 20 (make check) fails only on validate-tasks, on two problems that predate this work and that I reproduced with my change stashed: 'docs/tasks/backlog/T-050.json: missing log' and 'T-042 is in in-progress but T-045 is not in done'. T-045 is merged into main but held in review by its own unresolved manual criterion, which only the owner closes (ADR 0014). I confirmed by simulating T-045 in done that T-042's gate clears and nothing of mine is implicated; T-045.json was restored byte-identical (cmp clean) and the tree verified clean afterwards. Neither problem is code, and neither is mine to settle.\n\nAll mutations were applied in a detached worktree at /tmp/t042fix with COMPOSE_PROJECT_NAME=t042fix, which was removed after; the main tree was never mutated."
     }
   ],
   "depends_on": [
