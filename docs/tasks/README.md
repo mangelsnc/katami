@@ -117,6 +117,23 @@ make board
   a backup happened to exist — and a `manual_check` step that hands
   `git checkout` to a human would do the same to their working tree.
 
+* **A blatant mutation certifies that a test is not inert; it does not show
+  the test is hard to fool.** Mutating a figure to an absurd value, or
+  flipping a denial into a flat affirmation, proves only that the check runs.
+  The defects that survive are plausible: a true statement placed where it
+  reads as governing a false one. T-048's check for forbidden claims passed
+  every crude mutation in its DoD and was then defeated by
+  `It is not yet audited: this is verifiable secret sharing` — a real negation,
+  inside the window, governing the wrong word. Where a criterion exists so a
+  human no longer has to read something, name an **adversarial** mutation it
+  must survive, not only a crude one.
+
+* **Isolate each probe.** The same check first appeared to catch that
+  affirmation, but only because the probe had broken a second claim on the
+  next line, and the failure named that one instead. A test reporting success
+  for the wrong reason is how a weak check survives review — and so is a test
+  reporting failure for the wrong reason.
+
 * **Mutate in a scratch worktree, never in a shared tree.** A mutation makes
   the code genuinely wrong for as long as it is applied, and anything reading
   the tree in that window sees the broken version. In one day this produced a
