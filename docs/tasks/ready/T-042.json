@@ -9,7 +9,8 @@
       "A test asserting the wrapped data key is bound to its vault id: a wrapped key and salt moved into another vault's record fail to unwrap under the right password",
       "A test asserting two vaults created in a row get different Argon2id salts",
       "Repairing T-023's no_secret_from_creation_is_stored: the vacuity guard must assert that each needle-building step yields a non-empty value derived from the real secret, so that a needle degenerating to an empty or constant string fails the test rather than passing it",
-      "Extending that test's encodings to catch a secret split across a line break, which is what pretty-printed JSON or a wrapped text export produces without anyone intending it"
+      "Extending that test's encodings to catch a secret split across a line break, which is what pretty-printed JSON or a wrapped text export produces without anyone intending it",
+      "Assert the search carries every form the builder produces, and that each form is the encoding it is named for"
     ],
     "out": [
       "Changing any production code in crates/store: the implementation is correct and this task only makes its correctness verifiable. If a criterion cannot be satisfied without a production change, stop and record it rather than editing src/",
@@ -64,6 +65,22 @@
     {
       "check": "The secret search's vacuity guard binds to the needles themselves: making the vault password render as an empty string makes no_secret_from_creation_is_stored fail instead of passing vacuously",
       "verify": "cp crates/store/src/secret.rs /tmp/t39v.bak && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();m=s.replace('    pub fn as_str(&self) -> &str {\\n        &self.0\\n    }','    pub fn as_str(&self) -> &str {\\n        \\\"\\\"\\n    }',1);assert m!=s,'mutation did not apply: GeneratedSecret::as_str has changed shape';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-store --test store no_secret_from_creation_is_stored -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t39v.bak crates/store/src/secret.rs; test $rc -ne 0"
+    },
+    {
+      "check": "Every form the builder produces is searched for, so dropping one from the search is caught",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store every_built_form_is_searched_for -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Skipping a form inside needles() makes that test fail",
+      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();m=s.replace('        for (i, form) in built.iter().enumerate() {','        for (i, form) in built.iter().enumerate().skip(1) {',1);assert m!=s,'mutation did not apply: the per-form loop changed shape';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test store every_built_form_is_searched_for -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
+    },
+    {
+      "check": "Each encoding form is the encoding it is named for, not merely derived and long enough",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store each_form_is_the_encoding_it_claims -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Degenerating the base64 form makes that test fail",
+      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();m=s.replace('        B64.encode(secret).into_bytes(),','        { let mut v = secret.to_vec(); v.extend_from_slice(b\\\"Q\\\"); v },',1);assert m!=s,'mutation did not apply: the base64 form changed shape';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test store each_form_is_the_encoding_it_claims -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -176,6 +193,18 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "Raw needle bound to the secret itself and code_only now strips block comments; both mutations the verifier found now kill their test"
+    },
+    {
+      "ts": "2026-10-23T07:12:01Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "Two surviving mutations show needle coverage is still unguarded, in a way the fixed raw-needle assertion does not reach. (1) needles() can drop the raw form after forms() builds it correctly - '.enumerate()' -> '.enumerate().skip(1)' in the per-form loop - and all 15 tests stay green WITH the vault password sitting VERBATIM in a file in the data directory. raw_needle_is_the_secret_itself asserts forms(secret)[0]==secret but nothing asserts needles() keeps form 0, so the guard constrains the builder and not the search. (2) The base64 form can be degenerated: replacing 'B64.encode(secret).into_bytes()' with 'secret.to_vec() + b\"Q\"' leaves all 15 tests green while a base64-encoded data key written into the data directory goes undetected; the unmutated test catches that same leak ('data key appears in .../leak.txt'). The control-vs-form check does not catch either, because a degenerate form derived from the secret still differs from the control. All 12 DoD criteria pass (make verify: 12 pass, 0 fail, 0 manual), make check exits 0, git diff main -- crates/store/src/ is empty, and the DoD is unweakened against 90fb481. The two previously-reported survivors are genuinely fixed: code_only() withstood nested block comments, multi-line block comments, raw strings, '//' inside string literals, doc comments and a string-embedded '/*', killing every bypass; the middle-byte digest probe, the length guard and the line-break split guard all still kill."
+    },
+    {
+      "ts": "2026-10-23T07:13:53Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "Four criteria added by the owner's orchestrator after a third return. Each round closed the guard the previous verifier named, and each time a new mutation walked through the same hole: the DoD constrains every form individually (derived from its source, long enough, unlike a control) but never ties the searched set to the built set, nor asserts a form is the encoding it is named for. Reproduced directly: needles() skipping form 0 leaves all 15 tests green with the vault password verbatim on disk; degenerating the base64 form hides a base64-encoded data key. Adding the criteria rather than leaving them to the next verifier's imagination, since the DoD passing while the headline property is bypassable is the defect, not the tests."
     }
   ],
   "depends_on": [
