@@ -205,6 +205,24 @@
       "agent": "human",
       "action": "annotated",
       "note": "Four criteria added by the owner's orchestrator after a third return. Each round closed the guard the previous verifier named, and each time a new mutation walked through the same hole: the DoD constrains every form individually (derived from its source, long enough, unlike a control) but never ties the searched set to the built set, nor asserts a form is the encoding it is named for. Reproduced directly: needles() skipping form 0 leaves all 15 tests green with the vault password verbatim on disk; degenerating the base64 form hides a base64-encoded data key. Adding the criteria rather than leaving them to the next verifier's imagination, since the DoD passing while the headline property is bypassable is the defect, not the tests."
+    },
+    {
+      "ts": "2026-10-23T07:14:31Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-23T07:22:46Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Tied the searched needle set to the built forms and bound each form to its named encoding; both survivors now kill their test"
+    },
+    {
+      "ts": "2026-10-23T07:22:58Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "Both survivors closed in crates/store/tests/store.rs only; crates/store/src/ is untouched (git diff main -- crates/store/src/ is empty).\n\n(1) every_built_form_is_searched_for. The guard was on the builder, never on the search. The new test creates a real vault, collects the needle set needles() actually returns, and requires every form forms() builds for every creation secret to be present in it. Mutation evidence: '.enumerate()' -> '.enumerate().skip(1)' in needles()'s per-form loop now FAILS with 'form 0 of the vault password is built but never searched for'; it was green across all 15 tests before, with the vault password verbatim on disk.\n\n(2) each_form_is_the_encoding_it_claims. Each form is now decoded back rather than merely checked for length and difference from a control: the raw form equals the secret, both hex forms parse back through a digit-by-digit decoder (and the upper form is the lower one upper-cased), both base64 forms decode back through their own engines, and the line-break form holds exactly one newline whose removal gives the secret back. The vector length is pinned at six so adding or dropping a form is caught. Mutation evidence: the base64 degeneration from criterion 15 now FAILS ('the base64 form is not base64'). Four further degenerations were probed in the same throwaway worktree and all FAIL: corrupting one hex digit, replacing the url-safe form with a suffixed copy, changing the line-break separator from newline to 'X' (which kills line_broken_secret_is_detected too), and deleting the upper-hex form from the vector.\n\nAll mutations were applied in a detached worktree at /tmp/t042fix, restored with cp and the worktree removed; the shared tree never carried one.\n\nVerification: make verify T=T-042 reports 15 pass, 1 fail. The 17 store tests pass. make fmt-check and make lint are green (decode_hex's even-length assertion uses is_multiple_of, which clippy requires).\n\nNOT DONE: criterion 16, make check. Its only blocking error is validate-tasks reporting that T-042 depends on T-045, which is merged into main but held in review by its own unresolved manual criterion that only the owner closes (ADR 0014). fmt, lint, the Rust tests and the harness suite are all green; the task gate is the sole failure."
     }
   ],
   "depends_on": [
