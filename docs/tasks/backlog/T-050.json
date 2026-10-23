@@ -1,0 +1,75 @@
+{
+  "id": "T-050",
+  "title": "Let each source tell the part of the story it maintains",
+  "why": "The engine's doc comments carry reasoning that belongs elsewhere and nobody maintains. integrity.rs is 66 doc lines of 167; recovery.rs 46 of 118. Much of it restates ADR 0012 and ADR 0004 in worse form, and it has already aged wrong once: secret.rs claimed 160 random bits while the code produced 100, and the T-023 verifier read that comment, said it had derived the figure, and passed it. ADR 0011 already says code and tests are the documentation; the engine does not follow it. The rule the owner states: a comment stays only when it is strictly necessary -- otherwise ADRs, documentation and tests tell the story, because those are maintained and a comment is not.",
+  "scope": {
+    "in": [
+      "Reduce each engine doc comment to what the code cannot say: a reason, a non-obvious risk, a pointer to an RFC or an ADR",
+      "Move the reasoning that is really a decision into the ADR that owns it, where it is not already there",
+      "Replace the ADR 0012 claim boundary, today enforced by reading, with a test: no file may affirm VSS or dishonest-dealer protection",
+      "Check that nothing is lost: every property a removed comment asserted is stated by an ADR or held by a test"
+    ],
+    "out": [
+      "Changing behaviour: this moves and deletes prose, never logic. git diff must show no change to any expression or statement",
+      "Rewriting the ADRs' decisions: a decision moves verbatim or is cited, it is not re-argued",
+      "Removing a comment whose claim nothing else records: move it first, then remove",
+      "crates/store/tests/store.rs and crates/store/tests/claims.rs, which belong to T-042 and T-048"
+    ]
+  },
+  "dod": [
+    {
+      "check": "No engine file affirms VSS or dishonest-dealer protection, and the two denials are still present",
+      "verify": "docker compose run --rm dev cargo test -p eternia-core --test claim_boundary -- 2>&1 | grep -q 'test result: ok'"
+    },
+    {
+      "check": "Adding an affirmation of VSS to a module makes that test fail",
+      "verify": "b=$(mktemp) && cp crates/core/src/vault.rs \"$b\" && python3 -c \"p='crates/core/src/vault.rs';s=open(p).read();m='//! This module provides verifiable secret sharing.\\n'+s;assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-core --test claim_boundary >/dev/null 2>&1; rc=$?; cp \"$b\" crates/core/src/vault.rs; test $rc -ne 0; }"
+    },
+    {
+      "check": "Removing the denial from integrity.rs makes that test fail",
+      "verify": "b=$(mktemp) && cp crates/core/src/integrity.rs \"$b\" && python3 -c \"p='crates/core/src/integrity.rs';s=open(p).read();import re;m=re.sub(r'//![^\\n]*verifiable secret sharing[^\\n]*\\n','',s,count=1);assert m!=s,'mutation did not apply: the denial moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-core --test claim_boundary >/dev/null 2>&1; rc=$?; cp \"$b\" crates/core/src/integrity.rs; test $rc -ne 0; }"
+    },
+    {
+      "check": "The engine's behaviour is unchanged: only comments moved",
+      "verify": "test -z \"$(git diff main -- crates/core/src crates/store/src | grep -E '^[+-]' | grep -vE '^[+-]{3}' | grep -vE '^[+-]\\\\s*//')\""
+    },
+    {
+      "check": "Every engine file is at most one quarter doc comment, integrity.rs included",
+      "verify": "python3 -c \"import glob,sys;bad=[(f,d,t) for f in glob.glob('crates/*/src/*.rs') for d,t in [(sum(1 for l in open(f) if l.lstrip().startswith(('///','//!'))),sum(1 for _ in open(f)))] if t>40 and d*4>t];print(bad);sys.exit(1 if bad else 0)\""
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0004",
+    "0011",
+    "0012"
+  ],
+  "estimate_h": 4,
+  "manual_check": [
+    {
+      "step": "git diff main -- crates/core/src crates/store/src | grep -vE '^[+-]\\s*//'",
+      "expect": "only context lines: no added or removed code, just comments"
+    },
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-core",
+      "expect": "all core tests pass, including the new claim_boundary test"
+    },
+    {
+      "step": "make check",
+      "expect": "exit 0"
+    }
+  ],
+  "notes": "The owner's rule, stated 2026-10-23: a comment stays only when strictly necessary; otherwise ADRs, documentation and tests tell the story. The reasoning is maintenance -- a comment ages and nobody notices, which already happened here.\n\nThis supersedes the approach tried in T-048 for the claim boundary. Three rounds there tried to decide by program whether a negation governs a claim, and English defeated each one: 'The scheme is not audited / and this is verifiable secret sharing' passes a clause-scoped check. Do not attempt grammar. The test here is deliberately dumb: it holds the exact denial sentences as literals and asserts the phrase appears nowhere else. A new legitimate mention then fails the test and a human adds it to the list on purpose, which is the point.\n\nADR 0012:157 currently says the boundary 'is checked by documentation review, not by command'. This task makes that sentence false, so it must be updated in the same change -- the ADR is part of the story that has to stay true.",
+  "log": [
+    {
+      "ts": "2026-10-23T12:49:03Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from the owner's rule of 2026-10-23: a comment stays only when strictly necessary; otherwise an ADR, the documentation or a test tells the story, because those are maintained and a comment is not. Supersedes T-048's prose half, which three rounds showed cannot be decided by program."
+    }
+  ]
+}
