@@ -117,6 +117,26 @@ make board
   a backup happened to exist — and a `manual_check` step that hands
   `git checkout` to a human would do the same to their working tree.
 
+* **Mutate in a scratch worktree, never in a shared tree.** A mutation makes
+  the code genuinely wrong for as long as it is applied, and anything reading
+  the tree in that window sees the broken version. In one day this produced a
+  false security alert from a background scan, and a broad `git add` in another
+  agent's commit that swept a live mutation into a branch, where a lossy
+  needle let a plaintext secret go undetected until it was spotted. Use
+  `git worktree add -d /tmp/<name> HEAD`, mutate there, and remove it when
+  done.
+
+* **Never background a command while a mutation is applied.** Two verifiers
+  were killed by the stall watchdog mid-run with a mutation live, because they
+  backgrounded a test and stopped making progress. They had been disciplined
+  enough to leave nothing behind, but a crash at the wrong moment leaves the
+  tree broken with nobody left to restore it. Run it in the foreground and
+  wait.
+
+* **Name the files in a commit.** `git add -A` picks up whatever else is in
+  the tree, including another agent's work in progress. A commit whose subject
+  said "Makefile and scripts" also carried a test file mid-mutation.
+
 * **Documentation is part of the claim boundary.** If a design deliberately
   does *not* provide something, the README and the rustdoc must say so, not
   just the ADR. T-004 was returned because the README still promised a fix
