@@ -290,6 +290,12 @@
       "agent": "implementer",
       "action": "note",
       "note": "The owner authorised a final scoped round: close the one named hole and stop. The surviving mutation was forms() special-casing PINNED_SECRET -- a branch keeping the pinned path intact while encoding every other secret under the standard alphabet. Every existing guard missed it because URL_SAFE_NO_PAD.decode accepts the standard alphabet, so the round-trip check in each_form_is_the_encoding_it_claims passes either way, and the literal pins only constrain forms() on the one vector they name. Added forms_are_secret_independent: it uses a third secret named by no other guard, whose standard base64 carries '+' and '/', and asserts the url-safe form contains neither. A branch cannot satisfy that without applying the same transformation to every input. Chose the differential assertion over routing the pinned vector through needles()/creation_secrets(): both close the hole, the assertion is cheaper, and it attacks the alphabet directly rather than relying on a single code path staying single. Verified by mutation in a throwaway worktree: with the special-casing applied, 19 passed and forms_are_secret_independent failed; restored with cp and the tree is clean. Criteria 20 and 21 added for the test and that mutation, make check kept last. crates/store/src/ is untouched: 'git diff main -- crates/store/src/' is empty."
+    },
+    {
+      "ts": "2026-10-23T16:40:04Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Closed the fifth and final named hole: forms() could special-case the pinned vector, so the literal anchors guarded a branch rather than the function. Added forms_are_secret_independent, a differential assertion on a third secret named by no other guard. Mutation-verified: with the special-casing applied 19 passed and only the new test failed. Criteria 20 and 21 added, make check last. crates/store/src/ untouched."
     }
   ],
   "depends_on": [
