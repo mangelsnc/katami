@@ -5,9 +5,9 @@
   "scope": {
     "in": [
       "A test that enumerates every bit/entropy claim in the doc comments of crates/core/src and crates/store/src and checks each figure against the constant that produces it, so a claim added later with no derivation also fails",
-      "A test asserting the engine never claims VSS or protection against a dishonest dealer, except where it explicitly denies them (ADR 0012 claim boundary)",
       "A test asserting the material_digest rustdoc names the split-id context as the pair the domain label protects and carries the 'not a commitment' caveat",
-      "Stripping comments and string literals from code before any structural assertion, and treating doc comments as the artifact under inspection only where the claim itself is prose"
+      "Stripping comments and string literals from code before any structural assertion, and treating doc comments as the artifact under inspection only where the claim itself is prose",
+      "Only figures stated without a comparative: six of the engine's eight claims. A figure qualified by 'more than', 'above', 'at least' and the like is prose, and its reading is not decidable by program"
     ],
     "out": [
       "The six usability criteria (T-028, T-029, T-034, T-035, T-036, T-037). They stay manual: they ask whether a non-technical person understands a screen, and no command decides that",
@@ -15,7 +15,8 @@
       "Setting resolved_by on T-045 criterion 4. A verifier or the owner does that once the automated check exists",
       "Changing any claim the engine makes. If a check finds a false claim, that is a finding to report, not a comment to silently rewrite",
       "Mutation testing infrastructure (ADR 0020)",
-      "The ADR 0012 claim boundary and the material_digest rustdoc: three rounds showed a program cannot decide what an English negation governs, so T-050 holds those as literal sentences instead"
+      "The ADR 0012 claim boundary and the material_digest rustdoc: three rounds showed a program cannot decide what an English negation governs, so T-050 holds those as literal sentences instead",
+      "Reading comparatives: 'not more than 160 bits' defeats a polarity check exactly as 'fewer than' defeated the previous one, and four true statements ('a minimum of', 'no less than') are rejected. The two qualified claims in secret.rs move to T-050's literal treatment"
     ]
   },
   "dod": [
@@ -26,6 +27,10 @@
     {
       "check": "Overstating a claimed entropy figure in a doc comment makes that test fail",
       "verify": "b=$(mktemp) && cp crates/store/src/secret.rs \"$b\" && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();m=s.replace('character carries 5 bits: 35 x 5 = 175 bits','character carries 5 bits: 35 x 5 = 275 bits',1);assert m!=s,'mutation did not apply: the entropy claim in secret.rs was reworded';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test claims every_entropy_claim_matches_the_constant_behind_it -- --exact 2>&1 | grep -q 'test result: FAILED'; r=$?; cp \"$b\" crates/store/src/secret.rs; exit $r; }"
+    },
+    {
+      "check": "A figure qualified by a comparative is refused rather than guessed at, naming the qualifier it does not understand",
+      "verify": "b=$(mktemp) && cp crates/store/src/secret.rs \"$b\" && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();m=s.replace('more than 160 random bits','not more than 160 random bits',1);assert m!=s,'mutation did not apply: the comparative moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test claims every_entropy_claim_matches_the_constant_behind_it -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/src/secret.rs; test $rc -ne 0; }"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -124,6 +129,30 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "Cut to the arithmetic check: removed the two prose tests and their helpers, and fixed the polarity-blind 'than' so 'fewer than 160 random bits' now fails against the 175-bit secret."
+    },
+    {
+      "ts": "2026-10-23T12:54:10Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "qualifying_bound's backwards scan is defeated by a negated comparative, and rejects true claims it cannot parse. Blocking: 'not more than 160 random bits' on secret.rs:64 PASSES - a false ceiling claim about a 175-bit secret, the same class of defect as the 'fewer than' probe this round was meant to fix; 'not at least 160 random bits' PASSES likewise. The scan returns on the first polarity word it meets and never sees the 'not' in front of it. Also: the Exact default accepts an unparsed bound ('upwards of 175 random bits', strictly false of exactly 175, PASSES). False positives on true statements: 'no fewer than 160', 'more than roughly 160', 'a minimum of 160' and 'no less than 160' all FAIL. Nearest word wins on 'at most more than 160'. Full probe table in the verifier report."
+    },
+    {
+      "ts": "2026-10-23T16:43:20Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "Second scope cut by the owner's orchestrator, who drew the first line in the wrong place. Cutting 'arithmetic vs prose' left the Bound enum inside: a three-state reading of English comparatives, which is prose logic with the same defeat shape. Verified directly: 'not more than 160 random bits' -- false of a 175-bit secret -- PASSES, because the backwards scan returns on the first comparative and never sees the negation before it. The check also rejects four TRUE statements ('a minimum of', 'no less than', 'no fewer than', 'more than roughly'), so it is not conservative in either direction. Six of the engine's eight claims carry no comparative and are decidable; the two that do both live in secret.rs, the same file that already carried a false figure past a verifier. They move to T-050 as literals. A new criterion requires a qualified figure to be REFUSED by name rather than guessed at, which is the file's own stated principle: an unresolvable claim fails rather than passing unnoticed."
+    },
+    {
+      "ts": "2026-10-23T16:43:52Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-23T16:46:37Z",
+      "agent": "implementer",
+      "action": "blocked",
+      "note": "DoD criteria 1 and 4 contradict criterion 3; the contradiction is in the contract, not the implementation. Criterion 3 requires a qualified figure to be refused by name. The engine states two qualified claims today, both in secret.rs (:13 'above the 128', :64 'more than 160 random bits'), and scope.out forbids changing them. So a correct refusal makes the test fail on the unmutated tree. But criterion 1 requires 'test result: ok. 1 passed' on that same unmutated tree, and criterion 4 (make check -> make test -> cargo test) includes claims.rs, so both demand it pass. Verified both ways: criterion 1 run verbatim exits 1; criterion 3 run verbatim passes (exit 101). Criterion 3 also passes vacuously - the test fails identically before its mutation is applied, so it does not die if you break what it verifies, which is the decorative-criterion failure CLAUDE.md names. Implementation is committed (9dfdebc) and complete per the brief: Bound, FLOOR_WORDS, CEILING_WORDS, qualifying_bound and SKIPPED removed; plain figures checked by equality; qualified figures refused naming the qualifier and pointing at T-050; CLAIMS_IN_THE_ENGINE = 6. Needs an owner decision on which of three readings is intended - see the implementer's report."
     }
   ]
 }
