@@ -152,7 +152,20 @@ make board
 
 * **Name the files in a commit.** `git add -A` picks up whatever else is in
   the tree, including another agent's work in progress. A commit whose subject
-  said "Makefile and scripts" also carried a test file mid-mutation.
+  said "Makefile and scripts" also carried a test file mid-mutation. The opposite
+  failure is quieter and worse: a commit naming paths that stage nothing leaves
+  the work uncommitted while the message says it shipped. T-050 was marked
+  `done` with its source edits, two ADR corrections and a new test file still
+  sitting unstaged, one `git checkout` from gone, and the commit message
+  described changes the commit did not contain. **Read `git show --stat` after
+  committing**, and treat a commit message as a claim that has to be true.
+
+* **A mutation string is only as current as the code it names.** When a task
+  rewrites the text another task's mutation targets, that mutation silently
+  stops mutating. A DoD criterion carrying `assert m != s` fails loudly and is
+  safe; a `manual_check` step without one does not, and hands the owner a
+  passing test that proved nothing. After any task that rewrites source text,
+  re-check the mutation strings of every task that names that file.
 
 * **Documentation is part of the claim boundary.** If a design deliberately
   does *not* provide something, the README and the rustdoc must say so, not
