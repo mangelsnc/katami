@@ -10,7 +10,8 @@
       "A test asserting two vaults created in a row get different Argon2id salts",
       "Repairing T-023's no_secret_from_creation_is_stored: the vacuity guard must assert that each needle-building step yields a non-empty value derived from the real secret, so that a needle degenerating to an empty or constant string fails the test rather than passing it",
       "Extending that test's encodings to catch a secret split across a line break, which is what pretty-printed JSON or a wrapped text export produces without anyone intending it",
-      "Assert the search carries every form the builder produces, and that each form is the encoding it is named for"
+      "Assert the search carries every form the builder produces, and that each form is the encoding it is named for",
+      "Pin the swept secret set and each encoding to literal expected values, so no refactor of forms(), needles() or creation_secrets() can move what the guards are measured against"
     ],
     "out": [
       "Changing any production code in crates/store: the implementation is correct and this task only makes its correctness verifiable. If a criterion cannot be satisfied without a production change, stop and record it rather than editing src/",
@@ -81,6 +82,22 @@
     {
       "check": "Degenerating the base64 form makes that test fail",
       "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();m=s.replace('        B64.encode(secret).into_bytes(),','        { let mut v = secret.to_vec(); v.extend_from_slice(b\\\"Q\\\"); v },',1);assert m!=s,'mutation did not apply: the base64 form changed shape';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test store each_form_is_the_encoding_it_claims -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
+    },
+    {
+      "check": "The set of secrets swept is pinned to literal names, so dropping one is caught",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store creation_secrets_are_pinned -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Dropping the data key from creation_secrets() makes that test fail",
+      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();m=s.replace('        (\\\"data key\\\".to_string(), new.data_key.as_bytes().to_vec()),\\n','',1);assert m!=s,'mutation did not apply: the data key entry moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test store creation_secrets_are_pinned -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
+    },
+    {
+      "check": "Each encoding is pinned to a literal expected value for a fixed secret, including bytes that distinguish the two base64 alphabets",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store forms_match_their_literal_encodings -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Emitting standard base64 where url-safe is named makes that test fail",
+      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();m=s.replace('URL_SAFE_NO_PAD','STANDARD_NO_PAD',1);assert m!=s,'mutation did not apply: the url-safe engine moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test store forms_match_their_literal_encodings -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -223,6 +240,18 @@
       "agent": "implementer",
       "action": "note",
       "note": "Both survivors closed in crates/store/tests/store.rs only; crates/store/src/ is untouched (git diff main -- crates/store/src/ is empty).\n\n(1) every_built_form_is_searched_for. The guard was on the builder, never on the search. The new test creates a real vault, collects the needle set needles() actually returns, and requires every form forms() builds for every creation secret to be present in it. Mutation evidence: '.enumerate()' -> '.enumerate().skip(1)' in needles()'s per-form loop now FAILS with 'form 0 of the vault password is built but never searched for'; it was green across all 15 tests before, with the vault password verbatim on disk.\n\n(2) each_form_is_the_encoding_it_claims. Each form is now decoded back rather than merely checked for length and difference from a control: the raw form equals the secret, both hex forms parse back through a digit-by-digit decoder (and the upper form is the lower one upper-cased), both base64 forms decode back through their own engines, and the line-break form holds exactly one newline whose removal gives the secret back. The vector length is pinned at six so adding or dropping a form is caught. Mutation evidence: the base64 degeneration from criterion 15 now FAILS ('the base64 form is not base64'). Four further degenerations were probed in the same throwaway worktree and all FAIL: corrupting one hex digit, replacing the url-safe form with a suffixed copy, changing the line-break separator from newline to 'X' (which kills line_broken_secret_is_detected too), and deleting the upper-hex form from the vector.\n\nAll mutations were applied in a detached worktree at /tmp/t042fix, restored with cp and the worktree removed; the shared tree never carried one.\n\nVerification: make verify T=T-042 reports 15 pass, 1 fail. The 17 store tests pass. make fmt-check and make lint are green (decode_hex's even-length assertion uses is_multiple_of, which clippy requires).\n\nNOT DONE: criterion 16, make check. Its only blocking error is validate-tasks reporting that T-042 depends on T-045, which is merged into main but held in review by its own unresolved manual criterion that only the owner closes (ADR 0014). fmt, lint, the Rust tests and the harness suite are all green; the task gate is the sole failure."
+    },
+    {
+      "ts": "2026-10-23T07:35:46Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "Two surviving mutations bypass the headline property while all 16 DoD criteria pass. (1) creation_secrets() can drop the data key and all 17 tests stay green with the raw 32-byte data key VERBATIM in a file in the data directory: every_built_form_is_searched_for iterates creation_secrets() on both sides of its containment check, so the built and searched sets shrink together and the comparison is vacuous. It needs an independent anchor - assert the source set's size and that each named secret is present. (2) The url-safe base64 form can be made to emit STANDARD base64 and all 17 tests stay green while a url-safe-encoded data key planted on disk goes undetected; the unmutated test catches that same leak. each_form_is_the_encoding_it_claims cannot see it for two compounding reasons: URL_SAFE_NO_PAD.decode accepts the standard alphabet, and the fixed test secret FKAST-ZZZ29-QWERT-MNBVC-HJKLP has no '+' or '/' in its base64 at all, so forms 3 and 4 differ only by a padding character and the alphabet distinction is never exercised. Needs a vector containing bytes that encode to '+'/'/' plus an assertion that form 4 uses the url-safe alphabet (or differs from form 3). Confirmed sound and still killing: the join between the two new tests (rewriting a form inside needles() after forms() builds it dies), reordering the two base64 forms, lower-hex degeneration of the upper-hex form, tail/middle digest skip, code_only block-comment bypass, line_broken separator change. Criteria 1-11 byte-identical to 90fb481; crates/store/src/ untouched. CORRECTION to the last submission: criterion 16 (make check) PASSES, exit 0, 48 valid tasks - the dependency gate covers ready and in-progress only (scripts/tasks.py:574), so it cleared when the task reached review."
+    },
+    {
+      "ts": "2026-10-23T12:41:22Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "Four more criteria added by the owner's orchestrator after a fourth return, adopting the verifier's diagnosis rather than closing another instance. Every guard in this task is RELATIVE -- form against control, built against searched, decoded against secret -- and whatever it is measured against is then free to degenerate with it. Four rounds each closed a named instance and the next mutation walked through the same hole. These criteria add absolute anchors: literal expected values that no refactor can move. The fixed secret must contain bytes encoding to '+' and '/' (e.g. 0xfb 0xff 0xbf), because the current test vector differs between the two base64 alphabets only by a padding character, so the alphabet is never exercised."
     }
   ],
   "depends_on": [
