@@ -296,6 +296,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "Closed the fifth and final named hole: forms() could special-case the pinned vector, so the literal anchors guarded a branch rather than the function. Added forms_are_secret_independent, a differential assertion on a third secret named by no other guard. Mutation-verified: with the special-casing applied 19 passed and only the new test failed. Criteria 20 and 21 added, make check last. crates/store/src/ untouched."
+    },
+    {
+      "ts": "2026-10-23T19:32:01Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": "All 22 criteria pass, run verbatim. Criteria 1-11 byte-identical to the planner's original; the differences from it are the owner's strike of old criterion 12 and the eight criteria added across rounds 4 and 5. Nothing weakened. git diff main -- crates/store/src/ is empty: no production code was changed in any of the six rounds.\n\nNo regressions: all seven previously-confirmed guards still kill their mutations, including the code_only block-comment bypass, the tail-byte digest skip, needles() routing to a different builder, and the data-key deletion. The delivered forms_are_secret_independent kills the special-casing mutation and is the only test that does. Pinned literals recomputed independently in Python rather than read from the file; both correct.\n\nTwo findings recorded rather than returned, under the owner's decision to stop after this round. (1) forms() can still special-case BOTH named vectors at the cost of one extra condition, leaving 20 tests green. That is where this family of point-constraints terminates; closing it needs a property over an unnamed input, which a branch cannot exempt because it cannot name it. (2) UNPINNED_SECRET's comment and criterion 20 both state its standard encoding carries '+' and '/'; it carries '+' twice and no '/', and deleting that half of the assertion leaves all 20 tests green, so it is dead text. The test remains sound, carried by the '+' check and the literal pin. Queued as T-051."
     }
   ],
   "depends_on": [
