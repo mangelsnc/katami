@@ -215,9 +215,30 @@ fn budgets(sources: &[(String, String)]) -> Vec<Budget> {
 /// the honest answer, and it is what the engine's qualified claims get until
 /// T-050 holds them as literal sentences.
 const QUALIFIERS: &[&str] = &[
-    "above", "more", "over", "beyond", "least", "exceeds", "greater", "below", "fewer", "less",
-    "under", "most", "within", "minimum", "maximum", "upwards", "not", "no", "roughly",
-    "approximately", "around", "nearly", "almost", "about",
+    "above",
+    "more",
+    "over",
+    "beyond",
+    "least",
+    "exceeds",
+    "greater",
+    "below",
+    "fewer",
+    "less",
+    "under",
+    "most",
+    "within",
+    "minimum",
+    "maximum",
+    "upwards",
+    "not",
+    "no",
+    "roughly",
+    "approximately",
+    "around",
+    "nearly",
+    "almost",
+    "about",
 ];
 
 /// Filler a qualifier may hide behind: `more than the 160`, `at least a 128`.
@@ -349,10 +370,12 @@ fn bit_figures(line: &str) -> Vec<Figure> {
     figures
 }
 
-/// Bit claims the engine's doc comments state as plain figures, which is all
-/// of them bar the two qualified ones in `secret.rs`: two in `secret.rs:13`,
-/// `store/vault.rs:20`, both in `core/keys.rs` and `core/vault.rs:13`.
-const CLAIMS_IN_THE_ENGINE: usize = 6;
+/// Bit claims the engine's doc comments state as plain figures, and there are
+/// no others: `secret.rs:12`, `store/vault.rs:20`, both in `core/keys.rs` and
+/// `core/vault.rs:13`. The comparison against the 128-bit floor that
+/// `secret.rs` once stated inline now lives in ADR 0015, which is why there
+/// is one figure here and not two.
+const CLAIMS_IN_THE_ENGINE: usize = 5;
 
 #[test]
 fn every_entropy_claim_matches_the_constant_behind_it() {

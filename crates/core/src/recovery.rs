@@ -1,28 +1,13 @@
-//! Unlock from whatever the heirs paste in.
+//! Unlock from whatever the heirs paste in: unordered, unreliable, and judged
+//! one input at a time.
 //!
-//! On the unlock page every heir fills one input with the line of text they
-//! were given (ADR 0015). What arrives is unordered and unreliable: blanks,
-//! text that is not a share at all, a share of an older split of the same
-//! vault, a share damaged in transcription, the same share pasted twice.
-//! Combining the inputs as given would fail the whole unlock on one bad entry
-//! even when enough good shares are present.
-//!
-//! So each input is judged on its own and the bad ones are dropped. The
-//! commitment of ADR 0012 is what makes that possible without reconstructing:
-//! [`crate::threshold::verify`] takes one share and nothing else. Subsets are
-//! never tried until one decrypts — that would be combinatorial and would
-//! bypass the check this rests on.
-//!
-//! What comes back out says nothing. One error for every cause, naming no
-//! input, no count of usable inputs and no threshold: an heir told that three
-//! of their five inputs were good learns the threshold by bisection.
+//! ADR 0015's `Unlock` section states the rules this implements, and why a
+//! subset search is forbidden.
 
 use crate::bundle::{Bundle, Document};
 use crate::error::{Error, Result};
 use crate::threshold::{self, Share};
 
-/// Prefix of the one-line text form of a share.
-///
 /// Versioned so the encoding can change without the lines already in heirs'
 /// hands becoming ambiguous: a decoder that does not know a version refuses
 /// rather than guessing.
@@ -30,10 +15,9 @@ const SHARE_TEXT_PREFIX: &str = "ETERNIA-SHARE-1:";
 
 /// A share as one line of text, for a person to copy and paste.
 ///
-/// Base64url without padding over the share's JSON: the alphabet has no
-/// whitespace and no `=`, so the whole line survives an email client, a
-/// password manager field and a printed sheet without a break being introduced
-/// or silently absorbed.
+/// Base64url without padding: no whitespace and no `=` in the alphabet, so
+/// the line survives an email client and a printed sheet without a break
+/// being introduced or silently absorbed.
 pub fn share_to_text(share: &Share) -> Result<String> {
     use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
     use base64::Engine;
@@ -43,12 +27,8 @@ pub fn share_to_text(share: &Share) -> Result<String> {
     Ok(format!("{SHARE_TEXT_PREFIX}{}", B64.encode(json)))
 }
 
-/// Reads back a share from its one-line text form.
-///
-/// Rejects anything else: a missing or unknown prefix, any whitespace inside
-/// the line, a body that is not base64url, and bytes that are not a share.
-/// Surrounding whitespace is trimmed first, because a copy from an email
-/// almost always carries some.
+/// Reads back a share from its one-line text form. Surrounding whitespace is
+/// trimmed, because a copy from an email almost always carries some.
 pub fn share_from_text(text: &str) -> Result<Share> {
     use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
     use base64::Engine;
@@ -72,9 +52,8 @@ pub fn share_from_text(text: &str) -> Result<Share> {
 
 /// The outcome of an unlock attempt.
 ///
-/// Deliberately one variant: three different causes — too few usable inputs,
-/// inputs of another vault, a set that does not reconstruct — are the same
-/// value here. Anything finer would be a per-input oracle.
+/// Deliberately one variant: every cause of failure is the same value here,
+/// because anything finer would be a per-input oracle (ADR 0015).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UnlockFailed;
 
@@ -88,10 +67,8 @@ impl std::error::Error for UnlockFailed {}
 
 /// Opens a vault from the raw text the heirs entered.
 ///
-/// An input is kept only if it decodes as a share, passes
-/// [`crate::threshold::verify`], names this vault and belongs to its current
-/// split. The same share entered twice is one share: counting it twice would
-/// let k-1 distinct shares appear to reach the threshold.
+/// The same share entered twice is one share: counting it twice would let
+/// k-1 distinct shares appear to reach the threshold.
 pub fn unlock(
     bundle: &Bundle,
     inputs: &[impl AsRef<str>],

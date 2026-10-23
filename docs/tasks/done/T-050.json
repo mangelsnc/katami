@@ -70,6 +70,30 @@
       "agent": "planner",
       "action": "created",
       "note": "Created from the owner's rule of 2026-10-23: a comment stays only when strictly necessary; otherwise an ADR, the documentation or a test tells the story, because those are maintained and a comment is not. Supersedes T-048's prose half, which three rounds showed cannot be decided by program."
+    },
+    {
+      "ts": "2026-10-23T16:48:17Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-23T16:48:17Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-23T21:45:59Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Every engine file now at most a quarter doc comment; the two comparative entropy claims moved to ADR 0015; ADR 0012's claim boundary is checked by crates/core/tests/claim_boundary.rs and its text corrected to say so."
+    },
+    {
+      "ts": "2026-10-23T21:53:36Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }

@@ -159,6 +159,24 @@
       "agent": "human",
       "action": "annotated",
       "note": "Contradiction acknowledged by the owner's orchestrator, who wrote it. Criterion 3 asks a qualified figure to be refused by name; criteria 1 and 4 ask the suite to be green on the unmutated tree. Both cannot hold while secret.rs:13 and :64 still carry comparatives and scope.out forbids editing them. The implementer was right to stop rather than pick a reading.\n\nResolution: the implementer's option 3. T-048 now depends on T-050, which moves the two qualified claims out of secret.rs and into literal sentences. Once they are gone the scan has nothing to refuse, criterion 3 becomes a guard against a qualified claim reappearing, and all four criteria hold together. Option 2 was rejected because resolving 'above' and 'more than' would reintroduce the comparative reading this cut exists to delete; option 1 was rejected because shipping a knowingly red suite teaches everyone to ignore it.\n\nThe implementer also found criterion 3 passes VACUOUSLY as written: the test fails identically before its mutation is applied, so the criterion would pass against a test that panicked unconditionally. That is the decorative-criterion failure CLAUDE.md names. Whoever unblocks this must make criterion 3 assert the refusal MESSAGE, not merely a non-zero exit."
+    },
+    {
+      "ts": "2026-10-23T21:54:45Z",
+      "agent": "planner",
+      "action": "unblocked",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-23T21:55:04Z",
+      "agent": "human",
+      "action": "unblocked",
+      "note": "T-050 is done, so secret.rs carries no comparative figure and the scan refuses nothing: the T-050 verifier ran it and saw 5 plain figures resolved, 0 refused. Criterion 3 (refuse a qualified figure) and criteria 1/4 (suite green) can now hold together, which is what blocked this task.\n\nTwo things the T-050 verifier recorded that belong here. First, criterion 3 as written passes VACUOUSLY: before T-050 the test failed identically with and without the mutation, so the criterion would have passed against a test that panicked unconditionally. It must assert the refusal MESSAGE, not merely a non-zero exit. Second, T-050's scope.out named crates/store/tests/claims.rs as out of bounds but the file had to change anyway: removing a qualified claim from secret.rs necessarily moves this task's pinned counter, so the two are coupled. CLAIMS_IN_THE_ENGINE is now 5. A future task that moves a figure will hit the same wall, and a scope.out line that forbids the coupled edit is unsatisfiable as written."
+    },
+    {
+      "ts": "2026-10-23T21:55:34Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
     }
   ],
   "depends_on": [
