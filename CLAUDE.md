@@ -51,6 +51,12 @@ all live at the second date.
 * **Only essential comments** (ADR 0011). Code and tests are the documentation.
   A comment earns its place when it says something the code cannot: a reason, a
   non-obvious risk, a pointer to an RFC or an ADR. Never narrate the line below.
+  **If it is not strictly necessary, it belongs to an ADR, the documentation or
+  a test** — each of those is maintained, and a comment is not. A comment ages
+  silently: `secret.rs` claimed 160 random bits while producing 100, and a
+  verifier read that line, said it had derived the figure, and passed it.
+  **Never let a comment be the only thing holding a security claim.** If the
+  claim matters, a test holds it and the comment points at the test.
 * **No references to project history a newcomer cannot know.** Not "the
   original demo", not "the previous prototype". Describe the property, not
   where it came from.
