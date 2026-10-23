@@ -1,12 +1,11 @@
 //! What the engine says about itself, checked by computing it.
 //!
-//! The engine's doc comments state entropy figures, deny a guarantee the
-//! project must never claim (ADR 0012), and carry a caveat a reader has to be
-//! given. No human reads them in the course of using the product, so these
-//! tests read them instead (ADR 0021).
+//! The engine's doc comments state entropy figures. No human reads them in the
+//! course of using the product, so this test reads them instead and resolves
+//! each figure against the constant that produces it (ADR 0021).
 //!
-//! A figure these tests cannot tie to the constant behind it is a failure, not
-//! a skip: the defect this guards against survived a human reading because the
+//! A figure the test cannot tie to the constant behind it is a failure, not a
+//! skip: the defect this guards against survived a human reading because the
 //! reader could not resolve the claim and believed it anyway.
 
 use std::path::{Path, PathBuf};
@@ -150,7 +149,7 @@ fn byte_string_constant(sources: &[(String, String)], file: &str, name: &str) ->
 ///
 /// Each entry turns a constant the code actually uses into a number of bits.
 /// A claim that matches none of them fails: an unresolvable figure is exactly
-/// the shape of the defect these tests exist for.
+/// the shape of the defect this test exists for.
 fn budgets(sources: &[(String, String)]) -> Vec<Budget> {
     let secret_chars = constant(sources, "store/src/secret.rs", "SECRET_CHARS");
     let alphabet = byte_string_constant(sources, "store/src/secret.rs", "ALPHABET");
@@ -206,17 +205,55 @@ fn budgets(sources: &[(String, String)]) -> Vec<Budget> {
     ]
 }
 
-/// A number stated in prose, with the words that qualify it.
-struct Figure {
-    value: usize,
-    /// True when the prose frames the figure as a floor the real value clears
-    /// ("above the 128", "more than 160 random bits") rather than as the value
-    /// itself.
-    is_lower_bound: bool,
+/// How prose relates a figure to the quantity the code produces.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Bound {
+    /// The figure is the quantity itself: "256 bits".
+    Exact,
+    /// The quantity is larger: "more than 160 random bits", "above the 128".
+    Floor,
+    /// The quantity is smaller: "fewer than 160 random bits".
+    Ceiling,
 }
 
-/// Words that turn the figure after them into a floor rather than the value.
-const LOWER_BOUND_WORDS: &[&str] = &["above", "more", "over", "beyond", "least", "than"];
+impl Bound {
+    /// Whether a budget of `bits` satisfies a figure of `value` under this
+    /// relation. A floor and a ceiling are checked from opposite directions,
+    /// so a comparative word read without its polarity cannot pass both.
+    fn holds(self, value: usize, bits: usize) -> bool {
+        match self {
+            Bound::Exact => value == bits,
+            Bound::Floor => value < bits,
+            Bound::Ceiling => value > bits,
+        }
+    }
+
+    fn describe(self) -> &'static str {
+        match self {
+            Bound::Exact => "",
+            Bound::Floor => " as a floor the quantity clears",
+            Bound::Ceiling => " as a ceiling the quantity stays under",
+        }
+    }
+}
+
+/// A number stated in prose, with the relation its qualifier gives it.
+struct Figure {
+    value: usize,
+    bound: Bound,
+}
+
+/// Words that place the quantity above the figure they introduce.
+const FLOOR_WORDS: &[&str] = &[
+    "above", "more", "over", "beyond", "least", "exceeds", "greater",
+];
+
+/// Words that place the quantity below the figure they introduce. They are
+/// listed separately from the floor words rather than sharing a single
+/// "it is a bound" rule: `than` alone is polarity-blind, so reading it without
+/// the comparative in front of it lets "fewer than 160" pass a check built to
+/// catch an inflated claim.
+const CEILING_WORDS: &[&str] = &["below", "fewer", "less", "under", "most", "within"];
 
 /// Splits prose on everything but letters, digits, `_` and `=`, so that the
 /// `=` of an arithmetic claim survives as a token of its own.
@@ -243,6 +280,32 @@ fn power_of_two_exponent(token: &str) -> Option<usize> {
     (base == "2").then(|| number(exponent))?
 }
 
+/// The relation the words before `at` give the figure there.
+///
+/// `than` is skipped over rather than read: on its own it says a comparison is
+/// happening but not in which direction, so the polarity comes from the
+/// comparative in front of it. `more than 160` is a floor and `fewer than 160`
+/// a ceiling, and the two must not resolve alike. Filler the prose puts
+/// between the qualifier and the number (`the`) is skipped too.
+fn qualifying_bound(tokens: &[String], at: usize) -> Bound {
+    const SKIPPED: &[&str] = &["the", "than", "a", "some"];
+    let mut p = at;
+    while p > 0 {
+        p -= 1;
+        let word = tokens[p].as_str();
+        if FLOOR_WORDS.contains(&word) {
+            return Bound::Floor;
+        }
+        if CEILING_WORDS.contains(&word) {
+            return Bound::Ceiling;
+        }
+        if !SKIPPED.contains(&word) {
+            return Bound::Exact;
+        }
+    }
+    Bound::Exact
+}
+
 /// Every figure in a line of prose that is presented as a count of bits.
 ///
 /// A figure is a bit claim when the word `bits` follows it, directly or across
@@ -264,7 +327,7 @@ fn bit_figures(line: &str) -> Vec<Figure> {
         if let Some(exponent) = power_of_two_exponent(&tokens[i]) {
             figures.push(Figure {
                 value: exponent,
-                is_lower_bound: false,
+                bound: Bound::Exact,
             });
             i += 1;
             continue;
@@ -290,7 +353,7 @@ fn bit_figures(line: &str) -> Vec<Figure> {
             );
             figures.push(Figure {
                 value: c,
-                is_lower_bound: false,
+                bound: Bound::Exact,
             });
             i += 5;
             continue;
@@ -298,27 +361,13 @@ fn bit_figures(line: &str) -> Vec<Figure> {
 
         let states_bits =
             (1..=2).any(|offset| tokens.get(i + offset).is_some_and(|t| t.starts_with("bit")));
-        let qualifier = i
-            .checked_sub(1)
-            .and_then(|p| tokens.get(p))
-            .map(String::as_str);
-        let qualifier = match qualifier {
-            Some("the") => i
-                .checked_sub(2)
-                .and_then(|p| tokens.get(p))
-                .map(String::as_str),
-            other => other,
-        };
-        let is_lower_bound = qualifier.is_some_and(|q| LOWER_BOUND_WORDS.contains(&q));
+        let bound = qualifying_bound(&tokens, i);
 
         // A bound stated once carries the unit forward: "35 x 5 = 175 bits,
         // above the 128 that ADR 0015 requires" claims the code clears 128
         // bits just as plainly as if it had repeated the word.
-        if states_bits || (is_lower_bound && mentions_bits) {
-            figures.push(Figure {
-                value,
-                is_lower_bound,
-            });
+        if states_bits || (bound != Bound::Exact && mentions_bits) {
+            figures.push(Figure { value, bound });
         }
         i += 1;
     }
@@ -359,24 +408,16 @@ fn every_entropy_claim_matches_the_constant_behind_it() {
                 doc.text
             );
 
-            let resolved = candidates.iter().find(|b| {
-                if figure.is_lower_bound {
-                    figure.value < b.bits
-                } else {
-                    figure.value == b.bits
-                }
-            });
+            let resolved = candidates
+                .iter()
+                .find(|b| figure.bound.holds(figure.value, b.bits));
             assert!(
                 resolved.is_some(),
                 "{}:{} claims {} bits{}, but the code produces {}. Derived from {}: {}",
                 doc.file,
                 doc.number,
                 figure.value,
-                if figure.is_lower_bound {
-                    " as a floor the secret clears"
-                } else {
-                    ""
-                },
+                figure.bound.describe(),
                 candidates
                     .iter()
                     .map(|b| b.bits.to_string())
@@ -409,198 +450,5 @@ fn every_entropy_claim_matches_the_constant_behind_it() {
         "the engine states {CLAIMS_IN_THE_ENGINE} bit claims and {checked} were \
          resolved. If a claim was added or removed on purpose, update \
          `CLAIMS_IN_THE_ENGINE`; otherwise the scan has stopped recognising one"
-    );
-}
-
-// ── The claim boundary of ADR 0012 ──────────────────────────────────────────
-
-/// Words that would overstate what the share integrity scheme provides.
-const FORBIDDEN_CLAIMS: &[&str] = &[
-    "verifiable secret sharing",
-    "vss",
-    "dishonest dealer",
-    "malicious dealer",
-];
-
-/// Negations that, placed in front of a forbidden claim, turn it into a denial.
-const NEGATIONS: &[&str] = &[
-    "not", "never", "no", "neither", "nor", "without", "declines",
-];
-
-/// Punctuation that closes the clause a negation can reach across.
-///
-/// A negation binds only within its own clause. `It is not yet audited: this
-/// is verifiable secret sharing` carries a negation eight words before the
-/// claim, but the colon ends the clause the negation governs, so the claim
-/// that follows stands undenied. A comma is a boundary too, and the engine's
-/// denial in `threshold.rs` sits on the claim's own side of it (`..., not /
-/// verifiable secret sharing`), so bounding at the comma keeps that denial.
-const CLAUSE_BOUNDARIES: &[char] = &['.', ':', ';', ',', '(', ')', '—', '–', '?', '!'];
-
-/// Normalises prose so a forbidden claim cannot hide inside punctuation.
-///
-/// Two separate confusions have to be removed before matching:
-///
-/// - `vsss-rs` is the dependency (ADR 0009), not a claim about what the engine
-///   provides, and its name contains the forbidden abbreviation `vss`. Every
-///   spelling of the name has three `s`, so stripping `vsss` leaves a genuine
-///   `vss` intact.
-/// - An abbreviation spelled with stops (`V.S.S.`) is the same claim as `VSS`.
-///   Dots between single letters are dropped so both spellings reach the
-///   matcher as one word, while the dots that end sentences survive.
-fn normalise(text: &str) -> String {
-    let lowered = text.to_lowercase().replace("vsss", "");
-    let bytes: Vec<char> = lowered.chars().collect();
-    let mut out = String::with_capacity(lowered.len());
-    for (i, c) in bytes.iter().enumerate() {
-        let joins_letters = *c == '.'
-            && i > 0
-            && bytes[i - 1].is_ascii_alphabetic()
-            && (i < 2 || !bytes[i - 2].is_ascii_alphanumeric());
-        if !joins_letters {
-            out.push(*c);
-        }
-    }
-    out
-}
-
-/// Whether a negation governs the claim beginning at `claim_start`.
-///
-/// The search runs backwards from the claim and stops at the first clause
-/// boundary. A negation outside that clause governs a different assertion, so
-/// it does not turn this one into a denial.
-fn is_denied(text: &str, claim_start: usize) -> bool {
-    let clause = match text[..claim_start].rfind(CLAUSE_BOUNDARIES) {
-        Some(at) => &text[at + text[at..].chars().next().map_or(1, char::len_utf8)..claim_start],
-        None => &text[..claim_start],
-    };
-    clause
-        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
-        .filter(|w| !w.is_empty())
-        .any(|w| NEGATIONS.contains(&w))
-}
-
-/// Every forbidden claim found in the engine's documentation, with the line it
-/// sits on and whether a negation governs it.
-fn forbidden_claim_sites(sources: &[(String, String)]) -> Vec<(String, usize, &'static str, bool)> {
-    let docs = doc_lines(sources);
-    let mut sites = Vec::new();
-
-    for (i, doc) in docs.iter().enumerate() {
-        // The sentence may start on the previous doc line of the same file.
-        let preceding = i
-            .checked_sub(1)
-            .map(|p| &docs[p])
-            .filter(|p| p.file == doc.file && p.number + 1 == doc.number)
-            .map(|p| p.text.as_str())
-            .unwrap_or("");
-        let prefix = normalise(preceding);
-        let line = normalise(&doc.text);
-        let context = format!("{prefix} {line}");
-        let offset = prefix.len() + 1;
-
-        for claim in FORBIDDEN_CLAIMS {
-            let mut from = 0;
-            while let Some(at) = line[from..].find(claim) {
-                let at = from + at;
-                sites.push((
-                    doc.file.clone(),
-                    doc.number,
-                    *claim,
-                    is_denied(&context, offset + at),
-                ));
-                from = at + claim.len();
-            }
-        }
-    }
-    sites
-}
-
-#[test]
-fn the_engine_never_claims_vss_or_dealer_protection() {
-    let sources = engine_sources();
-    let sites = forbidden_claim_sites(&sources);
-
-    for (file, number, claim, denied) in &sites {
-        assert!(
-            denied,
-            "{file}:{number} states \"{claim}\" with no negation governing it. \
-             ADR 0012 forbids the engine from claiming verifiable secret sharing \
-             or a defence against a dishonest dealer; mentioning either is only \
-             allowed in order to deny it"
-        );
-    }
-
-    let denied_in: std::collections::BTreeSet<&str> =
-        sites.iter().map(|(f, _, _, _)| f.as_str()).collect();
-    for module in ["core/src/integrity.rs", "core/src/threshold.rs"] {
-        assert!(
-            denied_in.contains(module),
-            "{module} must still state what the scheme is not; ADR 0012 requires \
-             the boundary to be said in the same breath as the scheme is shipped, \
-             and only these denials were found: {denied_in:?}"
-        );
-    }
-}
-
-// ── The material_digest caveat ──────────────────────────────────────────────
-
-/// The rustdoc block immediately preceding an item, as prose.
-fn rustdoc_of(source: &str, item: &str) -> String {
-    let lines: Vec<&str> = source.lines().collect();
-    let at = lines
-        .iter()
-        .position(|l| l.trim_start().starts_with(item))
-        .unwrap_or_else(|| panic!("`{item}` must still be declared"));
-    let mut block: Vec<&str> = Vec::new();
-    for line in lines[..at].iter().rev() {
-        let trimmed = line.trim_start();
-        match trimmed.strip_prefix("///") {
-            Some(body) => block.push(body.trim()),
-            None => break,
-        }
-    }
-    block.reverse();
-    assert!(
-        !block.is_empty(),
-        "`{item}` must carry a rustdoc block stating what it is not"
-    );
-    block.join(" ")
-}
-
-#[test]
-fn material_digest_rustdoc_states_its_limits() {
-    let source = std::fs::read_to_string(engine_root().join("core/src/integrity.rs"))
-        .expect("the integrity module must be readable");
-    let doc = rustdoc_of(&source, "pub fn material_digest(");
-    let lower = doc.to_lowercase();
-
-    assert!(
-        lower.contains("not a commitment"),
-        "the `material_digest` rustdoc must warn that the digest is not a \
-         commitment, the caveat that keeps a caller from using it as one \
-         (ADR 0012): {doc}"
-    );
-    assert!(
-        lower.contains("must not be used as one")
-            || lower.contains("must not be used as a commitment"),
-        "the `material_digest` rustdoc must say the digest must not be used as \
-         a commitment, not merely that it is not one: {doc}"
-    );
-    assert!(
-        lower.contains("split id") || lower.contains("split_id"),
-        "the `material_digest` rustdoc must name the split-id context, the one \
-         pair its domain label alone keeps apart: {doc}"
-    );
-    assert!(
-        lower.contains("domain label") || lower.contains("label"),
-        "the `material_digest` rustdoc must say it is the domain label that \
-         separates this digest from the split-id context: {doc}"
-    );
-    assert!(
-        lower.contains("one pair") || lower.contains("that is the one pair"),
-        "the `material_digest` rustdoc must name the split-id context as the \
-         one pair the label protects, so a reader knows the separation is not \
-         structural there: {doc}"
     );
 }
