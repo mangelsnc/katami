@@ -100,6 +100,14 @@
       "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();m=s.replace('URL_SAFE_NO_PAD','STANDARD_NO_PAD',1);assert m!=s,'mutation did not apply: the url-safe engine moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test store forms_match_their_literal_encodings -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
     },
     {
+      "check": "forms() is asserted to be secret-independent: for a secret named by no other guard, whose standard-base64 encoding carries + and /, the url-safe form is asserted to contain neither. Pinning one vector constrains forms() only on that vector, and URL_SAFE_NO_PAD decodes the standard alphabet, so every other guard is blind to a url-safe form emitted under the standard alphabet",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store forms_are_secret_independent -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "That test dies if forms() special-cases the pinned vector: a branch leaving the pinned path intact and encoding every other secret under the standard alphabet makes it fail, where the other nineteen tests stay green",
+      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();old='fn forms(secret: &[u8]) -> Vec<Vec<u8>> {\\n    let hex: String = secret.iter().map(|b| format!(\\\\\\\"{b:02x}\\\\\\\")).collect();\\n    vec![';new='fn forms(secret: &[u8]) -> Vec<Vec<u8>> {\\n    let hex: String = secret.iter().map(|b| format!(\\\\\\\"{b:02x}\\\\\\\")).collect();\\n    if secret != PINNED_SECRET {\\n        return vec![\\n            secret.to_vec(),\\n            hex.clone().into_bytes(),\\n            hex.to_uppercase().into_bytes(),\\n            B64.encode(secret).into_bytes(),\\n            base64::engine::general_purpose::STANDARD_NO_PAD\\n                .encode(secret)\\n                .into_bytes(),\\n            line_broken(secret),\\n        ];\\n    }\\n    vec![';m=s.replace(old,new,1);assert m!=s,'mutation did not apply: the head of forms() changed shape';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test store forms_are_secret_independent -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
+    },
+    {
       "check": "Format, lint, tests, harness and task schema still green",
       "verify": "make check"
     }
@@ -264,6 +272,24 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "Added the two absolute anchors criteria 16-19 ask for, in crates/store/tests/store.rs only. crates/store/src/ is untouched: git diff main -- crates/store/src/ is empty.\n\n(1) creation_secrets_are_pinned asserts the swept set as a literal list of seven names — vault password, destruction key, data key, share 0..3 material — written out rather than derived from creation_secrets(). It also asserts no entry is empty and that four of the names carry the secret they name, so a name surviving while its value degenerates is caught too. Mutation evidence (criterion 17, run in a throwaway worktree): deleting the data key line from creation_secrets() now FAILS with 'the swept set is no longer the three vault secrets and one entry per share', left missing 'data key'. It was green across all 17 tests before.\n\n(2) forms_match_their_literal_encodings pins all six encodings of PINNED_SECRET = b\"\\\\xfb\\\\xff\\\\xbfLEAK-PROBE\\\\xfb\\\\xff\\\\xbf\" to literal byte strings. The fb ff bf bytes are the point: they encode to +/+/ under the standard alphabet and -_-_ under the url-safe one, so the two engines differ in their alphabet and not only in padding. Mutation evidence (criterion 19): URL_SAFE_NO_PAD -> STANDARD_NO_PAD now FAILS with 'the url-safe base64 form', left 43 47 43 47 (+/+/) against right 45 95 45 95 (-_-_). It was green before.\n\nThe relative guards are all kept: raw_needle_is_the_secret_itself, every_built_form_is_searched_for, each_form_is_the_encoding_it_claims and needles()'s control-input vacuity guard are unchanged. This adds a floor under them.\n\nVerification: make verify T=T-042 reports 19 pass, 1 fail. All 19 tests in crates/store/tests/store.rs are green. make fmt-check, make lint, make test, make check-language and make check-adr-index are each green on their own.\n\nNOT DONE: criterion 20 (make check) fails only on validate-tasks, on two problems that predate this work and that I reproduced with my change stashed: 'docs/tasks/backlog/T-050.json: missing log' and 'T-042 is in in-progress but T-045 is not in done'. T-045 is merged into main but held in review by its own unresolved manual criterion, which only the owner closes (ADR 0014). I confirmed by simulating T-045 in done that T-042's gate clears and nothing of mine is implicated; T-045.json was restored byte-identical (cmp clean) and the tree verified clean afterwards. Neither problem is code, and neither is mine to settle.\n\nAll mutations were applied in a detached worktree at /tmp/t042fix with COMPOSE_PROJECT_NAME=t042fix, which was removed after; the main tree was never mutated."
+    },
+    {
+      "ts": "2026-10-23T12:57:26Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "forms() special-casing PINNED_SECRET leaves the live path emitting STANDARD base64 where url-safe is named, with all 19 tests green and a url-safe-encoded data key verbatim in the data directory. forms_match_their_literal_encodings only ever sees the special-cased branch, so the anchor pins a branch rather than the function. Needs the pinned vector to flow through the same code path the live sweep uses, or a differential assertion that forms() is secret-independent."
+    },
+    {
+      "ts": "2026-10-23T16:32:03Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-23T16:39:48Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "The owner authorised a final scoped round: close the one named hole and stop. The surviving mutation was forms() special-casing PINNED_SECRET -- a branch keeping the pinned path intact while encoding every other secret under the standard alphabet. Every existing guard missed it because URL_SAFE_NO_PAD.decode accepts the standard alphabet, so the round-trip check in each_form_is_the_encoding_it_claims passes either way, and the literal pins only constrain forms() on the one vector they name. Added forms_are_secret_independent: it uses a third secret named by no other guard, whose standard base64 carries '+' and '/', and asserts the url-safe form contains neither. A branch cannot satisfy that without applying the same transformation to every input. Chose the differential assertion over routing the pinned vector through needles()/creation_secrets(): both close the hole, the assertion is cheaper, and it attacks the alphabet directly rather than relying on a single code path staying single. Verified by mutation in a throwaway worktree: with the special-casing applied, 19 passed and forms_are_secret_independent failed; restored with cp and the tree is clean. Criteria 20 and 21 added for the test and that mutation, make check kept last. crates/store/src/ is untouched: 'git diff main -- crates/store/src/' is empty."
     }
   ],
   "depends_on": [

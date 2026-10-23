@@ -259,6 +259,42 @@ fn forms_match_their_literal_encodings() {
     );
 }
 
+/// A third secret, named by no other guard here, whose standard-base64
+/// encoding contains both `+` and `/`.
+const UNPINNED_SECRET: &[u8] = b"\xfa\xfeVAULT-SWEEP-DIFFERENTIAL\xbe\xef";
+
+/// `forms` must apply the same transformations to every input. Pinning one
+/// vector constrains `forms` only on that vector: a branch that keeps the
+/// pinned path intact and encodes every other secret under the standard
+/// alphabet satisfies every other guard here, because `URL_SAFE_NO_PAD`
+/// decodes the standard alphabet too — so a url-safe-encoded secret on disk
+/// would go unseen while the suite stayed green.
+///
+/// Asserting the alphabet directly, on a secret no other guard names, is what
+/// a branch cannot satisfy without transforming every input alike.
+#[test]
+fn forms_are_secret_independent() {
+    let built = forms(UNPINNED_SECRET);
+
+    assert_eq!(
+        built[3],
+        b"+v5WQVVMVC1TV0VFUC1ESUZGRVJFTlRJQUy+7w==".to_vec(),
+        "the standard base64 form of a secret that distinguishes the alphabets"
+    );
+
+    let url_safe = &built[4];
+    assert!(
+        !url_safe.contains(&b'+') && !url_safe.contains(&b'/'),
+        "the url-safe form carries a standard-alphabet character, so forms() \
+         is not applying the same encoding to every secret"
+    );
+    assert_eq!(
+        url_safe,
+        &b"-v5WQVVMVC1TV0VFUC1ESUZGRVJFTlRJQUy-7w".to_vec(),
+        "the url-safe base64 form"
+    );
+}
+
 /// The names of the secrets a vault creation hands back, written out here so
 /// the sweep is measured against a fixed list.
 ///
