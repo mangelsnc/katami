@@ -118,6 +118,12 @@
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-10-23T12:47:14Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Cut to the arithmetic check: removed the two prose tests and their helpers, and fixed the polarity-blind 'than' so 'fewer than 160 random bits' now fails against the 175-bit secret."
     }
   ]
 }
