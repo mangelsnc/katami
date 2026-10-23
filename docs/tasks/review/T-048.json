@@ -177,6 +177,12 @@
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-10-23T22:12:46Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Criterion 3 no longer passes vacuously: it captures the test output and requires the run to FAIL, the message to name the qualifier it will not read ('qualifies 160 bits with `not more`') and to say it refuses the claim. Verified the way the defect was found: without the mutation the criterion now exits 1 (it passed before), and with an unconditional panic injected into the test it also exits 1, so a panic for an unrelated reason no longer satisfies it. T-050 had reworded both rustdocs the mutations targeted, so criterion 2's 175->275 edit and the manual_check steps were retargeted at the surviving text; criterion 2 fails correctly on the inflated figure. The scan resolves 5 plain figures and refuses none, CLAIMS_IN_THE_ENGINE = 5 matches, and both directions of the count bite (deleting the SALT_LEN claim gives 4 vs 5, adding one gives 6 vs 5). All four criteria pass verbatim and make check exits 0. Separately: every T-050 commit had moved only its task JSON, leaving all of its source and ADR edits uncommitted in this worktree; they are committed here as f73b3bf so this work sits on a recorded base. The two limits the T-050 verifier noted (hardcoded crate list, subdirectory-flattening source keys) are latent today and recorded in notes for the planner, not fixed."
     }
   ],
   "depends_on": [
