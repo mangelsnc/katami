@@ -212,8 +212,8 @@ fn budgets(sources: &[(String, String)]) -> Vec<Budget> {
 /// rounds of review showed that deciding what an English comparative asserts
 /// is not something this test can do — `not more than 160` was read as a
 /// floor, and `a minimum of 160` was rejected while true. Refusing by name is
-/// the honest answer, and it is what the engine's qualified claims get until
-/// T-050 holds them as literal sentences.
+/// the honest answer. The engine states no qualified figure today; a claim
+/// that reintroduces one is refused here rather than guessed at.
 const QUALIFIERS: &[&str] = &[
     "above",
     "more",
@@ -390,10 +390,10 @@ fn every_entropy_claim_matches_the_constant_behind_it() {
                 "{}:{} qualifies {} bits with `{}`, and this test does not read \
                  comparatives: it checks a figure for equality against the \
                  constant that produces it. Rather than guess which direction \
-                 `{}` asserts, it refuses the claim. This is the expected \
-                 handoff, not a defect: T-050 holds the engine's qualified \
-                 claims as literal sentences. If a new plain figure is wanted \
-                 here, state it without a qualifier: {}",
+                 `{}` asserts, it refuses the claim. A qualified figure is \
+                 prose: state it as a plain figure here, or as a sentence the \
+                 ADR owns. If a new plain figure is wanted here, state it \
+                 without a qualifier: {}",
                 doc.file,
                 doc.number,
                 figure.value,
