@@ -210,6 +210,112 @@ fn each_form_is_the_encoding_it_claims() {
     );
 }
 
+/// A secret chosen so the two base64 alphabets disagree on it: the bytes
+/// `fb ff bf` encode to `+/+/` under the standard alphabet and `-_-_` under
+/// the url-safe one. A secret made only of alphanumerics would leave the two
+/// engines indistinguishable, and the mutation swapping them would survive.
+const PINNED_SECRET: &[u8] = b"\xfb\xff\xbfLEAK-PROBE\xfb\xff\xbf";
+
+/// Each form of `PINNED_SECRET`, spelled out rather than recomputed.
+///
+/// Every other guard here is relative — a form against a control, the built
+/// set against the searched set — so each one still holds when both sides
+/// degenerate together. These literals are the floor: they cannot move with a
+/// refactor of `forms`, because nothing in `forms` produced them.
+#[test]
+fn forms_match_their_literal_encodings() {
+    let built = forms(PINNED_SECRET);
+    assert_eq!(
+        built.len(),
+        6,
+        "a form was added or removed without a check"
+    );
+
+    assert_eq!(built[0], PINNED_SECRET.to_vec(), "the raw form");
+    assert_eq!(
+        built[1],
+        b"fbffbf4c45414b2d50524f4245fbffbf".to_vec(),
+        "the hex form"
+    );
+    assert_eq!(
+        built[2],
+        b"FBFFBF4C45414B2D50524F4245FBFFBF".to_vec(),
+        "the upper hex form"
+    );
+    assert_eq!(
+        built[3],
+        b"+/+/TEVBSy1QUk9CRfv/vw==".to_vec(),
+        "the standard base64 form"
+    );
+    assert_eq!(
+        built[4],
+        b"-_-_TEVBSy1QUk9CRfv_vw".to_vec(),
+        "the url-safe base64 form"
+    );
+    assert_eq!(
+        built[5],
+        b"\xfb\xff\xbfLEAK-\nPROBE\xfb\xff\xbf".to_vec(),
+        "the line-break form"
+    );
+}
+
+/// The names of the secrets a vault creation hands back, written out here so
+/// the sweep is measured against a fixed list.
+///
+/// `every_built_form_is_searched_for` reads `creation_secrets` on both sides
+/// of its containment check, so deleting an entry shrinks both sets and the
+/// comparison holds. Pinning the names makes a deleted secret fail here.
+#[test]
+fn creation_secrets_are_pinned() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let people = heirs(4);
+    let new = store.create_vault(&request("Legacy", 2, &people)).unwrap();
+
+    let swept = creation_secrets(&new);
+    let names: Vec<&str> = swept.iter().map(|(what, _)| what.as_str()).collect();
+
+    assert_eq!(
+        names,
+        vec![
+            "vault password",
+            "destruction key",
+            "data key",
+            "share 0 material",
+            "share 1 material",
+            "share 2 material",
+            "share 3 material",
+        ],
+        "the swept set is no longer the three vault secrets and one entry per share"
+    );
+
+    for (what, bytes) in &swept {
+        assert!(!bytes.is_empty(), "the {what} is swept as an empty value");
+    }
+
+    // The names are only a label: each has to carry the secret it names.
+    let by_name = |name: &str| {
+        swept
+            .iter()
+            .find(|(what, _)| what == name)
+            .map(|(_, bytes)| bytes.clone())
+            .unwrap()
+    };
+    assert_eq!(
+        by_name("vault password"),
+        new.password.as_str().as_bytes().to_vec()
+    );
+    assert_eq!(
+        by_name("destruction key"),
+        new.destruction_key.as_str().as_bytes().to_vec()
+    );
+    assert_eq!(by_name("data key"), new.data_key.as_bytes().to_vec());
+    assert_eq!(
+        by_name("share 0 material"),
+        B64.decode(&new.shares[0].data).unwrap()
+    );
+}
+
 fn decode_hex(text: &str) -> Vec<u8> {
     assert!(
         text.len().is_multiple_of(2),
