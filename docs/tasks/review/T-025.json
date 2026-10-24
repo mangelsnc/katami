@@ -104,6 +104,12 @@
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-10-24T11:22:20Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Created crates/server: TOML configuration rejected at load when the login is absent or blank, owner login with a constant-time credential comparison, a 256-bit session cookie (HttpOnly, SameSite=Strict, Secure only when publicBaseUrl is https), failed-login throttling under an injectable clock, and a self-only content security policy on every response including errors. 11 tests in crates/server/tests/http.rs drive the router as a tower service; no socket is opened. All 9 DoD criteria pass and each was mutation-checked: every criterion dies when its property is broken. Two notes for the verifier. First, make check-no-network already skipped crates/server before this task and so covers the new crate's siblings unchanged; its regex list does not include a bare 'tokio', a pre-existing gap owned by T-023's scope, which criterion 8 does catch. Second, claim_boundary's crate list stays hardcoded ['core','store'], so the server is not scanned; it makes no sharing claim and contains neither forbidden phrase. On the password question: it stays in clear and is not hashed, because the same file carries the provider credentials the instance must replay unattended, so whoever reads the file already holds the instance; the hardening went into leakage instead, and a test holds each part (no Debug rendering, zeroized on drop, constant-time comparison)."
     }
   ]
 }
