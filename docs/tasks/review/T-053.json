@@ -72,6 +72,12 @@
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-10-24T15:43:40Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Structural guard both_halves_are_always_compared in crates/server/tests/http.rs: it reads credentials_match's source through a code_only strip (the precedent from crates/store/tests/store.rs) and asserts two ct_eq calls, a non-short-circuiting & fold, and no return, &&, ||, if or == between them. Verified by mutation, not by reasoning: the DoD's early-return mutation fails it on 'return' and the /* ct_eq */ comment mutation fails it on the & fold; a /* ct_eq */ comment added without otherwise changing the function leaves the test green, so the comment strip works. All four criteria run verbatim and pass; make check exits 0. credentials_match itself is unchanged."
     }
   ]
 }
