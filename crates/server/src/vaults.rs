@@ -3,7 +3,7 @@
 //! Creation is the only moment the vault password, the destruction key and
 //! the shares exist outside the owner's hands. They are in the body of that
 //! one response and nowhere else: the store writes none of them, and the
-//! listing is built from [`VaultSummary`], which cannot carry them.
+//! listing is built from `VaultSummary`, which cannot carry them.
 
 use std::sync::Arc;
 
@@ -173,7 +173,7 @@ fn refuse(error: StoreError) -> Response {
         _ => StatusCode::INTERNAL_SERVER_ERROR,
     };
     (
-        StatusCode::from(status),
+        status,
         Json(Failure {
             message: error.to_string(),
         }),
