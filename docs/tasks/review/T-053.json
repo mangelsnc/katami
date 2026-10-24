@@ -24,8 +24,12 @@
       "verify": "b=$(mktemp) && cp crates/server/src/router.rs \"$b\" && python3 -c \"p='crates/server/src/router.rs';s=open(p).read();m=s.replace('    let password_ok = config','    if !bool::from(user_ok) { return false; }\\n    let password_ok = config',1);assert m!=s,'mutation did not apply: credentials_match changed shape';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-server --test http both_halves_are_always_compared -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/server/src/router.rs; test $rc -ne 0; }"
     },
     {
-      "check": "A ct_eq named only in a comment does not satisfy the check",
-      "verify": "b=$(mktemp) && cp crates/server/src/router.rs \"$b\" && python3 -c \"p='crates/server/src/router.rs';s=open(p).read();m=s.replace('    (user_ok & password_ok).into()','    /* ct_eq */ config.owner_username == offered.username',1);assert m!=s,'mutation did not apply: the combining line moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-server --test http both_halves_are_always_compared -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/server/src/router.rs; test $rc -ne 0; }"
+      "check": "A ct_eq named only in a comment is stripped before the check, so prose cannot satisfy it",
+      "verify": "b=$(mktemp) && cp crates/server/src/router.rs \"$b\" && python3 -c \"p='crates/server/src/router.rs';s=open(p).read();m=s.replace('    (user_ok & password_ok).into()','    /* ct_eq */ (user_ok & password_ok).into()',1);assert m!=s,'mutation did not apply: the combining line moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-server --test http both_halves_are_always_compared -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/server/src/router.rs; test $rc -eq 0; }"
+    },
+    {
+      "check": "Deciding the match with == fails the check",
+      "verify": "b=$(mktemp) && cp crates/server/src/router.rs \"$b\" && python3 -c \"p='crates/server/src/router.rs';s=open(p).read();m=s.replace('    (user_ok & password_ok).into()','    config.owner_username == offered.username',1);assert m!=s,'mutation did not apply: the combining line moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-server --test http both_halves_are_always_compared -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/server/src/router.rs; test $rc -ne 0; }"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -78,6 +82,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "Structural guard both_halves_are_always_compared in crates/server/tests/http.rs: it reads credentials_match's source through a code_only strip (the precedent from crates/store/tests/store.rs) and asserts two ct_eq calls, a non-short-circuiting & fold, and no return, &&, ||, if or == between them. Verified by mutation, not by reasoning: the DoD's early-return mutation fails it on 'return' and the /* ct_eq */ comment mutation fails it on the & fold; a /* ct_eq */ comment added without otherwise changing the function leaves the test green, so the comment strip works. All four criteria run verbatim and pass; make check exits 0. credentials_match itself is unchanged."
+    },
+    {
+      "ts": "2026-10-24T21:01:43Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "Criterion 3 rewritten by the owner's orchestrator, who wrote it badly. As first written it mutated two things at once -- it added a comment AND replaced the decision with == -- so a guard that strips no comments at all would still have failed it, on the inflated ct_eq count. It therefore did not discriminate the property its own title named. The implementer caught this, declined to bend the test to fit, and supplied the discriminating control itself.\n\nSplit in two: criterion 3 now mutates the comment ALONE and requires the test to PASS, which is what proves prose cannot satisfy the guard; a new criterion 4 carries the == case. Reproduced both by hand before rewriting: the comment alone leaves the test green."
     }
   ]
 }
