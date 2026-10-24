@@ -117,6 +117,27 @@ make board
   a backup happened to exist — and a `manual_check` step that hands
   `git checkout` to a human would do the same to their working tree.
 
+* **A grep at the end of a pipeline swallows the exit code before it.**
+  `make thing | grep -q 'matched'` reports what grep found, not whether make
+  succeeded — and a failure message often contains the word the grep is
+  looking for. `no test matched "X"` satisfies `grep -q 'matched'`, so a
+  criterion written that way passes with the test deleted. Anchor the pattern
+  on something only success prints (`[0-9]+ test\(s\) matched`), or put the
+  grep where it cannot mask the exit code.
+
+* **A mutation that stops the code compiling proves less than one that makes
+  it fail.** A criterion satisfied by any non-zero exit is satisfied by a
+  compile error, which means it would also pass against a test body that
+  asserts nothing. Where the criterion's point is that a property is
+  *checked*, require the output to carry `panicked at` — or mutate something
+  narrow enough that it still compiles.
+
+* **Change one thing per mutation.** Six criteria written in this project in
+  one day failed to discriminate what their own titles named, and every one
+  had the same shape: the mutation changed two things, so the test failed for
+  a reason other than the one the criterion claimed. If a mutation touches a
+  comment *and* the code, or renames a field *and* alters a call, split it.
+
 * **A blatant mutation certifies that a test is not inert; it does not show
   the test is hard to fool.** Mutating a figure to an absurd value, or
   flipping a denial into a flat affirmation, proves only that the check runs.
