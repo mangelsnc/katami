@@ -706,6 +706,117 @@ def test_an_unknown_agent_is_rejected():
     )
 
 
+@contextlib.contextmanager
+def fixture_repo():
+    """A throwaway git repository carrying a copy of the harness.
+
+    Cross-branch checks read git, so they cannot be exercised against a bare
+    directory. They are not exercised against this repository either: its
+    branches change under the agents working in it, which would decide whether
+    these tests pass.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = Path(tmp) / "repo"
+        (repo / "scripts").mkdir(parents=True)
+        for name in ("tasks.py",):
+            (repo / "scripts" / name).write_text(
+                (ROOT / "scripts" / name).read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+        for state in tasks.STATES:
+            d = repo / LIVE_TREE / state
+            d.mkdir(parents=True)
+            (d / ".gitkeep").write_text("", encoding="utf-8")
+        run_git(repo, "init", "-q", "-b", "main")
+        run_git(repo, "config", "user.email", "fixture@example.invalid")
+        run_git(repo, "config", "user.name", "fixture")
+        commit(repo, "base")
+        yield repo
+
+
+def run_git(repo: Path, *args) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["git", "-C", str(repo), *args], capture_output=True, text=True, check=True
+    )
+
+
+def commit(repo: Path, message: str):
+    run_git(repo, "add", "-A")
+    run_git(repo, "commit", "-q", "-m", message)
+
+
+def put(repo: Path, state: str, task: dict):
+    path = repo / LIVE_TREE / state / f"{task['id']}.json"
+    path.write_text(
+        json.dumps(task, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    return path
+
+
+def harness(repo: Path, *args) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["python3", "scripts/tasks.py", *args],
+        capture_output=True,
+        text=True,
+        cwd=repo,
+    )
+
+
+def test_next_task_sees_ids_taken_on_another_branch():
+    """An id used on a branch that is not checked out is still used.
+
+    The working tree is one branch's view of the board. Handing out an id a
+    sibling branch already spent produces two different tasks sharing an id
+    once both merge, and ADR 0006 rests on the file being the record.
+    """
+    with fixture_repo() as repo:
+        run_git(repo, "checkout", "-q", "-b", "sibling")
+        put(repo, "backlog", fixture_task("T-020"))
+        commit(repo, "sibling takes T-020")
+        run_git(repo, "checkout", "-q", "main")
+        put(repo, "backlog", fixture_task("T-005"))
+        commit(repo, "main takes T-005")
+
+        r = harness(repo, "next-task")
+        in_tree_only = [p.stem for p in (repo / LIVE_TREE / "backlog").glob("T-*.json")]
+
+    check(
+        "next-task skips an id taken on another branch",
+        r.stdout.strip() == "T-021",
+        f"got {r.stdout.strip()!r} with {sorted(in_tree_only)} in the tree",
+    )
+
+
+def test_an_id_reused_on_another_branch_is_reported():
+    """One id, two tasks, two branches: the validator has to say so.
+
+    A branch merely carrying an older copy of the same task is not a conflict,
+    so the comparison is against the version both branches started from.
+    """
+    with fixture_repo() as repo:
+        put(repo, "backlog", fixture_task("T-030", title="the common version"))
+        commit(repo, "T-030 created")
+        run_git(repo, "checkout", "-q", "-b", "sibling")
+        put(repo, "backlog", fixture_task("T-030", title="something else entirely"))
+        commit(repo, "sibling rewrites T-030")
+        run_git(repo, "checkout", "-q", "main")
+
+        untouched = harness(repo, "validate")
+
+        put(repo, "backlog", fixture_task("T-030", title="and a third thing"))
+        commit(repo, "main rewrites T-030 too")
+        diverged = harness(repo, "validate")
+
+    check(
+        "an id reused on another branch is reported",
+        diverged.returncode != 0
+        and "T-030.json that diverged" in diverged.stdout
+        and untouched.returncode == 0,
+        f"diverged rc={diverged.returncode} untouched rc={untouched.returncode} "
+        f"out={diverged.stdout.strip()[:200]}",
+    )
+
+
 def test_only_the_live_tree_test_reads_the_live_tree():
     reaching = _functions_reaching_the_live_tree(Path(__file__).resolve())
     check(
@@ -761,6 +872,10 @@ if __name__ == "__main__":
     test_a_note_timestamp_comes_from_the_script()
     test_a_caller_cannot_supply_a_note_timestamp()
     test_an_unknown_agent_is_rejected()
+
+    print("\nCross-branch ids")
+    test_next_task_sees_ids_taken_on_another_branch()
+    test_an_id_reused_on_another_branch_is_reported()
 
     print("\nFixture isolation")
     test_concurrent_validation_does_not_interfere()
