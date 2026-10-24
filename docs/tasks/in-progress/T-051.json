@@ -54,6 +54,18 @@
       "agent": "planner",
       "action": "created",
       "note": "A comment and a DoD criterion both claim the differential vector carries '+' and '/'; it carries no '/', and the verifier showed that half of the assertion is dead text"
+    },
+    {
+      "ts": "2026-10-24T21:43:08Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-24T21:43:08Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
     }
   ]
 }

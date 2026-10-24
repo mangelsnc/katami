@@ -261,7 +261,7 @@ fn forms_match_their_literal_encodings() {
 
 /// A third secret, named by no other guard here, whose standard-base64
 /// encoding contains both `+` and `/`.
-const UNPINNED_SECRET: &[u8] = b"\xfa\xfeVAULT-SWEEP-DIFFERENTIAL\xbe\xef";
+const UNPINNED_SECRET: &[u8] = b"\xfb\xffVAULT-SWEEP-DIFFERENTIAL\xbe\xef";
 
 /// `forms` must apply the same transformations to every input. Pinning one
 /// vector constrains `forms` only on that vector: a branch that keeps the
@@ -278,7 +278,7 @@ fn forms_are_secret_independent() {
 
     assert_eq!(
         built[3],
-        b"+v5WQVVMVC1TV0VFUC1ESUZGRVJFTlRJQUy+7w==".to_vec(),
+        b"+/9WQVVMVC1TV0VFUC1ESUZGRVJFTlRJQUy+7w==".to_vec(),
         "the standard base64 form of a secret that distinguishes the alphabets"
     );
 
@@ -290,7 +290,7 @@ fn forms_are_secret_independent() {
     );
     assert_eq!(
         url_safe,
-        &b"-v5WQVVMVC1TV0VFUC1ESUZGRVJFTlRJQUy-7w".to_vec(),
+        &b"-_9WQVVMVC1TV0VFUC1ESUZGRVJFTlRJQUy-7w".to_vec(),
         "the url-safe base64 form"
     );
 }
