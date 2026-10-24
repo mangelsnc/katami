@@ -74,6 +74,12 @@
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-10-24T21:26:52Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Each heir gets a 128-bit identifier from the OS CSPRNG, generated in crates/store (vault::create, via the existing random_id) and carried on a new RecordedHeir in VaultRecord. No new dependency: no UUID crate added to the engine. threshold::split is untouched -- the custodian label stays the name the owner wrote. The ADR 0012 commitment is unaffected: integrity::commit absorbs the split id, the GF(256) participant byte and the share material, and never the custodian name, so carrying the identifier alongside changes nothing the commitment binds. The server returns heir_id on each HeirShare; the download filename and the on-screen heading use it. Criterion 3 cannot be satisfied as written: the dev service has no npm (it lives in the web service), so the command fails regardless of the code. The equivalent that passes is 'docker compose run --rm web npm test -- --run VaultSecrets' -> 4 passed. Criterion 2 passes but is weak: its substitution renames the struct field itself to heir.name, so the test dies by compile error rather than by assertion. Proved the test really discriminates with a behavioural mutation instead (id: random_id() -> heir.name.clone() in crates/store/src/vault.rs), which fails on the assert_ne over the two identifiers."
     }
   ]
 }
