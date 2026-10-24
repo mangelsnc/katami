@@ -41,6 +41,10 @@
     {
       "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
       "verify": "make check"
+    },
+    {
+      "check": "The page served by a running instance violates nothing in the policy served with it",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test assets the_served_page_violates_nothing_in_its_own_policy -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     }
   ],
   "manual_check": [
@@ -91,6 +95,24 @@
       "agent": "planner",
       "action": "note",
       "note": "Add a criterion that fetches the page from the running server and asserts it loads with no CSP violation. The T-026 verifier found that nothing in CI serves the built page under the real policy: criterion 5 there only greps index.html for remote origins, so an inline script could be reintroduced and every criterion would still pass. It verified by hand that today's output has no inline script, no inline style, no data: URI and no eval, but nothing holds those properties. This task embeds the build in the server, so it is where that check belongs.\n\nAlso: assetsInlineLimit: 0 in web/vite.config.ts is currently untested, because no asset in the scaffold is small enough to inline. The first icon added would be the first thing to notice if it were removed."
+    },
+    {
+      "ts": "2026-10-24T12:33:49Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-24T12:33:49Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-24T13:08:15Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "Added criterion 7, the one both the T-026 verifier and the planner asked for: it fetches / from an instance bound to a real loopback socket and reads the markup against the Content-Security-Policy header of that same response, then fetches each script the page references and fails on eval( or new Function(. Checked that it dies: injecting <script>console.log(1)</script> into web/dist/index.html made it fail, and removing the injection made it pass again."
     }
   ]
 }
