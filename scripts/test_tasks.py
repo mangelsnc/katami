@@ -8,12 +8,14 @@ DoD passed review.
 Run: python3 scripts/test_tasks.py
 """
 import ast
+import base64
 import contextlib
 import io
 import json
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -682,6 +684,86 @@ def test_a_caller_cannot_supply_a_note_timestamp():
         f"observed={observed} expected={sentinel}",
     )
 
+def record_clock(calls: list):
+    """A clock that answers differently every call and remembers each answer.
+
+    A fixed sentinel cannot tell a timestamp that came from the clock apart
+    from one a note smuggled in that happens to equal it. A changing value,
+    compared against what this call returned, can.
+    """
+    def clock():
+        calls.append(f"20{30 + len(calls):02d}-01-02T03:04:05Z")
+        return calls[-1]
+
+    return clock
+
+
+def annotate_with_recorded_clock(tree: Path, notes: list) -> list:
+    """`(written ts, what the clock returned)` for each note, in order."""
+    path = note_fixture(tree, "ready", [])
+    calls, observed = [], []
+    real_now = tasks.now
+    try:
+        tasks.now = record_clock(calls)
+        for note in notes:
+            before = len(calls)
+            with contextlib.redirect_stdout(io.StringIO()):
+                tasks.annotate("T-996", "planner", note, tree)
+            written = json.loads(path.read_text(encoding="utf-8"))["log"][-1]["ts"]
+            observed.append((written, calls[before:]))
+    finally:
+        tasks.now = real_now
+    return observed
+
+
+def test_a_note_timestamp_is_what_the_clock_returned():
+    """`ts` is the value the clock produced on that very call.
+
+    Asserted at the call site rather than by checking what the note did not
+    contain: a corpus of note shapes only ever rules out the shapes it lists,
+    while an identity against the recorded return value holds for any content.
+    """
+    notes = ["ordinary", "x" * 500, "\n\t", "null", "{}", "0"]
+    with fixture_tree() as tree:
+        observed = annotate_with_recorded_clock(tree, notes)
+
+    check(
+        "a note timestamp is what the clock returned",
+        all(len(returns) == 1 and written == returns[0] for written, returns in observed),
+        f"observed={observed}",
+    )
+
+
+def test_an_encoded_date_in_a_note_cannot_reach_the_timestamp():
+    """A date the note carries in disguise is still not the clock's answer.
+
+    Exact equality against a literal only bites on the literal; these notes
+    encode a timestamp so no comparison with a note substring would catch
+    them. The reading is the same one as above, so it holds whatever the
+    encoding.
+    """
+    forged = "1970-01-01T00:00:00Z"
+    disguised = [
+        base64.b64encode(forged.encode()).decode(),
+        forged[::-1],
+        forged.encode().hex(),
+        "0",
+        str(int(datetime(1970, 1, 1, tzinfo=timezone.utc).timestamp())),
+        json.dumps({"ts": base64.b64encode(forged.encode()).decode()}),
+    ]
+    with fixture_tree() as tree:
+        observed = annotate_with_recorded_clock(tree, disguised)
+
+    check(
+        "an encoded date in a note cannot reach the timestamp",
+        all(
+            len(returns) == 1 and written == returns[0] and forged not in written
+            for written, returns in observed
+        ),
+        f"observed={observed}",
+    )
+
+
 def test_an_unknown_agent_is_rejected():
     """An agent outside AGENTS aborts instead of being recorded as the author.
 
@@ -911,6 +993,8 @@ if __name__ == "__main__":
     test_a_note_never_rewrites_an_earlier_entry()
     test_a_note_timestamp_comes_from_the_script()
     test_a_caller_cannot_supply_a_note_timestamp()
+    test_a_note_timestamp_is_what_the_clock_returned()
+    test_an_encoded_date_in_a_note_cannot_reach_the_timestamp()
     test_an_unknown_agent_is_rejected()
 
     print("\nDependencies")
