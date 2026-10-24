@@ -182,7 +182,7 @@ options and their costs are in
 
 | | |
 |---|---|
-| **In code** | The engine (Argon2id → HKDF → AES-256-GCM, threshold splitting and recombination over GF(256), per-share commitments checkable alone); the storage layer (vault records, wrapped data keys, destruction-key verifiers, documents); the instance's login, session and security headers; a Vue frontend shell embedded in the binary. 107 Rust tests and 5 frontend tests, including official vectors from RFC 5869, RFC 9106 and NIST CAVP |
+| **In code** | The engine (Argon2id → HKDF → AES-256-GCM, threshold splitting and recombination over GF(256), per-share commitments checkable alone); the storage layer (vault records, wrapped data keys, destruction-key verifiers, documents); the instance's login, session and security headers; the owner's screens in English and Spanish -- log in, list vaults, create one, and read its secrets once -- embedded in the binary. 111 Rust tests and 12 frontend tests, including official vectors from RFC 5869, RFC 9106 and NIST CAVP |
 | **Designed, not built** | The vault interface the owner uses; the check-in pipeline and the dead man's switch ([ADR 0016](docs/adr/0016-check-in-pipeline-for-the-dead-mans-switch.md)); the heirs' unlock page ([ADR 0015](docs/adr/0015-vault-model-and-what-heirs-hold.md)) |
 | **Not started** | The owner's install guide, backup guidance, and how an instance is reached over HTTPS from outside |
 
@@ -191,9 +191,8 @@ list as *in code* is a design, not a feature.
 
 ## The HTTP surface today
 
-The instance serves four endpoints and the embedded frontend. They are the
-session lifecycle and nothing more: no endpoint creates, lists, opens or
-unlocks a vault yet.
+The instance serves five endpoints and the embedded frontend: the session
+lifecycle, and the owner's vaults. No endpoint opens or unlocks a vault yet.
 
 | Method | Path | What it does |
 |---|---|---|
@@ -201,6 +200,11 @@ unlocks a vault yet.
 | `POST` | `/api/login` | Takes `{username, password}`, sets an `HttpOnly` session cookie |
 | `POST` | `/api/logout` | Closes the session and clears the cookie |
 | `GET` | `/api/owner/session` | Says whether the caller's session is open |
+| `GET` `POST` | `/api/owner/vaults` | Lists the owner's vaults, or creates one. Both refuse without a session |
+
+Creating a vault is the one request that answers with secrets: the vault
+password, the destruction key and one share per heir, returned once. Nothing
+stores them and no later request returns them.
 
 A login failure always answers the same way, whether the username was wrong,
 the password was wrong, or the attempt was throttled: an attacker learns
