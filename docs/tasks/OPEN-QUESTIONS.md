@@ -55,7 +55,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-022 | The plan file named in CLAUDE.md does not exist: drop or restore? | Planner step 2 | open |
 | Q-023 | How is a task retired? No transition exists | Q-016, Q-017 | **closed 2026-10-23**: `make retire T=... N="reason"`, a terminal state needing a stated reason |
 | Q-024 | Three pre-ADR 0014 manual criteria on done tasks: close or leave? | Nothing; clears three validator warnings | open |
-| Q-025 | Accept ADR 0020 (mutation testing required of the engine, on its own cadence)? | T-041, T-042, T-043 | open |
+| Q-025 | Accept ADR 0020 (mutation testing required of the engine, on its own cadence)? | T-041, T-042, T-043 | **closed 2026-10-24**: accepted. T-041 and T-043 unblocked |
 | Q-026 | Accept ADR 0021 (when a criterion is manual: people and omissions, not claims about the code)? | T-048; T-045 criterion 4, which blocks the queue | open |
 | Q-027 | Accept ADR 0022 (Docker is the install path, the owner is technical by self-selection)? | T-052; T-036; amends 0019 | **closed 2026-10-24**: accepted. T-052 readied |
 | Q-028 | Reachability: how does the instance get a public HTTPS address? | T-036; contest rule 3; the heirs' and check-in links | open |
