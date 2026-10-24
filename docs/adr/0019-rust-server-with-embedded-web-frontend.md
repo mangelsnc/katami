@@ -141,4 +141,21 @@ non-technical owner is documentation work, tracked as a task.
 
 ## More Information
 
+### Component layout, settled 2026-10-24
+
+The owner had pictured a monorepo of four components — engine, vault, DMS and
+heirs' portal — each in its own directory. The tree grew by technical layer
+instead: `crates/core` and `crates/store` are the engine, and `crates/server`
+holds everything else. Offered the choice of splitting the server into a crate
+per component now, while it is still four files, the owner chose to leave it as
+it is.
+
+What that costs, recorded so it is a decision and not an accident: the
+boundaries between vault, switch and heirs' portal are a matter of discipline
+inside one crate rather than something `cargo` refuses to compile. The engine's
+own boundary is unaffected — it is a separate crate and `make check-no-network`
+still enforces it.
+
+
+
 Related: ADR 0002, ADR 0003, ADR 0004, ADR 0009, ADR 0017, ADR 0018.
