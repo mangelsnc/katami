@@ -7,7 +7,9 @@ TASKS   := python3 scripts/tasks.py
 
 # The owner's instance (ADR 0022).
 INSTANCE_IMAGE := eternia-instance:local
-INSTANCE_DC    := $(DC) -f deploy/compose.yml -p eternia
+# A project name of its own: sharing the default (the directory name) made
+# `make stop --remove-orphans` delete the dev container as a stray.
+INSTANCE_DC    := $(DC) -f deploy/compose.yml -p eternia-instance
 INSTANCE_URL   := http://localhost:8080
 # The instance has this long to answer before `make run` calls the start failed.
 INSTANCE_WAIT  := 60
