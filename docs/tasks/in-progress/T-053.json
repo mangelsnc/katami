@@ -60,6 +60,18 @@
       "agent": "planner",
       "action": "created",
       "note": "The verifier reintroduced the short-circuit and every T-025 criterion stayed green: a timing oracle is invisible in status, headers and body"
+    },
+    {
+      "ts": "2026-10-24T15:18:51Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-24T15:18:52Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
     }
   ]
 }

@@ -401,3 +401,108 @@ fn the_owner_password_does_not_render_through_debug() {
         "the rest of the config is legible"
     );
 }
+
+/// The executable part of a snippet of Rust: comments — both `//` and
+/// `/* */`, which may open and close mid-line — and the contents of string
+/// literals removed, so a guard over it cannot be satisfied by a mention of
+/// the construct it looks for inside prose or a message.
+fn code_only(snippet: &str) -> String {
+    let mut out = String::new();
+    let chars: Vec<char> = snippet.chars().collect();
+    let mut i = 0;
+    let mut in_string = false;
+    let mut block_depth = 0usize;
+    while i < chars.len() {
+        let c = chars[i];
+        let next = chars.get(i + 1).copied();
+        if block_depth > 0 {
+            match (c, next) {
+                ('/', Some('*')) => {
+                    block_depth += 1;
+                    i += 2;
+                }
+                ('*', Some('/')) => {
+                    block_depth -= 1;
+                    i += 2;
+                }
+                _ => i += 1,
+            }
+            continue;
+        }
+        if in_string {
+            match c {
+                '\\' => i += 2,
+                '"' => {
+                    in_string = false;
+                    out.push('"');
+                    i += 1;
+                }
+                _ => i += 1,
+            }
+            continue;
+        }
+        match (c, next) {
+            ('/', Some('/')) => {
+                while i < chars.len() && chars[i] != '\n' {
+                    i += 1;
+                }
+            }
+            ('/', Some('*')) => {
+                block_depth = 1;
+                i += 2;
+            }
+            ('"', _) => {
+                in_string = true;
+                out.push('"');
+                i += 1;
+            }
+            _ => {
+                out.push(c);
+                i += 1;
+            }
+        }
+    }
+    out
+}
+
+/// Guards the shape of `credentials_match`, not its timing.
+///
+/// A timing measurement cannot be made stable here: the difference between an
+/// early exit and a full comparison is tens of nanoseconds, below the noise of
+/// the test environment. The behavioural property rests on `subtle` (ADR
+/// 0004). The regression this catches is someone answering as soon as the
+/// username fails to match, which turns the reply into a timing oracle that
+/// status, headers and body cannot see.
+#[test]
+fn both_halves_are_always_compared() {
+    let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/router.rs"))
+        .expect("the source of the module under guard must be readable");
+
+    let body = source
+        .split("fn credentials_match(")
+        .nth(1)
+        .and_then(|rest| rest.split("\n}").next())
+        .map(code_only)
+        .expect("`credentials_match` must still be there to guard");
+
+    assert_eq!(
+        body.matches("ct_eq").count(),
+        2,
+        "both halves must be compared through `ct_eq`: {body}"
+    );
+    assert!(
+        body.contains("user_ok & password_ok"),
+        "the two results must be folded with the non-short-circuiting `&`: {body}"
+    );
+    for escape in ["return", "&&", "||", "if ", "?"] {
+        assert!(
+            !body.contains(escape),
+            "`{escape}` can leave `credentials_match` before both halves are \
+             compared: {body}"
+        );
+    }
+    assert!(
+        !body.contains("=="),
+        "`credentials_match` must not decide with a short-circuiting `==`: {body}"
+    );
+}
