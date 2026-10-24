@@ -113,6 +113,12 @@
       "agent": "implementer",
       "action": "note",
       "note": "Added criterion 7, the one both the T-026 verifier and the planner asked for: it fetches / from an instance bound to a real loopback socket and reads the markup against the Content-Security-Policy header of that same response, then fetches each script the page references and fails on eval( or new Function(. Checked that it dies: injecting <script>console.log(1)</script> into web/dist/index.html made it fail, and removing the injection made it pass again."
+    },
+    {
+      "ts": "2026-10-24T13:20:25Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": ""
     }
   ]
 }
