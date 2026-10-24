@@ -1,0 +1,66 @@
+{
+  "id": "T-056",
+  "title": "Make the live-tree guard follow a constant, not only a literal",
+  "why": "scripts/test_tasks.py has an AST guard, test_only_the_live_tree_test_reads_the_live_tree, that is meant to prove no fixture writes into the real docs/tasks. It matches string literals, so a fixture writing repo / LIVE_TREE / state is invisible to it: LIVE_TREE is a module-level name, not a literal. The T-044 verifier found this walking straight through it -- the new cross-branch fixtures are correct, but the guard did not establish that, and it had to be proved by hand by making docs/tasks read-only and rerunning. The guard's own docstring already names this blind spot, so it is known and unclosed. Coverage shrinks silently as more fixtures adopt the constant, which is the idiom the codebase is drifting toward.",
+  "scope": {
+    "in": [
+      "Resolve module-level string bindings so a path built from a constant is seen",
+      "A test proving the guard now catches a fixture that reaches the live tree through LIVE_TREE",
+      "Decide whether LIVE_TREE should stop being the idiom in fixture code, and say why either way"
+    ],
+    "out": [
+      "Following a name assigned inside a function or passed as an argument: the guard is a cheap AST check, not an interpreter, and it should stay one",
+      "Rewriting the T-044 fixtures, which are correct",
+      "The orphan-branch gap in branch_conflicts, which is a different finding"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A fixture reaching the live tree through the constant is caught",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   a path built from a module constant reaches the guard'"
+    },
+    {
+      "check": "Removing the constant resolution makes that test fail, by assertion rather than by crashing",
+      "verify": "b=$(mktemp) && cp scripts/test_tasks.py \"$b\" && python3 -c \"p='scripts/test_tasks.py';s=open(p).read();m=s.replace('MODULE_STRINGS','_disabled_module_strings',1);assert m!=s,'mutation did not apply: the resolution table was renamed';open(p,'w').write(m)\" && { out=$(python3 scripts/test_tasks.py 2>&1); rc=$?; cp \"$b\" scripts/test_tasks.py; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'a path built from a module constant reaches the guard'; }"
+    },
+    {
+      "check": "The guard still passes against the fixtures as they stand, so it is not simply red",
+      "verify": "out=$(python3 scripts/test_tasks.py 2>&1) && printf '%s' \"$out\" | grep -q 'OK   only the live-tree test reads the live tree'"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [
+    "T-044"
+  ],
+  "adr": [
+    "0006",
+    "0013"
+  ],
+  "estimate_h": 2,
+  "manual_check": [
+    {
+      "step": "python3 scripts/test_tasks.py",
+      "expect": "all green, including the constant-resolution check"
+    },
+    {
+      "step": "make verify T=T-056",
+      "expect": "4 pass, 0 fail"
+    },
+    {
+      "step": "make check",
+      "expect": "exit 0"
+    }
+  ],
+  "notes": "Found by the T-044 verifier, which passed that task: the fixtures are right, the guard is what failed to prove it. Note the verifier also recorded two smaller findings that are not this task: an orphan branch with no common ancestor is silently skipped by branch_conflicts, and four criteria across T-044 and T-016 grep the suite's stdout without checking its exit code, so they would pass while an unrelated test failed. The second deserves one mechanical sweep across the harness DoDs rather than reopening green tasks.",
+  "log": [
+    {
+      "ts": "2026-10-24T22:16:22Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "The AST guard matches string literals, so a fixture writing repo / LIVE_TREE / state is invisible to it and the T-044 fixtures walked straight through"
+    }
+  ]
+}
