@@ -388,3 +388,16 @@ fn a_configuration_file_is_loaded_from_disk() {
     assert!(config.serves_https());
     assert!(Config::load(&dir.path().join("absent.toml")).is_err());
 }
+
+#[test]
+fn the_owner_password_does_not_render_through_debug() {
+    let config = Config::parse(&config_text()).expect("the fixture configuration is complete");
+
+    let rendered = format!("{config:?}");
+
+    assert!(!rendered.contains(PASSWORD), "{rendered}");
+    assert!(
+        rendered.contains(USERNAME),
+        "the rest of the config is legible"
+    );
+}

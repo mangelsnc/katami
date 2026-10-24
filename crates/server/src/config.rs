@@ -1,5 +1,12 @@
 //! The instance's configuration file: one login, one data directory, one
 //! public address (ADR 0018).
+//!
+//! The owner's password is held here in clear, and hashing it would buy
+//! nothing: the same file will carry the provider credentials the instance
+//! replays unattended (ADR 0016), which have to stay usable, so whoever reads
+//! the file already holds the instance. What the clear password does cost is
+//! leakage, and that is where the hardening goes: it never renders through
+//! `Debug`, it is zeroized on drop, and it is compared in constant time.
 
 use std::path::{Path, PathBuf};
 
