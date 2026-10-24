@@ -64,6 +64,18 @@
       "agent": "planner",
       "action": "created",
       "note": "A runtime-injected remote script and a fetch to a third-party beacon both pass T-027's policy check, because only the markup is inspected against the needle list"
+    },
+    {
+      "ts": "2026-10-24T21:08:30Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-24T21:08:30Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
     }
   ]
 }

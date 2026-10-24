@@ -2,8 +2,8 @@
 //!
 //! Most of these drive the router in process. The last one binds a real
 //! socket, because what it checks is the page as a browser receives it: the
-//! markup together with the `Content-Security-Policy` header of the same
-//! response.
+//! markup and every asset it references, together with the
+//! `Content-Security-Policy` header of the same response.
 
 use std::sync::Arc;
 
@@ -119,11 +119,14 @@ async fn every_embedded_asset_is_served_at_its_own_route() {
     }
 }
 
-/// The page the instance serves obeys the policy served with it.
+/// The page the instance serves, and every asset it pulls in, obey the
+/// policy served with it.
 ///
 /// Reading `web/dist/index.html` would not prove this: the policy lives in
 /// the server and the markup in the frontend build, so only a response
-/// carrying both can show that a change to either one broke the other.
+/// carrying both can show that a change to either one broke the other. The
+/// markup alone would not prove it either, since a remote script or a beacon
+/// injected at runtime is visible only inside the bundle.
 #[tokio::test]
 async fn the_served_page_violates_nothing_in_its_own_policy() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
@@ -172,30 +175,101 @@ async fn the_served_page_violates_nothing_in_its_own_policy() {
         );
     }
 
-    // The scripts the page loads are fetched too: `eval` in a bundle is a
-    // runtime violation of `script-src 'self'` that the markup cannot show.
-    let mut scripts = 0;
-    for route in script_routes(&page) {
+    for route in asset_routes(&page) {
         let (status, _, body) = fetch(address, &route).await;
         assert_eq!(status, 200, "{route} is referenced but not served");
+        for (needle, violated) in asset_violations(&route) {
+            assert!(
+                !body.contains(needle),
+                "{route} contains {needle:?}, and {violated}"
+            );
+        }
+        let uris = data_uris(&body);
         assert!(
-            !body.contains("eval(") && !body.contains("new Function("),
-            "{route} evaluates generated code, which script-src 'self' refuses"
+            uris.is_empty(),
+            "{route} carries {uris:?}, and no source allows a data: URI"
         );
-        scripts += 1;
+        for origin in remote_origins(&body) {
+            assert!(
+                ORIGINS_THAT_ARE_NEVER_FETCHED.contains(&origin.as_str()),
+                "{route} names the remote origin {origin}, and every source is 'self'"
+            );
+        }
     }
-    assert!(scripts > 0, "the page loaded no script at all: {page}");
+    assert!(
+        asset_routes(&page)
+            .iter()
+            .any(|route| route.ends_with(".js")),
+        "the page loaded no script at all: {page}"
+    );
+    assert!(
+        asset_routes(&page)
+            .iter()
+            .any(|route| route.ends_with(".css")),
+        "the page loaded no stylesheet at all: {page}"
+    );
 
     server.abort();
 }
 
-fn script_routes(page: &str) -> Vec<String> {
-    page.split("src=\"")
-        .skip(1)
-        .filter_map(|rest| rest.split('"').next())
-        .filter(|route| route.ends_with(".js"))
+/// Origins that appear in the bundle as identifiers rather than as fetch
+/// targets: the XML namespace URIs Vue compares element names against, and
+/// the documentation link in its runtime error messages. Neither is ever
+/// requested, so neither reaches the network under `connect-src 'self'`.
+/// Anything else is a finding: a new entry here has to be justified by
+/// reading the code that produces it.
+const ORIGINS_THAT_ARE_NEVER_FETCHED: [&str; 2] = ["http://www.w3.org", "https://vuejs.org"];
+
+fn asset_routes(page: &str) -> Vec<String> {
+    page.split('"')
+        .filter(|candidate| candidate.starts_with("/assets/"))
         .map(str::to_string)
         .collect()
+}
+
+/// Substrings that cannot appear innocently in an asset of this kind.
+fn asset_violations(route: &str) -> Vec<(&'static str, &'static str)> {
+    if route.ends_with(".css") {
+        return vec![("@import", "style-src 'self' refuses an imported stylesheet")];
+    }
+    vec![
+        ("eval(", "script-src 'self' refuses generated code"),
+        ("new Function(", "script-src 'self' refuses generated code"),
+    ]
+}
+
+/// Every `data:<type>/<subtype>` in a body. The scheme alone is not enough:
+/// in JavaScript `data:` is an ordinary property name and occurs throughout a
+/// bundle, so only the full URI form distinguishes a source from a key.
+fn data_uris(body: &str) -> Vec<String> {
+    body.split("data:")
+        .skip(1)
+        .map(|rest| {
+            rest.chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || "/.+-".contains(*c))
+                .collect::<String>()
+        })
+        .filter(|candidate| candidate.contains('/'))
+        .map(|candidate| format!("data:{candidate}"))
+        .collect()
+}
+
+/// Every `scheme://host` in a body, whatever quoting surrounds it. A runtime
+/// `script.src` and a `fetch` to a third party both reduce to one of these.
+fn remote_origins(body: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    for scheme in ["http://", "https://"] {
+        for rest in body.split(scheme).skip(1) {
+            let host: String = rest
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '.' || *c == '-')
+                .collect();
+            if !host.is_empty() {
+                found.push(format!("{scheme}{host}"));
+            }
+        }
+    }
+    found
 }
 
 /// A request over a real socket, returning the status, the policy header and
