@@ -11,8 +11,8 @@ use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use serde::{Deserialize, Serialize};
 use eternia_store::Store;
+use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 
 use crate::assets::serve_embedded;

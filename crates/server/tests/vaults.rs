@@ -147,8 +147,16 @@ async fn create_vault_returns_secrets_once() {
 
     let mut secrets = vec![password.to_string(), destruction_key.to_string()];
     for (i, share) in shares.iter().enumerate() {
-        assert_eq!(share["heir"].as_str().expect("a named heir"), format!("Heir {i}"));
-        secrets.push(share["share"].as_str().expect("the share itself").to_string());
+        assert_eq!(
+            share["heir"].as_str().expect("a named heir"),
+            format!("Heir {i}")
+        );
+        secrets.push(
+            share["share"]
+                .as_str()
+                .expect("the share itself")
+                .to_string(),
+        );
     }
 
     let listed = body_of(list(&fixture.instance, &cookie).await).await;
