@@ -706,6 +706,46 @@ def test_an_unknown_agent_is_rejected():
     )
 
 
+def test_a_dependency_in_review_does_not_block():
+    """`done` arrives only when a human merges, so `review` cannot be a wall.
+
+    A parent in `review` has its work in the same tree as the dependent, which
+    is weaker than verified. The validator therefore lets the dependent run and
+    says why, so the looser of the two routes is never taken silently.
+    """
+    def validate(parent_state):
+        parent = fixture_task("T-900")
+        child = fixture_task("T-901", depends_on=["T-900"])
+        with fixture_tree() as tree:
+            write_task(tree, parent_state, parent)
+            write_task(tree, "in-progress", child)
+            return validate_tree(tree)
+
+    rc, out = validate("review")
+    check(
+        "a dependency in review does not block a dependent task",
+        rc == 0 and "T-900 is in review, not done" in out,
+        f"rc={rc} out={out.strip()[:200]}",
+    )
+
+    rc, out = validate("done")
+    check(
+        "a dependency in done is accepted without the looser notice",
+        rc == 0 and "not done" not in out,
+        f"rc={rc} out={out.strip()[:200]}",
+    )
+
+    for parent_state in ("backlog", "ready"):
+        rc, out = validate(parent_state)
+        check(
+            f"a dependency not yet started still blocks ({parent_state})"
+            if parent_state == "ready"
+            else "a dependency not yet started still blocks",
+            rc != 0 and "T-901.json: is in in-progress but T-900 is not in done" in out,
+            f"rc={rc} out={out.strip()[:200]}",
+        )
+
+
 @contextlib.contextmanager
 def fixture_repo():
     """A throwaway git repository carrying a copy of the harness.
@@ -872,6 +912,9 @@ if __name__ == "__main__":
     test_a_note_timestamp_comes_from_the_script()
     test_a_caller_cannot_supply_a_note_timestamp()
     test_an_unknown_agent_is_rejected()
+
+    print("\nDependencies")
+    test_a_dependency_in_review_does_not_block()
 
     print("\nCross-branch ids")
     test_next_task_sees_ids_taken_on_another_branch()

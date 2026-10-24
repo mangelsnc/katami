@@ -18,6 +18,12 @@ TASKS = ROOT / "docs" / "tasks"
 STATES = ["backlog", "ready", "in-progress", "review", "done", "blocked", "retired"]
 AGENTS = {"planner", "implementer", "verifier", "human"}
 
+# A dependency reaches `done` only once a human merges it, so under the pull
+# request flow a dependent would never be allowed to start. A parent sitting
+# here has its work in the same tree as the task that depends on it, which is
+# a weaker thing than verified — hence a warning rather than silence.
+DEPENDENCY_PENDING_MERGE = "review"
+
 # Closed before ADR 0014, when the verifier judged manual criteria itself. A new
 # rule does not retroactively invalidate work that was verified with evidence.
 PRE_0014_TASKS = {"T-004", "T-007", "T-011"}
@@ -667,16 +673,24 @@ def cmd_validate(tasks_dir: Path = None):
     for state in ("ready", "in-progress"):
         for path in (tasks_dir / state).glob("*.json"):
             t = load(path)
+            rel = report_path(path, tasks_dir)
             for dep in t.get("depends_on") or []:
                 if (tasks_dir / "retired" / f"{dep}.json").exists():
                     problems.append(
-                        f"{report_path(path, tasks_dir)}: is in {state} but "
-                        f"depends on {dep}, which is retired. Rescope it"
+                        f"{rel}: is in {state} but depends on {dep}, "
+                        "which is retired. Rescope it"
                     )
-                elif not (tasks_dir / "done" / f"{dep}.json").exists():
+                elif (tasks_dir / "done" / f"{dep}.json").exists():
+                    continue
+                elif (tasks_dir / DEPENDENCY_PENDING_MERGE / f"{dep}.json").exists():
+                    warnings.append(
+                        f"{rel}: is in {state} while {dep} is in "
+                        f"{DEPENDENCY_PENDING_MERGE}, not done. Accepted because "
+                        f"{dep}'s work is in this tree; it is not verified yet"
+                    )
+                else:
                     problems.append(
-                        f"{report_path(path, tasks_dir)}: is in {state} "
-                        f"but {dep} is not in done"
+                        f"{rel}: is in {state} but {dep} is not in done"
                     )
 
     # Only for the live tree: a fixture directory has no branches of its own,
