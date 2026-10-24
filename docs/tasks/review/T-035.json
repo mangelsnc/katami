@@ -67,6 +67,24 @@
       "agent": "planner",
       "action": "created",
       "note": "Created while reworking the plan after the owner's answers of 2026-10-18 (self-hosted web application). Stays in backlog: see depends_on and notes for what it waits on."
+    },
+    {
+      "ts": "2026-10-24T15:01:43Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-24T15:01:43Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-24T15:07:48Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Rewrote the README to ADR 0018's model. New '## Trust model: what your instance can see' states that the instance holds the shares, the vault key and the plaintext at unlock; stores heir contacts, thresholds, switch schedule and provider credentials in clear; decides when the switch fires; observes heirs by source IP and TLS fingerprint, which defeats address rotation; is a single point of failure the owner must back up; and needs a public HTTPS address. A 'What still holds' subsection keeps only the two narrow claims ADR 0018 allows. Opening paragraph, How it works, Cryptography, Status, Running and Development all rewritten; '### What that is not' (ADR 0012) kept, with the dealer reworded to the instance. Added an engine-as-component section pointing at docs/notes/reusing-the-engine.md, and a 'How this is verified' section. API documentation: added a four-row HTTP surface table to the README rather than a docs/api.md, because only /health and the three session endpoints exist. The vault endpoints named in the brief (crates/server/src/vaults.rs) do not exist. A full API reference is recommended as a follow-up task once the vault and unlock endpoints land. Three overclaims were caught and corrected in my own draft before committing: the cargo-mutants gate (ADR 0020 is accepted but make mutants does not exist, so it is stated as required-not-yet-wired), 'request bodies are never logged' (no logging middleware exists and no test holds the rule), and attributing claims.rs to the store alone when it covers core too. 5 of 6 DoD criteria pass including make check; criterion 5 is manual and left open for the owner (ADR 0014)."
     }
   ]
 }
