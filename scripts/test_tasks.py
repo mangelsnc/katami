@@ -8,12 +8,14 @@ DoD passed review.
 Run: python3 scripts/test_tasks.py
 """
 import ast
+import base64
 import contextlib
 import io
 import json
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -682,6 +684,86 @@ def test_a_caller_cannot_supply_a_note_timestamp():
         f"observed={observed} expected={sentinel}",
     )
 
+def record_clock(calls: list):
+    """A clock that answers differently every call and remembers each answer.
+
+    A fixed sentinel cannot tell a timestamp that came from the clock apart
+    from one a note smuggled in that happens to equal it. A changing value,
+    compared against what this call returned, can.
+    """
+    def clock():
+        calls.append(f"20{30 + len(calls):02d}-01-02T03:04:05Z")
+        return calls[-1]
+
+    return clock
+
+
+def annotate_with_recorded_clock(tree: Path, notes: list) -> list:
+    """`(written ts, what the clock returned)` for each note, in order."""
+    path = note_fixture(tree, "ready", [])
+    calls, observed = [], []
+    real_now = tasks.now
+    try:
+        tasks.now = record_clock(calls)
+        for note in notes:
+            before = len(calls)
+            with contextlib.redirect_stdout(io.StringIO()):
+                tasks.annotate("T-996", "planner", note, tree)
+            written = json.loads(path.read_text(encoding="utf-8"))["log"][-1]["ts"]
+            observed.append((written, calls[before:]))
+    finally:
+        tasks.now = real_now
+    return observed
+
+
+def test_a_note_timestamp_is_what_the_clock_returned():
+    """`ts` is the value the clock produced on that very call.
+
+    Asserted at the call site rather than by checking what the note did not
+    contain: a corpus of note shapes only ever rules out the shapes it lists,
+    while an identity against the recorded return value holds for any content.
+    """
+    notes = ["ordinary", "x" * 500, "\n\t", "null", "{}", "0"]
+    with fixture_tree() as tree:
+        observed = annotate_with_recorded_clock(tree, notes)
+
+    check(
+        "a note timestamp is what the clock returned",
+        all(len(returns) == 1 and written == returns[0] for written, returns in observed),
+        f"observed={observed}",
+    )
+
+
+def test_an_encoded_date_in_a_note_cannot_reach_the_timestamp():
+    """A date the note carries in disguise is still not the clock's answer.
+
+    Exact equality against a literal only bites on the literal; these notes
+    encode a timestamp so no comparison with a note substring would catch
+    them. The reading is the same one as above, so it holds whatever the
+    encoding.
+    """
+    forged = "1970-01-01T00:00:00Z"
+    disguised = [
+        base64.b64encode(forged.encode()).decode(),
+        forged[::-1],
+        forged.encode().hex(),
+        "0",
+        str(int(datetime(1970, 1, 1, tzinfo=timezone.utc).timestamp())),
+        json.dumps({"ts": base64.b64encode(forged.encode()).decode()}),
+    ]
+    with fixture_tree() as tree:
+        observed = annotate_with_recorded_clock(tree, disguised)
+
+    check(
+        "an encoded date in a note cannot reach the timestamp",
+        all(
+            len(returns) == 1 and written == returns[0] and forged not in written
+            for written, returns in observed
+        ),
+        f"observed={observed}",
+    )
+
+
 def test_an_unknown_agent_is_rejected():
     """An agent outside AGENTS aborts instead of being recorded as the author.
 
@@ -703,6 +785,157 @@ def test_an_unknown_agent_is_rejected():
         "an unknown agent is rejected",
         code not in (None, 0) and log == [] and "ghost" in err.getvalue(),
         f"code={code} log={log} stderr={err.getvalue().strip()}",
+    )
+
+
+def test_a_dependency_in_review_does_not_block():
+    """`done` arrives only when a human merges, so `review` cannot be a wall.
+
+    A parent in `review` has its work in the same tree as the dependent, which
+    is weaker than verified. The validator therefore lets the dependent run and
+    says why, so the looser of the two routes is never taken silently.
+    """
+    def validate(parent_state):
+        parent = fixture_task("T-900")
+        child = fixture_task("T-901", depends_on=["T-900"])
+        with fixture_tree() as tree:
+            write_task(tree, parent_state, parent)
+            write_task(tree, "in-progress", child)
+            return validate_tree(tree)
+
+    rc, out = validate("review")
+    check(
+        "a dependency in review does not block a dependent task",
+        rc == 0 and "T-900 is in review, not done" in out,
+        f"rc={rc} out={out.strip()[:200]}",
+    )
+
+    rc, out = validate("done")
+    check(
+        "a dependency in done is accepted without the looser notice",
+        rc == 0 and "not done" not in out,
+        f"rc={rc} out={out.strip()[:200]}",
+    )
+
+    for parent_state in ("backlog", "ready"):
+        rc, out = validate(parent_state)
+        check(
+            f"a dependency not yet started still blocks ({parent_state})"
+            if parent_state == "ready"
+            else "a dependency not yet started still blocks",
+            rc != 0 and "T-901.json: is in in-progress but T-900 is not in done" in out,
+            f"rc={rc} out={out.strip()[:200]}",
+        )
+
+
+@contextlib.contextmanager
+def fixture_repo():
+    """A throwaway git repository carrying a copy of the harness.
+
+    Cross-branch checks read git, so they cannot be exercised against a bare
+    directory. They are not exercised against this repository either: its
+    branches change under the agents working in it, which would decide whether
+    these tests pass.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = Path(tmp) / "repo"
+        (repo / "scripts").mkdir(parents=True)
+        for name in ("tasks.py",):
+            (repo / "scripts" / name).write_text(
+                (ROOT / "scripts" / name).read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+        for state in tasks.STATES:
+            d = repo / LIVE_TREE / state
+            d.mkdir(parents=True)
+            (d / ".gitkeep").write_text("", encoding="utf-8")
+        run_git(repo, "init", "-q", "-b", "main")
+        run_git(repo, "config", "user.email", "fixture@example.invalid")
+        run_git(repo, "config", "user.name", "fixture")
+        commit(repo, "base")
+        yield repo
+
+
+def run_git(repo: Path, *args) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["git", "-C", str(repo), *args], capture_output=True, text=True, check=True
+    )
+
+
+def commit(repo: Path, message: str):
+    run_git(repo, "add", "-A")
+    run_git(repo, "commit", "-q", "-m", message)
+
+
+def put(repo: Path, state: str, task: dict):
+    path = repo / LIVE_TREE / state / f"{task['id']}.json"
+    path.write_text(
+        json.dumps(task, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    return path
+
+
+def harness(repo: Path, *args) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["python3", "scripts/tasks.py", *args],
+        capture_output=True,
+        text=True,
+        cwd=repo,
+    )
+
+
+def test_next_task_sees_ids_taken_on_another_branch():
+    """An id used on a branch that is not checked out is still used.
+
+    The working tree is one branch's view of the board. Handing out an id a
+    sibling branch already spent produces two different tasks sharing an id
+    once both merge, and ADR 0006 rests on the file being the record.
+    """
+    with fixture_repo() as repo:
+        run_git(repo, "checkout", "-q", "-b", "sibling")
+        put(repo, "backlog", fixture_task("T-020"))
+        commit(repo, "sibling takes T-020")
+        run_git(repo, "checkout", "-q", "main")
+        put(repo, "backlog", fixture_task("T-005"))
+        commit(repo, "main takes T-005")
+
+        r = harness(repo, "next-task")
+        in_tree_only = [p.stem for p in (repo / LIVE_TREE / "backlog").glob("T-*.json")]
+
+    check(
+        "next-task skips an id taken on another branch",
+        r.stdout.strip() == "T-021",
+        f"got {r.stdout.strip()!r} with {sorted(in_tree_only)} in the tree",
+    )
+
+
+def test_an_id_reused_on_another_branch_is_reported():
+    """One id, two tasks, two branches: the validator has to say so.
+
+    A branch merely carrying an older copy of the same task is not a conflict,
+    so the comparison is against the version both branches started from.
+    """
+    with fixture_repo() as repo:
+        put(repo, "backlog", fixture_task("T-030", title="the common version"))
+        commit(repo, "T-030 created")
+        run_git(repo, "checkout", "-q", "-b", "sibling")
+        put(repo, "backlog", fixture_task("T-030", title="something else entirely"))
+        commit(repo, "sibling rewrites T-030")
+        run_git(repo, "checkout", "-q", "main")
+
+        untouched = harness(repo, "validate")
+
+        put(repo, "backlog", fixture_task("T-030", title="and a third thing"))
+        commit(repo, "main rewrites T-030 too")
+        diverged = harness(repo, "validate")
+
+    check(
+        "an id reused on another branch is reported",
+        diverged.returncode != 0
+        and "T-030.json that diverged" in diverged.stdout
+        and untouched.returncode == 0,
+        f"diverged rc={diverged.returncode} untouched rc={untouched.returncode} "
+        f"out={diverged.stdout.strip()[:200]}",
     )
 
 
@@ -760,7 +993,16 @@ if __name__ == "__main__":
     test_a_note_never_rewrites_an_earlier_entry()
     test_a_note_timestamp_comes_from_the_script()
     test_a_caller_cannot_supply_a_note_timestamp()
+    test_a_note_timestamp_is_what_the_clock_returned()
+    test_an_encoded_date_in_a_note_cannot_reach_the_timestamp()
     test_an_unknown_agent_is_rejected()
+
+    print("\nDependencies")
+    test_a_dependency_in_review_does_not_block()
+
+    print("\nCross-branch ids")
+    test_next_task_sees_ids_taken_on_another_branch()
+    test_an_id_reused_on_another_branch_is_reported()
 
     print("\nFixture isolation")
     test_concurrent_validation_does_not_interfere()

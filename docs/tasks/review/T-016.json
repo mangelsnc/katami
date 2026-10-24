@@ -56,6 +56,30 @@
       "agent": "human",
       "action": "note",
       "note": "Deferred deliberately when the harness work closed. The boundary to state honestly is that the harness cannot be tricked by the note shapes the test covers, not that it cannot be tricked at all"
+    },
+    {
+      "ts": "2026-10-24T21:56:45Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-24T21:56:45Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-24T21:59:45Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "x"
+    },
+    {
+      "ts": "2026-10-24T21:59:45Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": ""
     }
   ]
 }

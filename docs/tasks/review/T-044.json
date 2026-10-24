@@ -59,6 +59,30 @@
       "agent": "planner",
       "action": "created",
       "note": "next-task handed out three ids already taken on other branches, and nothing detected it"
+    },
+    {
+      "ts": "2026-10-24T21:43:41Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-24T21:43:42Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-24T21:50:52Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "x"
+    },
+    {
+      "ts": "2026-10-24T21:50:52Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": ""
     }
   ]
 }

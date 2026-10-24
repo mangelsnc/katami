@@ -18,6 +18,12 @@ TASKS = ROOT / "docs" / "tasks"
 STATES = ["backlog", "ready", "in-progress", "review", "done", "blocked", "retired"]
 AGENTS = {"planner", "implementer", "verifier", "human"}
 
+# A dependency reaches `done` only once a human merges it, so under the pull
+# request flow a dependent would never be allowed to start. A parent sitting
+# here has its work in the same tree as the task that depends on it, which is
+# a weaker thing than verified — hence a warning rather than silence.
+DEPENDENCY_PENDING_MERGE = "review"
+
 # Closed before ADR 0014, when the verifier judged manual criteria itself. A new
 # rule does not retroactively invalidate work that was verified with evidence.
 PRE_0014_TASKS = {"T-004", "T-007", "T-011"}
@@ -351,15 +357,109 @@ def annotate(task_id: str, agent: str, note: str, tasks_dir: Path = None):
     print(f"  {note}")
 
 
-def cmd_next_task():
-    """Next free id, considering every state."""
-    ids = [
-        int(p.stem.split("-")[1])
+TASK_FILE = re.compile(r"docs/tasks/[^/]+/(T-\d+)\.json$")
+
+
+def local_branches() -> list:
+    r = git("for-each-ref", "--format=%(refname:short)", "refs/heads")
+    if r.returncode != 0:
+        return []
+    return [b for b in r.stdout.split() if b]
+
+
+def branch_ids():
+    """Every task id that exists on some local branch.
+
+    The working tree is one branch's view. An id taken on another branch is
+    still taken: under the pull request flow the two merge, and ADR 0006 rests
+    on a task file being the record of exactly one task.
+    """
+    found = set()
+    for branch in local_branches():
+        r = git("ls-tree", "-r", "--name-only", branch, "--", "docs/tasks")
+        if r.returncode != 0:
+            continue
+        for line in r.stdout.splitlines():
+            m = TASK_FILE.search(line.strip())
+            if m:
+                found.add(m.group(1))
+    return found
+
+
+def tree_ids() -> set:
+    return {
+        p.stem
         for s in STATES
         for p in (TASKS / s).glob("T-*.json")
         if p.stem.split("-")[1].isdigit()
-    ]
+    }
+
+
+def _number(task_id: str) -> int:
+    return int(task_id.split("-")[1])
+
+
+def cmd_next_task():
+    """Next free id, considering every state and every local branch."""
+    ids = [_number(t) for t in tree_ids() | branch_ids()]
     print(f"T-{max(ids) + 1 if ids else 1:03d}")
+
+
+def _blob(ref: str, path: str) -> str:
+    r = git("show", f"{ref}:{path}")
+    return r.stdout if r.returncode == 0 else ""
+
+
+def branch_conflicts() -> list:
+    """Ids whose file was changed independently on the working tree and a branch.
+
+    Two branches can each hold a `T-NNN.json` describing a different task:
+    `next-task` on one of them never saw the other, and merging would leave
+    one id for two tasks. The comparison is against the merge base, because a
+    branch simply carrying an older copy of the same task is not a conflict —
+    only both sides having moved from a common version is.
+    """
+    problems = []
+    current = git("rev-parse", "HEAD").stdout.strip()
+    here = {}
+    for state in STATES:
+        for path in (TASKS / state).glob("T-*.json"):
+            here[path.stem] = (str(path.relative_to(ROOT)), path.read_text(encoding="utf-8"))
+
+    for branch in local_branches():
+        head = git("rev-parse", branch).stdout.strip()
+        if not head or head == current:
+            continue
+        base = git("merge-base", branch, "HEAD").stdout.strip()
+        if not base:
+            continue
+        r = git("ls-tree", "-r", "--name-only", branch, "--", "docs/tasks")
+        if r.returncode != 0:
+            continue
+        for line in r.stdout.splitlines():
+            line = line.strip()
+            m = TASK_FILE.search(line)
+            if not m or m.group(1) not in here:
+                continue
+            tid = m.group(1)
+            mine_path, mine = here[tid]
+            theirs = _blob(branch, line)
+            if theirs == mine:
+                continue
+            # The merge base may hold the task under a different state
+            # directory, so look it up by id rather than by path.
+            common = next(
+                (b for b in (_blob(base, f"docs/tasks/{st}/{tid}.json") for st in STATES) if b),
+                "",
+            )
+            if theirs == common or mine == common:
+                continue
+            problems.append(
+                f"{mine_path}: branch '{branch}' holds a {tid}.json that "
+                "diverged from the common version. Two branches cannot own "
+                "one id (ADR 0006)"
+            )
+    return problems
 
 
 def cmd_next_adr():
@@ -399,6 +499,7 @@ def cmd_validate(tasks_dir: Path = None):
       a chronological jump in an append-only log. They exist so the pattern is
       not repeated, not to leave the validator permanently red.
     """
+    live = tasks_dir is None
     tasks_dir = TASKS if tasks_dir is None else Path(tasks_dir)
     problems = []
     warnings = []
@@ -572,17 +673,30 @@ def cmd_validate(tasks_dir: Path = None):
     for state in ("ready", "in-progress"):
         for path in (tasks_dir / state).glob("*.json"):
             t = load(path)
+            rel = report_path(path, tasks_dir)
             for dep in t.get("depends_on") or []:
                 if (tasks_dir / "retired" / f"{dep}.json").exists():
                     problems.append(
-                        f"{report_path(path, tasks_dir)}: is in {state} but "
-                        f"depends on {dep}, which is retired. Rescope it"
+                        f"{rel}: is in {state} but depends on {dep}, "
+                        "which is retired. Rescope it"
                     )
-                elif not (tasks_dir / "done" / f"{dep}.json").exists():
+                elif (tasks_dir / "done" / f"{dep}.json").exists():
+                    continue
+                elif (tasks_dir / DEPENDENCY_PENDING_MERGE / f"{dep}.json").exists():
+                    warnings.append(
+                        f"{rel}: is in {state} while {dep} is in "
+                        f"{DEPENDENCY_PENDING_MERGE}, not done. Accepted because "
+                        f"{dep}'s work is in this tree; it is not verified yet"
+                    )
+                else:
                     problems.append(
-                        f"{report_path(path, tasks_dir)}: is in {state} "
-                        f"but {dep} is not in done"
+                        f"{rel}: is in {state} but {dep} is not in done"
                     )
+
+    # Only for the live tree: a fixture directory has no branches of its own,
+    # and the repository's would be the wrong subject.
+    if live:
+        problems.extend(branch_conflicts())
 
     if warnings:
         print(f"{len(warnings)} warnings (non-blocking):\n")
