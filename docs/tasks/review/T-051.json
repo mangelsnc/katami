@@ -66,6 +66,12 @@
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-10-24T21:48:47Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Vector is now b\"\\xfb\\xffVAULT-SWEEP-DIFFERENTIAL\\xbe\\xef\", standard form +/9WQVVMVC1TV0VFUC1ESUZGRVJFTlRJQUy+7w==, url-safe -_9WQVVMVC1TV0VFUC1ESUZGRVJFTlRJQUy-7w; both literals updated and 20 store tests pass. Criteria 1 and 3 pass. CRITERION 2 CANNOT BE SATISFIED AS WRITTEN, and not through any choice of vector: it deletes one conjunct of an assert! whose other conjunct (the '+' check) still holds, and the pinned url-safe equality two lines below independently covers the same content, so the test stays green by construction. Proved instead by mutating the code under test with a leak only '/' can catch -- a url-safe slot built as B64.encode(secret).replace('+', \"-\") with padding trimmed, which emits '/' and no '+'. Under the old vector that mutation passes (1 passed); under the new vector it panics at the url-safe assertion. That differential is the evidence criterion 2 was reaching for. T-042's criterion 20 text needed no edit: it claims the vector carries '+' and '/', which is now true, so the falsehood is gone rather than reworded."
     }
   ]
 }
