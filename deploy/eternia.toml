@@ -1,0 +1,18 @@
+# Your instance's configuration. Change the login before exposing the
+# instance to anything but your own machine.
+#
+# This file is read once at start, so `make stop` and `make run` apply a
+# change. Everything in it is readable by whoever holds the machine.
+
+ownerUsername = "owner"
+ownerPassword = "change-this-before-you-expose-the-instance"
+
+# Inside the container. It is the ./data directory next to this file.
+dataDirectory = "/data"
+
+# The address heirs will be sent to. On a machine with no public address this
+# stays as it is, and the check-in and unlock links only work locally.
+publicBaseUrl = "http://localhost:8080"
+
+# The interface's language: "en" or "es".
+language = "en"

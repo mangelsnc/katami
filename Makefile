@@ -98,6 +98,17 @@ instance-status: ## Say whether your instance is running, and where
 		exit 1; \
 	fi
 
+# ── The shipped artefact ────────────────────────────────────────────────────
+
+.PHONY: image
+image: ## Build the instance image under its verification tag
+	docker build -f docker/Dockerfile.instance -t eternia:local .
+	@docker image inspect eternia:local >/dev/null
+
+.PHONY: verify-repro
+verify-repro: ## Build the binary twice from clean state and compare the hashes
+	@sh scripts/verify_repro.sh
+
 # ── Development ─────────────────────────────────────────────────────────────
 
 .PHONY: setup

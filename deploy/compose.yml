@@ -12,3 +12,6 @@ services:
       # Everything the instance keeps lives here, so removing the container
       # loses nothing and deleting this directory loses everything.
       - ./data:/data
+      # Read-only: the instance reads its configuration and never rewrites it,
+      # so a bug cannot overwrite the owner's own file.
+      - ./eternia.toml:/etc/eternia/eternia.toml:ro

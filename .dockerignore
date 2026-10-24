@@ -1,0 +1,10 @@
+# The build compiles from source inside the image, so nothing built on the
+# host may enter it: a stale target/ or node_modules/ would make the result
+# depend on the builder's machine, which is what reproducibility forbids.
+target/
+web/dist/
+web/node_modules/
+dist/
+.git/
+docs/
+deploy/data/

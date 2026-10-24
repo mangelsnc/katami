@@ -1,20 +1,48 @@
-# The image the owner runs (ADR 0022). Its base is pinned by digest, never by a
-# tag: a tag can be repointed to different content, a digest cannot, and
-# `make verify-repro` (T-027) is worthless over a base that can move underneath
-# it. scripts/check_install_path.py enforces the pin.
-FROM busybox@sha256:5cec3fc171c87218698e85a52af7087de727372aae264a787b8112901a5b0092
+# The image the owner runs (ADR 0022). Every base is pinned by digest, never by
+# a tag: a tag can be repointed to different content, a digest cannot, and
+# `make verify-repro` is worthless over a base that can move underneath it.
+# scripts/check_install_path.py enforces the pin on every FROM here.
 
-# PLACEHOLDER PAYLOAD — replaced by T-027 with the server binary of ADR 0019.
-# It exists so the install path of ADR 0022 is real and testable before
-# crates/server does: a real image, a real port, a real 200 on /. Everything
-# around it — the three commands, the published port, the data directory — is
-# the part meant to survive that replacement unchanged.
-COPY docker/placeholder/index.html /srv/index.html
+# Timestamps embedded by either toolchain come from here, so two builds of the
+# same commit cannot differ by the clock. The value is a fixed point, not the
+# build date: the build date is exactly what must not enter the artefact.
+ARG SOURCE_DATE_EPOCH=1700000000
 
-RUN mkdir -p /data
+FROM node:22.21.1-bookworm-slim@sha256:25b3eb23a00590b7499f2a2ce939322727fcce1b15fdd69754fcd09536a3ae2c AS web
+WORKDIR /build
+COPY web/package.json web/package-lock.json ./
+# `npm ci` installs the locked graph and fails if the lockfile disagrees with
+# package.json; `npm install` would resolve, which is what reproducibility
+# forbids.
+RUN npm ci --no-audit --no-fund
+COPY web/ ./
+RUN npm run build
+
+FROM rust:1.90.0-bookworm@sha256:3914072ca0c3b8aad871db9169a651ccfce30cf58303e5d6f2db16d1d8a7e58f AS server
+ARG SOURCE_DATE_EPOCH
+ENV SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH}
+# Remaps every absolute path the compiler would otherwise embed, so the
+# builder's directory layout does not reach the binary.
+ENV RUSTFLAGS="--remap-path-prefix=/build=/eternia --remap-path-prefix=/usr/local/cargo=/cargo"
+WORKDIR /build
+COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+COPY crates/ crates/
+COPY --from=web /build/dist/ web/dist/
+RUN cargo build --release --locked -p eternia-server \
+    && strip target/release/eternia-server 2>/dev/null || true
+
+FROM debian:bookworm-slim@sha256:7ff6ba31527b9e336162fa061746c366c4b2032f4d2cff2078bea43f78efe3f8
+# The binary links against the system TLS and libc of its builder, so the
+# runtime carries the certificate store and nothing else.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=server /build/target/release/eternia-server /usr/local/bin/eternia-server
+
+RUN mkdir -p /data /etc/eternia
 VOLUME /data
 
 EXPOSE 8080
 
-# -f keeps httpd in the foreground so the container's lifetime is the service's.
-CMD ["httpd", "-f", "-p", "8080", "-h", "/srv"]
+CMD ["eternia-server"]
