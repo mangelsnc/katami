@@ -1,0 +1,213 @@
+//! The instance's HTTP boundary: login, logout, health, and the owner's area.
+//!
+//! Nothing here opens a vault. The login proves who is driving the instance;
+//! a vault is opened by its own password, which the instance never holds
+//! (ADR 0015).
+
+use std::sync::Arc;
+
+use axum::extract::State;
+use axum::http::{header, HeaderValue, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use serde::{Deserialize, Serialize};
+use subtle::ConstantTimeEq;
+
+use crate::config::Config;
+use crate::session::{Sessions, COOKIE_NAME};
+use crate::throttle::{Clock, SystemClock, Throttle};
+
+pub struct Instance {
+    config: Config,
+    sessions: Sessions,
+    throttle: Throttle,
+}
+
+impl Instance {
+    pub fn new(config: Config) -> Self {
+        Self::with_clock(config, Arc::new(SystemClock))
+    }
+
+    pub fn with_clock(config: Config, clock: Arc<dyn Clock>) -> Self {
+        Self {
+            config,
+            sessions: Sessions::new(),
+            throttle: Throttle::new(clock),
+        }
+    }
+
+    pub fn config(&self) -> &Config {
+        &self.config
+    }
+}
+
+#[derive(Deserialize)]
+pub struct Credentials {
+    pub username: String,
+    pub password: String,
+}
+
+#[derive(Serialize)]
+struct Message {
+    message: &'static str,
+}
+
+/// One answer for every way a login can fail.
+///
+/// A wrong username and a wrong password are indistinguishable to the caller,
+/// so the login never tells an attacker which half they already have. The
+/// throttled case shares it too: that an instance is under attack is not
+/// something it should confirm to the attacker.
+const LOGIN_REFUSED: Message = Message {
+    message: "login refused",
+};
+
+pub fn router(instance: Arc<Instance>) -> Router {
+    Router::new()
+        .route("/health", get(health))
+        .route("/api/login", post(login))
+        .route("/api/logout", post(logout))
+        .route("/api/owner/session", get(owner_session))
+        .fallback(not_found)
+        .layer(axum::middleware::from_fn(secure_headers))
+        .with_state(instance)
+}
+
+async fn health() -> Json<Message> {
+    Json(Message { message: "ok" })
+}
+
+async fn not_found() -> Response {
+    (StatusCode::NOT_FOUND, Json(Message { message: "not found" })).into_response()
+}
+
+async fn login(
+    State(instance): State<Arc<Instance>>,
+    Json(credentials): Json<Credentials>,
+) -> Response {
+    if !instance.throttle.allows_attempt() {
+        return (StatusCode::UNAUTHORIZED, Json(LOGIN_REFUSED)).into_response();
+    }
+
+    if !credentials_match(&instance.config, &credentials) {
+        instance.throttle.record_failure();
+        return (StatusCode::UNAUTHORIZED, Json(LOGIN_REFUSED)).into_response();
+    }
+
+    instance.throttle.record_success();
+    let token = instance.sessions.open();
+    let cookie = session_cookie(&token, instance.config.serves_https());
+    (
+        StatusCode::OK,
+        [(header::SET_COOKIE, cookie)],
+        Json(Message {
+            message: "logged in",
+        }),
+    )
+        .into_response()
+}
+
+async fn logout(State(instance): State<Arc<Instance>>, headers: axum::http::HeaderMap) -> Response {
+    if let Some(token) = session_token(&headers) {
+        instance.sessions.close(&token);
+    }
+    (
+        StatusCode::OK,
+        [(
+            header::SET_COOKIE,
+            format!("{COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict"),
+        )],
+        Json(Message {
+            message: "logged out",
+        }),
+    )
+        .into_response()
+}
+
+async fn owner_session(
+    State(instance): State<Arc<Instance>>,
+    headers: axum::http::HeaderMap,
+) -> Response {
+    match session_token(&headers) {
+        Some(token) if instance.sessions.is_open(&token) => (
+            StatusCode::OK,
+            Json(Message {
+                message: "session open",
+            }),
+        )
+            .into_response(),
+        _ => (
+            StatusCode::UNAUTHORIZED,
+            Json(Message {
+                message: "no session",
+            }),
+        )
+            .into_response(),
+    }
+}
+
+/// Both halves are always compared, and in constant time, so neither the
+/// answer nor its timing says which half was wrong.
+fn credentials_match(config: &Config, offered: &Credentials) -> bool {
+    let user_ok = config
+        .owner_username
+        .as_bytes()
+        .ct_eq(offered.username.as_bytes());
+    let password_ok = config
+        .owner_password
+        .as_str()
+        .as_bytes()
+        .ct_eq(offered.password.as_bytes());
+    (user_ok & password_ok).into()
+}
+
+fn session_cookie(token: &str, secure: bool) -> String {
+    let secure = if secure { "; Secure" } else { "" };
+    format!("{COOKIE_NAME}={token}; Path=/; HttpOnly; SameSite=Strict{secure}")
+}
+
+fn session_token(headers: &axum::http::HeaderMap) -> Option<String> {
+    headers
+        .get(header::COOKIE)?
+        .to_str()
+        .ok()?
+        .split(';')
+        .filter_map(|pair| pair.trim().split_once('='))
+        .find(|(name, _)| *name == COOKIE_NAME)
+        .map(|(_, value)| value.to_string())
+}
+
+/// No remote origin is reachable from any page this instance serves: the
+/// frontend is embedded and served from this same origin (ADR 0019), so every
+/// source is `'self'` and nothing needs an exception.
+const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; \
+     connect-src 'self'; font-src 'self'; object-src 'none'; frame-ancestors 'none'; \
+     base-uri 'self'; form-action 'self'";
+
+async fn secure_headers(
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
+    let mut response = next.run(request).await;
+    let headers = response.headers_mut();
+    headers.insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static(CSP),
+    );
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    headers.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    );
+    // An unlock page shows plaintext documents; a cache between the heir and
+    // the instance must not keep a copy.
+    headers.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("no-store"),
+    );
+    response
+}

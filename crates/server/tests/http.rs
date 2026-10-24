@@ -1,0 +1,389 @@
+//! The HTTP boundary, driven in process. No socket is ever opened: the router
+//! is called as the tower service it is.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use axum::body::Body;
+use axum::http::{header, Request, StatusCode};
+use axum::response::Response;
+use eternia_server::config::Config;
+use eternia_server::router::Instance;
+use eternia_server::throttle::{PinnedClock, WINDOW};
+use eternia_server::{router, COOKIE_NAME};
+use http_body_util::BodyExt;
+use tower::ServiceExt;
+
+const USERNAME: &str = "owner";
+const PASSWORD: &str = "a-password-only-the-owner-knows";
+
+fn config_text() -> String {
+    format!(
+        r#"
+ownerUsername = "{USERNAME}"
+ownerPassword = "{PASSWORD}"
+dataDirectory = "/var/lib/eternia"
+publicBaseUrl = "https://eternia.example"
+language = "en"
+"#
+    )
+}
+
+fn instance() -> Arc<Instance> {
+    Arc::new(Instance::new(
+        Config::parse(&config_text()).expect("the fixture configuration is complete"),
+    ))
+}
+
+async fn send(instance: &Arc<Instance>, request: Request<Body>) -> Response {
+    router(Arc::clone(instance))
+        .oneshot(request)
+        .await
+        .expect("the router answers every request")
+}
+
+fn login_request(username: &str, password: &str) -> Request<Body> {
+    Request::builder()
+        .method("POST")
+        .uri("/api/login")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(format!(
+            r#"{{"username":"{username}","password":"{password}"}}"#
+        )))
+        .expect("the login request is well formed")
+}
+
+async fn body_of(response: Response) -> String {
+    let bytes = response
+        .into_body()
+        .collect()
+        .await
+        .expect("the body is readable")
+        .to_bytes();
+    String::from_utf8(bytes.to_vec()).expect("the body is UTF-8")
+}
+
+fn set_cookie(response: &Response) -> String {
+    response
+        .headers()
+        .get(header::SET_COOKIE)
+        .expect("a successful login sets a cookie")
+        .to_str()
+        .expect("the cookie is ASCII")
+        .to_string()
+}
+
+#[tokio::test]
+async fn login_sets_strict_http_only_session_cookie() {
+    let instance = instance();
+    let response = send(&instance, login_request(USERNAME, PASSWORD)).await;
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let cookie = set_cookie(&response);
+    assert!(cookie.starts_with(&format!("{COOKIE_NAME}=")), "{cookie}");
+    assert!(cookie.contains("HttpOnly"), "{cookie}");
+    assert!(cookie.contains("SameSite=Strict"), "{cookie}");
+    assert!(cookie.contains("Secure"), "{cookie}");
+
+    let token = cookie
+        .split(';')
+        .next()
+        .and_then(|pair| pair.split_once('='))
+        .map(|(_, value)| value)
+        .expect("the cookie carries a token");
+    assert!(token.len() >= 32, "a session token of {} chars", token.len());
+}
+
+#[tokio::test]
+async fn a_cookie_served_over_plain_http_is_not_marked_secure() {
+    let config = Config::parse(&config_text().replace("https://", "http://"))
+        .expect("the fixture configuration is complete");
+    let instance = Arc::new(Instance::new(config));
+
+    let response = send(&instance, login_request(USERNAME, PASSWORD)).await;
+
+    let cookie = set_cookie(&response);
+    assert!(cookie.contains("HttpOnly"), "{cookie}");
+    assert!(!cookie.contains("Secure"), "{cookie}");
+}
+
+#[tokio::test]
+async fn wrong_user_and_wrong_password_answer_alike() {
+    let instance = instance();
+
+    let wrong_user = send(&instance, login_request("intruder", PASSWORD)).await;
+    let wrong_password = send(&instance, login_request(USERNAME, "guessing")).await;
+
+    assert_eq!(wrong_user.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(wrong_user.status(), wrong_password.status());
+    assert_eq!(
+        wrong_user.headers(),
+        wrong_password.headers(),
+        "a differing header would say which half was wrong"
+    );
+    assert_eq!(body_of(wrong_user).await, body_of(wrong_password).await);
+}
+
+#[tokio::test]
+async fn owner_api_requires_session() {
+    let instance = instance();
+
+    let anonymous = send(
+        &instance,
+        Request::builder()
+            .uri("/api/owner/session")
+            .body(Body::empty())
+            .expect("the request is well formed"),
+    )
+    .await;
+    assert_eq!(anonymous.status(), StatusCode::UNAUTHORIZED);
+
+    let cookie = set_cookie(&send(&instance, login_request(USERNAME, PASSWORD)).await);
+    let pair = cookie.split(';').next().expect("the cookie has a pair");
+
+    let with_session = send(
+        &instance,
+        Request::builder()
+            .uri("/api/owner/session")
+            .header(header::COOKIE, pair)
+            .body(Body::empty())
+            .expect("the request is well formed"),
+    )
+    .await;
+    assert_eq!(with_session.status(), StatusCode::OK);
+
+    let forged = send(
+        &instance,
+        Request::builder()
+            .uri("/api/owner/session")
+            .header(header::COOKIE, format!("{COOKIE_NAME}={}", "0".repeat(64)))
+            .body(Body::empty())
+            .expect("the request is well formed"),
+    )
+    .await;
+    assert_eq!(forged.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn logout_closes_the_session_it_was_given() {
+    let instance = instance();
+    let cookie = set_cookie(&send(&instance, login_request(USERNAME, PASSWORD)).await);
+    let pair = cookie
+        .split(';')
+        .next()
+        .expect("the cookie has a pair")
+        .to_string();
+
+    let logout = send(
+        &instance,
+        Request::builder()
+            .method("POST")
+            .uri("/api/logout")
+            .header(header::COOKIE, pair.clone())
+            .body(Body::empty())
+            .expect("the request is well formed"),
+    )
+    .await;
+    assert_eq!(logout.status(), StatusCode::OK);
+
+    let after = send(
+        &instance,
+        Request::builder()
+            .uri("/api/owner/session")
+            .header(header::COOKIE, pair)
+            .body(Body::empty())
+            .expect("the request is well formed"),
+    )
+    .await;
+    assert_eq!(after.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn repeated_failed_logins_are_throttled() {
+    let clock = Arc::new(PinnedClock::default());
+    let instance = Arc::new(Instance::with_clock(
+        Config::parse(&config_text()).expect("the fixture configuration is complete"),
+        Arc::clone(&clock) as Arc<_>,
+    ));
+
+    for _ in 0..5 {
+        let refused = send(&instance, login_request(USERNAME, "guessing")).await;
+        assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    let right_password = send(&instance, login_request(USERNAME, PASSWORD)).await;
+    assert_eq!(
+        right_password.status(),
+        StatusCode::UNAUTHORIZED,
+        "the throttle must refuse even a correct password"
+    );
+    assert!(right_password.headers().get(header::SET_COOKIE).is_none());
+
+    clock.advance(WINDOW + Duration::from_secs(1));
+
+    let after_the_window = send(&instance, login_request(USERNAME, PASSWORD)).await;
+    assert_eq!(after_the_window.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn every_response_carries_self_only_csp() {
+    let instance = instance();
+
+    let responses = vec![
+        send(
+            &instance,
+            Request::builder()
+                .uri("/health")
+                .body(Body::empty())
+                .expect("the request is well formed"),
+        )
+        .await,
+        send(&instance, login_request(USERNAME, PASSWORD)).await,
+        send(&instance, login_request(USERNAME, "guessing")).await,
+        send(
+            &instance,
+            Request::builder()
+                .uri("/api/owner/session")
+                .body(Body::empty())
+                .expect("the request is well formed"),
+        )
+        .await,
+        send(
+            &instance,
+            Request::builder()
+                .uri("/nothing-is-here")
+                .body(Body::empty())
+                .expect("the request is well formed"),
+        )
+        .await,
+    ];
+
+    for response in responses {
+        let status = response.status();
+        let csp = response
+            .headers()
+            .get(header::CONTENT_SECURITY_POLICY)
+            .unwrap_or_else(|| panic!("a {status} response must carry a policy"))
+            .to_str()
+            .expect("the policy is ASCII")
+            .to_string();
+
+        assert!(csp.contains("'self'"), "{status}: {csp}");
+        for remote in ["http:", "https:", "ws:", "wss:", "*"] {
+            assert!(
+                !csp.contains(remote),
+                "{status}: the policy admits {remote}: {csp}"
+            );
+        }
+    }
+}
+
+/// A writer that keeps every line tracing emits, so the test can read them.
+#[derive(Clone, Default)]
+struct Captured(Arc<Mutex<Vec<u8>>>);
+
+impl Captured {
+    fn text(&self) -> String {
+        String::from_utf8(self.0.lock().expect("the buffer is never poisoned").clone())
+            .expect("tracing writes UTF-8")
+    }
+}
+
+impl std::io::Write for Captured {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0
+            .lock()
+            .expect("the buffer is never poisoned")
+            .extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Captured {
+    type Writer = Self;
+
+    fn make_writer(&'a self) -> Self::Writer {
+        self.clone()
+    }
+}
+
+#[tokio::test]
+async fn request_bodies_never_reach_the_log() {
+    let captured = Captured::default();
+    let subscriber = tracing_subscriber::fmt()
+        .with_max_level(tracing::Level::TRACE)
+        .with_writer(captured.clone())
+        .finish();
+
+    let instance = instance();
+    let _guard = tracing::subscriber::set_default(subscriber);
+
+    assert_eq!(
+        send(&instance, login_request(USERNAME, PASSWORD))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        send(&instance, login_request(USERNAME, "another-secret-guess"))
+            .await
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+
+    let log = captured.text();
+    for secret in [PASSWORD, "another-secret-guess", USERNAME] {
+        assert!(
+            !log.contains(secret),
+            "the log carries {secret}:\n{log}"
+        );
+    }
+}
+
+#[test]
+fn config_without_login_is_rejected() {
+    let complete = config_text();
+    assert!(Config::parse(&complete).is_ok());
+
+    for missing in ["ownerUsername", "ownerPassword"] {
+        let partial: String = complete
+            .lines()
+            .filter(|line| !line.starts_with(missing))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(
+            Config::parse(&partial).is_err(),
+            "a configuration without {missing} must be refused"
+        );
+
+        let blank = complete.replace(
+            &complete
+                .lines()
+                .find(|line| line.starts_with(missing))
+                .expect("the field is in the fixture")
+                .to_string(),
+            &format!("{missing} = \"\""),
+        );
+        assert!(
+            Config::parse(&blank).is_err(),
+            "a configuration with an empty {missing} must be refused"
+        );
+    }
+}
+
+#[test]
+fn a_configuration_file_is_loaded_from_disk() {
+    let dir = tempfile::tempdir().expect("a temporary directory");
+    let path = dir.path().join("eternia.toml");
+    std::fs::write(&path, config_text()).expect("the fixture is written");
+
+    let config = Config::load(&path).expect("a complete configuration loads");
+
+    assert_eq!(config.owner_username, USERNAME);
+    assert!(config.serves_https());
+    assert!(Config::load(&dir.path().join("absent.toml")).is_err());
+}
