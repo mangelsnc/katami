@@ -1,0 +1,16 @@
+{
+  "app": {
+    "name": "Eternia",
+    "tagline": "Threshold social recovery: share a secret with people you trust, so that no one of them can read it alone."
+  },
+  "language": {
+    "label": "Language",
+    "en": "English",
+    "es": "Spanish"
+  },
+  "health": {
+    "checking": "Checking the instance…",
+    "reachable": "The instance is reachable.",
+    "unreachable": "The instance cannot be reached."
+  }
+}

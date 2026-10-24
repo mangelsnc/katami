@@ -1,0 +1,16 @@
+{
+  "app": {
+    "name": "Eternia",
+    "tagline": "Recuperación social con umbral: reparte un secreto entre personas de confianza, para que ninguna de ellas pueda leerlo por sí sola."
+  },
+  "language": {
+    "label": "Idioma",
+    "en": "Inglés",
+    "es": "Español"
+  },
+  "health": {
+    "checking": "Comprobando la instancia…",
+    "reachable": "La instancia responde.",
+    "unreachable": "No se puede contactar con la instancia."
+  }
+}
