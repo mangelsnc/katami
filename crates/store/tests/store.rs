@@ -933,3 +933,55 @@ fn each_vault_gets_its_own_salt() {
         "a vault carries no salt at all"
     );
 }
+
+/// A vault record's wrapped data key must be stored as ciphertext, not as the
+/// key material it seals.
+///
+/// The ciphertext is asserted on its shape rather than searched for a needle:
+/// a search for the key's bytes inside base64 only matches when they begin on
+/// a three-byte boundary of the encoded source.
+#[test]
+fn wrapped_key_is_not_readable() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let people = heirs(3);
+    let new = store.create_vault(&request("Legacy", 2, &people)).unwrap();
+
+    let stored = std::fs::read(
+        dir.path()
+            .join("vaults")
+            .join(format!("{}.json", new.record.id)),
+    )
+    .expect("the record was not written where the store keeps it");
+    let record: serde_json::Value = serde_json::from_slice(&stored).unwrap();
+    let wrapped = &record["wrapped_data_key"];
+
+    let nonce = B64
+        .decode(
+            wrapped["nonce"]
+                .as_str()
+                .expect("the nonce is not a string"),
+        )
+        .expect("the nonce is not base64");
+    assert_eq!(nonce.len(), 12, "the stored nonce is not a GCM nonce");
+
+    let ct = B64
+        .decode(
+            wrapped["ct"]
+                .as_str()
+                .expect("the ciphertext is not a string"),
+        )
+        .expect("the ciphertext is not base64");
+    if let Ok(text) = String::from_utf8(ct.clone()) {
+        assert!(
+            serde_json::from_str::<serde_json::Value>(&text).is_err(),
+            "the wrapped data key decodes to readable key material: {text}"
+        );
+    }
+
+    let key = new.data_key.as_bytes();
+    assert!(
+        !ct.windows(key.len()).any(|w| w == key.as_slice()),
+        "the wrapped data key carries the data key in the clear"
+    );
+}

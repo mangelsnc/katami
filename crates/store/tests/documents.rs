@@ -324,3 +324,79 @@ fn documents_added_later_are_recovered_by_original_shares() {
     // k - 1 of the same shares recover nothing.
     assert!(unlock(&bundle, &texts[..2]).is_err());
 }
+
+/// Reads every `{"v","nonce","ct"}` object a stored JSON file holds, however
+/// deeply it is nested.
+fn sealed_items(value: &serde_json::Value, out: &mut Vec<serde_json::Value>) {
+    match value {
+        serde_json::Value::Object(map) => {
+            if map.contains_key("nonce") && map.contains_key("ct") {
+                out.push(value.clone());
+            }
+            for nested in map.values() {
+                sealed_items(nested, out);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for nested in items {
+                sealed_items(nested, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// A sealed document must be stored as ciphertext, not as the JSON it was
+/// serialised from.
+///
+/// Searching the stored bytes for the title and the body is the complementary
+/// guard, and it depends on alignment: the bundle stores base64 of the whole
+/// serialised document, so a needle encoded on its own only matches when it
+/// happens to begin on a three-byte boundary of the source. Asserting what
+/// the ciphertext *is* holds wherever a string lands in it.
+#[test]
+fn stored_ciphertext_is_not_readable() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let (new, _) = vault(&store, "Legacy", 2, 3);
+    store
+        .add_document(&new.record.id, new.password.as_str(), TITLE, BODY)
+        .unwrap();
+
+    let stored = std::fs::read(
+        dir.path()
+            .join("bundles")
+            .join(format!("{}.json", new.record.id)),
+    )
+    .expect("the bundle was not written where the store keeps it");
+    let bundle: serde_json::Value = serde_json::from_slice(&stored).unwrap();
+
+    let mut items = Vec::new();
+    sealed_items(&bundle, &mut items);
+    assert!(
+        !items.is_empty(),
+        "the stored bundle holds no sealed item, so this proves nothing"
+    );
+
+    for item in &items {
+        let nonce = B64
+            .decode(item["nonce"].as_str().expect("the nonce is not a string"))
+            .expect("the nonce is not base64");
+        assert_eq!(nonce.len(), 12, "the stored nonce is not a GCM nonce");
+
+        let ct = B64
+            .decode(item["ct"].as_str().expect("the ciphertext is not a string"))
+            .expect("the ciphertext is not base64");
+        let as_text = String::from_utf8(ct.clone());
+        if let Ok(text) = &as_text {
+            assert!(
+                serde_json::from_str::<serde_json::Value>(text).is_err(),
+                "a stored ciphertext decodes to readable JSON: {text}"
+            );
+        }
+        assert!(
+            !ct.windows(TITLE.len()).any(|w| w == TITLE.as_bytes()),
+            "a stored ciphertext carries the title in the clear"
+        );
+    }
+}

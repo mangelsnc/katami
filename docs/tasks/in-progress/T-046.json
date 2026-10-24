@@ -61,6 +61,18 @@
       "agent": "planner",
       "action": "created",
       "note": "T-024's criterion 2 matches base64 needles only when they align to a 3-byte boundary; asserting the shape of stored data does not depend on alignment"
+    },
+    {
+      "ts": "2026-10-24T21:58:11Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-24T21:58:11Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
     }
   ]
 }
