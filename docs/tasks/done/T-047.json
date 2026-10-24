@@ -81,6 +81,12 @@
       "agent": "human",
       "action": "annotated",
       "note": "Criterion 2 rewritten by the owner's orchestrator. It inserted the cyclic fill after the DECLARATION of the buffer, but the next line is rng.fill_bytes(&mut raw), which immediately overwrote it with 35 fresh bytes -- so the mutated generator still drew one byte per character and no test could have failed. A no-op mutation that cannot fail is a fourth way a criterion lies, beyond the three already in docs/tasks/README.md, and it is now recorded there. It targets fill_bytes itself and requires 'panicked at'."
+    },
+    {
+      "ts": "2026-10-24T22:29:39Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }

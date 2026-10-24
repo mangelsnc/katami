@@ -20,8 +20,8 @@
       "verify": "docker compose run --rm dev cargo test -p eternia-store --test documents stored_ciphertext_is_not_readable -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
-      "check": "Storing a document's plaintext in the ciphertext field makes the shape test fail, by assertion rather than by failing to compile",
-      "verify": "b=$(mktemp) && cp crates/core/src/vault.rs \"$b\" && python3 -c \"p='crates/core/src/vault.rs';s=open(p).read();m=s.replace('        ct: B64.encode(ct),','        ct: B64.encode(serde_json::to_vec(value).unwrap()),',1);assert m!=s,'mutation did not apply: the ct field moved';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-store --test documents stored_ciphertext_is_not_readable -- --exact 2>&1); rc=$?; cp \"$b\" crates/core/src/vault.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
+      "check": "Storing a document's plaintext in its ciphertext field makes the shape test fail at the readable-JSON assertion, not at setup",
+      "verify": "b=$(mktemp) && cp crates/core/src/bundle.rs \"$b\" && python3 -c \"p='crates/core/src/bundle.rs';s=open(p).read();old='''        let sealed = SealedDocument {\\n            id: document.id.clone(),\\n            sealed: vault::seal(&key.sealing_key(), document, &aad)?,\\n        };''';new='''        let mut sealed = SealedDocument {\\n            id: document.id.clone(),\\n            sealed: vault::seal(&key.sealing_key(), document, &aad)?,\\n        };\\n        sealed.sealed.ct = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, serde_json::to_vec(document).unwrap());''';assert old in s,'mutation did not apply: Bundle::put changed shape';open(p,'w').write(s.replace(old,new,1))\" && { out=$(docker compose run --rm dev cargo test -p eternia-store --test documents stored_ciphertext_is_not_readable -- --exact 2>&1); rc=$?; cp \"$b\" crates/core/src/bundle.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'decodes to readable JSON'; }"
     },
     {
       "check": "A vault record's wrapped data key does not decode to readable key material",
@@ -85,6 +85,36 @@
       "agent": "human",
       "action": "annotated",
       "note": "Criterion 2 rewritten by the owner's orchestrator, as this task's own notes predicted it would need to be: it renamed vault::seal to plain_for_mutation, which does not exist, so the crate failed to compile and any compile error satisfied a criterion demanding only a non-zero exit -- including against a test body asserting nothing. It now overwrites the sealed item's ct with the plaintext, which compiles, and requires 'panicked at'. The implementer measured the finding this task exists for: under that mutation the new shape test panics printing the leaked document, while the existing needle guard PASSES with the plaintext on disk."
+    },
+    {
+      "ts": "2026-10-24T22:29:50Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "Criterion 2 is decorative: it does not fail for the reason it names, and it refutes the complementarity finding the task exists to demonstrate. Its mutation targets crates/core/src/vault.rs 'ct: B64.encode(ct)' -- but vault::seal is the single generic sealing function used for BOTH the wrapped data key and the documents, so the mutated build corrupts the data key first. stored_ciphertext_is_not_readable then panics at documents.rs:364, 'called Result::unwrap() on an Err value: Opaque', which is the add_document() setup line, never reaching an assertion. Worse, under that same mutation the needle guard document_title_and_body_are_not_stored_in_clear ALSO fails (panics at documents.rs:107), so both guards die together and the criterion demonstrates the opposite of the claim in the log. This is exactly the mutation the implementer said it had tried and rejected for breaking key unwrapping. The implementer's own mutation is the correct one and it reproduces perfectly: in Bundle::put (crates/core/src/bundle.rs), seal normally and then overwrite only item.ct with base64 of serde_json::to_vec(document). Verified in a scratch worktree: the shape test panics at documents.rs:392, the readable-JSON assertion, while document_title_and_body_are_not_stored_in_clear passes (1 passed) with the plaintext base64 on disk. Retarget criterion 2 at Bundle::put and keep the 'panicked at' requirement; consider also requiring the panic message to match 'decodes to readable JSON' so a setup failure cannot satisfy it again. Criteria 1, 3 and 4 pass; scope and ADRs are clean."
+    },
+    {
+      "ts": "2026-10-24T22:31:06Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "Criterion 2 rewritten a third time by the owner's orchestrator. The second attempt targeted ct: B64.encode(ct) inside vault::seal, which is the single generic sealing function used for BOTH the wrapped data key and the documents -- so the mutated build corrupted the key first and the test died at add_document().unwrap(), never reaching an assertion. Worse, the needle guard died with it, so the criterion demonstrated the OPPOSITE of the complementarity this task exists to show. The implementer had tried that exact mutation and rejected it for this reason; the rewrite walked back into it.\n\nIt now targets Bundle::put, which touches only the document, and requires the panic to carry 'decodes to readable JSON' so a setup failure can never satisfy it. That is the sixth way a criterion lies and the one the panicked at guard does not catch: a mutation too broad, failing for a reason other than the one named. Recorded in docs/tasks/README.md."
+    },
+    {
+      "ts": "2026-10-24T22:35:11Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-24T22:35:11Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Criterion 2 retargeted at Bundle::put, which touches only the document, and required to carry the assertion's own message. Verified not decorative: with the test body emptied the criterion fails."
+    },
+    {
+      "ts": "2026-10-24T22:35:11Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": "Four criteria pass. The verifier had already confirmed the finding this task exists for: with a document's plaintext on disk the new shape test panics while the needle guard stays green. Only the criterion was wrong, and it took four attempts to write."
     }
   ]
 }

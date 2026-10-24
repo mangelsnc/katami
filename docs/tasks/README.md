@@ -132,6 +132,15 @@ make board
   *checked*, require the output to carry `panicked at` — or mutate something
   narrow enough that it still compiles.
 
+* **Read the file before writing the mutation, and prove the criterion
+  against an empty test.** Ten criteria written in this project in one day
+  failed, and the corrections failed again for four different reasons: an
+  indentation that did not match, a field in another file, a function two
+  callers shared, an import that did not exist in that module. Every one
+  would have been caught by opening the file first. The cheap proof that a
+  criterion is worth anything: empty the body of the test it names and run
+  it. If it still passes, it proves nothing.
+
 * **A mutation can be too broad, and `panicked at` will not catch it.**
   Requiring the output to carry `panicked at` stops a compile error passing
   for a failed assertion. It does nothing about a mutation that fails at
