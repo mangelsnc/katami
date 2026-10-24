@@ -137,6 +137,12 @@
       "agent": "human",
       "action": "annotated",
       "note": "Owner closed criterion 7 on the English pass, and asked for David to judge it too: someone who watched the screen being designed cannot test whether it is understood unaided. The Spanish wording is unjudged."
+    },
+    {
+      "ts": "2026-10-24T15:12:37Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": "Closed by the owner on 2026-10-24. Seven automated criteria pass and every one dies under mutation. Criterion 7 was closed on his own English reading; David's cold reading and the Spanish pass are recorded as follow-up in docs/notes/for-david-web-decisions.md, not as blockers."
     }
   ]
 }

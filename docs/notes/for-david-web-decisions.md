@@ -31,6 +31,19 @@ translated English is not, and it is unjudged today.
 Getting this wrong is the mistake that loses a vault or leaves the heirs
 unable to recover it, which is why it is the first thing here.
 
+## A finding the secrets screen should answer
+
+**The screen never says how many shares are needed.** Neither language
+mentions it. Each share reads "One piece of the key that opens the vault
+after you are gone. On its own it reveals nothing at all" — true, but a
+reader cannot tell whether two of the three shares reconstruct the secret or
+all three. That is arguably the most important fact about the scheme, and
+the owner must act on it: he decides who gets a share knowing how many of
+them have to agree.
+
+Found by the T-028 verifier after the owner had already judged the screen, so
+his reading did not account for it.
+
 ## Structure
 
 The frontend is `web/`, entirely separate from the Rust in `crates/`. It can
