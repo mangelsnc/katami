@@ -45,7 +45,12 @@
     },
     {
       "check": "Owner judgement: logged in as the owner, create a vault with 3 heirs and k=2 in English and again in Spanish. Judge whether a non-technical person understands, without help, what each of the three kinds of secret is for, who must keep which, and that none of them can be shown again",
-      "verify": "manual"
+      "verify": "manual",
+      "resolved_by": {
+        "who": "owner",
+        "ts": "2026-10-24T14:58:39Z",
+        "why": "Closed by the owner on 2026-10-24 after creating a vault with 3 heirs and k=2 on the running instance and downloading the secrets: he judged it clear which secret he keeps and which go to the heirs, and that they are shown once. Closed on the English pass only.\n\nHe asked for a second reading by David before this is treated as settled, and the reason is sound: the owner has watched this screen being designed, so he cannot un-know what each secret is for. The criterion asks whether a person understands it UNAIDED, and only a reader who has not seen the project can answer that. The Spanish pass is also unjudged -- whether the wording reads as native Spanish rather than translated English is the part no command decides, and it is recorded as open in docs/notes/for-david-web-decisions.md."
+      }
     },
     {
       "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
@@ -126,6 +131,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "Finished the task on top of the partial work already committed. The server side (criteria 1-3) was present in a338a2a and needed correctness and hygiene fixes rather than new endpoints: cargo fmt on router.rs and tests/vaults.rs, a clippy -D warnings failure (useless StatusCode::from conversion) in vaults.rs, and a rustdoc intra-doc link to VaultSummary that does not resolve from the server crate. All 7 automated criteria pass, and each was shown to die under a targeted mutation: writing the destruction key into the vault record kills 1, clamping the threshold server-side kills 2, making authorised() return true kills 3, dropping the threshold guards from canSubmit kills 4, forcing canLeave true kills 5, removing the per-item download button kills 6. Also exercised the live instance over HTTP: login 200, create 201 returning the password, the destruction key and three named shares, the listing carrying none of them, the data directory on disk carrying none of them, an anonymous list 401 and k=4 over n=3 rejected 400. Criterion 7 is the owner's and stays open (ADR 0014)."
+    },
+    {
+      "ts": "2026-10-24T14:58:39Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "Owner closed criterion 7 on the English pass, and asked for David to judge it too: someone who watched the screen being designed cannot test whether it is understood unaided. The Spanish wording is unjudged."
     }
   ]
 }

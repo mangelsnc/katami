@@ -4,6 +4,33 @@ The owner's split of 2026-10-24: the engine and the server are this side's
 work, the web portals are David's. These are the decisions left open on the
 web side, with what is already true so none of them starts from nothing.
 
+## First thing to do: read the secrets screen cold
+
+The owner closed T-028's manual criterion on his own reading, and then asked
+for yours, which is the right instinct. The criterion is whether a person
+understands the screen **unaided** — and he has watched it being designed, so
+he cannot un-know what each secret is for. Only a reader who has not seen the
+project can answer it.
+
+Run `make install && make run`, log in at `http://localhost:8080` as `owner`
+with the password in `deploy/eternia.toml`, create a vault with three heirs
+and a threshold of two, and read the screen that follows as if you had never
+heard of Eternia. Three questions, judged separately:
+
+* Is it clear the vault password is the owner's alone, and that the shares go
+  one per heir?
+* Is it clear the destruction key is the only way to delete the vault, and
+  that losing it is final?
+* Does "shown once, never again" land **before** you have scrolled past it,
+  or only after it is too late?
+
+Then switch to Spanish and do it again with a second vault. Parity of keys is
+checked by a test; whether the wording reads as native Spanish rather than
+translated English is not, and it is unjudged today.
+
+Getting this wrong is the mistake that loses a vault or leaves the heirs
+unable to recover it, which is why it is the first thing here.
+
 ## Structure
 
 The frontend is `web/`, entirely separate from the Rust in `crates/`. It can
