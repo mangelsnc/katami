@@ -24,8 +24,8 @@
       "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   a dependency not yet started still blocks'"
     },
     {
-      "check": "Removing the review allowance makes the first test fail",
-      "verify": "b=$(mktemp) && cp scripts/tasks.py \"$b\" && python3 -c \"p='scripts/tasks.py';s=open(p).read();m=s.replace('\\\"review\\\"','\\\"__none__\\\"',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { python3 scripts/test_tasks.py >/dev/null 2>&1; rc=$?; cp \"$b\" scripts/tasks.py; test $rc -ne 0; }"
+      "check": "Pointing the dependency rule at a state no task is in makes the release test fail, by assertion rather than by crashing",
+      "verify": "b=$(mktemp) && cp scripts/tasks.py \"$b\" && python3 -c \"p='scripts/tasks.py';s=open(p).read();m=s.replace('DEPENDENCY_PENDING_MERGE = \\\"review\\\"','DEPENDENCY_PENDING_MERGE = \\\"__none__\\\"',1);assert m!=s,'mutation did not apply: the constant was renamed';open(p,'w').write(m)\" && { out=$(python3 scripts/test_tasks.py 2>&1); rc=$?; cp \"$b\" scripts/tasks.py; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'a dependency in review does not block a dependent task'; }"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -82,6 +82,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": ""
+    },
+    {
+      "ts": "2026-10-24T22:01:56Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "Criterion 3 rewritten by the owner's orchestrator, who wrote it decoratively. Its mutation replaced the FIRST '\"review\"' in tasks.py, which is in STATES on line 18, not in the dependency rule. That deletes the review state directory, so the suite dies with FileNotFoundError before asserting anything -- and the criterion demanded only a non-zero exit, so a crash satisfied it. The implementer proved it rather than arguing it: the criterion passes against the pre-T-039 code, which has none of this feature.\n\nIt now targets DEPENDENCY_PENDING_MERGE and requires the output to name the test that should fail, so neither a crash nor an unrelated failure satisfies it. That is the owner's second and third lying patterns in one criterion, both now recorded in docs/tasks/README.md."
     }
   ]
 }
