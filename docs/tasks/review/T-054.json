@@ -135,6 +135,12 @@
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-10-24T21:35:41Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Normalised every body to the form a browser resolves before scanning, so one violation cannot wear several syntaxes: \\/ unescaped and the whole body ASCII-lowercased, which closes the uppercase-scheme and escaped-slash evasions together. Authority detection no longer needs a scheme in front of it, so protocol-relative //evil.example is caught. Host extraction reads past any userinfo (RFC 3986 3.2), so https://vuejs.org@telemetry.example resolves to telemetry.example. The data: filter dropped the '/' requirement and tells a URI from a JS property by what precedes the occurrence, so data:;base64, and DATA:text/html are both caught. The allowlist now excuses a bare mention only: an origin preceded by fetch(, src=, href=, open(, import( or url( is a fetch target whatever its host, so an exfiltration to vuejs.org fails. All 12 criteria pass and make check exits 0; web/dist is byte-identical by sha256 before and after every mutation."
     }
   ]
 }
