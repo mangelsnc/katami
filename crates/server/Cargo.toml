@@ -1,0 +1,31 @@
+[package]
+name = "eternia-server"
+version = "0.1.0"
+description = "The owner's instance: HTTP boundary, login and secure response headers"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+eternia-core = { path = "../core" }
+eternia-store = { path = "../store" }
+# The only crate allowed network dependencies (ADR 0019).
+axum = "0.8"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal"] }
+tower = "0.5"
+http = "1"
+# Configuration file and its rejection at load.
+toml = "0.8"
+serde = { version = "1", features = ["derive"] }
+# Session tokens from the operating system's CSPRNG.
+rand = "0.10"
+# Constant-time credential comparison.
+subtle = "2.6"
+zeroize = { version = "1", features = ["zeroize_derive"] }
+tracing = "0.1"
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+tempfile = "3"
+tracing-subscriber = { version = "0.3", features = ["fmt"] }

@@ -92,6 +92,30 @@
       "agent": "planner",
       "action": "note",
       "note": "Rewritten by the planner after the owner's answers of 2026-10-18 (web application self-hosted by each owner, no desktop app, no accounts, heirs keep shares, unlock by download). Proposed ADRs 0015-0019 record the model. Old content (export one kit per heir) is obsolete: heirs no longer receive a bundle file, only a share at creation (T-023). The id now carries the server crate skeleton."
+    },
+    {
+      "ts": "2026-10-24T11:11:00Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": "The ADRs its note waits on (0018, 0019) are both accepted"
+    },
+    {
+      "ts": "2026-10-24T11:11:04Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-24T11:22:20Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Created crates/server: TOML configuration rejected at load when the login is absent or blank, owner login with a constant-time credential comparison, a 256-bit session cookie (HttpOnly, SameSite=Strict, Secure only when publicBaseUrl is https), failed-login throttling under an injectable clock, and a self-only content security policy on every response including errors. 11 tests in crates/server/tests/http.rs drive the router as a tower service; no socket is opened. All 9 DoD criteria pass and each was mutation-checked: every criterion dies when its property is broken. Two notes for the verifier. First, make check-no-network already skipped crates/server before this task and so covers the new crate's siblings unchanged; its regex list does not include a bare 'tokio', a pre-existing gap owned by T-023's scope, which criterion 8 does catch. Second, claim_boundary's crate list stays hardcoded ['core','store'], so the server is not scanned; it makes no sharing claim and contains neither forbidden phrase. On the password question: it stays in clear and is not hashed, because the same file carries the provider credentials the instance must replay unattended, so whoever reads the file already holds the instance; the hardening went into leakage instead, and a test holds each part (no Debug rendering, zeroized on drop, constant-time comparison)."
+    },
+    {
+      "ts": "2026-10-24T11:33:55Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }

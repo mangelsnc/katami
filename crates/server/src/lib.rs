@@ -1,0 +1,19 @@
+//! The owner's instance: the HTTP boundary of a self-hosted Eternia
+//! (ADR 0018, ADR 0019).
+//!
+//! This is the only crate with network dependencies, which `make
+//! check-no-network` enforces. It implements no cryptography (ADR 0004): the
+//! primitives it needs come from `eternia-core`.
+//!
+//! No request body is ever logged, at any level. Unlock requests will carry
+//! the heirs' shares, so the rule is a property of the boundary rather than a
+//! setting the owner could turn off.
+
+pub mod config;
+pub mod router;
+pub mod session;
+pub mod throttle;
+
+pub use config::{Config, ConfigError, Language};
+pub use router::{router, Instance};
+pub use session::COOKIE_NAME;
