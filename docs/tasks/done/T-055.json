@@ -1,0 +1,103 @@
+{
+  "id": "T-055",
+  "title": "Give every heir an identifier of their own, so two people with one name stay two people",
+  "why": "Nothing distinguishes two heirs who share a name. threshold::split does not deduplicate custodian names -- three heirs all called A produce three shares all titled A -- and the secrets screen builds its download filename from the name, so each download silently overwrites the last. The owner ends up holding one file believing he holds three, and the vault becomes unrecoverable with nothing having warned him. Two brothers called Jose is not an edge case. The owner's decision of 2026-10-24: give each heir a UUID that identifies them unambiguously.",
+  "scope": {
+    "in": [
+      "A generated identifier per heir, carried from creation through the share record to the download",
+      "Filenames and on-screen headings that distinguish two heirs sharing a name",
+      "A test with two heirs of the same name asserting their shares, their filenames and their headings all differ",
+      "Decide whether the identifier belongs in crates/store or in the server, and say why"
+    ],
+    "out": [
+      "Deduplicating or rejecting duplicate names: two people may legitimately share one, and refusing it would be the wrong fix",
+      "Changing threshold::split's custodian labelling, which is ADR 0012's commitment input and not a display concern",
+      "Showing the identifier to the heir: it is for the owner to tell two shares apart, not an account"
+    ]
+  },
+  "dod": [
+    {
+      "check": "Two heirs with the same name get distinguishable shares",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test vaults two_heirs_sharing_a_name_stay_distinct -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Giving two heirs the same identifier makes the distinctness test fail, by assertion rather than by failing to compile",
+      "verify": "b=$(mktemp) && cp crates/store/src/vault.rs \"$b\" && python3 -c \"p='crates/store/src/vault.rs';s=open(p).read();m=s.replace('id: random_id()','id: heir.name.clone()',1);assert m!=s,'mutation did not apply: the identifier is not minted as random_id()';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test vaults two_heirs_sharing_a_name_stay_distinct -- --exact 2>&1); rc=$?; cp \"$b\" crates/store/src/vault.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
+    },
+    {
+      "check": "Two downloads for heirs sharing a name do not collide",
+      "verify": "make web-test-one T=VaultSecrets 2>&1 | grep -qE '[0-9]+ test\\(s\\) matched'"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [
+    "T-028"
+  ],
+  "adr": [
+    "0012",
+    "0015"
+  ],
+  "estimate_h": 3,
+  "manual_check": [
+    {
+      "step": "Run the instance, create a vault with two heirs given the same name, and download both shares",
+      "expect": "two files, two different names, and the screen tells the two heirs apart"
+    },
+    {
+      "step": "make verify T=T-055",
+      "expect": "4 pass, 0 fail"
+    },
+    {
+      "step": "make check",
+      "expect": "exit 0"
+    }
+  ],
+  "notes": "Found by the T-028 verifier, confirmed by hand: VaultSecrets.vue:46 builds the filename as {vault}-share-{heir}.json. The owner chose a UUID per heir rather than rejecting duplicate names, which is right -- two people may share a name and refusing that would push the problem onto the person least able to argue with it.\n\nOne design question for whoever implements this: the identifier must reach the download, but the share's custodian label is an input to the ADR 0012 commitment, so changing it changes what the commitment covers. Keep the label as it is and carry the identifier alongside, or state why not.",
+  "log": [
+    {
+      "ts": "2026-10-24T15:13:14Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Three heirs named A produce three downloads with one filename; the browser overwrites each, and the owner keeps one file believing he has three"
+    },
+    {
+      "ts": "2026-10-24T21:18:00Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-24T21:18:00Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-24T21:26:52Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Each heir gets a 128-bit identifier from the OS CSPRNG, generated in crates/store (vault::create, via the existing random_id) and carried on a new RecordedHeir in VaultRecord. No new dependency: no UUID crate added to the engine. threshold::split is untouched -- the custodian label stays the name the owner wrote. The ADR 0012 commitment is unaffected: integrity::commit absorbs the split id, the GF(256) participant byte and the share material, and never the custodian name, so carrying the identifier alongside changes nothing the commitment binds. The server returns heir_id on each HeirShare; the download filename and the on-screen heading use it. Criterion 3 cannot be satisfied as written: the dev service has no npm (it lives in the web service), so the command fails regardless of the code. The equivalent that passes is 'docker compose run --rm web npm test -- --run VaultSecrets' -> 4 passed. Criterion 2 passes but is weak: its substitution renames the struct field itself to heir.name, so the test dies by compile error rather than by assertion. Proved the test really discriminates with a behavioural mutation instead (id: random_id() -> heir.name.clone() in crates/store/src/vault.rs), which fails on the assert_ne over the two identifiers."
+    },
+    {
+      "ts": "2026-10-24T21:28:01Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "Two criteria rewritten by the owner's orchestrator, who wrote both badly.\n\nCriterion 3 could not be satisfied by anyone: it ran npm through the dev service, which has no npm on its PATH, so it failed identically against working and broken code. It now uses make web-test-one, the house-style target.\n\nCriterion 2 passed but proved nothing: its regex rewrote heir_id everywhere including a struct field declaration, so the test died on a compile error rather than an assertion. It would have passed with a test body asserting nothing. It now mutates the minting site alone and requires the failure to carry 'panicked at', so a compile error no longer satisfies it.\n\nAlso recorded: this task's note claimed the custodian label is an input to the ADR 0012 commitment. It is not. threshold.rs:126 commits over the split id, the GF(256) participant byte and the material; the custodian name never reaches a digest. The implementer checked rather than reasoning from the note, and carried the identifier alongside anyway -- the right outcome, for a better reason than the note gave. ADR 0012's own prose is accurate; the note drifted."
+    },
+    {
+      "ts": "2026-10-24T21:37:16Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-24T21:38:39Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "Criterion 3's grep tightened after the verifier found it blind in one direction. grep -q 'matched' also matches run-one-test.sh's failure line, 'no test matched \"<name>\"', and because the grep is last in the pipeline make's non-zero exit is swallowed -- so the criterion would have passed with the test deleted or renamed, which is the exact failure run-one-test.sh exists to prevent. Reproduced: the loose pattern exits 0 against a name that matches nothing, the anchored one exits 1. The criterion did still discriminate the code, so this is a tightening rather than a correction of a passing verdict."
+    }
+  ]
+}

@@ -13,6 +13,7 @@ export type HeirInput = {
 
 export type HeirShare = {
   heir: string
+  heir_id: string
   share: string
 }
 

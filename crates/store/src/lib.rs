@@ -20,5 +20,6 @@ pub use error::{Error, Result};
 pub use secret::{GeneratedSecret, Verifier};
 pub use store::Store;
 pub use vault::{
-    create, unwrap_data_key, DataKey, Heir, NewVault, NewVaultRequest, VaultRecord, VaultSummary,
+    create, unwrap_data_key, DataKey, Heir, NewVault, NewVaultRequest, RecordedHeir, VaultRecord,
+    VaultSummary,
 };

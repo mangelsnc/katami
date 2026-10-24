@@ -11,26 +11,49 @@ function created(): CreatedVault {
     vault: { id: 'abc123', name: 'Legacy', threshold: 2, total: HEIRS.length },
     password: 'AAAAA-BBBBB-CCCCC-DDDDD-EEEEE-FFFFF-GGGGG',
     destruction_key: 'HHHHH-JJJJJ-KKKKK-LLLLL-MMMMM-NNNNN-PPPPP',
-    shares: HEIRS.map((heir, i) => ({ heir, share: `{"custodian":"${heir}","data":"share-${i}"}` })),
+    shares: HEIRS.map((heir, i) => ({
+      heir,
+      heir_id: `id${i}`.padEnd(32, '0'),
+      share: `{"custodian":"${heir}","data":"share-${i}"}`,
+    })),
   }
 }
 
-function mountScreen(locale: Locale = 'en') {
+function mountScreen(locale: Locale = 'en', vault: CreatedVault = created()) {
   return mount(VaultSecrets, {
-    props: { created: created() },
+    props: { created: vault },
     global: { plugins: [createAppI18n(locale)] },
   })
 }
 
+// Two people the owner called the same thing. Only the identifier separates
+// them.
+function namesakes(): CreatedVault {
+  const base = created()
+  return {
+    ...base,
+    vault: { ...base.vault, total: 2 },
+    shares: [
+      { heir: 'José', heir_id: 'aaaaaaaa1111111111111111111111aa', share: '{"data":"first"}' },
+      { heir: 'José', heir_id: 'bbbbbbbb2222222222222222222222bb', share: '{"data":"second"}' },
+    ],
+  }
+}
+
 const writeText = vi.fn(async () => undefined)
 const click = vi.fn()
+const downloaded: string[] = []
 
 beforeEach(() => {
   writeText.mockClear()
   click.mockClear()
+  downloaded.length = 0
   vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
   vi.stubGlobal('URL', { ...URL, createObjectURL: () => 'blob:x', revokeObjectURL: () => {} })
-  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(click)
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    downloaded.push(this.download)
+    click()
+  })
 })
 
 describe('VaultSecrets', () => {
@@ -108,6 +131,29 @@ describe('VaultSecrets', () => {
         expect(item.find('.purpose').text()).not.toBe('')
         expect(item.find('.keeper').text()).not.toBe('')
       }
+    }
+  })
+
+  it('two_heirs_sharing_a_name_download_to_different_files', async () => {
+    for (const locale of ['en', 'es'] as const) {
+      const wrapper = mountScreen(locale, namesakes())
+      downloaded.length = 0
+
+      await wrapper.get('[data-testid="download-share-0"]').trigger('click')
+      await wrapper.get('[data-testid="download-share-1"]').trigger('click')
+
+      expect(downloaded).toHaveLength(2)
+      expect(downloaded[0]).not.toBe(downloaded[1])
+      expect(downloaded[0]).toContain('aaaaaaaa')
+      expect(downloaded[1]).toContain('bbbbbbbb')
+
+      // The screen itself must tell them apart too, or the owner cannot say
+      // which file belongs to which of the two.
+      const first = wrapper.get('[data-testid="secret-share-0"] h3').text()
+      const second = wrapper.get('[data-testid="secret-share-1"] h3').text()
+      expect(first).toContain('José')
+      expect(second).toContain('José')
+      expect(first).not.toBe(second)
     }
   })
 })

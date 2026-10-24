@@ -39,13 +39,20 @@ const items = computed<Item[]>(() => [
   ...props.created.shares.map((share, index) => ({
     key: `share-${index}`,
     kind: 'share' as const,
-    title: t('secrets.share.title', { heir: share.heir }),
+    title: t('secrets.share.title', { heir: share.heir, id: shortId(share.heir_id) }),
     purpose: t('secrets.share.purpose', { heir: share.heir }),
     keeper: t('secrets.share.keeper', { heir: share.heir }),
     value: share.share,
-    filename: `${props.created.vault.name}-share-${share.heir}.json`,
+    filename: `${props.created.vault.name}-share-${share.heir_id}.json`,
   })),
 ])
+
+// Two heirs may share a name, so the heading carries the identifier that
+// does not. Shortened because it is read, not typed: the filename keeps the
+// whole of it.
+function shortId(id: string): string {
+  return id.slice(0, 8)
+}
 
 const stored = ref<Record<string, boolean>>({})
 const copied = ref<Record<string, boolean>>({})

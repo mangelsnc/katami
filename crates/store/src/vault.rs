@@ -36,6 +36,32 @@ pub struct Heir {
     pub phone: String,
 }
 
+/// An heir once the vault exists, carrying the identifier the instance gave
+/// them.
+///
+/// Two people may legitimately share a name, so the name cannot tell them
+/// apart. The identifier can, and it is what every later reference to an heir
+/// uses: the download filename, the heading on the owner's screen, and the
+/// record itself.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecordedHeir {
+    pub id: String,
+    pub name: String,
+    pub email: String,
+    pub phone: String,
+}
+
+impl RecordedHeir {
+    fn of(heir: &Heir) -> Self {
+        Self {
+            id: random_id(),
+            name: heir.name.clone(),
+            email: heir.email.clone(),
+            phone: heir.phone.clone(),
+        }
+    }
+}
+
 /// The data key of a vault: the secret that is split among the heirs and that
 /// seals every document.
 #[derive(Clone, Zeroize, ZeroizeOnDrop)]
@@ -73,7 +99,7 @@ pub struct VaultRecord {
     pub name: String,
     pub threshold: u8,
     pub total: u8,
-    pub heirs: Vec<Heir>,
+    pub heirs: Vec<RecordedHeir>,
     /// Argon2id salt for the key derived from the vault password, in hex.
     pub wrap_salt: String,
     /// The data key sealed under that derived key.
@@ -170,7 +196,12 @@ pub fn create(request: &NewVaultRequest<'_>) -> Result<NewVault> {
         eternia_core::vault::seal(&wrapping, &data_key.0.to_vec(), &wrap_aad(&id))
             .map_err(|_| Error::Opaque)?;
 
-    let names: Vec<String> = request.heirs.iter().map(|h| h.name.clone()).collect();
+    let heirs: Vec<RecordedHeir> = request.heirs.iter().map(RecordedHeir::of).collect();
+
+    // The custodian label stays the name the owner wrote: it is what lets a
+    // person recognise their own share, and ADR 0012's commitment covers the
+    // share material and the participant byte, not this field.
+    let names: Vec<String> = heirs.iter().map(|h| h.name.clone()).collect();
     let shares = threshold::split(
         data_key.as_bytes(),
         &SplitParams {
@@ -194,7 +225,7 @@ pub fn create(request: &NewVaultRequest<'_>) -> Result<NewVault> {
             name: request.name.to_string(),
             threshold: request.threshold,
             total,
-            heirs: request.heirs.to_vec(),
+            heirs,
             wrap_salt: salt.iter().map(|b| format!("{b:02x}")).collect(),
             wrapped_data_key,
             destruction_verifier: Verifier::of(destruction_key.as_str()),

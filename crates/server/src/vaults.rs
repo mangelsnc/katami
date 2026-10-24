@@ -52,6 +52,10 @@ pub struct CreatedVault {
 #[derive(Serialize)]
 pub struct HeirShare {
     pub heir: String,
+    /// The identifier the instance gave this heir. It is what keeps two
+    /// heirs who share a name apart, in the filename the owner downloads and
+    /// on the screen that hands it over.
+    pub heir_id: String,
     /// The share as the heir receives it: the serialized record, which carries
     /// its own commitment and split id (ADR 0012).
     pub share: String,
@@ -118,11 +122,15 @@ pub async fn create_vault(
         Err(error) => return refuse(error),
     };
 
+    // The split returns one share per custodian in the order they were given,
+    // which is the order the record keeps its heirs in.
     let shares = new
         .shares
         .iter()
-        .map(|share| HeirShare {
+        .zip(&new.record.heirs)
+        .map(|(share, heir)| HeirShare {
             heir: share.custodian.clone(),
+            heir_id: heir.id.clone(),
             share: encode_share(share),
         })
         .collect();

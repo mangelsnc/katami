@@ -60,7 +60,7 @@
       "keeper": "Guárdala tú, separada de la contraseña de la caja fuerte. Si la pierdes, la caja fuerte ya no se podrá borrar nunca desde Eternia."
     },
     "share": {
-      "title": "Fragmento de recuperación de {heir}",
+      "title": "Fragmento de recuperación de {heir} · {id}",
       "purpose": "Una pieza de la llave que abre la caja fuerte cuando tú ya no estés. Por sí sola no revela absolutamente nada.",
       "keeper": "Dale este a {heir}, y solo a {heir}. Lo guardará hasta el día en que los herederos se reúnan para recuperar la caja fuerte."
     },
