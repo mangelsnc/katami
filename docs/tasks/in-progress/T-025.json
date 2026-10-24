@@ -92,6 +92,18 @@
       "agent": "planner",
       "action": "note",
       "note": "Rewritten by the planner after the owner's answers of 2026-10-18 (web application self-hosted by each owner, no desktop app, no accounts, heirs keep shares, unlock by download). Proposed ADRs 0015-0019 record the model. Old content (export one kit per heir) is obsolete: heirs no longer receive a bundle file, only a share at creation (T-023). The id now carries the server crate skeleton."
+    },
+    {
+      "ts": "2026-10-24T11:11:00Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": "The ADRs its note waits on (0018, 0019) are both accepted"
+    },
+    {
+      "ts": "2026-10-24T11:11:04Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
     }
   ]
 }
