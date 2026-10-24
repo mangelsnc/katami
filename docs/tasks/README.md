@@ -132,6 +132,17 @@ make board
   *checked*, require the output to carry `panicked at` — or mutate something
   narrow enough that it still compiles.
 
+* **A mutation can be too broad, and `panicked at` will not catch it.**
+  Requiring the output to carry `panicked at` stops a compile error passing
+  for a failed assertion. It does nothing about a mutation that fails at
+  *setup*: break a function two callers share and the test dies before it
+  asserts anything, while clearing both the non-zero exit and the `panicked
+  at` bar. One such criterion demonstrated the exact opposite of the property
+  its task existed to show — both guards died together, so it looked as
+  though they were not complementary. **Require the panic to carry the
+  message the assertion prints**, not merely that a panic happened, and aim
+  the mutation at the narrowest call site rather than the shared one.
+
 * **A mutation inserted before the line it means to replace is erased by it.**
   Appending a cyclic fill after `let mut raw = [0u8; N];` changes nothing,
   because the next line is `rng.fill_bytes(&mut raw)` and it overwrites the
