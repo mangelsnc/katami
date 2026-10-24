@@ -69,6 +69,12 @@
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-10-24T21:58:01Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Added drawn_bytes_match_emitted_characters to crates/store/tests/store.rs. Observability choice: neither a cfg(test) accessor nor a distinct-byte statistic, but period detection on the rendered secret. A generator that spreads d drawn bytes over more characters renders positions i and i+d from the same byte, so they agree in EVERY sample; an honest draw sustains a given pair only at 1/32 per pair per sample. Eight samples bound a false alarm over all candidate periods at about 3e-11. This reads nothing from the crate, so SECRET_CHARS and ALPHABET stay private and T-045 criterion 3's duplicated test-local constants keep their value. Criteria 1 and 3 pass; make check exits 0 and the store suite is 21 green. CRITERION 2 FAILS BECAUSE ITS MUTATION IS A NO-OP, not because the test is weak. It appends the cyclic fill to the declaration 'let mut raw = [0u8; SECRET_CHARS];' on line 31, but line 32 is 'rng.fill_bytes(&mut raw);', which immediately overwrites the whole buffer with 35 fresh bytes. The mutated generator still draws one byte per character, so no test could fail. Replacing line 32 itself -- substituting the fill_bytes call with a 20-byte seed cycled over raw -- makes the test panic: 'the vault password repeats with period 20 across 8 draws, so it renders 35 characters from at most 20 drawn bytes'. The guard is not tuned to 20: the same substitution at width 7 and at width 34 also panics, naming each width, so it catches even a one-byte shortfall. Scope item 3 checked: random_id, DataKey::generate, salts, nonces and bundle ids all draw a fixed buffer and render it one-to-one (hex doubles characters but carries the full byte), so generate() is the only path where a draw/render mismatch can hide. This is a fourth way a criterion lies, beyond the three in docs/tasks/README.md: a mutation inserted before the line it means to replace is overwritten by the original code."
     }
   ]
 }
