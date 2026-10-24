@@ -12,3 +12,6 @@ __pycache__/
 
 # Local MCP servers are each developer tooling, not project definition (ADR 0006)
 .mcp.json
+
+# Reproducibility evidence, rebuilt by `make verify-repro`
+/dist

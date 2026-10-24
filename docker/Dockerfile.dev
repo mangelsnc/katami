@@ -1,5 +1,7 @@
-# Pinned version: reproducible builds require a deterministic toolchain.
-FROM rust:1.90-bookworm
+# Pinned by digest, like every base in the tree. This image builds and tests
+# during development; the shipped binary comes from docker/Dockerfile.instance,
+# which pins its own builder, so a drift here cannot reach the artefact.
+FROM rust:1.90.0-bookworm@sha256:3914072ca0c3b8aad871db9169a651ccfce30cf58303e5d6f2db16d1d8a7e58f
 
 # Needed to build the native crypto dependencies.
 RUN apt-get update && apt-get install -y --no-install-recommends \

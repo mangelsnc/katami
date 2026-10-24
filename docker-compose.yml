@@ -13,10 +13,12 @@ services:
     entrypoint: []
     command: ["sleep", "infinity"]
 
-  # Pinned Node, so the frontend builds in a container like everything else
-  # (ADR 0003) and the toolchain is the same on every machine.
+  # Pinned by digest, so the frontend builds in a container like everything
+  # else (ADR 0003) and against the same Node on every machine. The shipped
+  # frontend is built by docker/Dockerfile.instance, which pins the same
+  # digest of its own.
   web:
-    image: node:22-bookworm-slim
+    image: node:22.21.1-bookworm-slim@sha256:25b3eb23a00590b7499f2a2ce939322727fcce1b15fdd69754fcd09536a3ae2c
     working_dir: /work/web
     volumes:
       - .:/work
