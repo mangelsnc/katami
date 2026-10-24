@@ -111,6 +111,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "Implemented ADR 0022's install path: make install, make run, make stop, plus make instance-status as the diagnostic. deploy/compose.yml runs eternia-instance:local on 8080 with ./data mounted. The base is pinned by digest (busybox@sha256:5cec3f...), enforced by scripts/check_install_path.py, now wired into make check and make rules. make run waits for a real 200 before printing the address and detects a container that stopped, so it fails in ~2s on the criterion-4 mutation rather than reporting success. The payload is a placeholder HTML page marked in Dockerfile.instance as the slot T-027 replaces. All 9 DoD criteria pass under make verify T=T-052. The 4 manual_check steps belong to the owner."
+    },
+    {
+      "ts": "2026-10-24T11:06:47Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }
