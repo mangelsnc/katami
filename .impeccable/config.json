@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "web/src/style.css"
+        ],
+        "createdAt": "2026-10-24T15:14:07.898Z",
+        "reason": "Orchestrator, after triage and with the owner informed: on the one-time secrets screen the left border separates the secrets the owner keeps from the shares he hands out, and confusing those two is the mistake that loses a vault. It is not carried by colour alone - each group also has its own background - so it survives colour blindness. The owner judged the screen on 2026-10-24 and raised no objection to it; he has asked David to read it cold, and the finding is recorded in docs/notes/for-david-web-decisions.md so the design owner can overrule this."
+      }
+    ]
+  }
+}
