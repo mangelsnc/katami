@@ -191,8 +191,9 @@ async fn the_served_page_violates_nothing_in_its_own_policy() {
         );
         for origin in remote_origins(&body) {
             assert!(
-                ORIGINS_THAT_ARE_NEVER_FETCHED.contains(&origin.as_str()),
-                "{route} names the remote origin {origin}, and every source is 'self'"
+                origin.is_excused(),
+                "{route} reaches the remote origin {}, and every source is 'self'",
+                origin.text
             );
         }
     }
@@ -218,7 +219,15 @@ async fn the_served_page_violates_nothing_in_its_own_policy() {
 /// requested, so neither reaches the network under `connect-src 'self'`.
 /// Anything else is a finding: a new entry here has to be justified by
 /// reading the code that produces it.
+///
+/// The excuse is for a bare mention. An origin reached by [`FETCHING_FORMS`]
+/// is a fetch target whatever its host, so it is never excused: an
+/// exfiltration to an allowlisted host is still an exfiltration.
 const ORIGINS_THAT_ARE_NEVER_FETCHED: [&str; 2] = ["http://www.w3.org", "https://vuejs.org"];
+
+/// Syntax that turns a mention of an origin into a request for it. The
+/// allowlist cannot excuse an occurrence preceded by one of these.
+const FETCHING_FORMS: [&str; 6] = ["fetch(", "src=", "href=", "open(", "import(", "url("];
 
 fn asset_routes(page: &str) -> Vec<String> {
     page.split('"')
@@ -238,38 +247,142 @@ fn asset_violations(route: &str) -> Vec<(&'static str, &'static str)> {
     ]
 }
 
-/// Every `data:<type>/<subtype>` in a body. The scheme alone is not enough:
-/// in JavaScript `data:` is an ordinary property name and occurs throughout a
-/// bundle, so only the full URI form distinguishes a source from a key.
-fn data_uris(body: &str) -> Vec<String> {
-    body.split("data:")
-        .skip(1)
-        .map(|rest| {
-            rest.chars()
-                .take_while(|c| c.is_ascii_alphanumeric() || "/.+-".contains(*c))
-                .collect::<String>()
-        })
-        .filter(|candidate| candidate.contains('/'))
-        .map(|candidate| format!("data:{candidate}"))
-        .collect()
+/// A body reduced to the form a browser resolves, so one violation cannot
+/// wear several syntaxes. Schemes are case-insensitive (RFC 3986 §3.1) and
+/// `\/` is how a `/` survives inside a JavaScript or JSON string literal, so
+/// `HTTPS:\/\/evil.example` and `https://evil.example` must scan alike.
+/// ASCII lowercasing keeps the matchers' own needles lowercase; the cost is
+/// that a reported host loses its original case, which no assertion depends
+/// on.
+fn as_a_browser_reads_it(body: &str) -> String {
+    body.replace("\\/", "/").to_ascii_lowercase()
 }
 
-/// Every `scheme://host` in a body, whatever quoting surrounds it. A runtime
-/// `script.src` and a `fetch` to a third party both reduce to one of these.
-fn remote_origins(body: &str) -> Vec<String> {
+/// Every `data:` URI in a body, whatever follows the scheme. In JavaScript
+/// `data:` is also an ordinary property name, so the two are told apart by
+/// what precedes the occurrence (see [`opens_a_uri`]) rather than by what
+/// follows it: keying on a `<type>/<subtype>` would miss `data:;base64,`,
+/// which carries no media type and is a valid URI all the same.
+fn data_uris(body: &str) -> Vec<String> {
+    let normalised = as_a_browser_reads_it(body);
     let mut found = Vec::new();
-    for scheme in ["http://", "https://"] {
-        for rest in body.split(scheme).skip(1) {
-            let host: String = rest
-                .chars()
-                .take_while(|c| c.is_ascii_alphanumeric() || *c == '.' || *c == '-')
-                .collect();
-            if !host.is_empty() {
-                found.push(format!("{scheme}{host}"));
-            }
+    for (at, _) in normalised.match_indices("data:") {
+        if !opens_a_uri(&normalised, at) {
+            continue;
         }
+        let rest: String = normalised[at + "data:".len()..]
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || "/.+-;=,".contains(*c))
+            .take(40)
+            .collect();
+        found.push(format!("data:{rest}"));
     }
     found
+}
+
+/// Every origin a body names, in the resolved form a browser would request.
+/// A runtime `script.src`, a `fetch` to a third party, a protocol-relative
+/// `//host` and a CSS `url()` all reduce to one of these.
+fn remote_origins(body: &str) -> Vec<Origin> {
+    let normalised = as_a_browser_reads_it(body);
+    let mut found = Vec::new();
+    for (at, marker) in normalised
+        .match_indices("//")
+        .filter(|(at, _)| opens_an_authority(&normalised, *at))
+    {
+        let scheme = scheme_before(&normalised, at);
+        let Some(host) = host_after(&normalised[at + marker.len()..]) else {
+            continue;
+        };
+        found.push(Origin {
+            text: format!("{scheme}//{host}"),
+            fetched: preceded_by_a_fetching_form(&normalised, at),
+        });
+    }
+    found
+}
+
+/// An origin as it appears in a body, and whether that occurrence requests it.
+struct Origin {
+    text: String,
+    fetched: bool,
+}
+
+impl Origin {
+    fn is_excused(&self) -> bool {
+        !self.fetched && ORIGINS_THAT_ARE_NEVER_FETCHED.contains(&self.text.as_str())
+    }
+}
+
+/// Whether the `//` at `at` opens an authority rather than being a comment
+/// or a doubled path separator. Either a scheme precedes it, or it sits
+/// where a URL literal can begin, which is the protocol-relative form a
+/// browser resolves against the page's own scheme.
+fn opens_an_authority(body: &str, at: usize) -> bool {
+    let before = &body[..at];
+    if before.ends_with("http:") || before.ends_with("https:") {
+        return true;
+    }
+    matches!(before.chars().last(), None | Some('"' | '\'' | '`' | '('))
+}
+
+fn scheme_before(body: &str, at: usize) -> &'static str {
+    let before = &body[..at];
+    if before.ends_with("http:") {
+        "http:"
+    } else if before.ends_with("https:") {
+        "https:"
+    } else {
+        ""
+    }
+}
+
+/// The host an authority resolves to. Anything before an `@` is userinfo, not
+/// a host (RFC 3986 §3.2), so `https://vuejs.org@evil.example` is a request
+/// to `evil.example` and the allowlisted name in front of it decides nothing.
+fn host_after(authority: &str) -> Option<String> {
+    let end = authority
+        .find(['/', '?', '#', '"', '\'', '`', ')'])
+        .unwrap_or(authority.len());
+    let authority = &authority[..end];
+    let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+    let host: String = host
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '.' || *c == '-')
+        .collect();
+    (!host.is_empty()).then_some(host)
+}
+
+/// Whether a `data:` at `at` begins a URI rather than naming a property. A
+/// property name is introduced by the punctuation of an object literal, a
+/// URI by the quoting of a string or a CSS `url()`. A comma counts as the
+/// former: `{data:e,data:a}` is two properties, not a URI.
+fn opens_a_uri(body: &str, at: usize) -> bool {
+    matches!(
+        body[..at].chars().last(),
+        None | Some('"' | '\'' | '`' | '(' | ' ' | '\n' | '\t')
+    )
+}
+
+fn preceded_by_a_fetching_form(body: &str, at: usize) -> bool {
+    let mut from = at.saturating_sub(24);
+    while from < at && !body.is_char_boundary(from) {
+        from += 1;
+    }
+    let window = &body[from..at];
+    FETCHING_FORMS.iter().any(|form| {
+        window
+            .rfind(form)
+            .is_some_and(|found| window[found + form.len()..].chars().all(is_url_framing))
+    })
+}
+
+/// Characters that can sit between a fetching form and the authority it
+/// reaches: the scheme, plus the quoting, whitespace and concatenation a
+/// minifier leaves behind. Anything else means the form and the origin are
+/// two unrelated occurrences that happened to land near each other.
+fn is_url_framing(c: char) -> bool {
+    matches!(c, '"' | '\'' | '`' | ' ' | '+' | '(' | ':') || c.is_ascii_alphanumeric()
 }
 
 /// A request over a real socket, returning the status, the policy header and
