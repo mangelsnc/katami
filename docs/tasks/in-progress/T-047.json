@@ -57,6 +57,18 @@
       "agent": "planner",
       "action": "created",
       "note": "T-045's criteria count emitted characters, not drawn bytes; a cyclic expansion of 20 bytes to 35 characters survives its full DoD"
+    },
+    {
+      "ts": "2026-10-24T21:49:03Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-24T21:49:03Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
     }
   ]
 }

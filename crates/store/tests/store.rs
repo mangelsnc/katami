@@ -668,6 +668,55 @@ fn generated_secret_uses_only_the_alphabet() {
     }
 }
 
+/// Samples drawn per secret. A generator that expands `d` drawn bytes over
+/// more characters repeats some position pair in every sample it produces,
+/// while an honest draw sustains a given pair only by chance: 1/32 per pair
+/// per sample. Eight samples bound a false alarm over all candidate periods
+/// at roughly 3e-11.
+const PERIOD_SAMPLES: usize = 8;
+
+/// `generate()` must draw one random byte per character it emits. Counting
+/// the characters, as the sibling guards do, cannot see the difference: a
+/// generator that drew twenty bytes and cycled them over thirty-five
+/// positions emits the full count while carrying the entropy of twenty.
+///
+/// A short draw spread over a longer output leaves the output periodic --
+/// position `i` and position `i + d` are rendered from the same byte, so they
+/// agree in every secret produced. Searching for a period that holds across
+/// independent samples measures the draw width from the rendered secret
+/// alone, which is what keeps `SECRET_CHARS` and `ALPHABET` private to the
+/// crate (their duplicates above are load-bearing).
+#[test]
+fn drawn_bytes_match_emitted_characters() {
+    let draws: Vec<Vec<(&str, GeneratedSecret)>> =
+        (0..PERIOD_SAMPLES).map(|_| both_secrets()).collect();
+
+    for (slot, what) in ["vault password", "destruction key"].iter().enumerate() {
+        let samples: Vec<String> = draws
+            .iter()
+            .map(|d| d[slot].1.as_str().chars().filter(|c| *c != '-').collect())
+            .collect();
+
+        let chars = samples[0].len();
+        assert!(chars > 1, "the {what} is too short to carry a period");
+        for s in &samples {
+            assert_eq!(s.len(), chars, "the {what} varies in length between draws");
+        }
+
+        for period in 1..chars {
+            let holds = samples.iter().all(|s| {
+                let b = s.as_bytes();
+                (0..chars - period).all(|i| b[i] == b[i + period])
+            });
+            assert!(
+                !holds,
+                "the {what} repeats with period {period} across {PERIOD_SAMPLES} draws, \
+                 so it renders {chars} characters from at most {period} drawn bytes"
+            );
+        }
+    }
+}
+
 /// A verifier's hex digest, read back through the serialisation the record
 /// uses. The field itself is private, so the digest is only reachable here.
 fn digest_of(secret: &str) -> String {
