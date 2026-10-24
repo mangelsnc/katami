@@ -76,6 +76,12 @@
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-10-24T21:14:37Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Widened the served-page check to fetch every /assets/ route the page references and apply language-appropriate checks to each: data: URIs in full data:<type>/<subtype> form, @import in CSS, eval( and new Function( in JS, and every scheme://host in any body. Two origins the Vue runtime carries as identifiers rather than fetch targets (http://www.w3.org XML namespaces, https://vuejs.org error-documentation link) are allowlisted by whole host, not prefix. All three gaps the T-027 verifier proved now fail, plus the injected-script and @import shapes. make check green."
     }
   ]
 }
