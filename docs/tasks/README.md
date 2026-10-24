@@ -132,6 +132,17 @@ make board
   *checked*, require the output to carry `panicked at` — or mutate something
   narrow enough that it still compiles.
 
+* **A mutation inserted before the line it means to replace is erased by it.**
+  Appending a cyclic fill after `let mut raw = [0u8; N];` changes nothing,
+  because the next line is `rng.fill_bytes(&mut raw)` and it overwrites the
+  whole buffer. The criterion then demands that a test fail, and no test can:
+  the code is unmutated by the time it runs. Read the lines *after* the
+  anchor, not only the anchor.
+
+* **A mutation that deletes one conjunct of an `assert!` proves nothing when
+  the other still holds** — and still less when a second assertion nearby
+  covers the same content. Mutate the code the test watches, not the test.
+
 * **Change one thing per mutation.** Six criteria written in this project in
   one day failed to discriminate what their own titles named, and every one
   had the same shape: the mutation changed two things, so the test failed for
