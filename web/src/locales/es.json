@@ -1,16 +1,75 @@
 {
   "app": {
     "name": "Eternia",
-    "tagline": "Recuperación social con umbral: reparte un secreto entre personas de confianza, para que ninguna de ellas pueda leerlo por sí sola."
+    "tagline": "Recuperación social con umbral: reparte un secreto entre personas de confianza, para que ninguna de ellas pueda leerlo por sí sola.",
+    "loading": "Abriendo tu instancia…",
+    "logout": "Cerrar sesión"
   },
   "language": {
     "label": "Idioma",
     "en": "Inglés",
     "es": "Español"
   },
-  "health": {
-    "checking": "Comprobando la instancia…",
-    "reachable": "La instancia responde.",
-    "unreachable": "No se puede contactar con la instancia."
+  "login": {
+    "title": "Entrar",
+    "lead": "Usa el usuario y la contraseña que escribiste en el fichero de configuración de tu instancia.",
+    "username": "Usuario",
+    "password": "Contraseña",
+    "submit": "Entrar",
+    "refused": "Ese usuario y esa contraseña no abren esta instancia."
+  },
+  "vaults": {
+    "title": "Tus cajas fuertes",
+    "empty": "Todavía no tienes ninguna caja fuerte. Una caja fuerte guarda documentos que tus herederos podrán recuperar juntos, y que ninguno de ellos puede abrir por su cuenta.",
+    "threshold": "Hacen falta {k} de {n} herederos para abrirla",
+    "create": "Crear una caja fuerte"
+  },
+  "create": {
+    "title": "Crear una caja fuerte",
+    "lead": "Ponle nombre, indica quiénes podrán recuperarla y cuántos de ellos tendrán que actuar juntos.",
+    "name": "Nombre de la caja fuerte",
+    "heirsTitle": "Tus herederos",
+    "heirsHelp": "Una fila por persona. El correo y el teléfono son la forma en que tu instancia los avisará; se guardan sin cifrar y puedes dejarlos vacíos de momento.",
+    "heirName": "Nombre",
+    "heirEmail": "Correo",
+    "heirPhone": "Teléfono",
+    "addHeir": "Añadir otro heredero",
+    "removeHeir": "Quitar",
+    "thresholdTitle": "Cuántos tendrán que actuar juntos",
+    "threshold": "Personas necesarias para abrir la caja fuerte",
+    "thresholdExplained": "Cualesquiera {k} de tus {n} herederos podrán abrir esta caja fuerte juntos. Menos de {k} no podrán, sean quienes sean.",
+    "thresholdTooLow": "Tienen que hacer falta al menos 2 personas. Con 1, un solo heredero podría abrir la caja fuerte él solo.",
+    "thresholdTooHigh": "No puedes necesitar más personas de las que tienes como herederos. Tienes {n}.",
+    "beforeYouStart": "Al pulsar el botón, Eternia te enseñará tres tipos de secreto. Los verás una sola vez, en una sola pantalla, y nunca más. Ten preparado dónde guardarlos antes de seguir.",
+    "submit": "Crear la caja fuerte y enseñarme los secretos",
+    "cancel": "Cancelar",
+    "failed": "No se ha podido crear la caja fuerte. Revisa el nombre, los herederos y el número de arriba."
+  },
+  "secrets": {
+    "title": "Los secretos de «{name}»",
+    "shownOnce": "Esta pantalla se muestra una sola vez. Eternia no guarda ninguno de estos secretos y no podrá volver a enseñártelos. Si cierras esta página antes de guardarlos, los pierdes.",
+    "lead": "Abajo hay {n} secretos, y cada uno sirve para algo distinto. Guarda cada uno y marca luego su casilla.",
+    "password": {
+      "title": "Contraseña de la caja fuerte",
+      "purpose": "Es lo que usas tú para meter documentos en la caja fuerte y volver a leerlos. Es la única manera que tienes de abrir tu propia caja fuerte.",
+      "keeper": "Guárdala tú. No se la des a tus herederos: no la necesitan, y le permitiría a cualquiera de ellos leerlo todo por su cuenta."
+    },
+    "destruction": {
+      "title": "Clave de destrucción",
+      "purpose": "Es lo que borra la caja fuerte para siempre. Ninguna otra cosa puede borrarla desde dentro de Eternia.",
+      "keeper": "Guárdala tú, separada de la contraseña de la caja fuerte. Si la pierdes, la caja fuerte ya no se podrá borrar nunca desde Eternia."
+    },
+    "share": {
+      "title": "Fragmento de recuperación de {heir}",
+      "purpose": "Una pieza de la llave que abre la caja fuerte cuando tú ya no estés. Por sí sola no revela absolutamente nada.",
+      "keeper": "Dale este a {heir}, y solo a {heir}. Lo guardará hasta el día en que los herederos se reúnan para recuperar la caja fuerte."
+    },
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "download": "Descargar",
+    "storedIt": "Ya he guardado este",
+    "remaining": "Quedan {count} por guardar.",
+    "confirm": "Los he guardado todos. Entiendo que Eternia no volverá a enseñármelos.",
+    "done": "He terminado: ocultar estos secretos"
   }
 }

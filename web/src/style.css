@@ -2,9 +2,220 @@
 :root {
   font-family: system-ui, sans-serif;
   line-height: 1.5;
+  --ink: #1b1b1f;
+  --muted-ink: #55555f;
+  --rule: #d6d6de;
+  --page: #f7f7fa;
+  --card: #ffffff;
+  --accent: #28407a;
+  --alarm: #8a2b1f;
+  --alarm-tint: #fdf2f0;
+  --keep-tint: #f1f4fb;
+  --give-tint: #f2f7f1;
+  --give-edge: #39663a;
+  --done-tint: #eef3ee;
 }
 
 body {
   margin: 0;
-  padding: 2rem;
+  padding: 2rem 1rem;
+  background: var(--page);
+  color: var(--ink);
+}
+
+main {
+  max-width: 44rem;
+  margin: 0 auto;
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.5rem;
+}
+
+h1 {
+  font-size: 1.5rem;
+  margin: 0;
+}
+
+h2 {
+  font-size: 1.25rem;
+  margin-top: 0;
+}
+
+h3 {
+  font-size: 1rem;
+  margin-bottom: 0.25rem;
+}
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: 0.5rem;
+  padding: 1.5rem;
+}
+
+.lead {
+  color: var(--muted-ink);
+}
+
+.muted {
+  color: var(--muted-ink);
+  font-size: 0.9rem;
+}
+
+label {
+  display: block;
+  margin: 0.75rem 0;
+  font-weight: 600;
+}
+
+input[type='text'],
+input[type='password'],
+input[type='email'],
+input[type='number'],
+input:not([type]) {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 0.25rem;
+  padding: 0.5rem;
+  font: inherit;
+  font-weight: 400;
+  border: 1px solid var(--rule);
+  border-radius: 0.25rem;
+  background: var(--card);
+  color: inherit;
+}
+
+label.stored-check,
+label.confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+label.stored-check input,
+label.confirm input {
+  width: auto;
+  margin-top: 0.3rem;
+  flex: none;
+}
+
+button {
+  font: inherit;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.25rem;
+  background: var(--accent);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+button.quiet {
+  background: transparent;
+  color: var(--accent);
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: 0.75rem 0;
+}
+
+.error {
+  color: var(--alarm);
+  font-weight: 600;
+}
+
+.warning {
+  background: var(--alarm-tint);
+  border-left: 4px solid var(--alarm);
+  padding: 0.75rem 1rem;
+  border-radius: 0.25rem;
+}
+
+.warning.strong {
+  font-weight: 600;
+}
+
+ul.vaults,
+ol.heirs,
+ol.items {
+  list-style: none;
+  padding: 0;
+}
+
+ul.vaults li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+ol.heirs li {
+  border: 1px solid var(--rule);
+  border-radius: 0.25rem;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+/* Each kind of secret is tinted by who keeps it: the two the owner keeps read
+   as one group, every heir's share as another. */
+.item {
+  border: 1px solid var(--rule);
+  border-left-width: 5px;
+  border-radius: 0.25rem;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.item.password,
+.item.destruction {
+  border-left-color: var(--accent);
+  background: var(--keep-tint);
+}
+
+.item.share {
+  border-left-color: var(--give-edge);
+  background: var(--give-tint);
+}
+
+.item.stored {
+  background: var(--done-tint);
+}
+
+.item .purpose {
+  margin: 0.25rem 0;
+}
+
+.item .keeper {
+  margin: 0.25rem 0 0.75rem;
+  font-weight: 600;
+}
+
+pre.value {
+  font-family: ui-monospace, monospace;
+  font-size: 0.95rem;
+  white-space: pre-wrap;
+  word-break: break-all;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: 0.25rem;
+  padding: 0.75rem;
+  margin: 0;
+  user-select: all;
 }

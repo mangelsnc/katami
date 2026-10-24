@@ -1,16 +1,75 @@
 {
   "app": {
     "name": "Eternia",
-    "tagline": "Threshold social recovery: share a secret with people you trust, so that no one of them can read it alone."
+    "tagline": "Threshold social recovery: share a secret with people you trust, so that no one of them can read it alone.",
+    "loading": "Opening your instance…",
+    "logout": "Sign out"
   },
   "language": {
     "label": "Language",
     "en": "English",
     "es": "Spanish"
   },
-  "health": {
-    "checking": "Checking the instance…",
-    "reachable": "The instance is reachable.",
-    "unreachable": "The instance cannot be reached."
+  "login": {
+    "title": "Sign in",
+    "lead": "Use the username and password you wrote in your instance's configuration file.",
+    "username": "Username",
+    "password": "Password",
+    "submit": "Sign in",
+    "refused": "That username and password do not open this instance."
+  },
+  "vaults": {
+    "title": "Your vaults",
+    "empty": "You have no vaults yet. A vault holds documents that your heirs can recover together, and no one of them can open alone.",
+    "threshold": "{k} of {n} heirs are needed to open it",
+    "create": "Create a vault"
+  },
+  "create": {
+    "title": "Create a vault",
+    "lead": "Name the vault, list the people who may recover it, and say how many of them must act together.",
+    "name": "Name of the vault",
+    "heirsTitle": "Your heirs",
+    "heirsHelp": "One row per person. The email and phone are how your instance will reach them; they are stored in clear and you can leave them empty for now.",
+    "heirName": "Name",
+    "heirEmail": "Email",
+    "heirPhone": "Phone",
+    "addHeir": "Add another heir",
+    "removeHeir": "Remove",
+    "thresholdTitle": "How many must act together",
+    "threshold": "People needed to open the vault",
+    "thresholdExplained": "Any {k} of your {n} heirs will be able to open this vault together. Fewer than {k} will not, no matter who they are.",
+    "thresholdTooLow": "At least 2 people must be needed. With 1, a single heir could open the vault alone.",
+    "thresholdTooHigh": "You cannot need more people than you have heirs. You have {n}.",
+    "beforeYouStart": "When you press the button, Eternia shows you three kinds of secret. You will see them once, on one screen, and never again. Have somewhere ready to keep them before you continue.",
+    "submit": "Create the vault and show me the secrets",
+    "cancel": "Cancel",
+    "failed": "The vault could not be created. Check the name, the heirs and the number above."
+  },
+  "secrets": {
+    "title": "The secrets of “{name}”",
+    "shownOnce": "This screen is shown once. Eternia does not store any of these and cannot show them to you again. If you close this page before saving them, they are gone.",
+    "lead": "There are {n} secrets below, and they do different jobs. Save each one, then tick its box.",
+    "password": {
+      "title": "Vault password",
+      "purpose": "This is what you use to put documents into the vault and read them back. It is the only way you can open your own vault.",
+      "keeper": "Keep this yourself. Do not give it to your heirs — they do not need it, and it would let any one of them read everything on their own."
+    },
+    "destruction": {
+      "title": "Destruction key",
+      "purpose": "This is what deletes the vault for good. Nothing else can delete it from inside Eternia.",
+      "keeper": "Keep this yourself, apart from the vault password. If you lose it, the vault can never be deleted through Eternia."
+    },
+    "share": {
+      "title": "Recovery share for {heir}",
+      "purpose": "One piece of the key that opens the vault after you are gone. On its own it reveals nothing at all.",
+      "keeper": "Give this one to {heir}, and only to {heir}. They keep it until the day the heirs come together to recover the vault."
+    },
+    "copy": "Copy",
+    "copied": "Copied",
+    "download": "Download",
+    "storedIt": "I have saved this one",
+    "remaining": "{count} still to save.",
+    "confirm": "I have saved all of them. I understand Eternia will never show them again.",
+    "done": "I am finished — hide these secrets"
   }
 }

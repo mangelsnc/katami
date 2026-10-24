@@ -1,8 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watchEffect } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { SUPPORTED_LOCALES, type Locale } from './i18n'
 import LanguageSwitcher from './components/LanguageSwitcher.vue'
+import OwnerLogin from './components/OwnerLogin.vue'
+import VaultList from './components/VaultList.vue'
+import CreateVault from './components/CreateVault.vue'
+import VaultSecrets from './components/VaultSecrets.vue'
+import { hasSession, listVaults, logout, type CreatedVault, type Vault } from './api'
 
 const { t, locale } = useI18n()
 
@@ -13,28 +18,100 @@ const current = computed<Locale>({
   },
 })
 
-type Health = 'checking' | 'reachable' | 'unreachable'
-const health = ref<Health>('checking')
+type Screen = 'loading' | 'login' | 'vaults' | 'create' | 'secrets'
+const screen = ref<Screen>('loading')
+const vaults = ref<Vault[]>([])
+const created = ref<CreatedVault | null>(null)
 
 watchEffect(() => {
   document.documentElement.lang = current.value
 })
 
-onMounted(async () => {
-  try {
-    const response = await fetch('/health')
-    health.value = response.ok ? 'reachable' : 'unreachable'
-  } catch {
-    health.value = 'unreachable'
+async function showVaults() {
+  vaults.value = await listVaults()
+  screen.value = 'vaults'
+}
+
+async function onLoggedIn() {
+  await showVaults()
+}
+
+function onCreated(result: CreatedVault) {
+  created.value = result
+  screen.value = 'secrets'
+}
+
+// The secrets are in memory only: leaving the screen is what destroys them,
+// so they are dropped at the same moment the screen is left.
+async function onSecretsStored() {
+  created.value = null
+  await showVaults()
+}
+
+async function signOut() {
+  await logout()
+  vaults.value = []
+  screen.value = 'login'
+}
+
+// A reload or a closed tab loses secrets that exist nowhere else, so the
+// browser's own warning is the last guard the page can raise.
+function guardUnload(event: BeforeUnloadEvent) {
+  if (screen.value === 'secrets') {
+    event.preventDefault()
   }
+}
+
+onMounted(async () => {
+  window.addEventListener('beforeunload', guardUnload)
+  screen.value = (await hasSession()) ? 'vaults' : 'login'
+  if (screen.value === 'vaults') {
+    await showVaults()
+  }
+})
+
+onUnmounted(() => {
+  window.removeEventListener('beforeunload', guardUnload)
 })
 </script>
 
 <template>
   <main>
-    <LanguageSwitcher v-model="current" :locales="SUPPORTED_LOCALES" />
-    <h1>{{ t('app.name') }}</h1>
-    <p>{{ t('app.tagline') }}</p>
-    <p data-testid="health">{{ t(`health.${health}`) }}</p>
+    <header>
+      <h1>{{ t('app.name') }}</h1>
+      <LanguageSwitcher v-model="current" :locales="SUPPORTED_LOCALES" />
+    </header>
+
+    <p v-if="screen === 'loading'" data-testid="loading">{{ t('app.loading') }}</p>
+
+    <OwnerLogin v-else-if="screen === 'login'" @logged-in="onLoggedIn" />
+
+    <template v-else>
+      <VaultList
+        v-if="screen === 'vaults'"
+        :vaults="vaults"
+        @create="screen = 'create'"
+      />
+      <CreateVault
+        v-else-if="screen === 'create'"
+        @created="onCreated"
+        @cancel="screen = 'vaults'"
+      />
+      <VaultSecrets
+        v-else-if="screen === 'secrets' && created"
+        :created="created"
+        @done="onSecretsStored"
+      />
+
+      <button
+        v-if="screen !== 'secrets'"
+        type="button"
+        class="quiet"
+        data-testid="logout"
+        @click="signOut"
+      >
+        {{ t('app.logout') }}
+      </button>
+    </template>
   </main>
 </template>
