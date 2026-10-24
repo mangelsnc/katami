@@ -91,7 +91,11 @@ async fn login_sets_strict_http_only_session_cookie() {
         .and_then(|pair| pair.split_once('='))
         .map(|(_, value)| value)
         .expect("the cookie carries a token");
-    assert!(token.len() >= 32, "a session token of {} chars", token.len());
+    assert!(
+        token.len() >= 32,
+        "a session token of {} chars",
+        token.len()
+    );
 }
 
 #[tokio::test]
@@ -337,10 +341,7 @@ async fn request_bodies_never_reach_the_log() {
 
     let log = captured.text();
     for secret in [PASSWORD, "another-secret-guess", USERNAME] {
-        assert!(
-            !log.contains(secret),
-            "the log carries {secret}:\n{log}"
-        );
+        assert!(!log.contains(secret), "the log carries {secret}:\n{log}");
     }
 }
 

@@ -79,7 +79,13 @@ async fn health() -> Json<Message> {
 }
 
 async fn not_found() -> Response {
-    (StatusCode::NOT_FOUND, Json(Message { message: "not found" })).into_response()
+    (
+        StatusCode::NOT_FOUND,
+        Json(Message {
+            message: "not found",
+        }),
+    )
+        .into_response()
 }
 
 async fn login(
@@ -181,14 +187,13 @@ fn session_token(headers: &axum::http::HeaderMap) -> Option<String> {
 /// No remote origin is reachable from any page this instance serves: the
 /// frontend is embedded and served from this same origin (ADR 0019), so every
 /// source is `'self'` and nothing needs an exception.
-const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; \
-     connect-src 'self'; font-src 'self'; object-src 'none'; frame-ancestors 'none'; \
-     base-uri 'self'; form-action 'self'";
+const CSP: &str = concat!(
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; ",
+    "connect-src 'self'; font-src 'self'; object-src 'none'; frame-ancestors 'none'; ",
+    "base-uri 'self'; form-action 'self'"
+);
 
-async fn secure_headers(
-    request: axum::extract::Request,
-    next: axum::middleware::Next,
-) -> Response {
+async fn secure_headers(request: axum::extract::Request, next: axum::middleware::Next) -> Response {
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
     headers.insert(
@@ -205,9 +210,6 @@ async fn secure_headers(
     );
     // An unlock page shows plaintext documents; a cache between the heir and
     // the instance must not keep a copy.
-    headers.insert(
-        header::CACHE_CONTROL,
-        HeaderValue::from_static("no-store"),
-    );
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     response
 }
