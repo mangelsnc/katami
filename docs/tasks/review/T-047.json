@@ -20,8 +20,8 @@
       "verify": "docker compose run --rm dev cargo test -p eternia-store --test store drawn_bytes_match_emitted_characters -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
-      "check": "Stretching 20 drawn bytes across the emitted characters makes that test fail by assertion, not by failing to compile",
-      "verify": "b=$(mktemp) && cp crates/store/src/secret.rs \"$b\" && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();m=s.replace('let mut raw = [0u8; SECRET_CHARS];','let mut raw = [0u8; SECRET_CHARS]; { let mut seed = [0u8; 20]; rand::rng().fill_bytes(&mut seed); for (i, b) in raw.iter_mut().enumerate() { *b = seed[i % seed.len()]; } }',1);assert m!=s,'mutation did not apply: the draw buffer changed shape';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-store --test store drawn_bytes_match_emitted_characters -- --exact 2>&1); rc=$?; cp \"$b\" crates/store/src/secret.rs; test $rc -ne 0 && echo \"$out\" | grep -q 'panicked at'; }"
+      "check": "Drawing fewer bytes than the characters rendered makes the test fail, naming the width",
+      "verify": "b=$(mktemp) && cp crates/store/src/secret.rs \"$b\" && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();m=s.replace('        rng.fill_bytes(&mut raw);','        { let mut seed = [0u8; 20]; rng.fill_bytes(&mut seed); for (i, b) in raw.iter_mut().enumerate() { *b = seed[i % seed.len()]; } }',1);assert m!=s,'mutation did not apply: the draw moved';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-store --test store drawn_bytes_match_emitted_characters -- --exact 2>&1); rc=$?; cp \"$b\" crates/store/src/secret.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -75,6 +75,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "Added drawn_bytes_match_emitted_characters to crates/store/tests/store.rs. Observability choice: neither a cfg(test) accessor nor a distinct-byte statistic, but period detection on the rendered secret. A generator that spreads d drawn bytes over more characters renders positions i and i+d from the same byte, so they agree in EVERY sample; an honest draw sustains a given pair only at 1/32 per pair per sample. Eight samples bound a false alarm over all candidate periods at about 3e-11. This reads nothing from the crate, so SECRET_CHARS and ALPHABET stay private and T-045 criterion 3's duplicated test-local constants keep their value. Criteria 1 and 3 pass; make check exits 0 and the store suite is 21 green. CRITERION 2 FAILS BECAUSE ITS MUTATION IS A NO-OP, not because the test is weak. It appends the cyclic fill to the declaration 'let mut raw = [0u8; SECRET_CHARS];' on line 31, but line 32 is 'rng.fill_bytes(&mut raw);', which immediately overwrites the whole buffer with 35 fresh bytes. The mutated generator still draws one byte per character, so no test could fail. Replacing line 32 itself -- substituting the fill_bytes call with a 20-byte seed cycled over raw -- makes the test panic: 'the vault password repeats with period 20 across 8 draws, so it renders 35 characters from at most 20 drawn bytes'. The guard is not tuned to 20: the same substitution at width 7 and at width 34 also panics, naming each width, so it catches even a one-byte shortfall. Scope item 3 checked: random_id, DataKey::generate, salts, nonces and bundle ids all draw a fixed buffer and render it one-to-one (hex doubles characters but carries the full byte), so generate() is the only path where a draw/render mismatch can hide. This is a fourth way a criterion lies, beyond the three in docs/tasks/README.md: a mutation inserted before the line it means to replace is overwritten by the original code."
+    },
+    {
+      "ts": "2026-10-24T22:05:24Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "Criterion 2 rewritten by the owner's orchestrator. It inserted the cyclic fill after the DECLARATION of the buffer, but the next line is rng.fill_bytes(&mut raw), which immediately overwrote it with 35 fresh bytes -- so the mutated generator still drew one byte per character and no test could have failed. A no-op mutation that cannot fail is a fourth way a criterion lies, beyond the three already in docs/tasks/README.md, and it is now recorded there. It targets fill_bytes itself and requires 'panicked at'."
     }
   ]
 }

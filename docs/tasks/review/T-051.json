@@ -20,8 +20,8 @@
       "verify": "python3 -c \"import re,base64,sys;s=open('crates/store/tests/store.rs').read();m=re.search(r'const UNPINNED_SECRET: &\\\\[u8\\\\] = b\\\"([^\\\"]*)\\\"',s);assert m,'UNPINNED_SECRET not found';raw=m.group(1).encode().decode('unicode_escape').encode('latin-1');e=base64.b64encode(raw).decode();sys.exit(0 if '+' in e and '/' in e else f'encoding {e} lacks + or /')\""
     },
     {
-      "check": "Dropping the '/' half of the assertion makes a test fail, so it is not dead text",
-      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();import re;m=re.sub(r\\\"\\\\s*&& !url_safe\\\\.contains\\\\(&b'/'\\\\)\\\",'',s,count=1);assert m!=s,'mutation did not apply: the / check moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test store forms_are_secret_independent -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
+      "check": "A url-safe form that emits '/' instead of '-' fails the pinned literal, which the old vector could not catch",
+      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();m=s.replace('base64::engine::general_purpose::URL_SAFE_NO_PAD\\n            .encode(secret)\\n            .into_bytes(),','B64.encode(secret).replace(chr(43), chr(45)).trim_end_matches(chr(61)).as_bytes().to_vec(),',1);assert m!=s,'mutation did not apply: the url-safe form moved';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-store --test store forms_match_their_literal_encodings -- --exact 2>&1); rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -72,6 +72,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "Vector is now b\"\\xfb\\xffVAULT-SWEEP-DIFFERENTIAL\\xbe\\xef\", standard form +/9WQVVMVC1TV0VFUC1ESUZGRVJFTlRJQUy+7w==, url-safe -_9WQVVMVC1TV0VFUC1ESUZGRVJFTlRJQUy-7w; both literals updated and 20 store tests pass. Criteria 1 and 3 pass. CRITERION 2 CANNOT BE SATISFIED AS WRITTEN, and not through any choice of vector: it deletes one conjunct of an assert! whose other conjunct (the '+' check) still holds, and the pinned url-safe equality two lines below independently covers the same content, so the test stays green by construction. Proved instead by mutating the code under test with a leak only '/' can catch -- a url-safe slot built as B64.encode(secret).replace('+', \"-\") with padding trimmed, which emits '/' and no '+'. Under the old vector that mutation passes (1 passed); under the new vector it panics at the url-safe assertion. That differential is the evidence criterion 2 was reaching for. T-042's criterion 20 text needed no edit: it claims the vector carries '+' and '/', which is now true, so the falsehood is gone rather than reworded."
+    },
+    {
+      "ts": "2026-10-24T22:05:46Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "Criterion 2 rewritten by the owner's orchestrator. It deleted one conjunct of an assert! whose other conjunct still held, and the pinned equality two lines below covered the same content independently -- so the test stayed green by construction and no vector could have fixed it. It now mutates the CODE rather than the test: a url-safe slot emitting '/' instead of '-'. The implementer measured the differential that justifies the task: that mutation passes under the old vector and panics under the new one, which is what proves the '/' half was dead text."
     }
   ]
 }
