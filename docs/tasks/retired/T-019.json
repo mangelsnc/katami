@@ -84,6 +84,12 @@
       "agent": "human",
       "action": "note",
       "note": "Content partly superseded by the web direction. The guide documents the offline design as fact, and ADR 0018 withdrew it. Its structure and its badge system are worth reusing for the rewrite, but it must not be published as written"
+    },
+    {
+      "ts": "2026-10-24T07:59:17Z",
+      "agent": "human",
+      "action": "retired",
+      "note": "Withdrawn by the web direction, not failed. The guide documents the offline local-first design as fact, and ADR 0018 superseded it: the application is a self-hosted web service whose instance sees the shares and the plaintext at unlock. Rewriting it now would describe an interface that does not exist. The owner's decision of 2026-10-24: keep it as a record of what was designed, and write the user guide fresh once the frontend exists. Its structure, its reading level and its Spanish-exception record are worth reusing then."
     }
   ]
 }

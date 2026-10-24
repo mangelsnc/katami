@@ -1,0 +1,77 @@
+{
+  "id": "T-049",
+  "title": "Close the two guards T-042's DoD leaves decorative",
+  "why": "T-042's tests are correct, but two of its guards do not die when what they verify breaks. First: nothing forces the raw needle to be the secret itself. Replacing secret.to_vec() with a full-length lossy derivative leaves all 14 tests green, and with a verbatim password planted in the data directory the sweep still passes -- the vacuity guard only checks length and difference from a control, both of which a lossy derivative satisfies. Second: code_only() strips line comments and string literals but not block comments, so '/* ct_eq */ ...starts_with(...)' passes constant_time_comparison_is_still_wired with the constant-time property gone.",
+  "scope": {
+    "in": [
+      "Assert the raw needle is the secret itself, not merely full length and unlike a control",
+      "Strip block comments in code_only(), alongside the line comments and string literals it already handles",
+      "A criterion for each, so neither guard can go decorative again"
+    ],
+    "out": [
+      "Changing anything under crates/store/src/: the production code is correct",
+      "Re-opening T-042's other criteria: the middle-byte digest probe, the length guard and the line-break split position were all confirmed to kill their mutations",
+      "The stale CHARS_FOR_160_BITS text at store.rs:390, which is a true lower bound and belongs to T-045"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The raw needle is asserted to be the secret itself",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store raw_needle_is_the_secret_itself -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A full-length lossy raw form makes that test fail",
+      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();m=s.replace('        secret.to_vec(),','        { let h = &secret[..secret.len() / 2]; let mut v = h.to_vec(); v.extend_from_slice(h); while v.len() < secret.len() { v.push(h[0]); } v },',1);assert m!=s,'mutation did not apply: the raw form is not written as secret.to_vec()';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test store raw_needle_is_the_secret_itself -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
+    },
+    {
+      "check": "A ct_eq inside a block comment no longer satisfies the structural check",
+      "verify": "b=$(mktemp) && cp crates/store/src/secret.rs \"$b\" && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();m=s.replace('        self.0.as_bytes().ct_eq(other.0.as_bytes()).into()','        /* ct_eq */ self.0.as_bytes().starts_with(other.0.as_bytes())',1);assert m!=s,'mutation did not apply: the comparison line changed';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test store constant_time_comparison_is_still_wired -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/src/secret.rs; test $rc -ne 0; }"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [
+    "T-042"
+  ],
+  "adr": [
+    "0015"
+  ],
+  "estimate_h": 2,
+  "manual_check": [
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-store --test store",
+      "expect": "the store tests pass, including the raw-needle assertion"
+    },
+    {
+      "step": "make verify T=T-049",
+      "expect": "4 pass, 0 fail"
+    },
+    {
+      "step": "make check",
+      "expect": "exit 0"
+    }
+  ],
+  "notes": "Found by the T-042 verifier's own mutations, after an automated security review flagged the same raw-needle gap from a different angle. The delivered code is correct in both cases: this closes the guards, not a defect. Note the first mutation string reproduces the exact lossy form that briefly reached HEAD in d1ea98a, so this criterion also guards against that recurring.",
+  "log": [
+    {
+      "ts": "2026-10-22T22:54:17Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "The raw needle became half+half+padding in T-042 and stopped matching the secret; a plaintext leak now survives unless another encoding happens to catch it"
+    },
+    {
+      "ts": "2026-10-22T22:56:36Z",
+      "agent": "planner",
+      "action": "annotated",
+      "note": "Rewritten after the T-042 verifier's second pass. The raw needle in HEAD was already correct -- the lossy version was a mutation a harness commit swept up, since restored in 86e948e. What is missing is not the needle but the criterion that keeps it honest, plus block-comment stripping in code_only()."
+    },
+    {
+      "ts": "2026-10-23T21:54:04Z",
+      "agent": "human",
+      "action": "retired",
+      "note": "Already satisfied by T-042's later rounds, with no work of its own: make verify T=T-049 reports 4 pass, 0 fail against the delivered tree. Both guards it was written for landed in T-042 rounds 3 and 4 — raw_needle_is_the_secret_itself asserts the identity, and code_only() strips block comments, which the T-042 verifier confirmed withstands nested comments, raw string literals, doc comments and a // inside a string. A task whose criteria pass before any work is a decorative task; retiring it is the honest record, not leaving it in the backlog as phantom work."
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "id": "T-051",
+  "title": "Make the differential vector carry the characters its comment claims",
+  "why": "T-042's forms_are_secret_independent uses UNPINNED_SECRET, whose comment and whose DoD criterion both state that its standard-base64 encoding contains '+' and '/'. It contains '+' twice and no '/' at all: +v5WQVVMVC1TV0VFUC1ESUZGRVJFTlRJQUy+7w==. The verifier proved the consequence rather than asserting it -- deleting the '/' half of the assertion leaves all 20 tests green, so that half is dead text. The test is still sound, carried by the '+' check and the literal pin, but a false technical claim in a comment is the defect this project has been bitten by twice: secret.rs claimed 160 random bits while producing 100, and a verifier read it and believed it.",
+  "scope": {
+    "in": [
+      "Change UNPINNED_SECRET to a vector whose standard-base64 encoding really carries both '+' and '/', and update its literal",
+      "Correct T-042's criterion 20 check text, which repeats the same false claim",
+      "Confirm the '/' half of the assertion is live by deleting it and seeing a test fail"
+    ],
+    "out": [
+      "Changing the comment to match the vector instead of the vector to match the comment: the test is stronger with both characters exercised",
+      "The second finding from the same report -- that forms() can special-case both named vectors -- which is the acknowledged stopping point of that family of guards",
+      "Anything under crates/store/src/"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The differential vector's standard encoding carries both base64-specific characters",
+      "verify": "python3 -c \"import re,base64,sys;s=open('crates/store/tests/store.rs').read();m=re.search(r'const UNPINNED_SECRET: &\\\\[u8\\\\] = b\\\"([^\\\"]*)\\\"',s);assert m,'UNPINNED_SECRET not found';raw=m.group(1).encode().decode('unicode_escape').encode('latin-1');e=base64.b64encode(raw).decode();sys.exit(0 if '+' in e and '/' in e else f'encoding {e} lacks + or /')\""
+    },
+    {
+      "check": "Dropping the '/' half of the assertion makes a test fail, so it is not dead text",
+      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();import re;m=re.sub(r\\\"\\\\s*&& !url_safe\\\\.contains\\\\(&b'/'\\\\)\\\",'',s,count=1);assert m!=s,'mutation did not apply: the / check moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test store forms_are_secret_independent -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0011"
+  ],
+  "estimate_h": 1,
+  "manual_check": [
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-store --test store",
+      "expect": "20 tests pass"
+    },
+    {
+      "step": "make verify T=T-051",
+      "expect": "3 pass, 0 fail"
+    },
+    {
+      "step": "make check",
+      "expect": "exit 0"
+    }
+  ],
+  "notes": "Found by the T-042 verifier on the sixth round, reported as an observation rather than grounds for return under the owner's standing instruction to stop after that round. Candidates that carry both characters, confirmed by hand: b\"\\xfb\\xffVAULT-SWEEP-DIFFERENTIAL\\xbe\\xef\" gives +/9WQVVMVC1TV0VFUC1ESUZGRVJFTlRJQUy+7w==. T-042 is in done and its DoD is not rewritten except for criterion 20's check text, which states the falsehood; that is a correction of fact, not a widening of the contract.",
+  "log": [
+    {
+      "ts": "2026-10-23T19:34:01Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "A comment and a DoD criterion both claim the differential vector carries '+' and '/'; it carries no '/', and the verifier showed that half of the assertion is dead text"
+    }
+  ]
+}

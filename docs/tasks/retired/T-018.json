@@ -64,6 +64,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Its subject, T-006's table criteria over ADR 0008, describes a design ADR 0018 (proposed) withdraws, and once ADR 0008 reads superseded by 0018 the manual_check expectation 'make verify T=T-006 still 5 pass' stops being true (criterion 1 greps for accepted|rejected). The harness weakness it names is real and general; whether to keep it, retarget it at a live ADR table, or retire it is for the owner."
+    },
+    {
+      "ts": "2026-10-22T22:37:57Z",
+      "agent": "human",
+      "action": "retired",
+      "note": "Withdrawn with T-006: it exists only to repair a criterion of T-006's DoD, and that task is retired unbuilt. The lesson it carried (a forward-running regex matches the next table and reports success) is recorded in docs/tasks/README.md"
     }
   ]
 }

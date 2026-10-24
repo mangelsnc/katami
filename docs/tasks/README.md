@@ -117,6 +117,56 @@ make board
   a backup happened to exist — and a `manual_check` step that hands
   `git checkout` to a human would do the same to their working tree.
 
+* **A blatant mutation certifies that a test is not inert; it does not show
+  the test is hard to fool.** Mutating a figure to an absurd value, or
+  flipping a denial into a flat affirmation, proves only that the check runs.
+  The defects that survive are plausible: a true statement placed where it
+  reads as governing a false one. T-048's check for forbidden claims passed
+  every crude mutation in its DoD and was then defeated by
+  `It is not yet audited: this is verifiable secret sharing` — a real negation,
+  inside the window, governing the wrong word. Where a criterion exists so a
+  human no longer has to read something, name an **adversarial** mutation it
+  must survive, not only a crude one.
+
+* **Isolate each probe.** The same check first appeared to catch that
+  affirmation, but only because the probe had broken a second claim on the
+  next line, and the failure named that one instead. A test reporting success
+  for the wrong reason is how a weak check survives review — and so is a test
+  reporting failure for the wrong reason.
+
+* **Mutate in a scratch worktree, never in a shared tree.** A mutation makes
+  the code genuinely wrong for as long as it is applied, and anything reading
+  the tree in that window sees the broken version. In one day this produced a
+  false security alert from a background scan, and a broad `git add` in another
+  agent's commit that swept a live mutation into a branch, where a lossy
+  needle let a plaintext secret go undetected until it was spotted. Use
+  `git worktree add -d /tmp/<name> HEAD`, mutate there, and remove it when
+  done.
+
+* **Never background a command while a mutation is applied.** Two verifiers
+  were killed by the stall watchdog mid-run with a mutation live, because they
+  backgrounded a test and stopped making progress. They had been disciplined
+  enough to leave nothing behind, but a crash at the wrong moment leaves the
+  tree broken with nobody left to restore it. Run it in the foreground and
+  wait.
+
+* **Name the files in a commit.** `git add -A` picks up whatever else is in
+  the tree, including another agent's work in progress. A commit whose subject
+  said "Makefile and scripts" also carried a test file mid-mutation. The opposite
+  failure is quieter and worse: a commit naming paths that stage nothing leaves
+  the work uncommitted while the message says it shipped. T-050 was marked
+  `done` with its source edits, two ADR corrections and a new test file still
+  sitting unstaged, one `git checkout` from gone, and the commit message
+  described changes the commit did not contain. **Read `git show --stat` after
+  committing**, and treat a commit message as a claim that has to be true.
+
+* **A mutation string is only as current as the code it names.** When a task
+  rewrites the text another task's mutation targets, that mutation silently
+  stops mutating. A DoD criterion carrying `assert m != s` fails loudly and is
+  safe; a `manual_check` step without one does not, and hands the owner a
+  passing test that proved nothing. After any task that rewrites source text,
+  re-check the mutation strings of every task that names that file.
+
 * **Documentation is part of the claim boundary.** If a design deliberately
   does *not* provide something, the README and the rustdoc must say so, not
   just the ADR. T-004 was returned because the README still promised a fix

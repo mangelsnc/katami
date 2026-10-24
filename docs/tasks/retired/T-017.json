@@ -75,6 +75,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Obsolete under ADR 0016 (proposed), which supersedes ADR 0005 after the owner's answers of 2026-10-18: the dead man's switch runs on the owner's instance through check-in links, and there are no custodian-held signed renewals left to design. Not moved: the planner cannot close a task. Recommend the owner retires it once ADR 0016 is accepted."
+    },
+    {
+      "ts": "2026-10-22T22:37:57Z",
+      "agent": "human",
+      "action": "retired",
+      "note": "Withdrawn by the check-in pipeline (ADR 0016, supersedes 0005): it designs signed renewals that custodians verify locally, and no custodian verifies anything locally any more. The owner's instance runs the clock"
     }
   ]
 }

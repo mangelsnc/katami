@@ -1,0 +1,310 @@
+{
+  "id": "T-042",
+  "title": "Close the four store mutations T-023's DoD survives, and repair its secret-search guard",
+  "why": "The T-023 verifier mutated the delivered store and found four mutations that all seven tests survived. The code is correct in every case; what is missing is a criterion that would notice if it stopped being correct. The worst, Verifier::matches comparing only the first byte, was brute-forced on the second guess: a complete bypass of the destruction gate, undetected. The same verifier also showed that T-023's criterion 4 has a vacuity guard that does not guard: replacing every needle with a string that matches nothing left the test green, because the guard searches three separate literals rather than the needles themselves. A test that proves the files are readable while claiming to prove no secret reached disk is worse than no test, because it is believed. These are properties the project means, so they are written by hand with their intent attached, independently of what the tool in T-041 reports (ADR 0020).",
+  "scope": {
+    "in": [
+      "A test asserting the destruction-key comparison examines the whole verifier: a candidate sharing a long prefix with the real key is rejected, and a batch of wrong candidates all fail",
+      "A structural test asserting the constant-time path is still wired in secret.rs, following the precedent T-009 set for Digest32: the call is present, PartialEq is not what decides the match, and the digest is not compared with ==",
+      "A test asserting the wrapped data key is bound to its vault id: a wrapped key and salt moved into another vault's record fail to unwrap under the right password",
+      "A test asserting two vaults created in a row get different Argon2id salts",
+      "Repairing T-023's no_secret_from_creation_is_stored: the vacuity guard must assert that each needle-building step yields a non-empty value derived from the real secret, so that a needle degenerating to an empty or constant string fails the test rather than passing it",
+      "Extending that test's encodings to catch a secret split across a line break, which is what pretty-printed JSON or a wrapped text export produces without anyone intending it",
+      "Assert the search carries every form the builder produces, and that each form is the encoding it is named for",
+      "Pin the swept secret set and each encoding to literal expected values, so no refactor of forms(), needles() or creation_secrets() can move what the guards are measured against"
+    ],
+    "out": [
+      "Changing any production code in crates/store: the implementation is correct and this task only makes its correctness verifiable. If a criterion cannot be satisfied without a production change, stop and record it rather than editing src/",
+      "Any timing measurement of the constant-time comparison: ADR 0009's precedent in T-009 settled that the signal sits below the noise floor in a container, so the guard is structural",
+      "crates/core's own survivors: T-041 maps those and T-043 closes them",
+      "The make mutants target and the gate: T-041 and T-043",
+      "Moving T-023 out of review: a verifier decides that",
+      "Changing T-023's DoD or task file: it is in done, and the harness does not rewrite a closed task's contract. The criteria live here instead"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A candidate destruction key sharing an arbitrarily long prefix with the real one is still rejected, and a batch of wrong candidates all fail, so the comparison cannot be examining only a prefix",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store destruction_key_is_compared_whole -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "That test dies if the comparison stops examining the whole key: truncating Verifier::matches to the first byte makes it fail",
+      "verify": "cp crates/store/src/secret.rs /tmp/t39p.bak && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();m=s.replace('self.0.as_bytes().ct_eq(other.0.as_bytes()).into()','self.0.as_bytes()[..1].ct_eq(&other.0.as_bytes()[..1]).into()',1);assert m!=s,'mutation did not apply: the ct_eq call in Verifier::matches has moved';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-store --test store destruction_key_is_compared_whole -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t39p.bak crates/store/src/secret.rs; test $rc -ne 0"
+    },
+    {
+      "check": "A structural test asserts the constant-time path is still wired in Verifier::matches: ct_eq is used there, the match is not decided by a derived comparison, and the digest is not compared with ==. This is a STRUCTURAL guard over the source of secret.rs, following T-009's precedent: it proves the constant-time path has not been refactored away and does NOT prove the absence of an early exit at runtime",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store constant_time_comparison_is_still_wired -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The structural guard dies if ct_eq is replaced by ==",
+      "verify": "cp crates/store/src/secret.rs /tmp/t39c.bak && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();m=s.replace('self.0.as_bytes().ct_eq(other.0.as_bytes()).into()','self.0.as_bytes() == other.0.as_bytes()',1);assert m!=s,'mutation did not apply: the ct_eq call in Verifier::matches has moved';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-store --test store constant_time_comparison_is_still_wired -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t39c.bak crates/store/src/secret.rs; test $rc -ne 0"
+    },
+    {
+      "check": "A wrapped data key is bound to its vault: moving one vault's wrapped key and salt into another vault's record makes it fail to unwrap under its own correct password",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store wrapped_key_does_not_move_between_vaults -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "That test dies if the vault id stops being associated data: dropping the id from wrap_aad makes it fail",
+      "verify": "cp crates/store/src/vault.rs /tmp/t39a.bak && python3 -c \"p='crates/store/src/vault.rs';s=open(p).read();m=s.replace('for field in [WRAP_LABEL.as_bytes(), id.as_bytes()] {','for field in [WRAP_LABEL.as_bytes()] {',1);assert m!=s,'mutation did not apply: the wrap_aad field list has changed';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-store --test store wrapped_key_does_not_move_between_vaults -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t39a.bak crates/store/src/vault.rs; test $rc -ne 0"
+    },
+    {
+      "check": "Two vaults created in a row carry different Argon2id salts",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store each_vault_gets_its_own_salt -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "That test dies if the salt becomes constant across vaults",
+      "verify": "cp crates/store/src/vault.rs /tmp/t39s.bak && python3 -c \"p='crates/store/src/vault.rs';s=open(p).read();m=s.replace('let salt = generate_salt();','let salt = [7u8; SALT_LEN];',1);assert m!=s,'mutation did not apply: the generate_salt call in create has moved';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-store --test store each_vault_gets_its_own_salt -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t39s.bak crates/store/src/vault.rs; test $rc -ne 0"
+    },
+    {
+      "check": "no_secret_from_creation_is_stored also catches a secret written across a line break, the one encoding a pretty-printer or a wrapped export produces unintentionally",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store no_secret_from_creation_is_stored -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && docker compose run --rm dev sh -c \"grep -c 'line' crates/store/tests/store.rs\" >/dev/null && python3 -c \"import sys;s=open('crates/store/tests/store.rs').read();sys.exit(0 if 'newline' in s or 'line break' in s or 'wrapped' in s else 1)\""
+    },
+    {
+      "check": "The line-break form genuinely catches a secret: a probe file in the data directory holding the vault password split by a newline makes no_secret_from_creation_is_stored fail",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store line_broken_secret_is_detected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The secret search's vacuity guard binds to the needles themselves: making the vault password render as an empty string makes no_secret_from_creation_is_stored fail instead of passing vacuously",
+      "verify": "cp crates/store/src/secret.rs /tmp/t39v.bak && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();m=s.replace('    pub fn as_str(&self) -> &str {\\n        &self.0\\n    }','    pub fn as_str(&self) -> &str {\\n        \\\"\\\"\\n    }',1);assert m!=s,'mutation did not apply: GeneratedSecret::as_str has changed shape';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-store --test store no_secret_from_creation_is_stored -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t39v.bak crates/store/src/secret.rs; test $rc -ne 0"
+    },
+    {
+      "check": "Every form the builder produces is searched for, so dropping one from the search is caught",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store every_built_form_is_searched_for -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Skipping a form inside needles() makes that test fail",
+      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();m=s.replace('        for (i, form) in built.iter().enumerate() {','        for (i, form) in built.iter().enumerate().skip(1) {',1);assert m!=s,'mutation did not apply: the per-form loop changed shape';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test store every_built_form_is_searched_for -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
+    },
+    {
+      "check": "Each encoding form is the encoding it is named for, not merely derived and long enough",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store each_form_is_the_encoding_it_claims -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Degenerating the base64 form makes that test fail",
+      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();m=s.replace('        B64.encode(secret).into_bytes(),','        { let mut v = secret.to_vec(); v.extend_from_slice(b\\\"Q\\\"); v },',1);assert m!=s,'mutation did not apply: the base64 form changed shape';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test store each_form_is_the_encoding_it_claims -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
+    },
+    {
+      "check": "The set of secrets swept is pinned to literal names, so dropping one is caught",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store creation_secrets_are_pinned -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Dropping the data key from creation_secrets() makes that test fail",
+      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();m=s.replace('        (\\\"data key\\\".to_string(), new.data_key.as_bytes().to_vec()),\\n','',1);assert m!=s,'mutation did not apply: the data key entry moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test store creation_secrets_are_pinned -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
+    },
+    {
+      "check": "Each encoding is pinned to a literal expected value for a fixed secret, including bytes that distinguish the two base64 alphabets",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store forms_match_their_literal_encodings -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Emitting standard base64 where url-safe is named makes that test fail",
+      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();m=s.replace('URL_SAFE_NO_PAD','STANDARD_NO_PAD',1);assert m!=s,'mutation did not apply: the url-safe engine moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test store forms_match_their_literal_encodings -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
+    },
+    {
+      "check": "forms() is asserted to be secret-independent: for a secret named by no other guard, whose standard-base64 encoding carries + and /, the url-safe form is asserted to contain neither. Pinning one vector constrains forms() only on that vector, and URL_SAFE_NO_PAD decodes the standard alphabet, so every other guard is blind to a url-safe form emitted under the standard alphabet",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store forms_are_secret_independent -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "That test dies if forms() special-cases the pinned vector: a branch leaving the pinned path intact and encoding every other secret under the standard alphabet makes it fail, where the other nineteen tests stay green",
+      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();old='fn forms(secret: &[u8]) -> Vec<Vec<u8>> {\\n    let hex: String = secret.iter().map(|b| format!(\\\\\\\"{b:02x}\\\\\\\")).collect();\\n    vec![';new='fn forms(secret: &[u8]) -> Vec<Vec<u8>> {\\n    let hex: String = secret.iter().map(|b| format!(\\\\\\\"{b:02x}\\\\\\\")).collect();\\n    if secret != PINNED_SECRET {\\n        return vec![\\n            secret.to_vec(),\\n            hex.clone().into_bytes(),\\n            hex.to_uppercase().into_bytes(),\\n            B64.encode(secret).into_bytes(),\\n            base64::engine::general_purpose::STANDARD_NO_PAD\\n                .encode(secret)\\n                .into_bytes(),\\n            line_broken(secret),\\n        ];\\n    }\\n    vec![';m=s.replace(old,new,1);assert m!=s,'mutation did not apply: the head of forms() changed shape';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test store forms_are_secret_independent -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-store --test store",
+      "expect": "more tests than T-023's seven, all passing; the new names mention the destruction key, the wrapped key moving between vaults, and the salt"
+    },
+    {
+      "step": "make verify T=T-042",
+      "expect": "before the work: the criteria naming new test functions fail because those tests do not exist. After: all pass"
+    },
+    {
+      "step": "make show T=T-023",
+      "expect": "its DoD now names the five new tests, and its log has an entry explaining the four survivors and the weak guard"
+    }
+  ],
+  "adr": [
+    "0004",
+    "0012",
+    "0015",
+    "0020"
+  ],
+  "estimate_h": 4,
+  "notes": "Every mutation string in this DoD was checked against crates/store/src as it stands on branch task/T-023 on 2026-10-19 and matches exactly once; each mutation asserts it applied, so a refactor that moves the target turns the criterion red rather than letting it pass silently. The constant-time criterion follows T-009's precedent verbatim: a structural guard over the source, never a timing measurement, because the signal sits below the container's noise floor. Criterion 11's mutation makes GeneratedSecret::as_str return an empty string, which is precisely the future edit the verifier named: today the test passes under it, and after this task it must not. Criterion 9's second half checks the test's own text names the line-break case so the encoding is documented, while criterion 10 is what proves it works; they are deliberately separate because the first can be satisfied by a comment and the second cannot. T-023 stays in review throughout: this task does not move it. Concurrency: disjoint from T-041, but a concurrent run needs its own worktree (ADR 0013). Both tasks touch docs/tasks, so sequential in the main tree is cheaper.",
+  "log": [
+    {
+      "ts": "2026-10-19T20:00:07Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "From the T-023 verifier's findings: four surviving mutations on correct code, a vacuity guard that does not guard, and a missing line-break encoding. The implementation is correct; only the criteria are missing."
+    },
+    {
+      "ts": "2026-10-21T15:52:32Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Scope corrected by the owner's decision: the four criteria live in this task, and T-023's DoD is left as it was verified. The harness does not rewrite a closed task's contract, and reopening a merged task to widen its DoD would undo an approval. Also now depends on T-045, because both touch secret.rs and T-045 changes what this task guards: the guards should cover the final code, not a version about to be replaced"
+    },
+    {
+      "ts": "2026-10-22T22:14:00Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-22T22:14:00Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-22T22:20:41Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Added destruction_key_is_compared_whole, constant_time_comparison_is_still_wired (structural, over secret.rs, T-009's precedent), wrapped_key_does_not_move_between_vaults, each_vault_gets_its_own_salt and line_broken_secret_is_detected; repaired no_secret_from_creation_is_stored's vacuity guard so it binds to the needles themselves and added the line-break encoding. No production code under crates/store/src was touched. Criteria 1-11 and 13's fmt/lint/test/language/adr stages verified green; all five mutation criteria (2, 4, 6, 8, 11) were run and each kills its test. NOT DONE: criterion 12 requires adding the new test names to T-023's DoD, which this task's own scope.out forbids ('Changing T-023's DoD or task file') and which the owner's 2026-10-21 log note settled the other way ('the four criteria live in this task, and T-023's DoD is left as it was verified'). I did not edit T-023 and did not alter criterion 12; a decision is needed on which of the two the contract means. ALSO BLOCKED: make check cannot go green because validate-tasks reports 'T-042 is in in-progress but T-045 is not in done' — T-045 is merged into main but held in review by its own unresolved manual criterion, which only the owner closes (ADR 0014). Simulating T-045 in done clears T-042's gate and leaves only that manual criterion. Separately noted, out of scope here: CHARS_FOR_160_BITS and its message at crates/store/tests/store.rs:353-374 still say 160 bits though SECRET_CHARS is now 35 (175 bits); that text belongs to T-045."
+    },
+    {
+      "ts": "2026-10-22T22:32:04Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "Criterion 12 fails (T-023's DoD lacks the five test names), and independent mutation testing shows the task's central properties are not secured: (a) Verifier::matches ignoring the LAST digest byte survives all 14 tests, including destruction_key_is_compared_whole, whose stated purpose is that the comparison cannot examine only part of the key; (b) the repaired vacuity guard still admits the exact T-023 bypass - replacing every needle with a non-matching constant leaves no_secret_from_creation_is_stored green, because the guard constrains the sources but never checks a form is derived from its source; (c) degenerating line_broken() to a constant leaves BOTH no_secret_from_creation_is_stored and line_broken_secret_is_detected green, since the latter builds its leak with the same degenerate function."
+    },
+    {
+      "ts": "2026-10-22T22:32:17Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "Criterion 12 fails (T-023's DoD lacks the five test names - owner's call, see 2026-10-21 log note). Independent mutation testing also shows the task's central properties are not secured: (a) Verifier::matches ignoring the LAST digest byte survives all 14 tests, including destruction_key_is_compared_whole, whose stated purpose is that the comparison cannot examine only part of the key; (b) the repaired vacuity guard still admits the exact T-023 bypass - replacing every needle with a non-matching constant leaves no_secret_from_creation_is_stored green, because the guard constrains the sources but never checks a form is derived from its source; (c) degenerating line_broken() to a constant leaves BOTH no_secret_from_creation_is_stored and line_broken_secret_is_detected green, since the latter builds its leak with the same degenerate function."
+    },
+    {
+      "ts": "2026-10-22T22:33:48Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-22T22:42:35Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Three surviving mutations closed: whole-digest comparison probed at both ends, needle forms bound to their source, line-break probe built independently of the function it tests"
+    },
+    {
+      "ts": "2026-10-22T22:44:12Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "Repaired the three properties the verifier found unsecured, in crates/store/tests/store.rs only; crates/store/src/ is untouched (git diff main -- crates/store/src/ is empty).\n\n(1) destruction_key_is_compared_whole now probes every digest position, not just the front. The first-byte collision search is kept unchanged (deterministic: all 256 first-byte values are reached by index <= 1821). Added to it is a positional probe that inverts one hex character of the real digest at a time, builds a Verifier from it through the same serde(transparent) deserialisation a record is read with, and requires the real key to be rejected. A candidate colliding on all but one chosen byte cannot be found by search, so the disagreement is placed in the stored digest instead. This needed no production change: Verifier is already Deserialize. Mutation evidence: Verifier::matches comparing a[..a.len()-1].ct_eq(&b[..b.len()-1]) now FAILS the test, where it was green across all 14 before; a comparison that drops digest position 30, a middle byte, also FAILS. Head, tail and middle are covered.\n\n(2) The vacuity guard now binds each form to its source. needles() encodes a control of the SAME LENGTH as each source (control_for: every byte XOR 0xff) through the same forms(), and requires form i of the real secret to differ from form i of the control. A form built from a constant comes out identical for both and dies; a form derived from the bytes cannot. Same length matters: a length-derived constant would escape a fixed-length control. Mutation evidence: replacing the whole body of forms() with vec![vec![b'Z'; 400]; 6] now FAILS no_secret_from_creation_is_stored AND line_broken_secret_is_detected; the hex-to-ab bypass (right length, derived from nothing) also FAILS. Both were green before.\n\n(3) line_broken_secret_is_detected now builds its probe leak independently of line_broken(), splicing the password around a newline inline and asserting the contiguous password is absent from the probe, so only a form tolerating the break can find it. Mutation evidence: degenerating line_broken() to vec![b'Q'; secret.len() + 1] now FAILS BOTH that test and no_secret_from_creation_is_stored; both were green before.\n\n(4) constant_time_comparison_is_still_wired is anchored by code_only(), which strips line comments and string-literal contents before the assertions. Mutation evidence: putting ct_eq in a comment while the real comparison short-circuits with starts_with now FAILS; it passed before.\n\nVerification: criteria 1-11 pass (make verify T=T-042 reports 11 pass, 2 fail). make fmt-check, make lint and make test are green; the 14 store tests pass.\n\nNOT DONE, unchanged from the previous submission, both outside what I can settle: criterion 12 requires adding the five test names to T-023's DoD, which this task's own scope.out forbids and the owner's 2026-10-21 log note settled the other way. I did not edit T-023 and did not rewrite the criterion. Criterion 13 (make check) cannot go green because validate-tasks reports that T-042 is in in-progress but T-045 is not in done: T-045 is merged into main but held in review by its own unresolved manual criterion, which only the owner closes (ADR 0014). fmt, lint and tests, the stages this task's work could break, are green.\n\nAlso noted, out of scope here and unchanged: CHARS_FOR_160_BITS at crates/store/tests/store.rs:353-374 is a lower bound that still asserts something true; it belongs to T-045."
+    },
+    {
+      "ts": "2026-10-22T22:44:32Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "Criterion 12 struck by the owner. It required T-023's DoD to carry the five new test names, which this task's own scope.out forbids (\"Changing T-023's DoD or task file: it is in done... The criteria live here instead\") and which the owner's log note of 2026-10-21 overrode. The criterion was written 2026-10-19, before that correction, and is stale text the correction did not sweep up. It is struck because it contradicts the scope, not because it was hard to satisfy: the properties it pointed at are proved by the five tests this task delivers. T-023 is untouched and keeps the DoD it was verified against."
+    },
+    {
+      "ts": "2026-10-22T22:55:16Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "Two surviving mutations show two of the task's central guards are decorative. (1) forms()'s raw plaintext form can be replaced by a lossy full-length derivative (first half repeated to the original length) and ALL 14 tests stay green - including no_secret_from_creation_is_stored with the vault password sitting VERBATIM in a file in the data directory. The vacuity guard checks length >= and difference-from-control, neither of which forces the raw form to equal the secret; add an assertion that forms(secret)[0] == secret. (2) code_only() strips only // line comments, so '/* ct_eq */ self.0.as_bytes().starts_with(other.0.as_bytes())' satisfies constant_time_comparison_is_still_wired and survives all 14 tests, losing the constant-time property undetected; code_only must strip /* */ block comments too. Mutations that correctly die: middle-byte digest skip (position 30), half-length raw form, fixed-position line_broken split. All 12 DoD criteria as written pass (make verify: 12 pass, 0 fail, 0 manual) and git diff main -- crates/store/src/ is empty, so scope holds. SEPARATE REPO-INTEGRITY ISSUE, not T-042's fault: commit d1ea98a ('Carry task notes through the environment') swept an in-flight verifier mutation of crates/store/tests/store.rs into HEAD via a broad git add; HEAD's forms() now contains the lossy mutation. The correct content is 90fb481's version, which is what the working tree holds."
+    },
+    {
+      "ts": "2026-10-22T22:57:12Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-22T23:03:27Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Raw needle bound to the secret itself and code_only now strips block comments; both mutations the verifier found now kill their test"
+    },
+    {
+      "ts": "2026-10-23T07:12:01Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "Two surviving mutations show needle coverage is still unguarded, in a way the fixed raw-needle assertion does not reach. (1) needles() can drop the raw form after forms() builds it correctly - '.enumerate()' -> '.enumerate().skip(1)' in the per-form loop - and all 15 tests stay green WITH the vault password sitting VERBATIM in a file in the data directory. raw_needle_is_the_secret_itself asserts forms(secret)[0]==secret but nothing asserts needles() keeps form 0, so the guard constrains the builder and not the search. (2) The base64 form can be degenerated: replacing 'B64.encode(secret).into_bytes()' with 'secret.to_vec() + b\"Q\"' leaves all 15 tests green while a base64-encoded data key written into the data directory goes undetected; the unmutated test catches that same leak ('data key appears in .../leak.txt'). The control-vs-form check does not catch either, because a degenerate form derived from the secret still differs from the control. All 12 DoD criteria pass (make verify: 12 pass, 0 fail, 0 manual), make check exits 0, git diff main -- crates/store/src/ is empty, and the DoD is unweakened against 90fb481. The two previously-reported survivors are genuinely fixed: code_only() withstood nested block comments, multi-line block comments, raw strings, '//' inside string literals, doc comments and a string-embedded '/*', killing every bypass; the middle-byte digest probe, the length guard and the line-break split guard all still kill."
+    },
+    {
+      "ts": "2026-10-23T07:13:53Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "Four criteria added by the owner's orchestrator after a third return. Each round closed the guard the previous verifier named, and each time a new mutation walked through the same hole: the DoD constrains every form individually (derived from its source, long enough, unlike a control) but never ties the searched set to the built set, nor asserts a form is the encoding it is named for. Reproduced directly: needles() skipping form 0 leaves all 15 tests green with the vault password verbatim on disk; degenerating the base64 form hides a base64-encoded data key. Adding the criteria rather than leaving them to the next verifier's imagination, since the DoD passing while the headline property is bypassable is the defect, not the tests."
+    },
+    {
+      "ts": "2026-10-23T07:14:31Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-23T07:22:46Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Tied the searched needle set to the built forms and bound each form to its named encoding; both survivors now kill their test"
+    },
+    {
+      "ts": "2026-10-23T07:22:58Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "Both survivors closed in crates/store/tests/store.rs only; crates/store/src/ is untouched (git diff main -- crates/store/src/ is empty).\n\n(1) every_built_form_is_searched_for. The guard was on the builder, never on the search. The new test creates a real vault, collects the needle set needles() actually returns, and requires every form forms() builds for every creation secret to be present in it. Mutation evidence: '.enumerate()' -> '.enumerate().skip(1)' in needles()'s per-form loop now FAILS with 'form 0 of the vault password is built but never searched for'; it was green across all 15 tests before, with the vault password verbatim on disk.\n\n(2) each_form_is_the_encoding_it_claims. Each form is now decoded back rather than merely checked for length and difference from a control: the raw form equals the secret, both hex forms parse back through a digit-by-digit decoder (and the upper form is the lower one upper-cased), both base64 forms decode back through their own engines, and the line-break form holds exactly one newline whose removal gives the secret back. The vector length is pinned at six so adding or dropping a form is caught. Mutation evidence: the base64 degeneration from criterion 15 now FAILS ('the base64 form is not base64'). Four further degenerations were probed in the same throwaway worktree and all FAIL: corrupting one hex digit, replacing the url-safe form with a suffixed copy, changing the line-break separator from newline to 'X' (which kills line_broken_secret_is_detected too), and deleting the upper-hex form from the vector.\n\nAll mutations were applied in a detached worktree at /tmp/t042fix, restored with cp and the worktree removed; the shared tree never carried one.\n\nVerification: make verify T=T-042 reports 15 pass, 1 fail. The 17 store tests pass. make fmt-check and make lint are green (decode_hex's even-length assertion uses is_multiple_of, which clippy requires).\n\nNOT DONE: criterion 16, make check. Its only blocking error is validate-tasks reporting that T-042 depends on T-045, which is merged into main but held in review by its own unresolved manual criterion that only the owner closes (ADR 0014). fmt, lint, the Rust tests and the harness suite are all green; the task gate is the sole failure."
+    },
+    {
+      "ts": "2026-10-23T07:35:46Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "Two surviving mutations bypass the headline property while all 16 DoD criteria pass. (1) creation_secrets() can drop the data key and all 17 tests stay green with the raw 32-byte data key VERBATIM in a file in the data directory: every_built_form_is_searched_for iterates creation_secrets() on both sides of its containment check, so the built and searched sets shrink together and the comparison is vacuous. It needs an independent anchor - assert the source set's size and that each named secret is present. (2) The url-safe base64 form can be made to emit STANDARD base64 and all 17 tests stay green while a url-safe-encoded data key planted on disk goes undetected; the unmutated test catches that same leak. each_form_is_the_encoding_it_claims cannot see it for two compounding reasons: URL_SAFE_NO_PAD.decode accepts the standard alphabet, and the fixed test secret FKAST-ZZZ29-QWERT-MNBVC-HJKLP has no '+' or '/' in its base64 at all, so forms 3 and 4 differ only by a padding character and the alphabet distinction is never exercised. Needs a vector containing bytes that encode to '+'/'/' plus an assertion that form 4 uses the url-safe alphabet (or differs from form 3). Confirmed sound and still killing: the join between the two new tests (rewriting a form inside needles() after forms() builds it dies), reordering the two base64 forms, lower-hex degeneration of the upper-hex form, tail/middle digest skip, code_only block-comment bypass, line_broken separator change. Criteria 1-11 byte-identical to 90fb481; crates/store/src/ untouched. CORRECTION to the last submission: criterion 16 (make check) PASSES, exit 0, 48 valid tasks - the dependency gate covers ready and in-progress only (scripts/tasks.py:574), so it cleared when the task reached review."
+    },
+    {
+      "ts": "2026-10-23T12:41:22Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "Four more criteria added by the owner's orchestrator after a fourth return, adopting the verifier's diagnosis rather than closing another instance. Every guard in this task is RELATIVE -- form against control, built against searched, decoded against secret -- and whatever it is measured against is then free to degenerate with it. Four rounds each closed a named instance and the next mutation walked through the same hole. These criteria add absolute anchors: literal expected values that no refactor can move. The fixed secret must contain bytes encoding to '+' and '/' (e.g. 0xfb 0xff 0xbf), because the current test vector differs between the two base64 alphabets only by a padding character, so the alphabet is never exercised."
+    },
+    {
+      "ts": "2026-10-23T12:41:45Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-23T12:48:24Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Added the two absolute anchors criteria 16-19 ask for, in crates/store/tests/store.rs only. crates/store/src/ is untouched: git diff main -- crates/store/src/ is empty.\n\n(1) creation_secrets_are_pinned asserts the swept set as a literal list of seven names — vault password, destruction key, data key, share 0..3 material — written out rather than derived from creation_secrets(). It also asserts no entry is empty and that four of the names carry the secret they name, so a name surviving while its value degenerates is caught too. Mutation evidence (criterion 17, run in a throwaway worktree): deleting the data key line from creation_secrets() now FAILS with 'the swept set is no longer the three vault secrets and one entry per share', left missing 'data key'. It was green across all 17 tests before.\n\n(2) forms_match_their_literal_encodings pins all six encodings of PINNED_SECRET = b\"\\\\xfb\\\\xff\\\\xbfLEAK-PROBE\\\\xfb\\\\xff\\\\xbf\" to literal byte strings. The fb ff bf bytes are the point: they encode to +/+/ under the standard alphabet and -_-_ under the url-safe one, so the two engines differ in their alphabet and not only in padding. Mutation evidence (criterion 19): URL_SAFE_NO_PAD -> STANDARD_NO_PAD now FAILS with 'the url-safe base64 form', left 43 47 43 47 (+/+/) against right 45 95 45 95 (-_-_). It was green before.\n\nThe relative guards are all kept: raw_needle_is_the_secret_itself, every_built_form_is_searched_for, each_form_is_the_encoding_it_claims and needles()'s control-input vacuity guard are unchanged. This adds a floor under them.\n\nVerification: make verify T=T-042 reports 19 pass, 1 fail. All 19 tests in crates/store/tests/store.rs are green. make fmt-check, make lint, make test, make check-language and make check-adr-index are each green on their own.\n\nNOT DONE: criterion 20 (make check) fails only on validate-tasks, on two problems that predate this work and that I reproduced with my change stashed: 'docs/tasks/backlog/T-050.json: missing log' and 'T-042 is in in-progress but T-045 is not in done'. T-045 is merged into main but held in review by its own unresolved manual criterion, which only the owner closes (ADR 0014). I confirmed by simulating T-045 in done that T-042's gate clears and nothing of mine is implicated; T-045.json was restored byte-identical (cmp clean) and the tree verified clean afterwards. Neither problem is code, and neither is mine to settle.\n\nAll mutations were applied in a detached worktree at /tmp/t042fix with COMPOSE_PROJECT_NAME=t042fix, which was removed after; the main tree was never mutated."
+    },
+    {
+      "ts": "2026-10-23T12:57:26Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "forms() special-casing PINNED_SECRET leaves the live path emitting STANDARD base64 where url-safe is named, with all 19 tests green and a url-safe-encoded data key verbatim in the data directory. forms_match_their_literal_encodings only ever sees the special-cased branch, so the anchor pins a branch rather than the function. Needs the pinned vector to flow through the same code path the live sweep uses, or a differential assertion that forms() is secret-independent."
+    },
+    {
+      "ts": "2026-10-23T16:32:03Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-23T16:39:48Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "The owner authorised a final scoped round: close the one named hole and stop. The surviving mutation was forms() special-casing PINNED_SECRET -- a branch keeping the pinned path intact while encoding every other secret under the standard alphabet. Every existing guard missed it because URL_SAFE_NO_PAD.decode accepts the standard alphabet, so the round-trip check in each_form_is_the_encoding_it_claims passes either way, and the literal pins only constrain forms() on the one vector they name. Added forms_are_secret_independent: it uses a third secret named by no other guard, whose standard base64 carries '+' and '/', and asserts the url-safe form contains neither. A branch cannot satisfy that without applying the same transformation to every input. Chose the differential assertion over routing the pinned vector through needles()/creation_secrets(): both close the hole, the assertion is cheaper, and it attacks the alphabet directly rather than relying on a single code path staying single. Verified by mutation in a throwaway worktree: with the special-casing applied, 19 passed and forms_are_secret_independent failed; restored with cp and the tree is clean. Criteria 20 and 21 added for the test and that mutation, make check kept last. crates/store/src/ is untouched: 'git diff main -- crates/store/src/' is empty."
+    },
+    {
+      "ts": "2026-10-23T16:40:04Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Closed the fifth and final named hole: forms() could special-case the pinned vector, so the literal anchors guarded a branch rather than the function. Added forms_are_secret_independent, a differential assertion on a third secret named by no other guard. Mutation-verified: with the special-casing applied 19 passed and only the new test failed. Criteria 20 and 21 added, make check last. crates/store/src/ untouched."
+    },
+    {
+      "ts": "2026-10-23T19:32:01Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": "All 22 criteria pass, run verbatim. Criteria 1-11 byte-identical to the planner's original; the differences from it are the owner's strike of old criterion 12 and the eight criteria added across rounds 4 and 5. Nothing weakened. git diff main -- crates/store/src/ is empty: no production code was changed in any of the six rounds.\n\nNo regressions: all seven previously-confirmed guards still kill their mutations, including the code_only block-comment bypass, the tail-byte digest skip, needles() routing to a different builder, and the data-key deletion. The delivered forms_are_secret_independent kills the special-casing mutation and is the only test that does. Pinned literals recomputed independently in Python rather than read from the file; both correct.\n\nTwo findings recorded rather than returned, under the owner's decision to stop after this round. (1) forms() can still special-case BOTH named vectors at the cost of one extra condition, leaving 20 tests green. That is where this family of point-constraints terminates; closing it needs a property over an unnamed input, which a branch cannot exempt because it cannot name it. (2) UNPINNED_SECRET's comment and criterion 20 both state its standard encoding carries '+' and '/'; it carries '+' twice and no '/', and deleting that half of the assertion leaves all 20 tests green, so it is dead text. The test remains sound, carried by the '+' check and the literal pin. Queued as T-051."
+    }
+  ],
+  "depends_on": [
+    "T-045"
+  ]
+}

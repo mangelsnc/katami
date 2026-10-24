@@ -98,14 +98,18 @@ now: ## Current date in the log format (never make dates up)
 # transition, so it never substitutes for a state change the work needs.
 .PHONY: note
 note: ## append a log note, no state change (T=T-NNN, A=agent, N="what happened")
-	@test -n "$(T)" -a -n "$(A)" -a -n "$(N)" || { echo 'usage: make note T=T-001 A=implementer N="what happened"'; exit 2; }
-	@$(TASKS) note $(T) $(A) "$(N)"
+	@test -n "$(T)" -a -n "$(A)" -a -n "$$TASK_NOTE" || { echo 'usage: make note T=T-001 A=implementer N="what happened"'; exit 2; }
+	@$(TASKS) note $(T) $(A)
 
 # State transitions. They record in the log and move the file with git mv.
 .PHONY: ready start submit pass fail block unblock
+# A note may contain newlines and quotes; a shell word cannot carry them.
+# Exporting it keeps the text intact on its way to the script.
+export TASK_NOTE = $(N)
+
 ready: ## backlog -> ready (T=T-NNN)
 	@test -n "$(T)" || { echo "usage: make ready T=T-001"; exit 2; }
-	@$(TASKS) ready $(T) "$(N)"
+	@$(TASKS) ready $(T)
 
 start: ## -> in-progress (T=T-NNN)
 	@test -n "$(T)" || { echo "usage: make start T=T-001"; exit 2; }
@@ -113,23 +117,30 @@ start: ## -> in-progress (T=T-NNN)
 
 submit: ## -> review (T=T-NNN, N="note")
 	@test -n "$(T)" || { echo "usage: make submit T=T-001"; exit 2; }
-	@$(TASKS) submit $(T) "$(N)"
+	@$(TASKS) submit $(T)
 
 pass: ## -> done (T=T-NNN)
 	@test -n "$(T)" || { echo "usage: make pass T=T-001"; exit 2; }
-	@$(TASKS) pass $(T) "$(N)"
+	@$(TASKS) pass $(T)
 
 fail: ## -> ready with a reason (T=T-NNN, N="what fails")
 	@test -n "$(T)" || { echo 'usage: make fail T=T-001 N="reason"'; exit 2; }
-	@$(TASKS) fail $(T) "$(N)"
+	@test -n "$$TASK_NOTE" || { echo 'fail needs a reason: N="what fails"'; exit 2; }
+	@$(TASKS) fail $(T)
 
 block: ## -> blocked with a reason (T=T-NNN, N="reason")
 	@test -n "$(T)" || { echo 'usage: make block T=T-001 N="reason"'; exit 2; }
-	@$(TASKS) block $(T) "$(N)"
+	@test -n "$$TASK_NOTE" || { echo 'block needs a reason: N="reason"'; exit 2; }
+	@$(TASKS) block $(T)
 
 unblock: ## blocked -> ready (T=T-NNN)
 	@test -n "$(T)" || { echo "usage: make unblock T=T-001"; exit 2; }
-	@$(TASKS) unblock $(T) "$(N)"
+	@$(TASKS) unblock $(T)
+
+retire: ## -> retired, withdrawn unbuilt (T=T-NNN, N="what withdrew it")
+	@test -n "$(T)" || { echo 'usage: make retire T=T-001 N="reason"'; exit 2; }
+	@test -n "$$TASK_NOTE" || { echo 'retiring needs a reason: N="what withdrew it"'; exit 2; }
+	@$(TASKS) retire $(T)
 
 # ── Decisions (ADR) ─────────────────────────────────────────────────────────
 

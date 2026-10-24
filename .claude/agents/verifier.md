@@ -32,6 +32,18 @@ Everything you write is in **English** (ADR 0010).
    `git checkout` it: the work under review is uncommitted, so that discards
    the whole delivery rather than your probe. This already destroyed one
    implementation here.
+
+   **Mutate in a scratch worktree, not the tree under review.** A mutation
+   makes the code genuinely wrong while it is applied, and anything reading
+   that tree in the window sees it: a background scan raised a false alert,
+   and another agent's broad `git add` committed a live mutation onto a
+   branch. Use `git worktree add -d /tmp/<name> HEAD`, mutate there, and
+   `git worktree remove --force` it when done.
+
+   **Never background a command while a mutation is applied.** Two
+   verifications died to the stall watchdog mid-run holding a live mutation.
+   Run tests in the foreground, narrowly scoped (`--test <file> <name> --
+   --exact`), and wait for each one.
 5. **Compare the DoD against the one the planner wrote** (`git show`). If a
    criterion was weakened until the failing state satisfies it, that is a
    failure regardless of what the criterion now says.

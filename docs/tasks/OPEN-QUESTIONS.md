@@ -45,15 +45,15 @@ Recommendations below are the planner's. They are not decisions.
 | Q-012 | ADR 0016 assumption 4: an undelivered pipeline does not activate | T-031, T-037 | open |
 | Q-013 | ADR 0016 assumption 5: a check-in after activation closes unlock | T-033 | open |
 | Q-014 | Which mail and SMS providers first? | Real delivery in the MVP (no task yet) | open |
-| Q-015 | T-006: close manual criteria 3 and 5 as superseded? | T-006 done; ADR 0008 status; Q-017 | open |
-| Q-016 | T-017: retire it? | Backlog hygiene; depends on Q-005, Q-023 | open |
-| Q-017 | T-018: keep, retarget or retire? | Backlog hygiene; depends on Q-015, Q-023 | open |
+| Q-015 | T-006: close manual criteria 3 and 5 as superseded? | T-006 done; ADR 0008 status; Q-017 | **closed 2026-10-23**: neither. T-006 is retired, so there is nothing left to judge |
+| Q-016 | T-017: retire it? | Backlog hygiene; depends on Q-005, Q-023 | **closed 2026-10-23**: yes, retired. ADR 0016 removed local custodian verification |
+| Q-017 | T-018: keep, retarget or retire? | Backlog hygiene; depends on Q-015, Q-023 | **closed 2026-10-23**: retired with T-006, whose criterion it existed to repair |
 | Q-018 | T-019 and T-020: pass as historical, fail, or rewrite? | Both tasks in `review` | open |
 | Q-019 | T-005: re-confirm the publication boundary under the new trust claim? | Making the repository public | open |
 | Q-020 | Hosting for a non-technical owner: accepted risk or a decision? | T-036; contest rule 3 | open |
 | Q-021 | "Windows and macOS through Docker Desktop": accepted risk for rule 2? | ADR 0019 acceptance; the submission | open |
 | Q-022 | The plan file named in CLAUDE.md does not exist: drop or restore? | Planner step 2 | open |
-| Q-023 | How is a task retired? No transition exists | Q-016, Q-017 | open |
+| Q-023 | How is a task retired? No transition exists | Q-016, Q-017 | **closed 2026-10-23**: `make retire T=... N="reason"`, a terminal state needing a stated reason |
 | Q-024 | Three pre-ADR 0014 manual criteria on done tasks: close or leave? | Nothing; clears three validator warnings | open |
 | Q-025 | Accept ADR 0020 (mutation testing required of the engine, on its own cadence)? | T-041, T-042, T-043 | open |
 
