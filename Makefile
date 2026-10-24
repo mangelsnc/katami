@@ -3,6 +3,7 @@
 
 DC      := docker compose
 DEV     := $(DC) run --rm dev
+WEB     := $(DC) run --rm web
 TASKS   := python3 scripts/tasks.py
 
 # The owner's instance (ADR 0022).
@@ -125,7 +126,7 @@ fmt-check: ## Check formatting without modifying
 	$(DEV) cargo fmt --check
 
 .PHONY: check
-check: fmt-check lint test test-harness validate-tasks check-language check-adr-index check-install-path ## Everything that must pass before submitting
+check: fmt-check lint test web-test test-harness validate-tasks check-language check-adr-index check-install-path ## Everything that must pass before submitting
 
 .PHONY: build
 build: ## Build in release mode
@@ -138,6 +139,25 @@ shell: ## Open a shell in the container
 .PHONY: clean
 clean: ## Remove build artifacts
 	$(DEV) cargo clean
+
+# ── Frontend ────────────────────────────────────────────────────────────────
+
+.PHONY: web-install
+web-install: ## Install the frontend dependencies from the lockfile
+	$(WEB) npm ci
+
+.PHONY: web-build
+web-build: ## Build the frontend into web/dist
+	$(WEB) npm run build
+
+.PHONY: web-test
+web-test: ## Run the whole frontend suite
+	$(WEB) npm test
+
+.PHONY: web-test-one
+web-test-one: ## Run one frontend test by name (T=name)
+	@test -n "$(T)" || { echo "usage: make web-test-one T=test_name"; exit 2; }
+	$(WEB) ./run-one-test.sh $(T)
 
 # ── Tasks ───────────────────────────────────────────────────────────────────
 
