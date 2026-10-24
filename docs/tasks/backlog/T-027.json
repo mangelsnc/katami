@@ -85,6 +85,12 @@
       "agent": "planner",
       "action": "note",
       "note": "ADR 0022 (proposed) makes Docker the owner's install path, and T-052 delivers the three commands it fixes: make install, make run and make stop, over docker/Dockerfile.instance and deploy/compose.yml with a placeholder HTTP payload. When T-052 is done, this task replaces that payload with the server binary embedding the frontend; it must keep those three target names, since they are what the owner and the install guide learn. 'start' is unavailable as a name: make start is the task harness's backlog -> in-progress transition. make image and make verify-repro stay this task's own."
+    },
+    {
+      "ts": "2026-10-24T12:33:20Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Add a criterion that fetches the page from the running server and asserts it loads with no CSP violation. The T-026 verifier found that nothing in CI serves the built page under the real policy: criterion 5 there only greps index.html for remote origins, so an inline script could be reintroduced and every criterion would still pass. It verified by hand that today's output has no inline script, no inline style, no data: URI and no eval, but nothing holds those properties. This task embeds the build in the server, so it is where that check belongs.\n\nAlso: assetsInlineLimit: 0 in web/vite.config.ts is currently untested, because no asset in the scaffold is small enough to inline. The first icon added would be the first thing to notice if it were removed."
     }
   ]
 }

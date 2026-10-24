@@ -105,6 +105,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "Scaffolded web/ with Vue 3, TypeScript, Vite, vue-i18n and Vitest, building and testing in a pinned Node container (ADR 0003); package-lock.json committed and npm ci verified from a clean tree. Targets web-build, web-test, web-test-one and web-install added; make check now runs web-test. The single-test runner asserts a test actually matched, because vitest exits zero on a pattern matching nothing. Language follows the browser preference with English as the fallback and a switcher on every page, as ADR 0017 states: the config language field drives outbound email and SMS (ADR 0016), not the browser UI, because heirs reach the unlock page having configured nothing. The placeholder page renders translated text, the switcher, and the result of a live call to GET /health, so the scaffold proves the stack, the catalogues and server reachability rather than only mounting. Build output carries no inline script or style and no remote origin, so it runs under the instance's CSP: the module preload polyfill and asset inlining are disabled for that reason. Toolchain moved to versions with zero npm audit advisories. All 8 criteria pass, no manual criteria."
+    },
+    {
+      "ts": "2026-10-24T12:31:51Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }

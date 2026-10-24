@@ -6,8 +6,9 @@ export default defineConfig({
   plugins: [vue()],
   build: {
     // The instance serves a content security policy without 'unsafe-inline'
-    // (ADR 0019), and the module preload polyfill is emitted as an inline
-    // script, so the page would refuse to run with it.
+    // (ADR 0019). Vite versions that ship the module preload polyfill emit it
+    // as an inline script, which such a policy refuses; this one does not, so
+    // the setting is held against a future upgrade rather than a present bug.
     modulePreload: { polyfill: false },
     // Inlined assets become data: URIs, which the policy's img-src and
     // font-src do not allow either.
