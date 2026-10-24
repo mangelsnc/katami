@@ -50,7 +50,7 @@
     },
     {
       "step": "make verify T=T-053",
-      "expect": "4 pass, 0 fail"
+      "expect": "5 pass, 0 fail"
     },
     {
       "step": "make check",
@@ -88,6 +88,12 @@
       "agent": "human",
       "action": "annotated",
       "note": "Criterion 3 rewritten by the owner's orchestrator, who wrote it badly. As first written it mutated two things at once -- it added a comment AND replaced the decision with == -- so a guard that strips no comments at all would still have failed it, on the inflated ct_eq count. It therefore did not discriminate the property its own title named. The implementer caught this, declined to bend the test to fit, and supplied the discriminating control itself.\n\nSplit in two: criterion 3 now mutates the comment ALONE and requires the test to PASS, which is what proves prose cannot satisfy the guard; a new criterion 4 carries the == case. Reproduced both by hand before rewriting: the comment alone leaves the test green."
+    },
+    {
+      "ts": "2026-10-24T21:08:03Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }
