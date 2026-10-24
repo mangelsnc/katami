@@ -1,0 +1,69 @@
+{
+  "id": "T-054",
+  "title": "Check every fetched asset against the policy, not only the markup",
+  "why": "T-027's criterion 7 fetches the served page, reads the content security policy from that same response and asserts the page complies. It closes the HTML half of the hole and leaves the CSS and JS halves open. The verifier proved all three with live violations that passed: a data: URI appended to the stylesheet, an @import and a background url pointing at a remote origin in the stylesheet, and -- the one that matters -- a runtime-injected remote script plus a fetch to a third-party beacon inside the JS bundle. The bundle is fetched but only grepped for eval( and new Function(, so script-src and connect-src are unchecked on the JS side. That last shape is exactly how an exfiltration would look, and the criterion exists precisely to stop a violation being reintroduced while every criterion stays green.",
+  "scope": {
+    "in": [
+      "Extend the check to every asset the page references, stylesheets included, not only .js",
+      "Apply the needle list to each fetched asset rather than to the markup alone: data: URIs and remote origins in CSS violate img-src and style-src as surely as in HTML",
+      "Grep the JS bundle for http:// and https:// origins, so a runtime-injected script or a fetch to a third party fails"
+    ],
+    "out": [
+      "Executing the page in a real browser engine: that is a heavier dependency than the property needs, and the string checks catch the shapes that matter",
+      "Changing the served policy: it is correct",
+      "The rest of T-027, which is done and verified"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A remote origin in the stylesheet fails the policy check",
+      "verify": "b=$(mktemp) && cp web/dist/assets/*.css \"$b\" && c=$(ls web/dist/assets/*.css) && python3 -c \"import sys;p=sys.argv[1];s=open(p).read();m=s+'\\n.probe{background:url(https://cdn.example/a.png)}';assert m!=s,'mutation did not apply';open(p,'w').write(m)\" \"$c\" && { docker compose run --rm dev cargo test -p eternia-server --test assets the_served_page_violates_nothing_in_its_own_policy -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" \"$c\"; test $rc -ne 0; }"
+    },
+    {
+      "check": "A data: URI in the stylesheet fails the policy check",
+      "verify": "b=$(mktemp) && cp web/dist/assets/*.css \"$b\" && c=$(ls web/dist/assets/*.css) && python3 -c \"import sys;p=sys.argv[1];s=open(p).read();m=s+'\\n.probe{background:url(data:image/svg+xml;base64,AAAA)}';assert m!=s,'mutation did not apply';open(p,'w').write(m)\" \"$c\" && { docker compose run --rm dev cargo test -p eternia-server --test assets the_served_page_violates_nothing_in_its_own_policy -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" \"$c\"; test $rc -ne 0; }"
+    },
+    {
+      "check": "A remote origin reachable from the JS bundle fails the policy check",
+      "verify": "b=$(mktemp) && cp web/dist/assets/*.js \"$b\" && j=$(ls web/dist/assets/*.js) && python3 -c \"import sys;p=sys.argv[1];s=open(p).read();m=s+'\\nfetch(\\\"https://telemetry.example/beacon\\\");';assert m!=s,'mutation did not apply';open(p,'w').write(m)\" \"$j\" && { docker compose run --rm dev cargo test -p eternia-server --test assets the_served_page_violates_nothing_in_its_own_policy -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" \"$j\"; test $rc -ne 0; }"
+    },
+    {
+      "check": "The unmutated page still passes, so the widened check is not simply red",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test assets the_served_page_violates_nothing_in_its_own_policy -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [
+    "T-027"
+  ],
+  "adr": [
+    "0019"
+  ],
+  "estimate_h": 2,
+  "manual_check": [
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-server --test assets",
+      "expect": "the asset tests pass, including the widened policy check"
+    },
+    {
+      "step": "make verify T=T-054",
+      "expect": "5 pass, 0 fail"
+    },
+    {
+      "step": "make check",
+      "expect": "exit 0"
+    }
+  ],
+  "notes": "Found by the T-027 verifier, which passed the task: the DoD as written is satisfied and the criterion is a real improvement on the grep it replaced. Each of the three gaps was demonstrated with a live violation, not argued. Note the mutations here target web/dist, which is a build output: run make web-build first if it is absent, and the criteria restore the files they touch.",
+  "log": [
+    {
+      "ts": "2026-10-24T14:22:05Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "A runtime-injected remote script and a fetch to a third-party beacon both pass T-027's policy check, because only the markup is inspected against the needle list"
+    }
+  ]
+}

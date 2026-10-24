@@ -62,6 +62,12 @@
       "agent": "planner",
       "action": "created",
       "note": "Created while reworking the plan after the owner's answers of 2026-10-18 (self-hosted web application). Stays in backlog: see depends_on and notes for what it waits on."
+    },
+    {
+      "ts": "2026-10-24T14:22:15Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Two findings from the T-027 verifier that belong with the install guide.\n\nNothing enforces changing the default login. deploy/eternia.toml ships ownerPassword = 'change-this-before-you-expose-the-instance', and the verifier agreed that is an instruction rather than a shipped credential - but an owner who ignores both the comment and the password text gets a running instance on 0.0.0.0:8080 with a publicly known login. A startup refusal on that sentinel value would be cheap and belongs with the guide that tells the owner to change it.\n\nTwo tags name the same artefact: make image builds eternia:local, while deploy/compose.yml runs eternia-instance:local built by make install. Both correct per their own scope, but a trap for whoever documents the path."
     }
   ]
 }
