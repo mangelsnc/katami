@@ -95,6 +95,12 @@
       "agent": "human",
       "action": "note",
       "note": "Same as T-019: the technical document describes the offline architecture as current. The cryptographic sections survive the direction change; the architecture sections do not"
+    },
+    {
+      "ts": "2026-10-24T07:59:17Z",
+      "agent": "human",
+      "action": "retired",
+      "note": "Withdrawn with T-019 and for the same reason: the technical document describes the offline architecture as current. The cryptographic sections survive the direction change and remain accurate, so whoever writes the replacement should start from them rather than from scratch; the architecture and trust-model sections do not. The owner's decision of 2026-10-24."
     }
   ]
 }

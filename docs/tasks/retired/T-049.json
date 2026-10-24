@@ -66,6 +66,12 @@
       "agent": "planner",
       "action": "annotated",
       "note": "Rewritten after the T-042 verifier's second pass. The raw needle in HEAD was already correct -- the lossy version was a mutation a harness commit swept up, since restored in 86e948e. What is missing is not the needle but the criterion that keeps it honest, plus block-comment stripping in code_only()."
+    },
+    {
+      "ts": "2026-10-23T21:54:04Z",
+      "agent": "human",
+      "action": "retired",
+      "note": "Already satisfied by T-042's later rounds, with no work of its own: make verify T=T-049 reports 4 pass, 0 fail against the delivered tree. Both guards it was written for landed in T-042 rounds 3 and 4 — raw_needle_is_the_secret_itself asserts the identity, and code_only() strips block comments, which the T-042 verifier confirmed withstands nested comments, raw string literals, doc comments and a // inside a string. A task whose criteria pass before any work is a decorative task; retiring it is the honest record, not leaving it in the backlog as phantom work."
     }
   ]
 }

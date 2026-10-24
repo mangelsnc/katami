@@ -30,7 +30,12 @@
     },
     {
       "check": "No comment in the engine claims an entropy figure the code does not produce",
-      "verify": "manual"
+      "verify": "manual",
+      "resolved_by": {
+        "who": "owner",
+        "ts": "2026-10-24T07:59:06Z",
+        "why": "Closed by the owner on the evidence of T-048, which replaces the reading this criterion asked for with a test. every_entropy_claim_matches_the_constant_behind_it resolves all five live figures against the constant that produces them -- KEY_LEN 256, SALT_LEN 128, NONCE_LEN 96, SECRET_CHARS over ALPHABET 175, ID_BYTES 128 -- fails on a figure it cannot derive rather than skipping it, and refuses a figure qualified by a comparative by name. The count is pinned and bites in both directions."
+      }
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -90,6 +95,18 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "generate() now draws one byte per emitted character, 35 characters over a 32-symbol alphabet, so a secret carries 175 bits instead of 100. SECRET_BYTES became SECRET_CHARS, the comment states the derivation, and two tests in crates/store/tests/store.rs assert the character count and the alphabet for both the vault password and the destruction key. Criterion 4 is manual and stays open for the owner; the audit behind it is in the preceding note."
+    },
+    {
+      "ts": "2026-10-24T07:59:06Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "Owner closed criterion 4 on T-048's evidence: the reading it asked for is now a test."
+    },
+    {
+      "ts": "2026-10-24T07:59:06Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": "Criterion 4 closed by the owner on T-048's evidence. The entropy figures are now proved by executing them, not by reading them."
     }
   ]
 }
