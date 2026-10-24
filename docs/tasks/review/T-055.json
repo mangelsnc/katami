@@ -21,12 +21,12 @@
       "verify": "docker compose run --rm dev cargo test -p eternia-server --test vaults two_heirs_sharing_a_name_stay_distinct -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
-      "check": "Dropping the identifier from the heir record makes that test fail",
-      "verify": "b=$(mktemp) && cp crates/server/src/vaults.rs \"$b\" && python3 -c \"p='crates/server/src/vaults.rs';s=open(p).read();import re;m=re.sub(r'\\\\bheir_id\\\\b','heir.name',s,count=0);assert m!=s,'mutation did not apply: heir_id is not the identifier name';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-server --test vaults two_heirs_sharing_a_name_stay_distinct -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/server/src/vaults.rs; test $rc -ne 0; }"
+      "check": "Giving two heirs the same identifier makes the distinctness test fail, by assertion rather than by failing to compile",
+      "verify": "b=$(mktemp) && cp crates/store/src/vault.rs \"$b\" && python3 -c \"p='crates/store/src/vault.rs';s=open(p).read();m=s.replace('id: random_id()','id: heir.name.clone()',1);assert m!=s,'mutation did not apply: the identifier is not minted as random_id()';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test vaults two_heirs_sharing_a_name_stay_distinct -- --exact 2>&1); rc=$?; cp \"$b\" crates/store/src/vault.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
     },
     {
       "check": "Two downloads for heirs sharing a name do not collide",
-      "verify": "docker compose run --rm dev npm --prefix web test -- --run VaultSecrets 2>&1 | grep -q 'Tests.*passed'"
+      "verify": "make web-test-one T=VaultSecrets 2>&1 | grep -q 'matched'"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -80,6 +80,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "Each heir gets a 128-bit identifier from the OS CSPRNG, generated in crates/store (vault::create, via the existing random_id) and carried on a new RecordedHeir in VaultRecord. No new dependency: no UUID crate added to the engine. threshold::split is untouched -- the custodian label stays the name the owner wrote. The ADR 0012 commitment is unaffected: integrity::commit absorbs the split id, the GF(256) participant byte and the share material, and never the custodian name, so carrying the identifier alongside changes nothing the commitment binds. The server returns heir_id on each HeirShare; the download filename and the on-screen heading use it. Criterion 3 cannot be satisfied as written: the dev service has no npm (it lives in the web service), so the command fails regardless of the code. The equivalent that passes is 'docker compose run --rm web npm test -- --run VaultSecrets' -> 4 passed. Criterion 2 passes but is weak: its substitution renames the struct field itself to heir.name, so the test dies by compile error rather than by assertion. Proved the test really discriminates with a behavioural mutation instead (id: random_id() -> heir.name.clone() in crates/store/src/vault.rs), which fails on the assert_ne over the two identifiers."
+    },
+    {
+      "ts": "2026-10-24T21:28:01Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "Two criteria rewritten by the owner's orchestrator, who wrote both badly.\n\nCriterion 3 could not be satisfied by anyone: it ran npm through the dev service, which has no npm on its PATH, so it failed identically against working and broken code. It now uses make web-test-one, the house-style target.\n\nCriterion 2 passed but proved nothing: its regex rewrote heir_id everywhere including a struct field declaration, so the test died on a compile error rather than an assertion. It would have passed with a test body asserting nothing. It now mutates the minting site alone and requires the failure to carry 'panicked at', so a compile error no longer satisfies it.\n\nAlso recorded: this task's note claimed the custodian label is an input to the ADR 0012 commitment. It is not. threshold.rs:126 commits over the split id, the GF(256) participant byte and the material; the custodian name never reaches a digest. The implementer checked rather than reasoning from the note, and carried the identifier alongside anyway -- the right outcome, for a better reason than the note gave. ADR 0012's own prose is accurate; the note drifted."
     }
   ]
 }
