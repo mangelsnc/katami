@@ -1,0 +1,20 @@
+# The image the owner runs (ADR 0022). Its base is pinned by digest, never by a
+# tag: a tag can be repointed to different content, a digest cannot, and
+# `make verify-repro` (T-027) is worthless over a base that can move underneath
+# it. scripts/check_install_path.py enforces the pin.
+FROM busybox@sha256:5cec3fc171c87218698e85a52af7087de727372aae264a787b8112901a5b0092
+
+# PLACEHOLDER PAYLOAD — replaced by T-027 with the server binary of ADR 0019.
+# It exists so the install path of ADR 0022 is real and testable before
+# crates/server does: a real image, a real port, a real 200 on /. Everything
+# around it — the three commands, the published port, the data directory — is
+# the part meant to survive that replacement unchanged.
+COPY docker/placeholder/index.html /srv/index.html
+
+RUN mkdir -p /data
+VOLUME /data
+
+EXPOSE 8080
+
+# -f keeps httpd in the foreground so the container's lifetime is the service's.
+CMD ["httpd", "-f", "-p", "8080", "-h", "/srv"]

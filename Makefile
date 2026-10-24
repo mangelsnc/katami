@@ -5,6 +5,13 @@ DC      := docker compose
 DEV     := $(DC) run --rm dev
 TASKS   := python3 scripts/tasks.py
 
+# The owner's instance (ADR 0022).
+INSTANCE_IMAGE := eternia-instance:local
+INSTANCE_DC    := $(DC) -f deploy/compose.yml -p eternia
+INSTANCE_URL   := http://localhost:8080
+# The instance has this long to answer before `make run` calls the start failed.
+INSTANCE_WAIT  := 60
+
 .DEFAULT_GOAL := help
 
 # ── Help ────────────────────────────────────────────────────────────────────
@@ -19,6 +26,74 @@ help: ## Show this help
 		/^[a-zA-Z0-9_-]+:.*?##/ { printf "    \033[36m%-22s\033[0m %s\n", $$1, $$2 }' \
 		$(MAKEFILE_LIST)
 	@echo ''
+
+# ── Running your instance ───────────────────────────────────────────────────
+
+.PHONY: install
+install: ## Build your Eternia instance (run this first)
+	docker build -f docker/Dockerfile.instance -t $(INSTANCE_IMAGE) .
+	@docker image inspect $(INSTANCE_IMAGE) >/dev/null
+	@echo ''
+	@echo "  Your instance is built: $(INSTANCE_IMAGE)"
+	@echo "  Start it with: make run"
+	@echo ''
+
+# A start that reports success before the service answers teaches the owner to
+# distrust the output (ADR 0022, Confirmation), so this waits for a real 200
+# and fails loudly instead of printing an address that leads nowhere.
+.PHONY: run
+run: ## Start your instance and wait until it answers
+	@docker image inspect $(INSTANCE_IMAGE) >/dev/null 2>&1 || \
+		{ echo "the instance image is not built yet: run 'make install' first"; exit 1; }
+	$(INSTANCE_DC) up -d
+	@printf 'waiting for the instance to answer at %s ' '$(INSTANCE_URL)'
+	@i=0; \
+	while [ $$i -lt $(INSTANCE_WAIT) ]; do \
+		if [ "$$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 $(INSTANCE_URL)/ 2>/dev/null)" = "200" ]; then \
+			echo ' ready'; \
+			echo ''; \
+			echo '  Your Eternia instance is running.'; \
+			echo ''; \
+			echo '  Open $(INSTANCE_URL) in your browser to use it.'; \
+			echo '  Stop it with: make stop'; \
+			echo ''; \
+			exit 0; \
+		fi; \
+		if [ -z "$$($(INSTANCE_DC) ps -q --status running instance 2>/dev/null)" ]; then \
+			echo ' failed'; \
+			echo "the instance container stopped instead of serving $(INSTANCE_URL)"; \
+			echo "its logs:"; \
+			$(INSTANCE_DC) logs --tail 20 instance 2>&1 | sed 's/^/  /'; \
+			exit 1; \
+		fi; \
+		printf '.'; \
+		sleep 1; \
+		i=$$((i + 1)); \
+	done; \
+	echo ' failed'; \
+	echo "the instance did not answer at $(INSTANCE_URL) within $(INSTANCE_WAIT)s"; \
+	echo "its logs:"; \
+	$(INSTANCE_DC) logs --tail 20 instance 2>&1 | sed 's/^/  /'; \
+	exit 1
+
+.PHONY: stop
+stop: ## Stop your instance
+	$(INSTANCE_DC) down --remove-orphans
+	@echo ''
+	@echo '  Your instance is stopped. Nothing of it is listening.'
+	@echo '  Your data is kept in deploy/data. Start again with: make run'
+	@echo ''
+
+# Not part of the three commands the owner learns: this is what you run when
+# something looks wrong.
+.PHONY: instance-status
+instance-status: ## Say whether your instance is running, and where
+	@if [ "$$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 $(INSTANCE_URL)/ 2>/dev/null)" = "200" ]; then \
+		echo "your instance is running, and answering at $(INSTANCE_URL)"; \
+	else \
+		echo "your instance is not running: start it with 'make run'"; \
+		exit 1; \
+	fi
 
 # ── Development ─────────────────────────────────────────────────────────────
 
@@ -48,7 +123,7 @@ fmt-check: ## Check formatting without modifying
 	$(DEV) cargo fmt --check
 
 .PHONY: check
-check: fmt-check lint test test-harness validate-tasks check-language check-adr-index ## Everything that must pass before submitting
+check: fmt-check lint test test-harness validate-tasks check-language check-adr-index check-install-path ## Everything that must pass before submitting
 
 .PHONY: build
 build: ## Build in release mode
@@ -198,8 +273,12 @@ audit: ## Look for known vulnerabilities in the dependencies
 check-language: ## Check that no Spanish text is left (ADR 0010)
 	@python3 scripts/check_language.py
 
+.PHONY: check-install-path
+check-install-path: ## The owner's runtime base is pinned by digest (ADR 0022)
+	@python3 scripts/check_install_path.py
+
 .PHONY: rules
-rules: check-license check-no-network ## Check the contest rules that are already verifiable by command
+rules: check-license check-no-network check-install-path ## Check the contest rules that are already verifiable by command
 
 # ── Isolation ───────────────────────────────────────────────────────────────
 

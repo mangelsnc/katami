@@ -1,0 +1,3 @@
+# The instance's data never belongs to the repository.
+*
+!.gitignore
