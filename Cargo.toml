@@ -7,7 +7,7 @@ edition = "2021"
 rust-version = "1.90"
 license = "MIT"
 
-# Perfil de release orientado a reproducibilidad y tamaño.
+# Release profile aimed at reproducibility and size.
 [profile.release]
 opt-level = "z"
 lto = true

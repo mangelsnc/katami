@@ -22,7 +22,7 @@ SPANISH = re.compile(
 
 SKIP_SUFFIXES = {".lock", ".json"}
 # This file is skipped because its Spanish word list is data, not prose.
-SKIP_NAMES = {"LICENSE", "Cargo.toml", "check_language.py"}
+SKIP_NAMES = {"LICENSE", "check_language.py"}
 SKIP_DIRS = {"docs/tasks"}
 # Scoped, deliberate exception to ADR 0010. This one document is written in
 # Spanish because its reader is the project owner, checking whether the project

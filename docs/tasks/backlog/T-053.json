@@ -1,0 +1,65 @@
+{
+  "id": "T-053",
+  "title": "Defend the constant-time comparison, so a short-circuit cannot come back",
+  "why": "credentials_match evaluates both ct_eq calls and combines them with &, which is correct. Nothing defends it. The T-025 verifier reintroduced the short-circuit -- an early return when the username does not match -- and wrong_user_and_wrong_password_answer_alike still reported '1 passed'. That criterion compares status, headers and body, and a timing oracle is invisible in all three. So the property is implemented but undefended: a later refactor restores the oracle and every criterion stays green. The project's own standard is that a criterion must die when the feature it covers breaks.",
+  "scope": {
+    "in": [
+      "A test that fails when credentials_match short-circuits on the username",
+      "Follow T-009's precedent for Digest32 and T-042's for code_only: a structural assertion over the function's source, with comments and string literals stripped so a mention in prose cannot satisfy it",
+      "Assert both comparisons are reached and that no early return sits between them"
+    ],
+    "out": [
+      "Timing measurement: T-009 settled that the signal sits below the noise floor in a container, so the guard is structural",
+      "Changing credentials_match: it is correct",
+      "The length leak inherent to subtle::ConstantTimeEq on slices of different lengths, which is the primitive's behaviour and not this code's"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A short-circuit in credentials_match fails a test",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http both_halves_are_always_compared -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Reintroducing the early return makes that test fail",
+      "verify": "b=$(mktemp) && cp crates/server/src/router.rs \"$b\" && python3 -c \"p='crates/server/src/router.rs';s=open(p).read();m=s.replace('    let password_ok = config','    if !bool::from(user_ok) { return false; }\\n    let password_ok = config',1);assert m!=s,'mutation did not apply: credentials_match changed shape';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-server --test http both_halves_are_always_compared -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/server/src/router.rs; test $rc -ne 0; }"
+    },
+    {
+      "check": "A ct_eq named only in a comment does not satisfy the check",
+      "verify": "b=$(mktemp) && cp crates/server/src/router.rs \"$b\" && python3 -c \"p='crates/server/src/router.rs';s=open(p).read();m=s.replace('    (user_ok & password_ok).into()','    /* ct_eq */ config.owner_username == offered.username',1);assert m!=s,'mutation did not apply: the combining line moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-server --test http both_halves_are_always_compared -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/server/src/router.rs; test $rc -ne 0; }"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [
+    "T-025"
+  ],
+  "adr": [
+    "0004"
+  ],
+  "estimate_h": 2,
+  "manual_check": [
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-server",
+      "expect": "12 tests pass, including both_halves_are_always_compared"
+    },
+    {
+      "step": "make verify T=T-053",
+      "expect": "4 pass, 0 fail"
+    },
+    {
+      "step": "make check",
+      "expect": "exit 0"
+    }
+  ],
+  "notes": "Found by the T-025 verifier, which passed the task and recorded this as the finding it would most want queued. The precedent exists twice already: crates/core/tests/integrity.rs holds a structural guard for Digest32 (T-009), and crates/store/tests/store.rs has code_only() to strip comments and string literals before asserting (T-042), after a /* ct_eq */ in a comment defeated an earlier version. Reuse that approach rather than inventing a third.",
+  "log": [
+    {
+      "ts": "2026-10-24T11:35:27Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "The verifier reintroduced the short-circuit and every T-025 criterion stayed green: a timing oracle is invisible in status, headers and body"
+    }
+  ]
+}

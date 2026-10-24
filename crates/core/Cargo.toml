@@ -1,27 +1,27 @@
 [package]
 name = "eternia-core"
 version = "0.1.0"
-description = "Núcleo criptográfico: bóveda local cifrada y reparto de umbral"
+description = "Cryptographic engine: encrypted local vault and threshold sharing"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-# Derivación de clave desde contraseña humana.
+# Key derivation from a human password.
 argon2 = "0.5"
-# HKDF real para derivar subclaves (corrige el SHA-256 concatenado del demo).
+# HKDF proper, so subkeys are derived rather than concatenated under SHA-256.
 hkdf = "0.12"
 sha2 = "0.10"
-# Cifrado autenticado de cada item de la bóveda.
+# Authenticated encryption of each vault item.
 aes-gcm = "0.10"
-# Aleatoriedad criptográfica.
+# Cryptographic randomness.
 rand = "0.10"
-# Serialización de items y de material de shares.
+# Serialisation of items and share material.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Borrado de material sensible en memoria.
 zeroize = { version = "1", features = ["zeroize_derive"] }
-# Codificación de shares y blobs.
+# Encoding of shares and blobs.
 base64 = "0.22"
 vsss-rs = "6.0"
 # Constant-time comparison of public commitments.
