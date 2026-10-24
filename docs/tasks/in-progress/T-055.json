@@ -62,6 +62,18 @@
       "agent": "planner",
       "action": "created",
       "note": "Three heirs named A produce three downloads with one filename; the browser overwrites each, and the owner keeps one file believing he has three"
+    },
+    {
+      "ts": "2026-10-24T21:18:00Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-24T21:18:00Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
     }
   ]
 }

@@ -287,3 +287,56 @@ async fn a_created_vault_appears_in_the_listing() {
     assert_eq!(vaults[0]["threshold"], 2);
     assert_eq!(vaults[0]["total"], 3);
 }
+
+/// Two people may legitimately share a name, so the owner is never asked to
+/// invent one. What keeps their shares apart is the identifier the instance
+/// assigns each heir.
+#[tokio::test]
+async fn two_heirs_sharing_a_name_stay_distinct() {
+    let fixture = fixture();
+    let cookie = session_of(&fixture.instance).await;
+
+    let body = r#"{"name":"Legacy","threshold":2,"heirs":[
+        {"name":"José","email":"jose@example.org","phone":"+34600000001"},
+        {"name":"José","email":"jose2@example.org","phone":"+34600000002"}
+    ]}"#;
+    let response = create(&fixture.instance, &cookie, body.to_string()).await;
+    assert_eq!(response.status(), StatusCode::CREATED);
+
+    let created: serde_json::Value =
+        serde_json::from_str(&body_of(response).await).expect("the response is JSON");
+    let shares = created["shares"].as_array().expect("one share per heir");
+    assert_eq!(shares.len(), 2);
+
+    let ids: Vec<&str> = shares
+        .iter()
+        .map(|s| s["heir_id"].as_str().expect("an identifier per heir"))
+        .collect();
+    assert_ne!(ids[0], ids[1], "two heirs with one name got one identifier");
+    assert!(
+        ids.iter().all(|id| !id.is_empty()),
+        "an empty identifier distinguishes nothing"
+    );
+
+    for share in shares {
+        assert_eq!(
+            share["heir"].as_str().expect("a named heir"),
+            "José",
+            "the name the owner wrote is kept as written"
+        );
+    }
+
+    // The identifier is also what the record keeps, so a later run addresses
+    // the same two people rather than one.
+    let stored = std::fs::read_to_string(
+        fixture
+            ._directory
+            .path()
+            .join("vaults")
+            .join(format!("{}.json", created["vault"]["id"].as_str().unwrap())),
+    )
+    .expect("the vault record is on disk");
+    for id in &ids {
+        assert!(stored.contains(id), "the record lost an heir identifier");
+    }
+}

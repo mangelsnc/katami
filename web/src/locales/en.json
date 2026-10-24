@@ -60,7 +60,7 @@
       "keeper": "Keep this yourself, apart from the vault password. If you lose it, the vault can never be deleted through Eternia."
     },
     "share": {
-      "title": "Recovery share for {heir}",
+      "title": "Recovery share for {heir} · {id}",
       "purpose": "One piece of the key that opens the vault after you are gone. On its own it reveals nothing at all.",
       "keeper": "Give this one to {heir}, and only to {heir}. They keep it until the day the heirs come together to recover the vault."
     },
