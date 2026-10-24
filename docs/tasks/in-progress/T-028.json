@@ -90,6 +90,18 @@
       "agent": "planner",
       "action": "note",
       "note": "Rewritten by the planner after the owner's answers of 2026-10-18 (web application self-hosted by each owner, no desktop app, no accounts, heirs keep shares, unlock by download). Proposed ADRs 0015-0019 record the model. Old content (document screens and kit export in the desktop client) is obsolete. The id now carries login, vault list and creation with the one-time secrets screen."
+    },
+    {
+      "ts": "2026-10-24T14:23:44Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-24T14:23:44Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
     }
   ]
 }

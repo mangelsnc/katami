@@ -14,6 +14,7 @@ pub mod config;
 pub mod router;
 pub mod session;
 pub mod throttle;
+pub mod vaults;
 
 pub use config::{Config, ConfigError, Language};
 pub use router::{router, Instance};

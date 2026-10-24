@@ -12,17 +12,20 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
+use eternia_store::Store;
 use subtle::ConstantTimeEq;
 
 use crate::assets::serve_embedded;
 use crate::config::Config;
 use crate::session::{Sessions, COOKIE_NAME};
 use crate::throttle::{Clock, SystemClock, Throttle};
+use crate::vaults::{create_vault, list_vaults};
 
 pub struct Instance {
     config: Config,
     sessions: Sessions,
     throttle: Throttle,
+    clock: Arc<dyn Clock>,
 }
 
 impl Instance {
@@ -34,12 +37,30 @@ impl Instance {
         Self {
             config,
             sessions: Sessions::new(),
-            throttle: Throttle::new(clock),
+            throttle: Throttle::new(Arc::clone(&clock)),
+            clock,
         }
     }
 
     pub fn config(&self) -> &Config {
         &self.config
+    }
+
+    pub(crate) fn sessions(&self) -> &Sessions {
+        &self.sessions
+    }
+
+    pub(crate) fn now(&self) -> std::time::Duration {
+        self.clock.now()
+    }
+
+    /// The data directory, opened per request rather than held.
+    ///
+    /// Opening it here is what makes a directory that disappears under a
+    /// running instance a failed request instead of a handle onto a path that
+    /// no longer exists.
+    pub(crate) fn store(&self) -> eternia_store::Result<Store> {
+        Store::open(&self.config.data_directory)
     }
 }
 
@@ -70,6 +91,7 @@ pub fn router(instance: Arc<Instance>) -> Router {
         .route("/api/login", post(login))
         .route("/api/logout", post(logout))
         .route("/api/owner/session", get(owner_session))
+        .route("/api/owner/vaults", get(list_vaults).post(create_vault))
         .fallback(serve_embedded)
         .layer(axum::middleware::from_fn(secure_headers))
         .with_state(instance)
@@ -164,7 +186,7 @@ fn session_cookie(token: &str, secure: bool) -> String {
     format!("{COOKIE_NAME}={token}; Path=/; HttpOnly; SameSite=Strict{secure}")
 }
 
-fn session_token(headers: &axum::http::HeaderMap) -> Option<String> {
+pub(crate) fn session_token(headers: &axum::http::HeaderMap) -> Option<String> {
     headers
         .get(header::COOKIE)?
         .to_str()
