@@ -14,6 +14,7 @@ use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 
+use crate::assets::serve_embedded;
 use crate::config::Config;
 use crate::session::{Sessions, COOKIE_NAME};
 use crate::throttle::{Clock, SystemClock, Throttle};
@@ -69,23 +70,13 @@ pub fn router(instance: Arc<Instance>) -> Router {
         .route("/api/login", post(login))
         .route("/api/logout", post(logout))
         .route("/api/owner/session", get(owner_session))
-        .fallback(not_found)
+        .fallback(serve_embedded)
         .layer(axum::middleware::from_fn(secure_headers))
         .with_state(instance)
 }
 
 async fn health() -> Json<Message> {
     Json(Message { message: "ok" })
-}
-
-async fn not_found() -> Response {
-    (
-        StatusCode::NOT_FOUND,
-        Json(Message {
-            message: "not found",
-        }),
-    )
-        .into_response()
 }
 
 async fn login(

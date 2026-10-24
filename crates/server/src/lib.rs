@@ -9,6 +9,7 @@
 //! the heirs' shares, so the rule is a property of the boundary rather than a
 //! setting the owner could turn off.
 
+pub mod assets;
 pub mod config;
 pub mod router;
 pub mod session;
