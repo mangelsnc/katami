@@ -27,6 +27,29 @@ options cost, and what would have to be settled before any of them.
 
 So the question is distribution and ownership, not quality.
 
+## Who the consumers are, as of 2026-10-24
+
+Three entries sit beside each other under `Workspace/cryptografree/`:
+
+* **eternia** — the engine's home. Finished and verified.
+* **dead-drop** — passing files between devices with no internet, no cables
+  and no Bluetooth: screen and camera only. It has its own Makefile, docs and
+  git history, and no task harness. Whether it needs this engine is unknown;
+  its problem is transport, and the overlap may be only the primitives.
+* **cryptodrive** — in design. Today it holds a `CLAUDE.md` copied from the
+  parent directory and an empty `docs/`. No code, so no dependency yet.
+
+That matters for timing: **there is no second consumer yet**. Nothing is
+being copy-and-pasted today, and the decision below can wait until a project
+actually reaches for the engine. What would be expensive is deciding after
+two copies exist and have each been edited.
+
+It also matters for scope. An entry whose problem is transport may need only
+`keys.rs` and `vault.rs` — the derivation and the authenticated encryption —
+and not `threshold.rs` or `integrity.rs` at all. If that is the shape of the
+demand, the public API question below gets easier: a narrow surface is easier
+to promise than the whole engine.
+
 ## The options
 
 **Copy the directory.** Works immediately, costs nothing today, and diverges
