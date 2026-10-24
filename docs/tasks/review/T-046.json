@@ -73,6 +73,12 @@
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-10-24T22:04:09Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Added stored_ciphertext_is_not_readable to crates/store/tests/documents.rs and wrapped_key_is_not_readable to crates/store/tests/store.rs. Both read the file the store actually wrote (bundles/<id>.json, vaults/<id>.json), base64-decode each sealed item, and assert the nonce is 12 bytes and the ciphertext neither decodes to parseable JSON nor carries the plaintext. The document test walks the stored JSON for every nested {v,nonce,ct} object and asserts the set is non-empty, so it cannot pass vacuously. The needle searches are kept untouched, per scope. Criteria 1, 3 and 4 pass; make check exits 0; store is 22 tests, documents 6. CRITERION 2 CANNOT BE SATISFIED AS WRITTEN, as the task's own notes predicted: it rewrites vault::seal( to plain_for_mutation(, a function that does not exist, so the crate fails to compile and the criterion would be satisfied by any compile error, including against a test body that asserts nothing. Replaced with a mutation that compiles and changes one thing: in Bundle::seal, overwrite only the sealed item's ct with base64 of serde_json::to_vec(document). The test then panics at the shape assertion, printing the leaked document: 'a stored ciphertext decodes to readable JSON: {\"id\":...,\"title\":\"Bank account\",\"body\":\"IBAN ES00 ...\"}'. THE KEY FINDING, which is the whole justification for this task, measured rather than argued: under that same mutation the existing needle guard document_title_and_body_are_not_stored_in_clear PASSES (1 passed) while the document sits on disk as plaintext base64. The alignment blindness T-046 describes is real and now demonstrated, and the two guards are genuinely complementary. An earlier mutation attempt -- making vault::seal itself emit plaintext -- was rejected because it broke key unwrapping too, so the test died at add_document().unwrap() before reaching its assertion: a failure for a reason other than the one the criterion names. wrapped_key_is_not_readable was proved live the same way, mutating only the wrapping in store/src/vault.rs (base64 inlined, as the store crate does not depend on the base64 crate); it panics with 'the wrapped data key decodes to readable key material: [86,40,202,...]'."
     }
   ]
 }
