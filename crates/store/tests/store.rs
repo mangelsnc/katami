@@ -261,7 +261,7 @@ fn forms_match_their_literal_encodings() {
 
 /// A third secret, named by no other guard here, whose standard-base64
 /// encoding contains both `+` and `/`.
-const UNPINNED_SECRET: &[u8] = b"\xfa\xfeVAULT-SWEEP-DIFFERENTIAL\xbe\xef";
+const UNPINNED_SECRET: &[u8] = b"\xfb\xffVAULT-SWEEP-DIFFERENTIAL\xbe\xef";
 
 /// `forms` must apply the same transformations to every input. Pinning one
 /// vector constrains `forms` only on that vector: a branch that keeps the
@@ -278,7 +278,7 @@ fn forms_are_secret_independent() {
 
     assert_eq!(
         built[3],
-        b"+v5WQVVMVC1TV0VFUC1ESUZGRVJFTlRJQUy+7w==".to_vec(),
+        b"+/9WQVVMVC1TV0VFUC1ESUZGRVJFTlRJQUy+7w==".to_vec(),
         "the standard base64 form of a secret that distinguishes the alphabets"
     );
 
@@ -290,7 +290,7 @@ fn forms_are_secret_independent() {
     );
     assert_eq!(
         url_safe,
-        &b"-v5WQVVMVC1TV0VFUC1ESUZGRVJFTlRJQUy-7w".to_vec(),
+        &b"-_9WQVVMVC1TV0VFUC1ESUZGRVJFTlRJQUy-7w".to_vec(),
         "the url-safe base64 form"
     );
 }
@@ -668,6 +668,55 @@ fn generated_secret_uses_only_the_alphabet() {
     }
 }
 
+/// Samples drawn per secret. A generator that expands `d` drawn bytes over
+/// more characters repeats some position pair in every sample it produces,
+/// while an honest draw sustains a given pair only by chance: 1/32 per pair
+/// per sample. Eight samples bound a false alarm over all candidate periods
+/// at roughly 3e-11.
+const PERIOD_SAMPLES: usize = 8;
+
+/// `generate()` must draw one random byte per character it emits. Counting
+/// the characters, as the sibling guards do, cannot see the difference: a
+/// generator that drew twenty bytes and cycled them over thirty-five
+/// positions emits the full count while carrying the entropy of twenty.
+///
+/// A short draw spread over a longer output leaves the output periodic --
+/// position `i` and position `i + d` are rendered from the same byte, so they
+/// agree in every secret produced. Searching for a period that holds across
+/// independent samples measures the draw width from the rendered secret
+/// alone, which is what keeps `SECRET_CHARS` and `ALPHABET` private to the
+/// crate (their duplicates above are load-bearing).
+#[test]
+fn drawn_bytes_match_emitted_characters() {
+    let draws: Vec<Vec<(&str, GeneratedSecret)>> =
+        (0..PERIOD_SAMPLES).map(|_| both_secrets()).collect();
+
+    for (slot, what) in ["vault password", "destruction key"].iter().enumerate() {
+        let samples: Vec<String> = draws
+            .iter()
+            .map(|d| d[slot].1.as_str().chars().filter(|c| *c != '-').collect())
+            .collect();
+
+        let chars = samples[0].len();
+        assert!(chars > 1, "the {what} is too short to carry a period");
+        for s in &samples {
+            assert_eq!(s.len(), chars, "the {what} varies in length between draws");
+        }
+
+        for period in 1..chars {
+            let holds = samples.iter().all(|s| {
+                let b = s.as_bytes();
+                (0..chars - period).all(|i| b[i] == b[i + period])
+            });
+            assert!(
+                !holds,
+                "the {what} repeats with period {period} across {PERIOD_SAMPLES} draws, \
+                 so it renders {chars} characters from at most {period} drawn bytes"
+            );
+        }
+    }
+}
+
 /// A verifier's hex digest, read back through the serialisation the record
 /// uses. The field itself is private, so the digest is only reachable here.
 fn digest_of(secret: &str) -> String {
@@ -882,5 +931,57 @@ fn each_vault_gets_its_own_salt() {
     assert!(
         !first.record.wrap_salt.is_empty(),
         "a vault carries no salt at all"
+    );
+}
+
+/// A vault record's wrapped data key must be stored as ciphertext, not as the
+/// key material it seals.
+///
+/// The ciphertext is asserted on its shape rather than searched for a needle:
+/// a search for the key's bytes inside base64 only matches when they begin on
+/// a three-byte boundary of the encoded source.
+#[test]
+fn wrapped_key_is_not_readable() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let people = heirs(3);
+    let new = store.create_vault(&request("Legacy", 2, &people)).unwrap();
+
+    let stored = std::fs::read(
+        dir.path()
+            .join("vaults")
+            .join(format!("{}.json", new.record.id)),
+    )
+    .expect("the record was not written where the store keeps it");
+    let record: serde_json::Value = serde_json::from_slice(&stored).unwrap();
+    let wrapped = &record["wrapped_data_key"];
+
+    let nonce = B64
+        .decode(
+            wrapped["nonce"]
+                .as_str()
+                .expect("the nonce is not a string"),
+        )
+        .expect("the nonce is not base64");
+    assert_eq!(nonce.len(), 12, "the stored nonce is not a GCM nonce");
+
+    let ct = B64
+        .decode(
+            wrapped["ct"]
+                .as_str()
+                .expect("the ciphertext is not a string"),
+        )
+        .expect("the ciphertext is not base64");
+    if let Ok(text) = String::from_utf8(ct.clone()) {
+        assert!(
+            serde_json::from_str::<serde_json::Value>(&text).is_err(),
+            "the wrapped data key decodes to readable key material: {text}"
+        );
+    }
+
+    let key = new.data_key.as_bytes();
+    assert!(
+        !ct.windows(key.len()).any(|w| w == key.as_slice()),
+        "the wrapped data key carries the data key in the clear"
     );
 }
