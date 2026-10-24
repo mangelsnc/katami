@@ -1,0 +1,197 @@
+{
+  "id": "T-048",
+  "title": "Prove the engine's entropy figures by deriving them, not by reading them",
+  "why": "Three DoD criteria ask a human to read the engine's comments and judge whether they are true: T-045 criterion 4 (no comment claims an entropy figure the code does not produce), T-004 criterion 10 (nothing claims this is VSS or a defence against a dishonest dealer), and T-011 criterion 3 (the material_digest rustdoc names the pair the label protects and warns it is not a commitment). None of them is a question about a person. The cryptographic engine talks only to two frontends over an API; no human reads it directly, so asking a human to read comments and judge them is weaker than running a check. It already failed exactly that way: the T-023 verifier examined the '160 random bits' claim, reported that it had derived it, and got it wrong. T-045 later computed the real figure, 100. A claim about the code is a fact, and facts about code are proved by the code (ADR 0021). T-045 criterion 4 is also what blocks the queue: T-045 cannot reach done while it is open, and the tasks depending on it cannot validate.",
+  "scope": {
+    "in": [
+      "A test that enumerates every bit/entropy claim in the doc comments of crates/core/src and crates/store/src and checks each figure against the constant that produces it, so a claim added later with no derivation also fails",
+      "A test asserting the material_digest rustdoc names the split-id context as the pair the domain label protects and carries the 'not a commitment' caveat",
+      "Stripping comments and string literals from code before any structural assertion, and treating doc comments as the artifact under inspection only where the claim itself is prose",
+      "Only figures stated without a comparative: six of the engine's eight claims. A figure qualified by 'more than', 'above', 'at least' and the like is prose, and its reading is not decidable by program"
+    ],
+    "out": [
+      "The six usability criteria (T-028, T-029, T-034, T-035, T-036, T-037). They stay manual: they ask whether a non-technical person understands a screen, and no command decides that",
+      "Editing the DoD of any closed task. T-004 and T-011 are in done and were closed before ADR 0014; their criteria stay as written and the new checks live here",
+      "Setting resolved_by on T-045 criterion 4. A verifier or the owner does that once the automated check exists",
+      "Changing any claim the engine makes. If a check finds a false claim, that is a finding to report, not a comment to silently rewrite",
+      "Mutation testing infrastructure (ADR 0020)",
+      "The ADR 0012 claim boundary and the material_digest rustdoc: three rounds showed a program cannot decide what an English negation governs, so T-050 holds those as literal sentences instead",
+      "Reading comparatives: 'not more than 160 bits' defeats a polarity check exactly as 'fewer than' defeated the previous one, and four true statements ('a minimum of', 'no less than') are rejected. The two qualified claims in secret.rs move to T-050's literal treatment"
+    ]
+  },
+  "dod": [
+    {
+      "check": "Every bit/entropy figure claimed in a doc comment of crates/core/src and crates/store/src is derived from the constant that produces it, and a claim the test cannot derive fails rather than being skipped",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test claims every_entropy_claim_matches_the_constant_behind_it -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Overstating a claimed entropy figure in a doc comment makes that test fail",
+      "verify": "b=$(mktemp) && cp crates/store/src/secret.rs \"$b\" && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();m=s.replace('35 x 5 = 175 bits','35 x 5 = 275 bits',1);assert m!=s,'mutation did not apply: the entropy claim in secret.rs was reworded';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test claims every_entropy_claim_matches_the_constant_behind_it -- --exact 2>&1 | grep -q 'test result: FAILED'; r=$?; cp \"$b\" crates/store/src/secret.rs; exit $r; }"
+    },
+    {
+      "check": "A figure qualified by a comparative is refused rather than guessed at, and the failure names the qualifier it will not read, so a panic for any other reason does not satisfy this criterion",
+      "verify": "b=$(mktemp) && cp crates/store/src/secret.rs \"$b\" && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();m=s.replace('secret is drawn uniformly, not chosen by a person.','secret carries not more than 160 random bits.',1);assert m!=s,'mutation did not apply: the Verifier rustdoc in secret.rs was reworded';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-store --test claims every_entropy_claim_matches_the_constant_behind_it -- --exact 2>&1); cp \"$b\" crates/store/src/secret.rs; printf '%s' \"$out\" | grep -q 'test result: FAILED' && printf '%s' \"$out\" | grep -q 'qualifies 160 bits with `not more`' && printf '%s' \"$out\" | grep -q 'it refuses the claim'; }"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-store --test claims every_entropy_claim_matches_the_constant_behind_it -- --exact --nocapture",
+      "expect": "the test names each bit claim it found in crates/core/src and crates/store/src with the constant it derived it from; five plain claims are present today, across store/secret.rs:12, store/vault.rs:20, core/keys.rs (two) and core/vault.rs:13"
+    },
+    {
+      "step": "sed -i.bak 's/35 x 5 = 175 bits/35 x 5 = 275 bits/' crates/store/src/secret.rs && docker compose run --rm dev cargo test -p eternia-store --test claims every_entropy_claim_matches_the_constant_behind_it -- --exact; mv crates/store/src/secret.rs.bak crates/store/src/secret.rs",
+      "expect": "the test FAILS on the inflated figure and names 175 vs 275, then the file is restored; this is the error that got past a human reader once"
+    },
+    {
+      "step": "sed -i.bak 's/secret is drawn uniformly, not chosen by a person./secret carries not more than 160 random bits./' crates/store/src/secret.rs && docker compose run --rm dev cargo test -p eternia-store --test claims every_entropy_claim_matches_the_constant_behind_it -- --exact; mv crates/store/src/secret.rs.bak crates/store/src/secret.rs",
+      "expect": "the test FAILS naming the qualifier it will not read -- 'qualifies 160 bits with `not more`' -- and saying it refuses the claim, then the file is restored; a qualified figure is refused by name rather than guessed at"
+    },
+    {
+      "step": "make show T=T-045",
+      "expect": "criterion 4 is still 'manual' and still unresolved: closing it is the owner's call now that an automated check exists, and T-048 does not do it"
+    }
+  ],
+  "adr": [
+    "0021",
+    "0012",
+    "0011",
+    "0004"
+  ],
+  "estimate_h": 5,
+  "notes": "Concurrency: this task writes crates/store/tests/claims.rs (new) and nothing else under crates/. It must not run at the same time as any other writer in the same tree (ADR 0013); give it its own worktree if something else is in flight. It reads crates/core/src and crates/store/src but changes neither.\n\nThe trap to avoid, from the verification of T-042: a grep over source text is satisfied by a comment or a string literal. T-042's `constant_time_comparison_is_still_wired` was fooled by putting `ct_eq` in a comment, and the fix was the `code_only()` helper at crates/store/tests/store.rs:516, which strips line comments and string-literal contents before asserting. Reuse that shape wherever the assertion is about code.\n\nCriteria 3 and 5 are the inverted case and need care: there the artifact under inspection IS prose, so `code_only()` is the wrong tool. Criterion 3 asserts the ABSENCE of a forbidden claim, which prose cannot fake into passing; the subtlety is that integrity.rs and threshold.rs legitimately mention VSS in order to deny it, so the test must distinguish a denial from an affirmation rather than banning the word. The word `vsss_rs`/`vsss-rs` is also the library name (ADR 0009) and must not be confused with a claim. Criterion 5 asserts the PRESENCE of required sentences in one specific rustdoc block, which is a fact about that block.\n\nFor criterion 1, the six claims present on 2026-10-23 are: crates/store/src/secret.rs:13 (5 bits/char, 35 x 5 = 175, vs SECRET_CHARS) and :64 (more than 160 random bits), crates/store/src/vault.rs:20 (128 bits vs ID_BYTES = 16), crates/core/src/keys.rs:11 (256 bits vs KEY_LEN = 32) and :13 (128 bits vs SALT_LEN = 16), crates/core/src/vault.rs:13 (96 bits vs NONCE_LEN = 12). Enumerate by scanning for bit figures rather than hardcoding this list, and fail on a figure the test cannot tie to a constant — otherwise a new undeived claim passes by being unknown. Note secret.rs:13 and :64 state different figures (175 and 160) about the same secret, and both must be consistent with SECRET_CHARS and the 32-symbol alphabet; the live values are consistent today because T-045 fixed them.\n\nThe test file lives in eternia-store because that crate's dev-dependencies already support reading sibling sources in store.rs; if reaching crates/core/src from there proves awkward, putting it in eternia-core instead is acceptable, but then every `verify` command's `-p` flag and `--test` name must be updated to match in the same change.\n\nTwo latent limits in claims.rs, recorded by the T-050 verifier and left for the planner rather than fixed here: `engine_sources` hardcodes the crate list [\"core\", \"store\"], so a third engine crate would be silently unscanned and its claims never checked; and `sources()` keys files as `{crate}/src/{filename}`, discarding subdirectories, so two files of the same name in different subdirectories of one crate would collide. Both are latent today -- there are two engine crates and every src/ is flat -- and closing either means changing crate discovery or the key format, which is wider than this task's remit.",
+  "log": [
+    {
+      "ts": "2026-10-22T22:47:57Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Converts three manual criteria into executing checks, per the owner's decision of 2026-10-23: a criterion is manual when what is judged is whether a person understands something or whether a document is missing something; a claim about the code is proved by the code. Recorded as ADR 0021 (proposed). Unblocks T-045 criterion 4, which is holding the queue. Does not touch the DoD of T-004 or T-011, both closed, nor the six usability criteria, which stay manual."
+    },
+    {
+      "ts": "2026-10-22T22:50:24Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": "No dependencies: the three claims it checks are all in the engine today and the test target is new. ADR 0021 is proposed (Q-026), but the decision it records is the owner's own, stated 2026-10-23, so the work does not wait on the ADR's status."
+    },
+    {
+      "ts": "2026-10-22T22:53:07Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-22T23:05:23Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Adds crates/store/tests/claims.rs with three tests. every_entropy_claim_matches_the_constant_behind_it scans every doc comment in crates/core/src and crates/store/src for bit figures and resolves each against a budget computed from the constant behind it (SECRET_CHARS over a 32-symbol ALPHABET, ID_BYTES, KEY_LEN, SALT_LEN, NONCE_LEN); a figure it cannot attribute to a budget in its own module FAILS rather than being skipped, verified by inserting an unresolvable 128-bit claim in core/src/vault.rs and watching it fail. It also checks the arithmetic of 'A x B = C bits' in place. the_engine_never_claims_vss_or_dealer_protection requires a negation within eight words before each forbidden phrase (verifiable secret sharing, vss, dishonest dealer, malicious dealer), spanning onto the previous doc line because threshold.rs opens its denial there; the vsss-rs library name is stripped first (ADR 0009). A per-line 'contains a negation anywhere' rule was tried first and was defeated by a probe asserting VSS with 'not' about something else, so the check is position-aware. material_digest_rustdoc_states_its_limits asserts the not-a-commitment caveat, the must-not-be-used-as-one instruction, and the naming of the split-id context as the one pair the domain label protects. All seven DoD criteria pass verbatim and make check exits 0. Seven mutations were applied and restored with cp; no source under crates/ is modified, git diff on crates/core/src and crates/store/src is empty. No false claim was found in the engine, so nothing was rewritten."
+    },
+    {
+      "ts": "2026-10-23T07:09:18Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "Criterion 3's test is defeated by the probe the implementer claimed to have fixed: a doc comment asserting 'It is not yet audited: this is verifiable secret sharing' passes, because the 8-word window finds the 'not' of 'not yet audited', which governs a different clause. The position-aware rewrite narrowed the window but did not make it distinguish what the negation applies to. Also: 'V.S.S.' evades FORBIDDEN_CLAIMS entirely; the entropy floor is 'checked >= 6' against a live count of 7, so one claim can be deleted silently; and figures written '2^N' are invisible to bit_figures, which passes rather than fails. Full probe evidence in the verifier report."
+    },
+    {
+      "ts": "2026-10-23T07:11:40Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-23T07:17:31Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Reworked the two weak checks the verifier falsified. Negation is now clause-scoped: the backward search from a forbidden claim stops at the first clause boundary (. : ; , parens, dashes), so 'It is not yet audited: this is verifiable secret sharing' FAILS - the colon ends the clause the 'not' governs. The cross-line join in threshold.rs survives because the lines are joined by a space, not a boundary. Punctuated abbreviations are normalised before matching (dots between single letters dropped), so 'V.S.S.' FAILS; the vsss-rs strip still leaves a genuine vss intact. The entropy floor is pinned exactly to CLAIMS_IN_THE_ENGINE = 8 instead of '>= 6', so deleting any single claim FAILS. bit_figures now recognises 2^N as an entropy claim with the exponent as its bit count ('nonce entropy is 2^999' FAILS against NONCE_LEN's 96), and recognises a bound-qualified figure whose 'bits' noun is elided, which brings secret.rs:13's 'above the 128 that ADR 0015 requires' under the check rather than exempting it: changing it to 'above the 4096' FAILS. All six probes verified in a throwaway worktree, one mutation at a time with nothing backgrounded; the worktree was removed and no engine source is modified. All 7 DoD criteria pass and make check exits 0. No false claim was found in the engine, so nothing was rewritten."
+    },
+    {
+      "ts": "2026-10-23T07:27:14Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "the_engine_never_claims_vss_or_dealer_protection is still defeated by two probes in the class it was returned for, and the entropy scan reads a ceiling as a floor. (a) A sentence ending in a single letter has its full stop erased by the V.S.S. normaliser, so is_denied reaches back past the sentence boundary: 'This is not described in appendix A. This is verifiable secret sharing.' PASSES. (b) The cross-line join introduces no boundary, so a negation on the previous doc line launders the claim: '//! The scheme is not audited' / '//! and this is verifiable secret sharing.' PASSES. (c) 'V. S. S.' with spaces evades FORBIDDEN_CLAIMS entirely; only the unspaced V.S.S. is normalised. (d) LOWER_BOUND_WORDS contains the polarity-blind 'than', so editing secret.rs:64 to 'fewer than 160 random bits' - false of a 175-bit secret - PASSES. Also non-blocking: a genuine denial with an interposed clause ('This is not, whatever the README says, verifiable secret sharing') is reported as a violation. All 7 DoD criteria pass verbatim and make check exits 0; the failures are in what the criteria prove, not in the criteria."
+    },
+    {
+      "ts": "2026-10-23T12:41:58Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "Scope cut by the owner's orchestrator. Criteria 3-6 judged prose -- whether a negation governs a claim -- and three rounds of returns showed that is not decidable by program: 'The scheme is not audited / and this is verifiable secret sharing' defeats a clause-scoped check, and 'fewer than 160 random bits' (false of a 175-bit secret) defeated the polarity check. They move to T-050, which holds the denial sentences as literals and asserts the phrase appears nowhere else: dumb, and therefore not defeatable by a sentence nobody predicted. What remains here is arithmetic -- a figure in a comment against the constant that produces it -- which the verifier confirmed sound: subject swaps, relabelled subjects, hyphenated figures, 2^N notation and the exact claim count all fail correctly. That part closes T-045 criterion 4."
+    },
+    {
+      "ts": "2026-10-23T12:42:23Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-23T12:47:14Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Cut to the arithmetic check: removed the two prose tests and their helpers, and fixed the polarity-blind 'than' so 'fewer than 160 random bits' now fails against the 175-bit secret."
+    },
+    {
+      "ts": "2026-10-23T12:54:10Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "qualifying_bound's backwards scan is defeated by a negated comparative, and rejects true claims it cannot parse. Blocking: 'not more than 160 random bits' on secret.rs:64 PASSES - a false ceiling claim about a 175-bit secret, the same class of defect as the 'fewer than' probe this round was meant to fix; 'not at least 160 random bits' PASSES likewise. The scan returns on the first polarity word it meets and never sees the 'not' in front of it. Also: the Exact default accepts an unparsed bound ('upwards of 175 random bits', strictly false of exactly 175, PASSES). False positives on true statements: 'no fewer than 160', 'more than roughly 160', 'a minimum of 160' and 'no less than 160' all FAIL. Nearest word wins on 'at most more than 160'. Full probe table in the verifier report."
+    },
+    {
+      "ts": "2026-10-23T16:43:20Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "Second scope cut by the owner's orchestrator, who drew the first line in the wrong place. Cutting 'arithmetic vs prose' left the Bound enum inside: a three-state reading of English comparatives, which is prose logic with the same defeat shape. Verified directly: 'not more than 160 random bits' -- false of a 175-bit secret -- PASSES, because the backwards scan returns on the first comparative and never sees the negation before it. The check also rejects four TRUE statements ('a minimum of', 'no less than', 'no fewer than', 'more than roughly'), so it is not conservative in either direction. Six of the engine's eight claims carry no comparative and are decidable; the two that do both live in secret.rs, the same file that already carried a false figure past a verifier. They move to T-050 as literals. A new criterion requires a qualified figure to be REFUSED by name rather than guessed at, which is the file's own stated principle: an unresolvable claim fails rather than passing unnoticed."
+    },
+    {
+      "ts": "2026-10-23T16:43:52Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-23T16:46:37Z",
+      "agent": "implementer",
+      "action": "blocked",
+      "note": "DoD criteria 1 and 4 contradict criterion 3; the contradiction is in the contract, not the implementation. Criterion 3 requires a qualified figure to be refused by name. The engine states two qualified claims today, both in secret.rs (:13 'above the 128', :64 'more than 160 random bits'), and scope.out forbids changing them. So a correct refusal makes the test fail on the unmutated tree. But criterion 1 requires 'test result: ok. 1 passed' on that same unmutated tree, and criterion 4 (make check -> make test -> cargo test) includes claims.rs, so both demand it pass. Verified both ways: criterion 1 run verbatim exits 1; criterion 3 run verbatim passes (exit 101). Criterion 3 also passes vacuously - the test fails identically before its mutation is applied, so it does not die if you break what it verifies, which is the decorative-criterion failure CLAUDE.md names. Implementation is committed (9dfdebc) and complete per the brief: Bound, FLOOR_WORDS, CEILING_WORDS, qualifying_bound and SKIPPED removed; plain figures checked by equality; qualified figures refused naming the qualifier and pointing at T-050; CLAIMS_IN_THE_ENGINE = 6. Needs an owner decision on which of three readings is intended - see the implementer's report."
+    },
+    {
+      "ts": "2026-10-23T16:47:36Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "Contradiction acknowledged by the owner's orchestrator, who wrote it. Criterion 3 asks a qualified figure to be refused by name; criteria 1 and 4 ask the suite to be green on the unmutated tree. Both cannot hold while secret.rs:13 and :64 still carry comparatives and scope.out forbids editing them. The implementer was right to stop rather than pick a reading.\n\nResolution: the implementer's option 3. T-048 now depends on T-050, which moves the two qualified claims out of secret.rs and into literal sentences. Once they are gone the scan has nothing to refuse, criterion 3 becomes a guard against a qualified claim reappearing, and all four criteria hold together. Option 2 was rejected because resolving 'above' and 'more than' would reintroduce the comparative reading this cut exists to delete; option 1 was rejected because shipping a knowingly red suite teaches everyone to ignore it.\n\nThe implementer also found criterion 3 passes VACUOUSLY as written: the test fails identically before its mutation is applied, so the criterion would pass against a test that panicked unconditionally. That is the decorative-criterion failure CLAUDE.md names. Whoever unblocks this must make criterion 3 assert the refusal MESSAGE, not merely a non-zero exit."
+    },
+    {
+      "ts": "2026-10-23T21:54:45Z",
+      "agent": "planner",
+      "action": "unblocked",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-23T21:55:04Z",
+      "agent": "human",
+      "action": "unblocked",
+      "note": "T-050 is done, so secret.rs carries no comparative figure and the scan refuses nothing: the T-050 verifier ran it and saw 5 plain figures resolved, 0 refused. Criterion 3 (refuse a qualified figure) and criteria 1/4 (suite green) can now hold together, which is what blocked this task.\n\nTwo things the T-050 verifier recorded that belong here. First, criterion 3 as written passes VACUOUSLY: before T-050 the test failed identically with and without the mutation, so the criterion would have passed against a test that panicked unconditionally. It must assert the refusal MESSAGE, not merely a non-zero exit. Second, T-050's scope.out named crates/store/tests/claims.rs as out of bounds but the file had to change anyway: removing a qualified claim from secret.rs necessarily moves this task's pinned counter, so the two are coupled. CLAIMS_IN_THE_ENGINE is now 5. A future task that moves a figure will hit the same wall, and a scope.out line that forbids the coupled edit is unsatisfiable as written."
+    },
+    {
+      "ts": "2026-10-23T21:55:34Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-23T22:12:46Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Criterion 3 no longer passes vacuously: it captures the test output and requires the run to FAIL, the message to name the qualifier it will not read ('qualifies 160 bits with `not more`') and to say it refuses the claim. Verified the way the defect was found: without the mutation the criterion now exits 1 (it passed before), and with an unconditional panic injected into the test it also exits 1, so a panic for an unrelated reason no longer satisfies it. T-050 had reworded both rustdocs the mutations targeted, so criterion 2's 175->275 edit and the manual_check steps were retargeted at the surviving text; criterion 2 fails correctly on the inflated figure. The scan resolves 5 plain figures and refuses none, CLAIMS_IN_THE_ENGINE = 5 matches, and both directions of the count bite (deleting the SALT_LEN claim gives 4 vs 5, adding one gives 6 vs 5). All four criteria pass verbatim and make check exits 0. Separately: every T-050 commit had moved only its task JSON, leaving all of its source and ADR edits uncommitted in this worktree; they are committed here as f73b3bf so this work sits on a recorded base. The two limits the T-050 verifier noted (hardcoded crate list, subdirectory-flattening source keys) are latent today and recorded in notes for the planner, not fixed."
+    },
+    {
+      "ts": "2026-10-23T22:55:22Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": "All 4 criteria pass verbatim; make check exits 0. Five plain figures resolve, each against the constant that produces it, and CLAIMS_IN_THE_ENGINE = 5 bites in both directions.\n\nCriterion 3's vacuity is genuinely fixed, probed four ways. With no mutation the predicate exits 1. An unrelated unconditional panic no longer satisfies it. Disabling ONLY the refusal and applying the mutation also exits 1, so the criterion dies when the feature it covers is removed. One contrived defeat exists -- forging both message strings while separately manufacturing a failure -- which is an author faking evidence, not a regression; recorded as information about the grep-the-message pattern rather than a defect here.\n\nBoth retargeted mutation strings were confirmed to apply: each manual_check sed produces a real one-line change, so the silent no-op risk is absent. f73b3bf captured all of T-050's work -- its DoD was re-run on this branch rather than trusted, and criteria 1 and 5 both pass. ADR 0012's rewritten passage was checked for truth rather than presence, and it keeps the drawback: it states plainly that a legitimate new mention fails until a human sanctions it.\n\nT-045 criterion 4 left untouched and unresolved, as scope.out required: closing it is the owner's call."
+    }
+  ],
+  "depends_on": [
+    "T-050"
+  ]
+}

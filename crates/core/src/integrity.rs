@@ -1,19 +1,7 @@
 //! Integrity and freshness of a single share, checkable by its holder alone.
 //!
-//! The property this module provides, stated precisely: the holder of one
-//! share can confirm, offline and without any other share, that the material
-//! they hold is byte-for-byte the material handed to them for this split.
-//!
-//! It is **not** verifiable secret sharing, and it is not a defence against a
-//! dishonest dealer: it does not prove the shares are consistent with one
-//! another, so it does not prove the set reconstructs the intended secret, and
-//! it does not detect an honest commitment to shares of the wrong secret. ADR
-//! 0012 records why that adversary is out of scope and what remains.
-//!
-//! The commitment is a plain hash with no key (ADR 0012). A key travelling
-//! with the share it protects would protect nothing, and a key held only by
-//! the owner could not be checked by the custodian alone — which is the whole
-//! requirement. A commitment binds by collision resistance, not by secrecy.
+//! This is not verifiable secret sharing and it is not a defence against a
+//! dishonest dealer. ADR 0012 records what it does not prove.
 //!
 //! No cryptography is implemented here (ADR 0004): SHA-256 comes from `sha2`
 //! and the comparison from `subtle`.
@@ -22,23 +10,20 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 
-/// Length of a commitment and of a split id, in bytes.
 pub const COMMITMENT_LEN: usize = 32;
 
-/// Domain label of a per-share commitment. Domain separation keeps a digest
-/// computed for one purpose from ever being valid for another.
+/// Domain labels, so a digest computed for one purpose is never valid for
+/// another (ADR 0012).
 const SHARE_DOMAIN: &[u8] = b"eternia/share-commitment/v1";
 
-/// Domain label of the per-share digest that feeds the split id.
 const MATERIAL_DOMAIN: &[u8] = b"eternia/share-material/v1";
 
-/// Domain label of the split id.
 const SPLIT_DOMAIN: &[u8] = b"eternia/split-id/v1";
 
 /// A 32-byte hash commitment to one share, or the identifier of a split.
 ///
 /// Public on purpose: it reveals nothing about the secret, so it can be
-/// printed next to the share and read out over the phone.
+/// printed beside the share.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Digest32(#[serde(with = "hex_bytes")] [u8; COMMITMENT_LEN]);
@@ -52,7 +37,6 @@ impl Digest32 {
         &self.0
     }
 
-    /// Lowercase hex, the form a human copies or reads aloud.
     pub fn to_hex(&self) -> String {
         self.0.iter().map(|b| format!("{b:02x}")).collect()
     }
@@ -89,32 +73,17 @@ fn digest_of(domain: &[u8], fields: &[&[u8]]) -> Digest32 {
 
 /// Per-share digest over the material alone, used only to derive the split id.
 ///
-/// **This is not a commitment, and must not be used as one.** It does not bind
-/// the split id, so it cannot tell a fresh share from a stale one; `commit` is
-/// the value a custodian checks, and `matches` the way to check it.
-///
-/// The split id cannot be part of this digest: the id is derived from the
-/// shares, so anything feeding it must be computable before the id exists.
-///
-/// Public so that the separation from the split-id context can be checked from
-/// outside the module. That is the one pair the domain label alone protects,
-/// and the sharp case is the two-share split: this digest over `(d1, d2)`
-/// absorbs exactly the fields `split_id` absorbs for a two-share set whose
-/// per-share digests are `d1` and `d2`. Those digests are public values, so a
-/// caller can pass them straight in — drop the label and the two values
-/// coincide. The share-commitment context stays apart by structure as well as
-/// by label: it absorbs three fields where this digest absorbs two.
+/// **Not a commitment, and must not be used as one:** it does not bind the
+/// split id, so it cannot tell a fresh share from a stale one. `commit` is
+/// the value a custodian checks. Public only so the tests can reach it.
 pub fn material_digest(participant: &[u8], material: &[u8]) -> Digest32 {
     digest_of(MATERIAL_DOMAIN, &[participant, material])
 }
 
-/// Derives the identifier of a split from its shares, in the order they were
-/// generated.
+/// Derives the identifier of a split from its shares, in generation order.
 ///
-/// Two splits of the same secret get different ids, because the share material
-/// is freshly random each time. The owner keeps this id independently: it is
-/// what bounds a tamperer who replaces a share together with its commitment,
-/// since the substituted pair no longer matches the id the owner holds.
+/// The owner keeps it independently of the shares, which is what bounds a
+/// tamperer who replaces a share together with its commitment (ADR 0012).
 pub fn split_id(materials: &[(&[u8], &[u8])]) -> Digest32 {
     let per_share: Vec<Digest32> = materials
         .iter()
@@ -124,16 +93,12 @@ pub fn split_id(materials: &[(&[u8], &[u8])]) -> Digest32 {
     digest_of(SPLIT_DOMAIN, &fields)
 }
 
-/// Commits to one share of a split.
-///
-/// Binding the split id is what gives freshness: material from an earlier
-/// split of the same secret commits to a different value, so a stale share is
-/// detected rather than silently accepted.
+/// Commits to one share of a split. Binding the split id is what gives
+/// freshness: material from an earlier split commits to a different value.
 pub fn commit(split: &Digest32, participant: &[u8], material: &[u8]) -> Digest32 {
     digest_of(SHARE_DOMAIN, &[&split.0, participant, material])
 }
 
-/// Recomputes the commitment of a share and compares it in constant time.
 pub fn matches(expected: &Digest32, split: &Digest32, participant: &[u8], material: &[u8]) -> bool {
     commit(split, participant, material) == *expected
 }

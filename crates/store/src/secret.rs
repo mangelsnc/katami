@@ -9,9 +9,8 @@ use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
-/// Characters in a generated secret. The alphabet has 32 symbols, so each
-/// character carries 5 bits: 35 x 5 = 175 bits, above the 128 that ADR 0015
-/// requires. It is a multiple of `GROUP`, so every rendered group is full.
+/// Characters in a generated secret, which is therefore 35 x 5 = 175 bits
+/// (ADR 0015). A multiple of `GROUP`, so every rendered group is full.
 const SECRET_CHARS: usize = 35;
 
 /// Alphabet without the characters a person confuses when copying by hand:
@@ -60,9 +59,8 @@ impl From<&str> for GeneratedSecret {
 /// SHA-256 of a generated secret, stored so the instance can recognise it
 /// later.
 ///
-/// A plain hash is enough here and would not be for a human password: the
-/// secret carries more than 160 random bits, so there is no dictionary to run
-/// (ADR 0015).
+/// A plain hash rather than a slow KDF, for the reason ADR 0015 records: the
+/// secret is drawn uniformly, not chosen by a person.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(transparent)]
 pub struct Verifier(String);

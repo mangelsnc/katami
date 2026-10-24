@@ -8,16 +8,10 @@ use std::fmt;
 
 #[derive(Debug)]
 pub enum Error {
-    /// Deriving the key from the password failed.
     KeyDerivation(String),
-    /// The salt does not have the length the format expects.
     BadSaltLength { expected: usize, got: usize },
-    /// Decryption failed: wrong password or tampered data. Which one is
-    /// deliberately not distinguished.
     Decryption,
-    /// The decrypted content does not have the expected shape.
     Format(String),
-    /// The split or the reconstruction could not be completed.
     Threshold(String),
 }
 

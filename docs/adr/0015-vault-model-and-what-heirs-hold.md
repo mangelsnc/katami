@@ -98,6 +98,14 @@ At creation the instance generates three secrets and **shows each one once**:
 | **Vault password** | At least 128 random bits, shown as groups of characters a person can copy. The card's "generated password" | **Nothing.** The data key is wrapped under a key derived from it through the existing chain (Argon2id, HKDF, `VaultKey`), with the vault id as associated data. The wrapped key and its salt are stored; the password is not |
 | **Destruction key** | At least 128 random bits | Only its SHA-256 verifier, compared in constant time. A plain hash is enough because the key is random, not a human password |
 
+Both the vault password and the destruction key are drawn as 35 characters
+from a 32-symbol alphabet, 5 bits each: 175 random bits, which satisfies the
+128-bit requirement above with margin. That margin is what makes the SHA-256
+verifier acceptable for the destruction key where it would not be for a
+password a person chose: there is no dictionary to run against a value drawn
+uniformly from 2^175, so the slow KDF a human password needs buys nothing
+here.
+
 And it splits the **data key** among the n heirs with `threshold::split`
 (`package` = vault id), producing n shares. **No share is stored.** Each one is
 shown once, as a line of text and as a downloadable file, for the owner to hand
@@ -151,11 +159,19 @@ password, because there is nothing stored to recover it from.
 * After activation, the page shows n inputs (n is known to the instance) and
   does not display k. The heirs, together, paste their shares and submit once.
 * The instance keeps the inputs that parse as a share, pass `threshold::verify`,
-  and carry this vault's id and current `split_id`. Duplicates count once. With
+  and carry this vault's id and current `split_id`. Judging each input on its
+  own is what keeps one bad entry — a blank, a share of an older split, a
+  line damaged in transcription — from failing an unlock that has enough good
+  shares. The commitment of ADR 0012 is what makes it possible: `verify` takes
+  one share and nothing else. **Subsets must never be tried until one
+  decrypts**; that is combinatorial and it bypasses the check this rests on.
+  Duplicates count once. With
   k or more it combines them, unwraps nothing (the combined secret **is** the
   data key), opens every document and returns them as a zip download. **Nothing
   is emailed and nothing is written to the instance's disk.**
 * Any failure produces one message that names no input and states no threshold.
+  An heir told that three of their five inputs were good learns k by
+  bisection, so the count of usable inputs is never reported either.
 * Before the download, the page warns that the zip holds the documents
   unencrypted on the heir's device.
 

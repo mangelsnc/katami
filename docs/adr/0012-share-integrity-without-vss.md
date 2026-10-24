@@ -153,9 +153,14 @@ itself alone, that flipping any byte of the material is detected, that a share
 from a different split is rejected, and that verification never calls
 `combine`. See the T-004 DoD.
 
-The claim boundary is checked by documentation review, not by command: nowhere
-in the repository may this be described as VSS or as protecting against a
-dishonest dealer.
+The claim boundary is checked by command over the engine sources:
+`crates/core/tests/claim_boundary.rs` fails if any file under `crates/core/src`
+or `crates/store/src` contains "verifiable secret sharing" or "dishonest
+dealer" outside the exact sentences that deny the claim, and fails again if one
+of those denials is removed. It reads no grammar, so a mention that in fact
+denies the claim also fails until a person adds it to the test's sanctioned
+list verbatim, having judged it. Prose outside those two directories — the
+ADRs, the user documentation — remains a matter of review.
 
 ## Pros and Cons of the Options
 
