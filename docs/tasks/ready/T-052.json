@@ -1,0 +1,104 @@
+{
+  "id": "T-052",
+  "title": "Deliver the owner's three-command install path over a pinned runtime image",
+  "why": "ADR 0022 answers Q-020: the owner's install is Docker, driven by make, because the owner persona is technical by self-selection. The decision is worth nothing until the commands exist and work from a clean checkout. This task precedes T-025 and T-026 rather than depending on them, deliberately: crates/server and the frontend do not exist yet, and gating the owner's install path behind two unbuilt tasks would put the thing the contest judges hardest (rule 3 and ease of use, which outweighs technical quality) at the end of the queue instead of the start. So this delivers the path with a minimal placeholder service as its payload: a real image, a real port, a real HTTP response. T-027 later swaps that payload for the server binary with the embedded frontend without touching the three commands the owner learned. Building the path first also means T-025 and T-027 are developed against an install that already works, instead of discovering at the end that the artefact nobody ran does not start.",
+  "scope": {
+    "in": [
+      "make install, make run and make stop as the owner's three commands, each working from a clean checkout with only a container runtime, make and git present",
+      "docker/Dockerfile.instance: a runtime image whose base is pinned by sha256 digest, not by a floating tag",
+      "deploy/compose.yml: one service, the instance image, a published port and a mounted data directory",
+      "make run prints the address to open and the next step, and waits until the service answers before printing it",
+      "make instance-status: reports whether the instance is running and, when it is, the address; a non-zero exit when it is not running",
+      "A placeholder HTTP payload in the image that answers 200 on / and is explicitly marked as the slot T-027 replaces",
+      "scripts/check_install_path.py: asserts the runtime base is digest-pinned",
+      "make help lists the three commands under their own section"
+    ],
+    "out": [
+      "crates/server and any real endpoint: T-025",
+      "The frontend and its build: T-026",
+      "Embedding the frontend, make image, make verify-repro: T-027 (which replaces this task's placeholder payload)",
+      "Reachability over HTTPS, reverse proxies and tunnels: left open by ADR 0022",
+      "The install guide prose: T-036",
+      "Publishing the image to a registry, signing, multi-architecture builds"
+    ]
+  },
+  "dod": [
+    {
+      "check": "make install builds the instance image from a clean state, and the image exists afterwards",
+      "verify": "docker image rm -f eternia-instance:local >/dev/null 2>&1; make install && docker image inspect eternia-instance:local >/dev/null"
+    },
+    {
+      "check": "make run brings the instance up and it answers 200 on / at the published address",
+      "verify": "make stop >/dev/null 2>&1; make install >/dev/null && make run >/dev/null && { code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/); make stop >/dev/null 2>&1; test \"$code\" = 200; }"
+    },
+    {
+      "check": "make run prints the address the owner must open and the next step, so the sequence does not end in silence (ADR 0022 Confirmation)",
+      "verify": "make stop >/dev/null 2>&1; make install >/dev/null && out=$(make run 2>&1); make stop >/dev/null 2>&1; echo \"$out\" | grep -q 'http://localhost:8080' && echo \"$out\" | grep -qi 'open'"
+    },
+    {
+      "check": "make run does not print the address before the service actually answers: pointing the service at an image that never listens leaves run failing instead of reporting success",
+      "verify": "b=$(mktemp) && cp deploy/compose.yml \"$b\" && python3 -c \"p='deploy/compose.yml';s=open(p).read();m=s.replace('eternia-instance:local','busybox:stable',1);assert m!=s,'mutation did not apply: the instance image reference moved in deploy/compose.yml';open(p,'w').write(m)\" && { make stop >/dev/null 2>&1; make run >/dev/null 2>&1; rc=$?; make stop >/dev/null 2>&1; cp \"$b\" deploy/compose.yml; test $rc -ne 0; }"
+    },
+    {
+      "check": "make stop removes the running instance: nothing of it is left listening",
+      "verify": "make install >/dev/null && make run >/dev/null && make stop && ! curl -s -o /dev/null --max-time 5 http://localhost:8080/"
+    },
+    {
+      "check": "make instance-status exits non-zero and says so when the instance is down, and exits zero naming the address when it is up",
+      "verify": "make stop >/dev/null 2>&1; if make instance-status >/dev/null 2>&1; then exit 1; fi; make install >/dev/null && make run >/dev/null && { out=$(make instance-status 2>&1); rc=$?; make stop >/dev/null 2>&1; test $rc -eq 0 && echo \"$out\" | grep -q 'http://localhost:8080'; }"
+    },
+    {
+      "check": "The runtime base is pinned by digest, and the checker dies if it is loosened to a floating tag",
+      "verify": "python3 scripts/check_install_path.py && b=$(mktemp) && cp docker/Dockerfile.instance \"$b\" && python3 -c \"import re;p='docker/Dockerfile.instance';s=open(p).read();m=re.sub(r'(?mi)^(FROM\\s+\\S+?)@sha256:[0-9a-f]{64}', r'\\1:latest', s, count=1);assert m!=s,'mutation did not apply: no digest-pinned FROM line in docker/Dockerfile.instance';open(p,'w').write(m)\" && { python3 scripts/check_install_path.py >/dev/null 2>&1; rc=$?; cp \"$b\" docker/Dockerfile.instance; test $rc -ne 0; }"
+    },
+    {
+      "check": "The three commands are discoverable in make help under their own section, which is where an owner looks first",
+      "verify": "out=$(make help) && for t in install run stop; do echo \"$out\" | grep -Eq \"^[[:space:]]+(\\x1b\\\\[[0-9;]*m)?$t[[:space:]]\" || { echo \"make help does not list $t\"; exit 1; }; done"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make install",
+      "expect": "the image builds and the command ends without error; the last lines name eternia-instance:local"
+    },
+    {
+      "step": "make run",
+      "expect": "it finishes by telling you to open http://localhost:8080 and what to do there; opening that address in a browser shows the placeholder page"
+    },
+    {
+      "step": "make instance-status",
+      "expect": "says the instance is running and repeats the address"
+    },
+    {
+      "step": "make stop",
+      "expect": "the instance stops; reloading http://localhost:8080 in the browser now fails to connect"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0003",
+    "0018",
+    "0019",
+    "0022"
+  ],
+  "estimate_h": 5,
+  "notes": "Source: the owner's decision of 2026-10-24 answering Q-020, recorded in ADR 0022. The three commands are install, run and stop; 'start' was not available: make start is the task harness's backlog -> in-progress transition, documented in CLAUDE.md, and renaming it would break the agent workflow. 'where to go and what to do next' is carried by make run's final output and repeated by make instance-status, rather than by a fourth command, because the owner asked for three and a command whose only job is to print an address is one the owner would have to remember to run. make instance-status is the fourth target but not part of the taught sequence: it is what you run when something looks wrong.\n\nNo dependency is declared on purpose. crates/server (T-025) and the frontend (T-026, T-027) do not exist; this task ships a placeholder payload so the path is real and testable now, and T-027 replaces that payload. T-027 already owns make image, make verify-repro and the final deploy/compose.yml content: it must keep the three command names this task establishes, and its notes should be updated when it is readied.\n\nThe port 8080 in the DoD is the default the placeholder publishes; if the implementer chooses another, every criterion naming it must change with it. Criterion 4 mutates the image reference rather than the payload because the payload is the part T-027 throws away, while 'start must not report success before the service answers' is the property that has to survive.\n\nConcurrency: touches the Makefile, docker/, deploy/ and scripts/. It conflicts with T-027 and with anything else editing the Makefile; run it alone or in its own worktree (ADR 0013). It also binds a host port, so it cannot run beside another agent running the same targets.",
+  "log": [
+    {
+      "ts": "2026-10-24T08:01:10Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from the owner's decision of 2026-10-24 answering Q-020 ('Docker. I want a Docker image, buildable by makefile, startable by makefile. Three commands a nine-year-old could run without trouble'), recorded as ADR 0022 (proposed). Stays in backlog until ADR 0022 is accepted: it implements that ADR's decision, and readying it earlier would build an install path the owner has not confirmed. No depends_on: the why explains why this precedes T-025, T-026 and T-027 rather than waiting on them."
+    },
+    {
+      "ts": "2026-10-24T10:50:17Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    }
+  ]
+}

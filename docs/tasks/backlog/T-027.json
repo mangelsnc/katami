@@ -79,6 +79,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Rewritten by the planner after the owner's answers of 2026-10-18 (web application self-hosted by each owner, no desktop app, no accounts, heirs keep shares, unlock by download). Proposed ADRs 0015-0019 record the model. Old content (profile and vault screens in the desktop client) is obsolete. The id now carries the embedded frontend and the reproducible image."
+    },
+    {
+      "ts": "2026-10-24T08:08:30Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "ADR 0022 (proposed) makes Docker the owner's install path, and T-052 delivers the three commands it fixes: make install, make run and make stop, over docker/Dockerfile.instance and deploy/compose.yml with a placeholder HTTP payload. When T-052 is done, this task replaces that payload with the server binary embedding the frontend; it must keep those three target names, since they are what the owner and the install guide learn. 'start' is unavailable as a name: make start is the task harness's backlog -> in-progress transition. make image and make verify-repro stay this task's own."
     }
   ]
 }

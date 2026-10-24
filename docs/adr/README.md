@@ -38,3 +38,4 @@ Statuses: `proposed` · `accepted` · `rejected` · `deprecated` · `superseded 
 | [0019](0019-rust-server-with-embedded-web-frontend.md) | A Rust server with an embedded web frontend, shipped as a reproducible container image (supersedes 0002) | accepted |
 | [0020](0020-mutation-testing-for-the-engine.md) | Mutation testing is required of the cryptographic engine, on its own cadence | proposed |
 | [0021](0021-when-a-criterion-is-manual.md) | When a criterion is manual: people and omissions, not claims about the code | proposed |
+| [0022](0022-docker-as-the-install-path.md) | Docker is the install path, and the owner is technical by self-selection (answers Q-020, amends 0019) | accepted |

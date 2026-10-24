@@ -50,13 +50,15 @@ Recommendations below are the planner's. They are not decisions.
 | Q-017 | T-018: keep, retarget or retire? | Backlog hygiene; depends on Q-015, Q-023 | **closed 2026-10-23**: retired with T-006, whose criterion it existed to repair |
 | Q-018 | T-019 and T-020: pass as historical, fail, or rewrite? | Both tasks in `review` | open |
 | Q-019 | T-005: re-confirm the publication boundary under the new trust claim? | Making the repository public | open |
-| Q-020 | Hosting for a non-technical owner: accepted risk or a decision? | T-036; contest rule 3 | open |
+| Q-020 | Hosting for a non-technical owner: accepted risk or a decision? | T-036; contest rule 3 | **answered 2026-10-24**: Docker, three commands through `make`; ADR 0022, T-052 |
 | Q-021 | "Windows and macOS through Docker Desktop": accepted risk for rule 2? | ADR 0019 acceptance; the submission | open |
 | Q-022 | The plan file named in CLAUDE.md does not exist: drop or restore? | Planner step 2 | open |
 | Q-023 | How is a task retired? No transition exists | Q-016, Q-017 | **closed 2026-10-23**: `make retire T=... N="reason"`, a terminal state needing a stated reason |
 | Q-024 | Three pre-ADR 0014 manual criteria on done tasks: close or leave? | Nothing; clears three validator warnings | open |
 | Q-025 | Accept ADR 0020 (mutation testing required of the engine, on its own cadence)? | T-041, T-042, T-043 | open |
 | Q-026 | Accept ADR 0021 (when a criterion is manual: people and omissions, not claims about the code)? | T-048; T-045 criterion 4, which blocks the queue | open |
+| Q-027 | Accept ADR 0022 (Docker is the install path, the owner is technical by self-selection)? | T-052; T-036; amends 0019 | **closed 2026-10-24**: accepted. T-052 readied |
+| Q-028 | Reachability: how does the instance get a public HTTPS address? | T-036; contest rule 3; the heirs' and check-in links | open |
 
 ## ADRs awaiting acceptance
 
@@ -337,7 +339,23 @@ Recommendations below are the planner's. They are not decisions.
 * **Recorded in:** ADR 0018 `### Consequences` ("hosting guidance is open
   work"); ADR 0019 `### How rule 3 is approached`; T-036.
 * **Blocks:** T-036; contest rule 3.
-* **Status:** open
+* **Answer (2026-10-24, the owner, verbatim):**
+
+  > "Docker. I want a Docker image, buildable by makefile, startable by
+  > makefile. Three commands a nine-year-old could run without trouble. Every
+  > portability and deployment problem gets solved with Docker."
+
+  And, when told Docker Desktop is itself a barrier for a non-technical person:
+
+  > "Given the nature of these applications, nobody without a minimum of
+  > technical knowledge is going to use them. It is like trying to build a
+  > surgical robot a cat could use."
+
+* **Applied in:** `docs/adr/0022-docker-as-the-install-path.md` (status
+  `proposed`, index row added) and T-052, which implements the three commands.
+  The answer settles **build and run only**; reachability over HTTPS was not
+  decided and continues as Q-028.
+* **Status:** answered
 
 ### Q-021 Rule 2 met through Docker Desktop, not native binaries
 
@@ -465,4 +483,44 @@ Recommendations below are the planner's. They are not decisions.
   owner's stated decision, but the ADR should not become `accepted` without
   this answer. Interacts with Q-024: T-048 automates two of that question's
   three criteria.
+* **Status:** open
+
+### Q-027 Accept ADR 0022: Docker is the install path
+
+* **Question:** Accept ADR 0022, which makes the owner's install a Docker image
+  driven by three `make` targets, and states as a decision driver that the owner
+  persona is **technical by self-selection**, so the install may assume a
+  container runtime and a terminal?
+* **Options:** accept · amend · reject. **Recommended: accept.** It records the
+  owner's own decision of 2026-10-24 (Q-020). What the ADR adds is the
+  accounting: it states Docker Desktop plus a terminal as an **accepted cost**
+  against rule 3 and the ease-of-use criterion rather than omitting it, fixes
+  the heirs' no-install browser path as a constraint, and separates what the
+  decision solves (build and run) from what it leaves open (reachability,
+  Q-028).
+* **Recorded in:** `docs/adr/0022-docker-as-the-install-path.md` (status
+  `proposed`); index row in `docs/adr/README.md`.
+* **Blocks:** T-052, which stays in `backlog` until this is accepted; T-036's
+  install guide, which cannot be written against an undecided path.
+* **Status:** open
+
+### Q-028 Reachability: how the instance gets a public HTTPS address
+
+* **Question:** ADR 0022 settles building and running the instance, but not
+  reaching it from the internet. Check-in links and the heirs' unlock links are
+  opened from mail clients anywhere, so the instance needs a public address and
+  a certificate. Which path does the project support and document?
+* **Options:** a rented server with automatic certificates (for example a small
+  VPS and a proxy that obtains them) · a home machine behind a tunnel · the
+  owner's existing reverse proxy, documented generically · support more than
+  one. **Recommended: pick exactly one supported path and document it end to
+  end**, for the same reason Q-020 was answered with one: T-036's manual
+  criterion asks whether an owner can follow the guide alone, which a guide
+  covering four paths cannot pass. A second path can be added later as "also
+  possible" once the first is proven.
+* **Recorded in:** `docs/adr/0022-docker-as-the-install-path.md`,
+  `### What this decision does not solve: reachability`; ADR 0018
+  `### Consequences`.
+* **Blocks:** T-036 in full (the HTTPS section); contest rule 3's harder half.
+  It does **not** block T-052: the three commands work on `localhost`.
 * **Status:** open
