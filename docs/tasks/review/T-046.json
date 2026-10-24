@@ -21,7 +21,7 @@
     },
     {
       "check": "Storing a document's plaintext in the ciphertext field makes the shape test fail, by assertion rather than by failing to compile",
-      "verify": "b=$(mktemp) && cp crates/core/src/bundle.rs \"$b\" && python3 -c \"p='crates/core/src/bundle.rs';s=open(p).read();import re;m,n=re.subn(r'(\\\\n\\\\s*)ct: ([A-Za-z0-9_.()\\\\[\\\\]&? ]+),',r'\\\\1ct: B64.encode(serde_json::to_vec(document).unwrap()),',s,count=1);assert n==1,'mutation did not apply: the ct field moved';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-store --test documents stored_ciphertext_is_not_readable -- --exact 2>&1); rc=$?; cp \"$b\" crates/core/src/bundle.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
+      "verify": "b=$(mktemp) && cp crates/core/src/vault.rs \"$b\" && python3 -c \"p='crates/core/src/vault.rs';s=open(p).read();m=s.replace('        ct: B64.encode(ct),','        ct: B64.encode(serde_json::to_vec(value).unwrap()),',1);assert m!=s,'mutation did not apply: the ct field moved';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-store --test documents stored_ciphertext_is_not_readable -- --exact 2>&1); rc=$?; cp \"$b\" crates/core/src/vault.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
     },
     {
       "check": "A vault record's wrapped data key does not decode to readable key material",
