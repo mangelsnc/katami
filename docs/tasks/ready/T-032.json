@@ -122,6 +122,12 @@
       "agent": "human",
       "action": "annotated",
       "note": "Criterion 7 converted from automated to manual by the owner's orchestrator, and attributed to David. The implementer declined to stub it and said so plainly, which was right: a faked page would have made the criterion pass while the property it names went unbuilt. The remaining seven are server-side and all pass.\n\nThe property this criterion protects is not cosmetic. Mail gateways and link scanners fetch URLs on their own, so if opening the link counted as proof of life, a spam filter would keep the switch disarmed forever while the owner was dead. The server now makes that impossible from its side -- a GET is inert, only a POST checks in -- but a page that posts on mount would reopen it from the other side."
+    },
+    {
+      "ts": "2026-10-25T04:18:02Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "Criterion 4 is decorative: the verifier replaced CheckInToken::generate with a deterministic splitmix of the wall-clock second plus a per-call increment -- no rand, no OS entropy, every token computable by anyone who can guess the second the cycle started -- and the whole suite stayed green. The byte-position check tests diffusion, not entropy: an avalanche mix flips about half the output bits from one input bit, so all sixteen positions vary. It caught a plain counter and a clock-seeded counter; it does not catch a mixed one. The shipped code is correct (rand::rng().fill_bytes over 32 bytes is the OS CSPRNG) -- what fails is that no criterion holds it to that, so a future change swapping the CSPRNG for something derived would pass. Pin the source of the randomness, not only the shape of the output. Also one line worth fixing while in there: inspect_check_in compares the token with ==, while check_in_with_token correctly uses subtle::ConstantTimeEq, so the GET leaks comparison timing the POST does not."
     }
   ]
 }
