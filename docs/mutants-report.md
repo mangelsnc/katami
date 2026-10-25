@@ -33,16 +33,49 @@ under five minutes with **no timeouts at all**. Anyone changing
 `timeout.txt` is still empty: timeouts silently convert findings into
 nothing.
 
-### The mutant set is deterministic
+That profile is not only a speed change. `[profile.mutants]` inherits from
+`release`, so the measurement runs with **`debug-assertions = false` and
+`overflow-checks = false`**, where the profile the test suite normally uses
+has both on. A mutant that a `debug_assert!` or an integer-overflow panic
+would have killed is therefore *not* killed here, and appears as a survivor.
 
-`crates/store` was run three times. All three produced byte-identical
-`missed.txt` and `unviable.txt` (12 survivors, 22 unviable each time), so the
-survivor count is a number rather than a floor. This matters for T-043: an
-enforced gate is only meaningful over a stable set.
+The bias runs in the safe direction: disabling these checks **over-reports**
+survivors, so the map errs towards listing too much rather than too little.
+The engine has one `debug_assert!` today — `crates/store/src/secret.rs:36`,
+`debug_assert_eq!(256 % ALPHABET.len(), 0)` — and it would not have caught
+the line-42 survivor either way, because that mutation changes the index
+expression and not the alphabet length the assertion reads. So nothing is
+lost today. Anyone adding a `debug_assert!` to the engine should know it does
+not participate in this measurement, and anyone who switches the profile's
+flags on should expect the survivor set to shrink for reasons that are not
+new tests.
 
-The stability depends on the timeouts being gone. While mutants were timing
-out, which ones timed out moved with machine load, and a timing-dependent
-unviable or timeout set would make any count a floor.
+### The mutant set is stable; the line order of the output is not
+
+`crates/store` was run three times. All three produced the **same set** of
+survivors and the same set of unviable mutants — 12 survivors, 22 unviable,
+identical once sorted. The survivor count is therefore a number rather than a
+floor, which is what matters for T-043: an enforced gate is only meaningful
+over a stable set.
+
+**The line order inside `missed.txt` and `unviable.txt` is not stable.** Those
+files are written in completion order under `--jobs 3` (`MUTANTS_JOBS`), so
+which mutant finishes first moves with machine load. `unviable.txt` differed
+in line order between two consecutive runs on the same idle machine, with the
+same 22 entries throughout.
+
+The consequence for T-043 is concrete: **its gate must compare sets, not
+files.** A gate that diffs `missed.txt` against a stored baseline would go red
+on ordering alone, and the predictable response to a gate that cries wolf is
+to stop running it.
+
+Stability also depends on the timeouts being gone. While mutants were timing
+out, *which* ones timed out moved with machine load, and a timing-dependent
+unviable or timeout set would make any count a floor rather than a number.
+
+What three runs establish is stability on one machine under one load profile.
+They say nothing about a different core count or a loaded machine, and the
+set has never been compared across machines.
 
 ## `crates/core` — 18 survivors
 
