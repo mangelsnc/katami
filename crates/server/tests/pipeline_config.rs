@@ -1,0 +1,313 @@
+//! The check-in pipeline's configuration (ADR 0016).
+//!
+//! A configuration that parses but cannot mean anything is a switch that
+//! fails years later, on the one day it has to work. Every test here is a
+//! way that happens.
+
+use eternia_server::config::Config;
+use eternia_server::pipeline::{
+    Delivery, Duration, Message, OutboxProvider, PipelineConfig, Provider, ProviderType,
+    OUTBOX_DIRECTORY,
+};
+
+const MAIL_API_KEY: &str = "sk-live-the-owners-mail-credential";
+const SMS_TOKEN: &str = "the-owners-sms-token";
+
+/// The card's shape, with values filled in.
+fn card_shaped_config() -> String {
+    format!(
+        r#"
+ownerUsername = "owner"
+ownerPassword = "a-password-only-the-owner-knows"
+dataDirectory = "/var/lib/eternia"
+publicBaseUrl = "https://eternia.example"
+language = "en"
+
+[pipeline]
+email = "owner@example.org"
+phoneNumber = "+34600000000"
+
+[[pipeline.mailProviders]]
+id = "primary-mail"
+type = "outbox"
+settings = {{ apiKey = "{MAIL_API_KEY}" }}
+
+[[pipeline.smsProviders]]
+id = "backup-sms"
+type = "outbox"
+settings = {{ token = "{SMS_TOKEN}" }}
+
+[[pipeline.notificationPipeline]]
+order = 1
+provider = "primary-mail"
+frequency = "7d"
+gracePeriod = "30d"
+reminders = ["7d", "1d"]
+
+[[pipeline.notificationPipeline]]
+order = 2
+provider = "backup-sms"
+frequency = "2d"
+gracePeriod = "10d"
+reminders = ["1d"]
+"#
+    )
+}
+
+fn pipeline_of(text: &str) -> PipelineConfig {
+    Config::parse(text)
+        .expect("the configuration is valid")
+        .pipeline
+        .expect("the configuration declares a pipeline")
+}
+
+#[test]
+fn card_shaped_config_parses() {
+    let pipeline = pipeline_of(&card_shaped_config());
+
+    assert_eq!(pipeline.email.as_deref(), Some("owner@example.org"));
+    assert_eq!(pipeline.phone_number.as_deref(), Some("+34600000000"));
+    assert_eq!(pipeline.mail_providers.len(), 1);
+    assert_eq!(pipeline.mail_providers[0].id, "primary-mail");
+    assert_eq!(
+        pipeline.mail_providers[0].provider_type,
+        ProviderType::Outbox
+    );
+    assert_eq!(
+        pipeline.mail_providers[0].settings.get("apiKey"),
+        Some(MAIL_API_KEY)
+    );
+    assert_eq!(pipeline.sms_providers.len(), 1);
+    assert_eq!(pipeline.sms_providers[0].id, "backup-sms");
+
+    let steps = pipeline.steps_in_order();
+    assert_eq!(steps.len(), 2);
+    assert_eq!(steps[0].order, 1);
+    assert_eq!(steps[0].provider, "primary-mail");
+    assert_eq!(steps[0].frequency.as_secs(), 7 * 86_400);
+    assert_eq!(steps[0].grace_period.as_secs(), 30 * 86_400);
+    assert_eq!(
+        steps[0]
+            .reminders
+            .iter()
+            .map(Duration::as_secs)
+            .collect::<Vec<_>>(),
+        vec![7 * 86_400, 86_400]
+    );
+    assert_eq!(steps[1].order, 2);
+    assert_eq!(steps[1].provider, "backup-sms");
+}
+
+#[test]
+fn unknown_provider_is_rejected() {
+    let text = card_shaped_config().replace(r#"provider = "backup-sms""#, r#"provider = "typo""#);
+    assert!(text.contains(r#"provider = "typo""#));
+
+    let error = Config::parse(&text).expect_err("a step naming no declared provider is refused");
+
+    assert!(
+        format!("{error}").contains("typo"),
+        "the owner is told which provider is undeclared: {error}"
+    );
+}
+
+#[test]
+fn duplicate_order_is_rejected() {
+    let text = card_shaped_config().replacen("order = 2", "order = 1", 1);
+    assert_eq!(text.matches("order = 1").count(), 2);
+
+    let error = Config::parse(&text).expect_err("two steps with one order are refused");
+
+    assert!(
+        format!("{error}").contains("order 1"),
+        "the owner is told which order collides: {error}"
+    );
+}
+
+#[test]
+fn reminder_outside_grace_is_rejected() {
+    let at_grace =
+        card_shaped_config().replace(r#"reminders = ["7d", "1d"]"#, r#"reminders = ["30d"]"#);
+    assert!(at_grace.contains(r#"reminders = ["30d"]"#));
+    assert!(
+        Config::parse(&at_grace).is_err(),
+        "a reminder exactly at the grace period is refused"
+    );
+
+    let beyond =
+        card_shaped_config().replace(r#"reminders = ["7d", "1d"]"#, r#"reminders = ["31d"]"#);
+    assert!(
+        Config::parse(&beyond).is_err(),
+        "a reminder beyond the grace period is refused"
+    );
+
+    let inside =
+        card_shaped_config().replace(r#"reminders = ["7d", "1d"]"#, r#"reminders = ["29d"]"#);
+    assert!(
+        Config::parse(&inside).is_ok(),
+        "a reminder inside the grace period is accepted"
+    );
+}
+
+#[test]
+fn durations_parse_with_units() {
+    for (text, seconds) in [
+        ("1s", 1),
+        ("90s", 90),
+        ("1m", 60),
+        ("15m", 900),
+        ("1h", 3_600),
+        ("6h", 21_600),
+        ("1d", 86_400),
+        ("30d", 2_592_000),
+    ] {
+        assert_eq!(
+            Duration::parse(text).expect("the unit is known").as_secs(),
+            seconds,
+            "{text}"
+        );
+    }
+
+    for rejected in ["1w", "7", "d", "", "1 d", "-1s", "1dd", "ten d"] {
+        assert!(
+            Duration::parse(rejected).is_err(),
+            "{rejected:?} is not a duration"
+        );
+    }
+}
+
+#[test]
+fn empty_pipeline_and_zero_durations_are_rejected() {
+    let no_steps = card_shaped_config()
+        .split("[[pipeline.notificationPipeline]]")
+        .next()
+        .expect("the fixture has steps")
+        .to_string()
+        + "notificationPipeline = []\n";
+    assert!(
+        Config::parse(&no_steps).is_err(),
+        "a pipeline with no steps is refused"
+    );
+
+    for zero in [
+        (r#"frequency = "7d""#, r#"frequency = "0d""#),
+        (r#"gracePeriod = "30d""#, r#"gracePeriod = "0s""#),
+    ] {
+        let text = card_shaped_config().replace(zero.0, zero.1);
+        assert!(text.contains(zero.1));
+        assert!(Config::parse(&text).is_err(), "{} is refused", zero.1);
+    }
+}
+
+#[test]
+fn a_step_needs_the_address_its_channel_sends_to() {
+    let no_email = card_shaped_config().replace(r#"email = "owner@example.org""#, r#"email = """#);
+    assert!(no_email.contains(r#"email = """#));
+    assert!(
+        Config::parse(&no_email).is_err(),
+        "a mail step with no owner email is refused"
+    );
+
+    let no_phone =
+        card_shaped_config().replace(r#"phoneNumber = "+34600000000""#, r#"phoneNumber = """#);
+    assert!(no_phone.contains(r#"phoneNumber = """#));
+    assert!(
+        Config::parse(&no_phone).is_err(),
+        "an SMS step with no owner phone number is refused"
+    );
+}
+
+#[test]
+fn credentials_are_redacted_in_debug() {
+    let config = Config::parse(&card_shaped_config()).expect("the configuration is valid");
+
+    let rendered = format!("{config:?}");
+
+    for secret in [MAIL_API_KEY, SMS_TOKEN, "apiKey", "token"] {
+        assert!(
+            !rendered.contains(secret),
+            "the debug output carries {secret}:\n{rendered}"
+        );
+    }
+    assert!(
+        rendered.contains("primary-mail"),
+        "the rest of the configuration stays legible:\n{rendered}"
+    );
+}
+
+#[test]
+fn outbox_provider_writes_one_file_per_message() {
+    let directory = tempfile::tempdir().expect("a temporary data directory");
+    let outbox = OutboxProvider::new(directory.path());
+
+    let messages = [
+        Message {
+            recipient: "owner@example.org".to_string(),
+            subject: "Eternia check-in".to_string(),
+            body: "https://eternia.example/check-in/0123456789abcdef".to_string(),
+        },
+        Message {
+            recipient: "heir@example.org".to_string(),
+            subject: "An Eternia vault is open for you".to_string(),
+            body: "https://eternia.example/unlock/fedcba9876543210".to_string(),
+        },
+    ];
+
+    for message in &messages {
+        assert_eq!(outbox.send(message), Delivery::Accepted);
+    }
+
+    let written: Vec<_> = std::fs::read_dir(directory.path().join(OUTBOX_DIRECTORY))
+        .expect("the outbox directory exists")
+        .map(|entry| entry.expect("the entry is readable").path())
+        .collect();
+    assert_eq!(written.len(), messages.len(), "one file per message");
+
+    let contents: Vec<String> = written
+        .iter()
+        .map(|path| std::fs::read_to_string(path).expect("the message is readable"))
+        .collect();
+    for message in &messages {
+        assert!(
+            contents
+                .iter()
+                .any(|text| text.contains(&message.recipient) && text.contains(&message.body)),
+            "no file carries {} and its body",
+            message.recipient
+        );
+    }
+}
+
+/// The outbox holds heir addresses and unlock links, which are capability
+/// URLs: it is no more readable than the vaults beside it.
+#[cfg(unix)]
+#[test]
+fn the_outbox_is_readable_by_its_owner_alone() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let directory = tempfile::tempdir().expect("a temporary data directory");
+    let outbox = OutboxProvider::new(directory.path());
+
+    outbox.send(&Message {
+        recipient: "heir@example.org".to_string(),
+        subject: "An Eternia vault is open for you".to_string(),
+        body: "https://eternia.example/unlock/fedcba9876543210".to_string(),
+    });
+
+    let mode = |path: &std::path::Path| {
+        std::fs::metadata(path)
+            .expect("the path exists")
+            .permissions()
+            .mode()
+            & 0o077
+    };
+    assert_eq!(
+        mode(outbox.directory()),
+        0,
+        "the outbox directory is private"
+    );
+    for entry in std::fs::read_dir(outbox.directory()).expect("the outbox exists") {
+        let path = entry.expect("the entry is readable").path();
+        assert_eq!(mode(&path), 0, "{} is private", path.display());
+    }
+}

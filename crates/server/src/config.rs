@@ -11,6 +11,8 @@
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
+
+use crate::pipeline::{PipelineConfig, PipelineError};
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -56,6 +58,8 @@ pub struct Config {
     pub data_directory: PathBuf,
     pub public_base_url: String,
     pub language: Language,
+    #[serde(default)]
+    pub pipeline: Option<PipelineConfig>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -63,6 +67,7 @@ pub enum ConfigError {
     Unreadable(String),
     Malformed(String),
     Empty(&'static str),
+    Pipeline(PipelineError),
 }
 
 impl std::fmt::Display for ConfigError {
@@ -71,6 +76,7 @@ impl std::fmt::Display for ConfigError {
             Self::Unreadable(path) => write!(f, "the configuration file {path} cannot be read"),
             Self::Malformed(detail) => write!(f, "the configuration file is not valid: {detail}"),
             Self::Empty(field) => write!(f, "the configuration field {field} is empty"),
+            Self::Pipeline(error) => write!(f, "the check-in pipeline is not usable: {error}"),
         }
     }
 }
@@ -88,6 +94,9 @@ impl Config {
         let config: Self =
             toml::from_str(text).map_err(|e| ConfigError::Malformed(e.message().to_string()))?;
         config.reject_empty_fields()?;
+        if let Some(pipeline) = &config.pipeline {
+            pipeline.validate().map_err(ConfigError::Pipeline)?;
+        }
         Ok(config)
     }
 
