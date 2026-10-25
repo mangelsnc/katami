@@ -134,6 +134,18 @@
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-10-25T04:28:38Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-25T04:28:56Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "Criterion 4 rebuilt after the verifier's splitmix. The token's source is now pinned by check_in_token_is_drawn_from_the_operating_system_csprng, which reads CheckInToken::generate through code_only (comments and string literals stripped) and requires rand::rng() and fill_bytes while refusing SystemTime, now(), elapsed, wrapping_mul, wrapping_add, from_seed, seed_from_u64, AtomicU64 and AtomicUsize. code_only moved from crates/store/tests/store.rs to crates/testing/code_only.rs and is include!d by both test crates, so there is one definition rather than a third approach. The statistical check is kept as the second line. Mutation evidence, each restored with cp: the verifier's exact mutation -- splitmix of the wall-clock second XOR a per-call AtomicU64, no rand -- fails the new guard while the other seven tests, the statistical one included, stay green, which is the gap that was returned; a fixed-seed counter fails both layers; deleting the CSPRNG guard drops the criterion's command to '1 passed' so the criterion dies. Criterion 4's verify now runs both token tests and greps '2 passed', and its text says the bytes are drawn from the OS CSPRNG rather than derived, so the criterion's words match what is proven. The == in inspect_check_in is replaced by CheckInToken::matches, which folds through subtle::ConstantTimeEq; matches is now pub. That one line was unguarded -- reverting it left all tests green -- so the_inspect_endpoint_compares_the_token_in_constant_time guards it, and it fails with the == restored. make verify reports 7 pass, 0 fail, 1 manual; make check exits 0. Criterion 7 is untouched and still the owner's."
     }
   ]
 }
