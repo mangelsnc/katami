@@ -190,16 +190,14 @@ async fn body_of(response: Response) -> String {
 }
 
 /// The API path a token is presented at.
-///
-/// `CheckInToken` hands its characters only to a URL, so a test reads them
-/// the same way the owner's mail client does rather than through an accessor
-/// no production code needs.
 fn check_in_path(token: &CheckInToken) -> String {
     format!("/api/check-in/{}", token_text(token))
 }
 
-/// The token's own characters, read out of the only place the type puts
-/// them.
+/// The token's own characters, read the way the owner's mail client gets
+/// them. Every exit of the type counts, so this moves the counter that
+/// `the_check_in_path_reads_no_character_of_the_stored_token` measures, which
+/// is why that test takes its baseline after its own calls.
 fn token_text(token: &CheckInToken) -> String {
     token
         .link("")
@@ -706,20 +704,24 @@ fn check_in_token_is_drawn_at_full_width_from_the_operating_system_csprng() {
     }
 }
 
-/// The POST path must compare the offered token in constant time, and the
-/// only constant-time comparison is `CheckInToken::matches`.
+/// The check-in POST must not read a single character of the stored token:
+/// the only comparison that does not is the constant-time fold.
 ///
-/// This does not read source. Any other comparison has to obtain the stored
-/// token's characters, and the one place they are rendered is
-/// `CheckInToken::link`, which counts. So a variable-time `==` against a
-/// reconstructed link fails here wherever it is written — in the handler, in
-/// `check_in_with_token`, or in a helper in another module — which is the
-/// indirection that defeated three successive source-text guards.
+/// This reads no source text. The characters sit behind a type whose field is
+/// private to its own module, so every route to them outside that module goes
+/// through a reader that increments a shared counter, and an accessor that
+/// tries to reach the field without counting does not compile. A
+/// variable-time `==` therefore moves the counter wherever it is written —
+/// in the handler, in `check_in_with_token`, or in a helper in another
+/// module — which is the indirection that defeated three source-text guards.
 ///
-/// The accepted POST is checked as well as the rejected one: a guard that
+/// The accepted POST is measured as well as the rejected one: a guard that
 /// only watched the rejection would miss a comparison on the success path.
+/// Each exit of the type is then exercised on its own, so the counter is
+/// proved live at every door rather than at one. That the set of doors has
+/// not grown is `check_in_token_has_exactly_the_exits_it_is_allowed`'s job.
 #[tokio::test]
-async fn the_check_in_path_never_renders_the_stored_token() {
+async fn the_check_in_path_reads_no_character_of_the_stored_token() {
     let directory = tempfile::tempdir().expect("a temporary data directory");
     let clock = Arc::new(PinnedClock::default());
     clock.advance(days(100));
@@ -731,10 +733,10 @@ async fn the_check_in_path_never_renders_the_stored_token() {
     let token = switch.token();
     let path = check_in_path(&token);
 
-    // Taken after the test's own rendering, so only what the request path
-    // does is measured. The counter is shared by every clone of the stored
-    // token, which is why this copy sees the server's renders.
-    let baseline = token.links_rendered();
+    // Taken after the test's own reads, so only what the request path does is
+    // measured. The counter is shared by every clone of the stored token,
+    // which is why this copy sees the server's reads.
+    let baseline = token.characters_read();
 
     let wrong = format!("/api/check-in/{}", "0".repeat(64));
     let response = send(&instance, post(&wrong)).await;
@@ -744,10 +746,10 @@ async fn the_check_in_path_never_renders_the_stored_token() {
         "the fixture's wrong token is rejected, so the rejection path really ran"
     );
     assert_eq!(
-        token.links_rendered(),
+        token.characters_read(),
         baseline,
-        "rejecting a check-in rendered the stored token into a link, which means the \
-         comparison read its characters instead of folding them through \
+        "rejecting a check-in read the stored token's characters, which means the \
+         comparison obtained them instead of folding them through \
          `CheckInToken::matches` in constant time"
     );
 
@@ -758,19 +760,178 @@ async fn the_check_in_path_never_renders_the_stored_token() {
         "the fixture's valid token is accepted, so the acceptance path really ran"
     );
     assert_eq!(
-        token.links_rendered(),
+        token.characters_read(),
         baseline,
-        "accepting a check-in rendered the stored token into a link, which means the \
-         comparison read its characters instead of folding them through \
+        "accepting a check-in read the stored token's characters, which means the \
+         comparison obtained them instead of folding them through \
          `CheckInToken::matches` in constant time"
     );
 
-    // The counter is not inert: rendering a link moves it.
+    // Every exit counts, and is shown to count here rather than assumed to.
+    let before = token.characters_read();
     let _ = token.link(BASE_URL);
     assert_eq!(
-        token.links_rendered(),
-        baseline + 1,
-        "the render counter does not move even when a link is rendered, so the two \
-         assertions above would hold with the comparison written any way at all"
+        token.characters_read(),
+        before + 1,
+        "`CheckInToken::link` handed out the characters without moving the counter, so \
+         the two assertions above would hold with the comparison written any way at all"
     );
+
+    let before = token.characters_read();
+    let _: String = token.clone().into();
+    assert_eq!(
+        token.characters_read(),
+        before + 1,
+        "`From<CheckInToken> for String` handed out the characters without moving the \
+         counter, so it is a door the two assertions above do not watch"
+    );
+
+    let before = token.characters_read();
+    let _ = serde_json::to_string(&token).expect("a token serialises as its characters");
+    assert_eq!(
+        token.characters_read(),
+        before + 1,
+        "serialising handed out the characters without moving the counter, so it is a \
+         door the two assertions above do not watch"
+    );
+}
+
+/// The exits of `CheckInToken` — every public way a character can leave it —
+/// are pinned here, so one added later fails loudly.
+///
+/// The counter in `the_check_in_path_reads_no_character_of_the_stored_token`
+/// cannot enumerate accessors that do not exist yet. This can: it scans the
+/// crate's source for the type's public surface and compares it against the
+/// set written below. A `Display`, an `as_bytes`, an `AsRef<str>` or a new
+/// derive makes the two sets differ, and whoever added it has to come here
+/// and say so — at which point the counting reader is what makes the new
+/// exit safe, or it does not compile.
+#[test]
+fn check_in_token_has_exactly_the_exits_it_is_allowed() {
+    let expected: std::collections::BTreeSet<String> = [
+        "Clone",
+        "std::fmt::Debug",
+        "Deserialize",
+        "Eq",
+        "From<CheckInToken> for String",
+        "From<String>",
+        "PartialEq",
+        "Serialize",
+        "fn characters_read",
+        "fn generate",
+        "fn link",
+        "fn matches",
+    ]
+    .iter()
+    .map(|name| (*name).to_string())
+    .collect();
+
+    let found = check_in_token_surface();
+    assert!(
+        !found.is_empty(),
+        "the scan of crates/server/src found no public surface for CheckInToken at all, \
+         so it is matching nothing and would wave through any accessor"
+    );
+    assert_eq!(
+        found, expected,
+        "the public surface of CheckInToken changed. Every name here is a way a \
+         character can leave the type, and each one has to go through the counting \
+         reader for `the_check_in_path_reads_no_character_of_the_stored_token` to mean \
+         anything. Add the new name below only once it does"
+    );
+}
+
+/// Collects, from every `.rs` file under `crates/server/src`, the public
+/// surface of `CheckInToken`: the derives on the struct, the `pub fn` of each
+/// inherent `impl`, each trait implemented for it, and each `From` out of it.
+fn check_in_token_surface() -> std::collections::BTreeSet<String> {
+    let mut surface = std::collections::BTreeSet::new();
+    for source in rust_sources(std::path::Path::new("src")) {
+        let text =
+            std::fs::read_to_string(&source).expect("a source file in the crate is readable");
+        let lines: Vec<&str> = text.lines().collect();
+        for (number, line) in lines.iter().enumerate() {
+            let line = line.trim();
+
+            if line.starts_with("pub struct CheckInToken")
+                || line.starts_with("struct CheckInToken")
+            {
+                for derive in derives_above(&lines, number) {
+                    surface.insert(derive);
+                }
+                continue;
+            }
+
+            let header = match line.strip_suffix("{}").or_else(|| line.strip_suffix('{')) {
+                Some(header) => header.trim_end(),
+                None => continue,
+            };
+            let Some(rest) = header.strip_prefix("impl ") else {
+                continue;
+            };
+            if rest == "CheckInToken" {
+                for name in public_functions(&lines, number) {
+                    surface.insert(format!("fn {name}"));
+                }
+            } else if let Some(implemented) = rest.strip_suffix(" for CheckInToken") {
+                surface.insert(implemented.to_string());
+            } else if rest.starts_with("From<CheckInToken> for ") {
+                surface.insert(rest.to_string());
+            }
+        }
+    }
+    surface
+}
+
+/// The names inside the `#[derive(..)]` attributes directly above `line`.
+fn derives_above(lines: &[&str], line: usize) -> Vec<String> {
+    let mut names = Vec::new();
+    for above in lines[..line].iter().rev() {
+        let above = above.trim();
+        if let Some(inner) = above
+            .strip_prefix("#[derive(")
+            .and_then(|rest| rest.strip_suffix(")]"))
+        {
+            names.extend(inner.split(',').map(|name| name.trim().to_string()));
+            continue;
+        }
+        if above.starts_with("#[") || above.starts_with("///") || above.starts_with("//") {
+            continue;
+        }
+        break;
+    }
+    names
+}
+
+/// The `pub fn` names of the block opening at `line`, up to its closing brace
+/// in the first column of the block's own indentation.
+fn public_functions(lines: &[&str], line: usize) -> Vec<String> {
+    let mut names = Vec::new();
+    for body in &lines[line + 1..] {
+        if *body == "}" {
+            break;
+        }
+        if let Some(rest) = body.trim().strip_prefix("pub fn ") {
+            let name: String = rest
+                .chars()
+                .take_while(|c| c.is_alphanumeric() || *c == '_')
+                .collect();
+            names.push(name);
+        }
+    }
+    names
+}
+
+fn rust_sources(directory: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut found = Vec::new();
+    let entries = std::fs::read_dir(directory).expect("the crate's source directory is readable");
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            found.extend(rust_sources(&path));
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            found.push(path);
+        }
+    }
+    found
 }

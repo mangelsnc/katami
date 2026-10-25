@@ -236,6 +236,24 @@
       "agent": "planner",
       "action": "note",
       "note": "Criterion 6 rewritten and split into 6 and 7 after the fourth return. The verifier's finding was against the criterion, not the implementation: the render counter watched CheckInToken::link while the type had four exits, and two of them -- From<CheckInToken> for String and the derived Serialize, both opened by the serde(from/into) that criterion 8 requires -- let a variable-time comparison onto the real check-in path with the criterion green. Criterion 6 is now phrased over the set of readers and requires each existing exit to be counted; criterion 7 pins the set of exits itself so a fifth accessor added later fails loudly. Both shapes were proved in a scratch worktree against the verifier's two verbatim bypasses before being written. Criterion 5 left untouched (confirmed sound). Numbering of the later criteria shifted by one: restart is now 8, dashboard 9, the owner's manual page 10, make check 11."
+    },
+    {
+      "ts": "2026-10-25T05:51:08Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-25T05:58:38Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-25T05:59:01Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "Criteria 6 and 7 built to the shape the planner prototyped, with the three false comments removed.\n\nThe characters now live in `mod counted` inside check_in_token.rs: a private String plus an Arc<AtomicU64>. read() increments and returns &str; ct_eq_bytes() folds through subtle::ConstantTimeEq and yields nothing, which is why it does not count. link, From<CheckInToken> for String and PartialEq all go through read(). serde(from/into = \"String\") kept, so the on-disk format is unchanged.\n\nCriterion 6 (the_check_in_path_reads_no_character_of_the_stored_token). Baseline taken after the test's own reads; the counter must be unmoved across a rejected POST and an accepted one. Then each of the three exits is exercised on its own and asserted to move the counter by exactly one, so the counter is proved live at every door rather than at one.\n\nCriterion 7 (check_in_token_has_exactly_the_exits_it_is_allowed). Scans every .rs under crates/server/src and collects the type's public surface -- derives on the struct, pub fn of the inherent impl, traits implemented for it, From out of it -- then compares against a literal set of twelve names. Asserts the scan is non-empty first.\n\nMutation evidence, each applied verbatim and restored with cp:\n- Bypass A (let held: String = stored.token.clone().into(); if held != offered) in check_in_with_token: criterion 6 FAILED, left 3 right 2, other 9 green. Re-run against the final formatted tree: same.\n- Bypass B (serde_json::to_string(&stored.token), trim_matches('\"')): criterion 6 FAILED, left 3 right 2.\n- A fifth accessor as_str() written &self.characters.characters: does not compile, E0616 field `characters` of struct `Counted` is private.\n- A fifth accessor as_str() routed through read(): criterion 7 FAILED (found set has fn as_str, expected does not). With that accessor then used on the POST path, criteria 6 and 7 both FAILED independently, 8 passed 2 failed.\n- Breaking the scan's two regexes so it matches nothing: criterion 7 FAILED on the non-emptiness assertion, not vacuously passed.\n\nThe three false comments. check_in_token.rs line 30 ('moves that counter wherever the comparison is written') and the module doc line 4 ('no code elsewhere can reach the characters except through the two methods below') are gone with the whole module doc rewritten: it now says what the compiler enforces (the field is private to mod counted, so outside it the only routes are read() and ct_eq_bytes(), and &self.characters.characters does not compile) and states the residual plainly -- an edit inside mod counted can add a second uncounted reader, nothing behavioural sees it, neither does criterion 7, and the module is kept small so a diff over it is reviewable. The check_in.rs test doc ('the one place they are rendered is CheckInToken::link, which counts') is gone with the test it belonged to. Two more of the same kind that the verifier had not named were in the test helpers -- 'CheckInToken hands its characters only to a URL' on check_in_path and 'read out of the only place the type puts them' on token_text -- both false for the same reason; the first is deleted and the second now says what is true, that token_text moves the counter, which is why criterion 6 takes its baseline after its own calls.\n\nWhat I did not close: the residual above. It is stated in the module doc and in criterion 6's phrasing, not claimed away. Criterion 5 and its test untouched.\n\nmake verify T=T-032: 10 pass, 0 fail, 1 manual (criterion 10, the confirmation page, the owner's). make check exits 0."
     }
   ]
 }

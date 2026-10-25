@@ -1,17 +1,14 @@
 //! The check-in token and nothing else (ADR 0016).
 //!
-//! The inner string is private to this file, so every token in the program is
-//! built here and no code elsewhere can reach the characters except through
-//! the two methods below. That is a narrow boundary, not a guarantee: the
-//! instance has to put the token into an outgoing message, so
-//! [`CheckInToken::link`] necessarily renders the characters and
-//! [`CheckInLink::into_string`] necessarily hands them back. A variable-time
-//! `==` against a reconstructed link therefore typechecks, and three
-//! successive source-text guards over this file were each evaded by moving the
-//! offending line one function away.
+//! The characters live in [`counted::Counted`], whose field is private to
+//! that module. Outside it the compiler is what forbids reaching them: an
+//! accessor written anywhere else in the crate can only call
+//! [`counted::Counted::read`], which increments a counter shared by every
+//! clone, or [`counted::Counted::ct_eq_bytes`], which folds through
+//! `subtle::ConstantTimeEq` and yields no characters. Writing
+//! `&self.characters.characters` does not compile.
 //!
-//! What holds the two properties instead is behaviour, proved in
-//! `tests/check_in.rs`:
+//! That is what holds the two properties, each proved in `tests/check_in.rs`:
 //!
 //! * **The draw is wide.**
 //!   `check_in_token_is_drawn_at_full_width_from_the_operating_system_csprng`
@@ -22,24 +19,28 @@
 //!   floor of ADR 0016 is `rand::rng()` being the operating system's CSPRNG
 //!   (ADR 0004), and the test is what stops that being silently replaced by
 //!   something narrow. The test's own doc states the limit.
-//! * **The check-in path compares in constant time.**
-//!   [`CheckInToken::matches`] folds through `subtle::ConstantTimeEq`, and
-//!   `the_check_in_path_never_renders_the_stored_token` counts renders
-//!   ([`CheckInToken::links_rendered`]) across a rejected and an accepted
-//!   POST, expecting none. Reading the characters in order to compare them
-//!   moves that counter wherever the comparison is written.
+//! * **The check-in path reads no character of the stored token.**
+//!   `the_check_in_path_reads_no_character_of_the_stored_token` requires the
+//!   counter to be unmoved across a rejected and an accepted POST, and
+//!   checks that each exit of the type — [`CheckInToken::link`],
+//!   `From<CheckInToken> for String` and `Serialize` — moves it by exactly
+//!   one. A variable-time comparison has to obtain the characters, so it
+//!   moves the counter whichever exit it goes through.
+//!   `check_in_token_has_exactly_the_exits_it_is_allowed` pins the set of
+//!   exits, so a new one fails loudly instead of being an uncounted door.
+//!
+//! What this does **not** cover: an edit inside `mod counted` itself can add
+//! a second reader of the field that does not count. Nothing behavioural
+//! sees that, and neither does the inventory test; the module is kept small
+//! so a diff over it is reviewable.
 //!
 //! [`CheckInLink`] is neither comparable nor printable, so reading a rendered
 //! link back takes a deliberate `into_string`. `CheckInToken` prints as a
 //! redaction rather than deriving `Debug`, so the state that holds one can
 //! stay printable without `{stored:?}` putting the capability in a log.
 
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
-
 use rand::Rng;
 use serde::{Deserialize, Serialize};
-use subtle::ConstantTimeEq;
 
 /// 256 bits from the operating system's CSPRNG, hex encoded. ADR 0016 asks
 /// for at least 128; a check-in token is a capability, so it is sized like a
@@ -55,11 +56,7 @@ const TOKEN_BYTES: usize = 32;
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(from = "String", into = "String")]
 pub struct CheckInToken {
-    characters: String,
-    /// How often this token's characters have been rendered into a link.
-    /// Shared by every clone, so a test holding a copy of the stored token
-    /// sees what the request path did with it.
-    rendered: Arc<AtomicU64>,
+    characters: counted::Counted,
 }
 
 impl CheckInToken {
@@ -72,37 +69,36 @@ impl CheckInToken {
     /// Compared in constant time: the comparison runs against a secret, and a
     /// token can be guessed one character at a time otherwise.
     pub fn matches(&self, offered: &str) -> bool {
-        self.characters.as_bytes().ct_eq(offered.as_bytes()).into()
+        self.characters.ct_eq_bytes(offered.as_bytes())
     }
 
     /// The link the owner opens. Opening it shows a confirmation page and
     /// checks nobody in; only its button's POST does (ADR 0016).
     pub fn link(&self, base_url: &str) -> CheckInLink {
-        self.rendered.fetch_add(1, Ordering::Relaxed);
         CheckInLink(format!(
             "{}/check-in/{}",
             base_url.trim_end_matches('/'),
-            self.characters
+            self.characters.read()
         ))
     }
 
-    /// How often this token's characters have been rendered, counting every
+    /// How often this token's characters have been read, counting every
     /// clone. The check-in path must never move it: see
-    /// `the_check_in_path_never_renders_the_stored_token`.
-    pub fn links_rendered(&self) -> u64 {
-        self.rendered.load(Ordering::Relaxed)
+    /// `the_check_in_path_reads_no_character_of_the_stored_token`.
+    pub fn characters_read(&self) -> u64 {
+        self.characters.reads()
     }
 }
 
 /// Equal tokens are tokens with the same characters; how often each has been
-/// rendered is not part of the value.
+/// read is not part of the value.
 ///
 /// This compares in variable time, which is safe here and not in
 /// [`CheckInToken::matches`]: both sides are tokens the instance already
 /// holds, so there is no guess for the timing to leak against.
 impl PartialEq for CheckInToken {
     fn eq(&self, other: &Self) -> bool {
-        self.characters == other.characters
+        self.characters.read() == other.characters.read()
     }
 }
 
@@ -120,15 +116,60 @@ impl std::fmt::Debug for CheckInToken {
 impl From<String> for CheckInToken {
     fn from(characters: String) -> Self {
         Self {
-            characters,
-            rendered: Arc::new(AtomicU64::new(0)),
+            characters: counted::Counted::new(characters),
         }
     }
 }
 
 impl From<CheckInToken> for String {
     fn from(token: CheckInToken) -> Self {
-        token.characters
+        token.characters.read().to_string()
+    }
+}
+
+/// The characters, and the count of how often they have been handed out.
+///
+/// The field is private to this module, so every route to it outside the
+/// module is one of the two functions below and the compiler rejects the
+/// rest. An edit *inside* the module can still add an uncounted reader; see
+/// the file's own documentation.
+mod counted {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::Arc;
+
+    use subtle::ConstantTimeEq;
+
+    #[derive(Clone)]
+    pub struct Counted {
+        characters: String,
+        reads: Arc<AtomicU64>,
+    }
+
+    impl Counted {
+        pub fn new(characters: String) -> Self {
+            Self {
+                characters,
+                reads: Arc::new(AtomicU64::new(0)),
+            }
+        }
+
+        /// The only route to the characters. Shared by every clone, so a test
+        /// holding a copy of the stored token sees what the request path did
+        /// with it.
+        pub fn read(&self) -> &str {
+            self.reads.fetch_add(1, Ordering::Relaxed);
+            &self.characters
+        }
+
+        /// Folds the characters against `offered` without yielding any of
+        /// them, which is why it does not count.
+        pub fn ct_eq_bytes(&self, offered: &[u8]) -> bool {
+            self.characters.as_bytes().ct_eq(offered).into()
+        }
+
+        pub fn reads(&self) -> u64 {
+            self.reads.load(Ordering::Relaxed)
+        }
     }
 }
 
