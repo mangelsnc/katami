@@ -11,7 +11,7 @@ use std::time::Duration;
 use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
 use axum::response::Response;
-use eternia_server::check_in::{check_in_url, CheckInToken, ProviderSet, Switch};
+use eternia_server::check_in::{CheckInToken, ProviderSet, Switch};
 use eternia_server::config::Config;
 use eternia_server::pipeline::{Delivery, Message, PipelineConfig};
 use eternia_server::router::Instance;
@@ -189,6 +189,26 @@ async fn body_of(response: Response) -> String {
     String::from_utf8(bytes.to_vec()).expect("the body is UTF-8")
 }
 
+/// The API path a token is presented at.
+///
+/// `CheckInToken` hands its characters only to a URL, so a test reads them
+/// the same way the owner's mail client does rather than through an accessor
+/// no production code needs.
+fn check_in_path(token: &CheckInToken) -> String {
+    format!("/api/check-in/{}", token_text(token))
+}
+
+/// The token's own characters, read out of the only place the type puts
+/// them.
+fn token_text(token: &CheckInToken) -> String {
+    token
+        .link("")
+        .into_string()
+        .strip_prefix("/check-in/")
+        .expect("a token's link is the check-in path followed by the token")
+        .to_string()
+}
+
 /// A mail gateway or link scanner that opens every URL in a message must not
 /// check the owner in: only the confirmation button's POST does (ADR 0016).
 #[tokio::test]
@@ -205,7 +225,7 @@ async fn get_on_check_in_link_does_not_check_in() {
     let before = switch.state();
 
     clock.advance(days(3));
-    let response = send(&instance, get(&format!("/api/check-in/{}", token.as_str()))).await;
+    let response = send(&instance, get(&check_in_path(&token))).await;
 
     assert_eq!(
         response.status(),
@@ -223,11 +243,7 @@ async fn get_on_check_in_link_does_not_check_in() {
         "a GET did not retire the token, so the owner's own click still works"
     );
 
-    let response = send(
-        &instance,
-        post(&format!("/api/check-in/{}", token.as_str())),
-    )
-    .await;
+    let response = send(&instance, post(&check_in_path(&token))).await;
     assert_eq!(
         response.status(),
         StatusCode::OK,
@@ -261,11 +277,7 @@ async fn post_with_current_token_checks_in() {
     );
 
     let checked_in_at = clock.now();
-    let response = send(
-        &instance,
-        post(&format!("/api/check-in/{}", token.as_str())),
-    )
-    .await;
+    let response = send(&instance, post(&check_in_path(&token))).await;
     assert_eq!(response.status(), StatusCode::OK);
     assert!(
         body_of(response).await.contains("checked in"),
@@ -303,11 +315,7 @@ async fn used_or_superseded_token_is_rejected() {
 
     let first = switch.token();
     clock.advance(days(6));
-    let response = send(
-        &instance,
-        post(&format!("/api/check-in/{}", first.as_str())),
-    )
-    .await;
+    let response = send(&instance, post(&check_in_path(&first))).await;
     assert_eq!(
         response.status(),
         StatusCode::OK,
@@ -319,11 +327,7 @@ async fn used_or_superseded_token_is_rejected() {
 
     clock.advance(days(1));
     let after_first_use = switch.state();
-    let response = send(
-        &instance,
-        post(&format!("/api/check-in/{}", first.as_str())),
-    )
-    .await;
+    let response = send(&instance, post(&check_in_path(&first))).await;
     assert_eq!(
         response.status(),
         StatusCode::GONE,
@@ -336,21 +340,13 @@ async fn used_or_superseded_token_is_rejected() {
     );
 
     clock.advance(days(1));
-    let response = send(
-        &instance,
-        post(&format!("/api/check-in/{}", second.as_str())),
-    )
-    .await;
+    let response = send(&instance, post(&check_in_path(&second))).await;
     assert_eq!(response.status(), StatusCode::OK);
     let third = switch.token();
 
     clock.advance(days(1));
     let superseded = switch.state();
-    let response = send(
-        &instance,
-        post(&format!("/api/check-in/{}", second.as_str())),
-    )
-    .await;
+    let response = send(&instance, post(&check_in_path(&second))).await;
     assert_eq!(
         response.status(),
         StatusCode::GONE,
@@ -363,7 +359,7 @@ async fn used_or_superseded_token_is_rejected() {
     );
     assert_eq!(switch.token(), third, "and did not rotate the live token");
 
-    let response = send(&instance, get(&format!("/api/check-in/{}", first.as_str()))).await;
+    let response = send(&instance, get(&check_in_path(&first))).await;
     assert_eq!(
         response.status(),
         StatusCode::GONE,
@@ -387,7 +383,7 @@ async fn check_in_token_has_at_least_128_bits() {
     let mut all_bytes: Vec<Vec<u8>> = Vec::new();
     for round in 0..8 {
         let token = switch.token();
-        let text = token.as_str().to_string();
+        let text = token_text(&token);
 
         let bytes = decode_hex(&text)
             .unwrap_or_else(|| panic!("round {round}: the token {text:?} is not hex"));
@@ -493,7 +489,7 @@ async fn schedule_state_survives_restart() {
             .any(|event| matches!(event, Event::SendRequest { .. })),
         "the fixture's first run did send a request"
     );
-    let link = check_in_url(BASE_URL, &token);
+    let link = token.link(BASE_URL).into_string();
     assert!(
         recorder
             .sent()
@@ -628,86 +624,111 @@ fn decode_hex(text: &str) -> Option<Vec<u8>> {
 
 include!("../../testing/code_only.rs");
 
-/// Pins the *source* of a token's randomness, which the statistical check
-/// above cannot.
+/// Pins the *source* of a token's randomness, which no behavioural test can.
 ///
-/// That check tests diffusion, not entropy: any counter put through an
-/// avalanche mix flips about half the output bits from one input bit, so
-/// every byte position varies and the check passes while the token is
-/// derived from the clock and computable by anyone who can guess the second
-/// the cycle started. Only reading the draw itself tells the two apart. The
-/// source is stripped of comments and string literals first, so a mention of
-/// `fill_bytes` in prose cannot satisfy the guard.
+/// `check_in_token_has_at_least_128_bits` tests diffusion, not entropy: any
+/// counter put through an avalanche mix flips about half the output bits from
+/// one input bit, so every byte position varies while the token is derived
+/// from the clock and computable by anyone who can guess the second the cycle
+/// started. Only reading the draw tells the two apart.
+///
+/// The guard reads the whole of `check_in_token.rs` rather than one function,
+/// and lists the identifiers that file is allowed to name. Two things make
+/// that sound. The inner field is private to the file, so every construction
+/// of a token in the program happens there and a derivation moved into a
+/// helper elsewhere cannot build one. And an allow-list fails by default: a
+/// new source of bytes has to be added to the list to pass, where a deny-list
+/// only has to be absent from it. Comments and string literals are stripped
+/// first, so prose cannot satisfy or trip the guard.
 #[test]
 fn check_in_token_is_drawn_from_the_operating_system_csprng() {
-    let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/check_in.rs"))
-        .expect("the source of the module under guard must be readable");
-
-    let body = source
-        .split("fn generate(")
-        .nth(1)
-        .and_then(|rest| rest.split("\n    }").next())
-        .map(code_only)
-        .expect("`CheckInToken::generate` must still be there to guard");
-
-    assert!(
-        body.contains("rand::rng()"),
-        "`CheckInToken::generate` must draw from `rand::rng()`, the operating \
-         system's CSPRNG (ADR 0004): {body}"
-    );
-    assert!(
-        body.contains("fill_bytes"),
-        "`CheckInToken::generate` must fill the token with `fill_bytes`: {body}"
-    );
-    for derived in [
-        "SystemTime",
-        "now()",
-        "elapsed",
-        "wrapping_mul",
-        "wrapping_add",
-        "from_seed",
-        "seed_from_u64",
-        "AtomicU64",
-        "AtomicUsize",
-    ] {
-        assert!(
-            !body.contains(derived),
-            "`CheckInToken::generate` must not derive the token from `{derived}`: \
-             a token computable from the clock or a counter is guessable: {body}"
-        );
-    }
-}
-
-/// The `GET` must compare the offered token the way the `POST` does.
-///
-/// Both endpoints compare the same secret, so an early-exit `==` on the
-/// inspect path reinstates on `GET` the character-at-a-time guess that
-/// `ConstantTimeEq` closes on `POST`. The asymmetry is invisible to every
-/// behavioural test — both spellings accept and refuse the same tokens — so
-/// only reading the comparison catches it.
-#[test]
-fn the_inspect_endpoint_compares_the_token_in_constant_time() {
     let source = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/src/check_in_routes.rs"
+        "/src/check_in_token.rs"
     ))
     .expect("the source of the module under guard must be readable");
-
-    let body = source
-        .split("pub async fn inspect_check_in(")
-        .nth(1)
-        .and_then(|rest| rest.split("\n}").next())
-        .map(code_only)
-        .expect("`inspect_check_in` must still be there to guard");
+    let code = code_only(&source);
 
     assert!(
-        body.contains("matches("),
-        "`inspect_check_in` must compare the token through `CheckInToken::matches`, \
-         which folds in constant time: {body}"
+        code.contains("rand::rng()") && code.contains("fill_bytes"),
+        "the token must be filled from `rand::rng()`, the operating system's \
+         CSPRNG (ADR 0004): {code}"
     );
+
+    let permitted = [
+        "rand",
+        "rng",
+        "Rng",
+        "fill_bytes",
+        "serde",
+        "Deserialize",
+        "Serialize",
+        "subtle",
+        "ConstantTimeEq",
+        "use",
+        "const",
+        "TOKEN_BYTES",
+        "usize",
+        "derive",
+        "Clone",
+        "Debug",
+        "PartialEq",
+        "Eq",
+        "pub",
+        "struct",
+        "CheckInToken",
+        "String",
+        "impl",
+        "fn",
+        "generate",
+        "Self",
+        "self",
+        "let",
+        "mut",
+        "raw",
+        "u8",
+        "iter",
+        "map",
+        "b",
+        "format",
+        "collect",
+        "matches",
+        "offered",
+        "str",
+        "bool",
+        "as_bytes",
+        "ct_eq",
+        "into",
+        "link",
+        "base_url",
+        "trim_end_matches",
+        "CheckInLink",
+        "into_string",
+    ];
+    let unexpected: Vec<&str> = identifiers(&code)
+        .into_iter()
+        .filter(|name| !permitted.contains(name))
+        .collect();
     assert!(
-        !body.contains("=="),
-        "`inspect_check_in` must not decide the match with `==`, which exits \
-         at the first differing byte: {body}"
+        unexpected.is_empty(),
+        "`check_in_token.rs` names {unexpected:?}, which the token's draw has no \
+         use for. A token must come from the CSPRNG and from nothing else: if \
+         this is a deliberate change, the new name belongs on the list and the \
+         reviewer has to agree it is not a source of derived bytes."
     );
+}
+
+/// Every distinct identifier-shaped word in a snippet, in order of first
+/// appearance.
+fn identifiers(code: &str) -> Vec<&str> {
+    let mut found: Vec<&str> = Vec::new();
+    for word in code.split(|c: char| !c.is_alphanumeric() && c != '_') {
+        let is_identifier = !word.is_empty()
+            && !word.starts_with(|c: char| c.is_ascii_digit())
+            && word.chars().any(|c| c.is_alphabetic());
+        if is_identifier && !found.contains(&word) {
+            found.push(word);
+        }
+    }
+    found
 }

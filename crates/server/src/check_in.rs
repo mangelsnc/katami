@@ -19,48 +19,15 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use rand::Rng;
 use serde::{Deserialize, Serialize};
-use subtle::ConstantTimeEq;
 
+pub use crate::check_in_token::CheckInToken;
 use crate::pipeline::{Delivery, Message, PipelineConfig, Provider};
 use crate::schedule::{self, Event, SwitchState};
-
-/// 256 bits from the operating system's CSPRNG, hex encoded. ADR 0016 asks
-/// for at least 128; a check-in token is a capability, so it is sized like a
-/// session token rather than like an identifier.
-const TOKEN_BYTES: usize = 32;
 
 /// Subdirectory of the data directory holding the switch's state.
 const SWITCH_DIR: &str = "switch";
 const STATE_FILE: &str = "state.json";
-
-/// A check-in token: whoever holds it can keep the switch alive for another
-/// cycle.
-///
-/// It is single use and belongs to one cycle: a check-in replaces it, and so
-/// does every later cycle, which is what stops a link resent by a mail client
-/// weeks later from standing in for the owner.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CheckInToken(String);
-
-impl CheckInToken {
-    fn generate() -> Self {
-        let mut raw = [0u8; TOKEN_BYTES];
-        rand::rng().fill_bytes(&mut raw);
-        Self(raw.iter().map(|b| format!("{b:02x}")).collect())
-    }
-
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-
-    /// Compared in constant time: the comparison runs against a secret, and a
-    /// token can be guessed one character at a time otherwise.
-    pub fn matches(&self, offered: &str) -> bool {
-        self.0.as_bytes().ct_eq(offered.as_bytes()).into()
-    }
-}
 
 /// Everything the switch keeps between restarts.
 ///
@@ -240,7 +207,7 @@ impl Switch {
     }
 
     fn compose(&self, kind: Notice, base_url: &str, token: &CheckInToken) -> Message {
-        let link = check_in_url(base_url, token);
+        let link = token.link(base_url).into_string();
         let (subject, body) = match kind {
             Notice::Request => (
                 "Eternia: confirm you are there",
@@ -284,12 +251,6 @@ impl Switch {
 enum Notice {
     Request,
     Reminder,
-}
-
-/// The link the owner opens. Opening it shows a confirmation page and checks
-/// nobody in; only its button's POST does (ADR 0016).
-pub fn check_in_url(base_url: &str, token: &CheckInToken) -> String {
-    format!("{}/check-in/{}", base_url.trim_end_matches('/'), token.0)
 }
 
 /// The providers a step can name, looked up by the id in the configuration.

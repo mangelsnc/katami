@@ -12,6 +12,7 @@
 pub mod assets;
 pub mod check_in;
 pub mod check_in_routes;
+pub mod check_in_token;
 pub mod config;
 pub mod pipeline;
 pub mod router;

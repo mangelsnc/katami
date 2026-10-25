@@ -31,8 +31,12 @@
       "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in used_or_superseded_token_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
-      "check": "Two tokens issued in a row differ, each decodes to at least 16 bytes, and the bytes are drawn from the operating system's CSPRNG rather than derived",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in check_in_token -- 2>&1 | grep -q 'test result: ok. 2 passed'"
+      "check": "Two tokens issued in a row differ and each decodes to at least 16 bytes",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in check_in_token_has_at_least_128_bits -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The token's bytes are drawn from the operating system's CSPRNG rather than derived from the clock or a counter",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in check_in_token_is_drawn_from_the_operating_system_csprng -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A runner restarted from the data directory resumes at the same step and does not resend what was already sent",
@@ -146,6 +150,24 @@
       "agent": "implementer",
       "action": "note",
       "note": "Criterion 4 rebuilt after the verifier's splitmix. The token's source is now pinned by check_in_token_is_drawn_from_the_operating_system_csprng, which reads CheckInToken::generate through code_only (comments and string literals stripped) and requires rand::rng() and fill_bytes while refusing SystemTime, now(), elapsed, wrapping_mul, wrapping_add, from_seed, seed_from_u64, AtomicU64 and AtomicUsize. code_only moved from crates/store/tests/store.rs to crates/testing/code_only.rs and is include!d by both test crates, so there is one definition rather than a third approach. The statistical check is kept as the second line. Mutation evidence, each restored with cp: the verifier's exact mutation -- splitmix of the wall-clock second XOR a per-call AtomicU64, no rand -- fails the new guard while the other seven tests, the statistical one included, stay green, which is the gap that was returned; a fixed-seed counter fails both layers; deleting the CSPRNG guard drops the criterion's command to '1 passed' so the criterion dies. Criterion 4's verify now runs both token tests and greps '2 passed', and its text says the bytes are drawn from the OS CSPRNG rather than derived, so the criterion's words match what is proven. The == in inspect_check_in is replaced by CheckInToken::matches, which folds through subtle::ConstantTimeEq; matches is now pub. That one line was unguarded -- reverting it left all tests green -- so the_inspect_endpoint_compares_the_token_in_constant_time guards it, and it fails with the == restored. make verify reports 7 pass, 0 fail, 1 manual; make check exits 0. Criterion 7 is untouched and still the owner's."
+    },
+    {
+      "ts": "2026-10-25T04:37:19Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "Criterion 4's new source guard is evadable: a derive_token_bytes() helper placed outside generate() carries the clock-plus-counter token while generate() keeps a decorative rand::rng().fill_bytes into a discarded buffer. Guard reads only the generate() body, so both required substrings are present and no denied one is; with an avalanche mix of rotate_left/^/>> (none on the deny-list) the statistical check passes too. Full check_in suite: 9 passed, 0 failed, with no OS entropy in the token. Also the_inspect_endpoint_compares_the_token_in_constant_time: contains(\"matches(\") is satisfied by any identifier ending in matches, e.g. offered_matches(), and !contains(\"==\") is satisfied by moving the == into that helper -- suite stayed 9 passed with inspect comparing in variable time again. Bind the property to behaviour or to a single chokepoint rather than to substrings in one function body. Verified good: the verifier's original splitmix inside generate() is now caught (1 passed, 1 failed); code_only moved verbatim; store suite 22 passed; criteria 1,2,3,5,6,8 pass."
+    },
+    {
+      "ts": "2026-10-25T04:39:09Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Direction for the next round, from the owner's orchestrator. Do not write a third text guard: both evasions the verifier found are one shape, and the fix is structural. No production code calls CheckInToken::as_str - only the tests, nine times. Make it pub(crate) or remove it, so a variable-time comparison on the token cannot be written outside the type at all and matches() is the only way to compare one. Then the property holds by construction and needs no guard to notice a refactor. Same reasoning for the draw: a guard over one function body cannot survive the derivation moving one function away. Also criterion 4's grep '2 passed' is a ceiling as well as a floor - a legitimate third token test would break it and train the next person to edit the number; two criteria, each --exact with 1 passed, fail independently without the coupling."
+    },
+    {
+      "ts": "2026-10-25T04:39:35Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
     }
   ]
 }
