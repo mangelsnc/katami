@@ -168,6 +168,18 @@
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-10-25T04:54:25Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-25T04:54:55Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "Both evasions answered structurally rather than with a third guard. CheckInToken moved to crates/server/src/check_in_token.rs, a file holding only the type: the inner String is private to it, so every token in the program is constructed there and no code elsewhere can read its characters. as_str is gone -- no production code called it, only nine test sites. The constant-time property now holds by construction: the verifier's offered_matches(t, offered) { t.as_str() == offered } no longer compiles (E0599, no method named as_str), so the_inspect_endpoint_compares_the_token_in_constant_time was deleted rather than hardened; there is nothing left for it to guard. The characters leave the type only through link(), which returns CheckInLink -- no PartialEq, no Debug, no Display -- so reading them back takes a deliberate into_string(), and == on a reconstructed link is no longer the shorter of two spellings. For the draw the shape is weaker but real: the guard now reads the whole of check_in_token.rs rather than one function body, and lists the identifiers that file may name, so it fails by default. Moving a derivation one function away cannot help, because the file is the unit and a helper outside it cannot construct a token. Evidence, each mutation restored with cp: the verifier's helper evasion -- decoy rand::rng().fill_bytes into a discarded buffer plus derive_token_bytes() mixing SystemTime with an AtomicU64 through rotate_left, caret, shift-right and shift-left -- is rejected on 31 unlisted names while the statistical test still passes, which is the gap that was returned; the same derivation moved into a separate module crates/server/src/derived.rs is rejected on the four names the call site must still write (crate, derived, derive_token_bytes, decoy); a constant token kills check_in_token_has_at_least_128_bits and two behavioural tests but not the source guard, and the helper evasion kills the source guard but not the statistical one, so the two criteria fail independently. The honest limit: the allow-list is still text. What changed is the unit it reads and its direction -- a new source of bytes has to be added to the list to pass, where a deny-list only had to be absent from it, and the reviewer sees the name. Criterion 4 split in two, each --exact expecting '1 passed', so the count is no longer a ceiling a legitimate third token test would break. Tests reworked where they reached past the type: check_in_path and token_text derive the URL and the hex from link().into_string(), check_in_url deleted as a one-line wrapper. make verify reports 8 pass, 0 fail, 1 manual; make check exits 0. Criterion 7 untouched and still David's."
     }
   ]
 }
