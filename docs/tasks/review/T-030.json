@@ -52,8 +52,16 @@
       "verify": "b=$(mktemp) && cp crates/server/src/pipeline.rs \"$b\" && python3 -c \"p='crates/server/src/pipeline.rs';s=open(p).read();m=s.replace('''if reminder >= &step.grace_period''','''if false''',1);assert m!=s,'mutation did not apply: the code moved';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test pipeline_config reminder_outside_grace_is_rejected -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/pipeline.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
     },
     {
-      "check": "Format, lint, tests, harness and task schema still green",
+      "check": "Rendering the provider settings through Debug makes the redaction test fail",
       "verify": "b=$(mktemp) && cp crates/server/src/pipeline.rs \"$b\" && python3 -c \"p='crates/server/src/pipeline.rs';s=open(p).read();old='write!(f, \\\"ProviderSettings(<{} hidden>)\\\", self.0.len())';new='write!(f, \\\"ProviderSettings({:?})\\\", self.0)';assert old in s,'mutation did not apply: the Debug impl moved';open(p,'w').write(s.replace(old,new,1))\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test pipeline_config credentials_are_redacted_in_debug -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/pipeline.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
+    },
+    {
+      "check": "Removing the duplicate-order check makes its test fail",
+      "verify": "b=$(mktemp) && cp crates/server/src/pipeline.rs \"$b\" && python3 -c \"p='crates/server/src/pipeline.rs';s=open(p).read();old='''            if !orders.insert(step.order) {\\n                return Err(PipelineError::DuplicateOrder(step.order));\\n            }''';assert old in s,'mutation did not apply: the duplicate-order guard moved';open(p,'w').write(s.replace(old,'            orders.insert(step.order);',1))\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test pipeline_config duplicate_order_is_rejected -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/pipeline.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
     }
   ],
   "manual_check": [
@@ -127,6 +135,12 @@
       "agent": "human",
       "action": "annotated",
       "note": "Correction to the previous entry: I withdrew the wrong criterion. The one I could not write was the duplicate-order MUTATION -- 'Accepting two steps with one order makes that test fail' -- not the message-precision one, which I had already replaced it with and which also failed. Both were attempts at the same property and both are now gone.\n\nWhat stands: nine criteria, two of them mutations (the reminder guard and the Debug redaction), each killing exactly its own test. What is unpinned: nothing makes duplicate_order_is_rejected fail when the duplicate-order check is removed. The test exists and asserts the right thing; no criterion defends it. Worth reissuing as a small task by someone who writes the mutation after reading the code."
+    },
+    {
+      "ts": "2026-10-25T02:59:03Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "Two repairs by the owner's orchestrator, both of its own damage.\n\nFIRST, make check was gone from the DoD and nobody noticed because the arithmetic landed on nine: appending two criteria overwrote the make check verify while leaving its prose in place, so criterion 9 claimed to prove the suite green while running a Debug-redaction mutation. A criterion whose prose and command disagree is the defect this project keeps cataloguing, and this time I wrote it. make check is restored as its own criterion and the mutation has honest text. That is an eighth way a criterion lies: an edit that displaces rather than adds.\n\nSECOND, the duplicate-order mutation I withdrew after five attempts is restored, written by the verifier. Replacing the WHOLE guard rather than its condition keeps `orders` used, so the build stays clean -- which is what defeated every condition-only attempt I made. It kills exactly its own test, with the test's own message."
     }
   ]
 }

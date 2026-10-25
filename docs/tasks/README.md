@@ -132,6 +132,14 @@ make board
   *checked*, require the output to carry `panicked at` — or mutate something
   narrow enough that it still compiles.
 
+* **An edit can displace a criterion instead of adding one.** Appending two
+  criteria to a DoD overwrote the `make check` verify while leaving its prose
+  in place: the criterion still claimed to prove format, lint, the suite, the
+  harness and the schema were green, and ran a mutation instead. The total
+  count happened to come out right, so nothing looked wrong. **After editing
+  a DoD, check that every criterion's command still matches its text, and
+  that `make check` is still in it.**
+
 * **Read the file before writing the mutation, and prove the criterion
   against an empty test.** Ten criteria written in this project in one day
   failed, and the corrections failed again for four different reasons: an
