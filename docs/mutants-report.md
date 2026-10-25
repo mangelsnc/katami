@@ -70,9 +70,13 @@ enumeration lives in `scripts/check_mutants_accepted.py` and is held by `make
 check-mutants-accepted`. It refuses data-key handling, secret reconstruction,
 the vault id that doubles as the unlock-page address and the Argon2id salt
 parse — the last two are not survivors today, and are listed so they cannot
-become accepted ones. The separator cluster's exemption from that rule is
-keyed by mutation text as well as by source line, so an edit that moves an
-unrelated operation onto line 39 cannot hand it the exemption.
+become accepted ones. The separator cluster's exemption from that
+rule is an exact list of its seven mutants, line and column included, because
+nothing weaker separates them from what sits beside them: `replace % with /
+in GeneratedSecret::generate` is the harmless hyphen placement at column 27
+and the 175-to-105-bit alphabet collapse at column 43. Anything not on the
+list is refused, so an edit that moves another operation onto line 39 turns
+the gate red rather than exempting it.
 
 ## The first run, for the record
 

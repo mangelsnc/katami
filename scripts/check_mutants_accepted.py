@@ -104,27 +104,36 @@ SENSITIVE_TEXT = {
 # Within `GeneratedSecret::generate`, the hyphen-placement condition is the
 # one part that carries no entropy: it decides where a separator falls in the
 # rendered form and cannot change the draw or the alphabet. The index
-# expression on the following line is what the entropy claim rests on, and it
-# stays refused.
+# expression `ALPHABET[*b as usize % ALPHABET.len()]` on the following line is
+# what the entropy claim rests on, and it stays refused.
 #
-# The exemption is keyed by source line AND by mutation text. A line number is
-# not a stable identity: nothing stops an edit above from moving another
-# operation onto line 39, and an exemption that checked the prefix alone would
-# hand its judgement to whatever landed there — including
-# `replace Verifier::matches -> bool with true`, the destruction-gate bypass
-# rule 3 exists to refuse. The survivors this covers are all operator
-# substitutions inside `GeneratedSecret::generate`, so the text is pinned to
-# exactly that shape. scripts/check_mutants_sensitive_line_drift.py holds both
-# halves.
-SEPARATOR_CLUSTER = "crates/store/src/secret.rs:39:"
-SEPARATOR_MUTATION = re.compile(
-    r"^crates/store/src/secret\.rs:39:\d+:\s*"
-    r"replace \S+ with \S+ in GeneratedSecret::generate$"
+# The exemption is an exact list of the seven mutants, position included, and
+# nothing else is exempt. Neither the line number nor the shape of the
+# mutation identifies the separator condition: `replace % with / in
+# GeneratedSecret::generate` is the hyphen placement at column 27 and the
+# collapse of the alphabet to eight characters at column 43, one string apart
+# only by position. A pattern loose enough to admit the family would admit
+# both, so the family is not described — it is enumerated.
+#
+# The cost is that any edit moving these seven lines makes the gate red
+# instead of silently exempting whatever took their place, which is the
+# direction a bound on acceptance should fail in.
+# scripts/check_mutants_sensitive_line_drift.py holds both halves.
+SEPARATOR_EXEMPT = frozenset(
+    {
+        "crates/store/src/secret.rs:39:18: replace > with == in GeneratedSecret::generate",
+        "crates/store/src/secret.rs:39:18: replace > with < in GeneratedSecret::generate",
+        "crates/store/src/secret.rs:39:18: replace > with >= in GeneratedSecret::generate",
+        "crates/store/src/secret.rs:39:22: replace && with || in GeneratedSecret::generate",
+        "crates/store/src/secret.rs:39:27: replace % with / in GeneratedSecret::generate",
+        "crates/store/src/secret.rs:39:27: replace % with + in GeneratedSecret::generate",
+        "crates/store/src/secret.rs:39:35: replace == with != in GeneratedSecret::generate",
+    }
 )
 
 
 def sensitive(mutant: str) -> str | None:
-    if mutant.startswith(SEPARATOR_CLUSTER) and SEPARATOR_MUTATION.match(mutant):
+    if " ".join(mutant.split()) in SEPARATOR_EXEMPT:
         return None
     for path, why in SENSITIVE_FILES.items():
         if mutant.startswith(path):

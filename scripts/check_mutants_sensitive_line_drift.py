@@ -10,8 +10,17 @@ A line number is not a stable identity. Were the exemption keyed by the bare
 `crates/store/src/secret.rs:39` prefix, any edit above that moved another
 operation onto line 39 would hand it the exemption — including
 `replace Verifier::matches -> bool with true`, which makes the destruction
-key accept any input. That mutant cannot carry line 39 in today's source, so
-this is a bound on what may be accepted later, not a live defect.
+key accept any input.
+
+Keying on line plus the *shape* of the mutation is not enough either, and the
+refusals below are chosen to prove it. `replace % with / in
+GeneratedSecret::generate` is the hyphen placement at column 27 and the
+collapse of the alphabet from 32 characters to 8 at column 43: identical text,
+and only the position tells them apart. So the refusals are not confined to
+mutations that look unlike a separator substitution — half of them are
+operator substitutions inside `GeneratedSecret::generate` carrying line 39,
+the one family the exemption admits, differing from an exempt mutant only in
+operator or column.
 
 Both halves are asserted, and that is the point: deleting the exemption would
 satisfy the refusal alone while re-opening the seven survivors it covers.
@@ -46,15 +55,35 @@ MUST_ALLOW = [
     "crates/store/src/secret.rs:39:35: replace == with != in GeneratedSecret::generate",
 ]
 
-# Mutants that merely land on line 39. The first is the destruction-gate
-# bypass ADR 0020's context opens with; the others are the same shape of
-# inheritance through other sensitive operations of the file.
+# Mutants that merely land on line 39. The first group is the destruction-gate
+# bypass ADR 0020's context opens with, and inheritance through other
+# sensitive operations of the file.
 MUST_REFUSE = [
     "crates/store/src/secret.rs:39:9: replace Verifier::matches -> bool with true",
     "crates/store/src/secret.rs:39:9: replace Verifier::matches -> bool with false",
     "crates/store/src/secret.rs:39:21: replace ct_eq with ne in Verifier::matches",
     "crates/store/src/secret.rs:39:9: replace GeneratedSecret::generate -> Self "
     "with Default::default()",
+]
+
+# The family the exemption admits, which the group above never enters: operator
+# substitutions inside `GeneratedSecret::generate` on line 39. Every one of
+# these differs from an exempt mutant only in its operator or its column, so a
+# guard keyed on line number and mutation shape accepts them all.
+#
+# The first is the alphabet collapse the entropy claim rests on, word for word
+# the text of an exempt mutant and distinguished from it only by column: at 43
+# it indexes `ALPHABET[*b as usize % ALPHABET.len()]` and the 35-character
+# secret falls from 175 bits to 105 (T-043, criterion 14).
+MUST_REFUSE += [
+    "crates/store/src/secret.rs:39:43: replace % with / in GeneratedSecret::generate",
+    "crates/store/src/secret.rs:39:43: replace % with + in GeneratedSecret::generate",
+    "crates/store/src/secret.rs:39:27: replace % with * in GeneratedSecret::generate",
+    "crates/store/src/secret.rs:39:27: replace % with - in GeneratedSecret::generate",
+    "crates/store/src/secret.rs:39:18: replace > with != in GeneratedSecret::generate",
+    "crates/store/src/secret.rs:39:22: replace && with && in GeneratedSecret::generate",
+    "crates/store/src/secret.rs:39:19: replace > with == in GeneratedSecret::generate",
+    "crates/store/src/secret.rs:39:35: replace == with >= in GeneratedSecret::generate",
 ]
 
 
@@ -102,9 +131,9 @@ def main() -> int:
         run = judge(mutant)
         if run.returncode == 0:
             failures.append(
-                f"a mutant inherited the line-39 exemption on its line number "
-                f"alone and was accepted with a one-word reason; the "
-                f"exemption must be constrained by mutation text:\n{mutant}"
+                f"a mutant inherited the line-39 exemption and was accepted "
+                f"with a one-word reason; only the seven enumerated separator "
+                f"substitutions may be exempt, matched in full:\n{mutant}"
             )
         elif "rule 3" not in run.stdout:
             failures.append(
@@ -119,9 +148,10 @@ def main() -> int:
         return 1
 
     print(
-        f"the line-39 exemption is keyed by mutation text: all "
+        f"the line-39 exemption admits exactly what it enumerates: all "
         f"{len(MUST_ALLOW)} separator substitutions pass and all "
-        f"{len(MUST_REFUSE)} unrelated mutants on that line are refused"
+        f"{len(MUST_REFUSE)} other mutants on that line are refused, "
+        f"operator substitutions in GeneratedSecret::generate among them"
     )
     return 0
 
