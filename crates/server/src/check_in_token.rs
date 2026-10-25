@@ -25,14 +25,18 @@
 //!   checks that each exit of the type — [`CheckInToken::link`],
 //!   `From<CheckInToken> for String` and `Serialize` — moves it by exactly
 //!   one. A variable-time comparison has to obtain the characters, so it
-//!   moves the counter whichever exit it goes through.
-//!   `check_in_token_has_exactly_the_exits_it_is_allowed` pins the set of
-//!   exits, so a new one fails loudly instead of being an uncounted door.
+//!   moves the counter whichever exit it goes through. An exit added later
+//!   needs no inventory to catch it: obtaining a character means calling
+//!   [`counted::Counted::read`], and the alternative does not compile.
+//!
+//!   The counter measures hand-outs, not uses: `read` returns a `&str`
+//!   borrowed from `&self`, so one increment can back unbounded reads of the
+//!   same borrow. It is a lower bound, which is the direction the property
+//!   needs — zero increments means zero characters obtained.
 //!
 //! What this does **not** cover: an edit inside `mod counted` itself can add
 //! a second reader of the field that does not count. Nothing behavioural
-//! sees that, and neither does the inventory test; the module is kept small
-//! so a diff over it is reviewable.
+//! sees that; the module is kept small so a diff over it is reviewable.
 //!
 //! [`CheckInLink`] is neither comparable nor printable, so reading a rendered
 //! link back takes a deliberate `into_string`. `CheckInToken` prints as a
@@ -163,6 +167,13 @@ mod counted {
 
         /// Folds the characters against `offered` without yielding any of
         /// them, which is why it does not count.
+        ///
+        /// `ConstantTimeEq` for slices returns early when the two lengths
+        /// differ, so it is constant time only in the length it is given.
+        /// That is harmless here because a token is always `TOKEN_BYTES`
+        /// bytes hex encoded, a width that is public by construction. Should
+        /// a token ever become variable length, this stops hiding how much
+        /// of a guess was right and needs replacing.
         pub fn ct_eq_bytes(&self, offered: &[u8]) -> bool {
             self.characters.as_bytes().ct_eq(offered).into()
         }

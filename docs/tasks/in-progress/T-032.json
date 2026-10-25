@@ -266,6 +266,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Criterion 7 deleted; the task now has 10 criteria and criterion 10 (make check) is still last. Decision and evidence: the verifier returned criterion 7 showing three ordinary Rust forms its scan misses, one of them `impl AsRef<str> for crate::check_in_token::CheckInToken` in a submodule -- a form the criterion's own text named as a thing it caught. The planner reproduced that form in a scratch worktree at 600f7f2: with a live, working AsRef<str> exit present, check_in_token_has_exactly_the_exits_it_is_allowed passed. The planner then rewrote that same exit's body as `&self.characters.characters` and the crate failed to build with error[E0616]: field `characters` of struct `Counted` is private. Those two runs together are the argument: the inventory does not see a new exit, and it does not need to, because any exit that compiles must call read() and read() counts. Rebuilding the inventory on rustdoc JSON was rejected -- it would be complete, but completeness over a set whose every member is safe by construction buys nothing. The residual that was used to justify an inventory (an uncounted reader added inside mod counted) was never within the inventory's scope, which is CheckInToken's surface and not Counted's, so deleting it loses no coverage that existed. That residual is now stated in criterion 6's text and carried by a new manual_check step asking a human to read the module's diff. Criteria 5 and 6 were not touched; criterion 9's resolved_by block was not touched. For the implementer: the module doc of crates/server/src/check_in_token.rs still ends its second bullet with '`check_in_token_has_exactly_the_exits_it_is_allowed` pins the set of exits, so a new one fails loudly instead of being an uncounted door.' That sentence is false and its test is being removed -- delete the sentence, delete the test and its helpers (check_in_token_surface, derives_above, public_functions, rust_sources), and say instead that a new exit is counted because the field is private and read() is the only route. Also unwatched and worth a line where it lives: counted::Counted::ct_eq_bytes relies on subtle::ConstantTimeEq, which short-circuits on a length difference; that is harmless only because the token is a fixed 64 hex characters, and nothing currently records that dependency."
+    },
+    {
+      "ts": "2026-10-25T06:17:26Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
     }
   ]
 }
