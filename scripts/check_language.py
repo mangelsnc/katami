@@ -29,7 +29,15 @@ SKIP_DIRS = {"docs/tasks"}
 # is what he believes it is. If it ever becomes part of the contest deliverable,
 # an English edition must exist too (contest rule 3) and this entry stays as the
 # record of why the Spanish one is allowed to remain.
-SKIP_FILES = {"docs/guia-usuario.html", "docs/documentacion-tecnica.html"}
+SKIP_FILES = {
+    "docs/guia-usuario.html",
+    "docs/documentacion-tecnica.html",
+    # The Spanish heir notice, duplicated so that a test can pin its wording
+    # (ADR 0017 scopes the Spanish catalogue as message content, not code).
+    # The exemption is this one fixture and not the test that reads it, so
+    # Spanish anywhere in `crates/server/tests/activation.rs` still fails.
+    "crates/server/tests/fixtures/es-notice.txt",
+}
 
 
 def tracked_files():

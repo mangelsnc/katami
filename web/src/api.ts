@@ -70,3 +70,26 @@ export async function createVault(
     body: JSON.stringify({ name, threshold, heirs }),
   })) as CreatedVault
 }
+
+export type CheckInState = 'live' | 'spent'
+
+// A GET only reads whether the link is still usable. The instance treats it
+// as inert on purpose: mail gateways open links on their own, so opening one
+// must never stand in for the owner (ADR 0016).
+export async function readCheckIn(token: string): Promise<CheckInState> {
+  try {
+    await send(`/api/check-in/${encodeURIComponent(token)}`)
+    return 'live'
+  } catch {
+    return 'spent'
+  }
+}
+
+// The confirmation button's target, and the only request that checks in.
+export async function confirmCheckIn(token: string): Promise<void> {
+  await send(`/api/check-in/${encodeURIComponent(token)}`, { method: 'POST' })
+}
+
+export async function ownerCheckIn(): Promise<void> {
+  await send('/api/owner/check-in', { method: 'POST' })
+}

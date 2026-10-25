@@ -44,6 +44,85 @@ them have to agree.
 Found by the T-028 verifier after the owner had already judged the screen, so
 his reading did not account for it.
 
+## The check-in page, and the one rule it must not break
+
+T-032 built the server half of the dead man's switch's check-in and left the
+page for you. The contract is small and one line of it is load-bearing.
+
+**Mail gateways and link scanners fetch URLs on their own.** If opening the
+link counted as proof the owner is alive, a spam filter would keep the switch
+disarmed forever while the owner was dead. The server makes that impossible
+from its side: `GET /api/check-in/{token}` is inert — it answers and changes
+nothing — and only `POST` checks in. **A page that posts on mount reopens the
+hole from the other side.**
+
+So:
+
+1. On mount it may call `readCheckIn(token)` and nothing else.
+2. `confirmCheckIn(token)` is called from the button's click handler only —
+   not from a watcher, not from a prefetch hint, not from a retry on mount.
+3. The route is `/check-in/:token`; the SPA fallback already serves it and it
+   is reachable without login, which it must be — the owner clicks it from an
+   email.
+4. The copy is already in both catalogues under `checkIn`: `title`, `lead`,
+   `why`, `confirm`, `confirmed`, `spent`, `failed`.
+5. `readCheckIn` returns `'spent'` rather than throwing on a dead link, so
+   that is a render branch and not an error boundary.
+
+`web/src/api.ts` has the three functions with five tests of their own. The
+missing piece is the component and a test named
+`check_in_page_posts_only_on_button`, which T-032's criterion 7 names and
+which is now recorded as yours.
+
+## The unlock page, and the address that must stay silent
+
+T-033 built the server half of activation: when the dead man's switch fires,
+every heir of every vault is emailed a link to `/unlock/{vaultId}`, and the
+API behind that route starts answering. The page itself is T-034 and is
+yours.
+
+The contract:
+
+* `GET /api/unlock/{id}` → `404` with `{"message":"not found"}` while the
+  switch has not fired, **and the same `404` for an id no vault has**. After
+  activation a real id answers `200` with `{"total": n}`.
+* `total` is how many inputs to draw, one per heir. **`threshold` is not in
+  the response and must not be shown.** ADR 0015 decided the page does not
+  display k. It is presentation only — every share carries k in clear — but
+  the page is not what hands it over.
+* The heirs paste their shares and submit **once**, in one sitting. T-034
+  defines the submit endpoint and the zip it returns; it does not exist yet.
+
+Two rules carry over from the server side and are easy to break from the
+page:
+
+1. **The 404 must stay indistinguishable.** The server makes a real closed
+   vault and an unknown id byte-identical — same status, same headers, same
+   body — because a vault id that answered differently would tell a scanner
+   that a vault exists and that its owner has stopped answering.
+   `unlock_address_hidden_until_activation` pins that. A page that renders
+   "this vault is not open yet" for one and "no such vault" for the other
+   reopens the hole from the client side: the distinction has to be invisible
+   to the person probing, which means one message for both.
+2. **A check-in reopens the gate.** ADR 0016's assumption 5: if the owner
+   reappears after activation, the unlock addresses close again and a page
+   that was open starts getting `404`. Treat that as a normal render branch,
+   not an error — the owner is alive, which is the good outcome.
+
+### The open question
+
+**What does an heir see on a `404`?** The server cannot decide this, because
+the whole point is that the two cases are identical to it. Whatever single
+message the page shows has to work for an heir who arrived too early, an heir
+whose owner has just checked in, and a stranger typing ids — without telling
+the third one which of the three they are. Writing a sentence that is honest
+to the first two and uninformative to the third is a copy problem, and it is
+the one this task could not settle from the server side.
+
+Both catalogues already carry the heirs' notice wording in
+`crates/server/notices/en.json` and `es.json`, which is the tone to match: it
+is what the heir read in the email just before clicking.
+
 ## Structure
 
 The frontend is `web/`, entirely separate from the Rust in `crates/`. It can

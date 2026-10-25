@@ -1,0 +1,61 @@
+{
+  "id": "T-058",
+  "title": "Say so when a state file could not be read, and keep it",
+  "why": "Switch::open treats an unreadable or malformed state file as absent and starts a fresh cycle. The direction is right -- refusing to boot leaves the switch not running at all, while a fresh cycle only delays activation, and for a dead man's switch erring towards 'not yet dead' is correct. What is wrong is the silence. An instance deep into step 2's grace period, whose state file is truncated by a bad shutdown or a full disk, comes back as a brand-new step-0 cycle: if the owner is genuinely gone, activation is pushed out by the full pipeline length, potentially months, and nothing tells anyone. persist() then overwrites the corrupt file, so the evidence is destroyed too.",
+  "scope": {
+    "in": [
+      "Log at warn or error that a state file existed and could not be read, and that a fresh cycle was started",
+      "Move the unreadable file aside rather than overwriting it, so it can be inspected",
+      "A test asserting both: the warning is emitted and the original bytes survive"
+    ],
+    "out": [
+      "Changing the decision to start fresh: it is the safe direction and the T-032 verifier agreed",
+      "Refusing to boot on a corrupt file",
+      "Surfacing it in the interface, which is the dashboard's job (T-037)"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A corrupt state file is kept, not overwritten, and the instance says why it started fresh",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in an_unreadable_state_file_is_kept_and_reported -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Overwriting the corrupt file instead of keeping it makes that test fail",
+      "verify": "b=$(mktemp) && cp crates/server/src/runner.rs \"$b\" && python3 -c \"p='crates/server/src/runner.rs';s=open(p).read();assert 'rename' in s,'mutation did not apply: nothing moves the file aside';import re;m=re.sub(r'(std::fs::)?rename','std::fs::remove_file',s,count=1);assert m!=s;open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test check_in an_unreadable_state_file_is_kept_and_reported -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/runner.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [
+    "T-032"
+  ],
+  "adr": [
+    "0016"
+  ],
+  "estimate_h": 1,
+  "manual_check": [
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-server --test check_in",
+      "expect": "the check-in tests pass, including the corrupt-state report"
+    },
+    {
+      "step": "make verify T=T-058",
+      "expect": "3 pass, 0 fail"
+    },
+    {
+      "step": "make check",
+      "expect": "exit 0"
+    }
+  ],
+  "notes": "Found by the T-032 verifier, which agreed with the decision and objected only to the silence: 'the decision is defensible; the silence is not'. It reproduced the case -- a corrupted file reopened at t=200d yields step_since=200d and a fresh token, with nothing recorded anywhere. Note the instance logs nothing at all today (ADR 0018 requires that no request body ever reaches a log, and no logging middleware exists), so this is the first deliberate log line and should be written as such.",
+  "log": [
+    {
+      "ts": "2026-10-25T04:18:28Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "A truncated state file silently resets a switch that was already chasing the owner, and the evidence is overwritten"
+    }
+  ]
+}
