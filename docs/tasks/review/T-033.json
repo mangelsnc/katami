@@ -81,6 +81,24 @@
       "agent": "planner",
       "action": "created",
       "note": "Created while reworking the plan after the owner's answers of 2026-10-18 (self-hosted web application). Stays in backlog: see depends_on and notes for what it waits on."
+    },
+    {
+      "ts": "2026-10-25T08:50:38Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-25T08:52:50Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-25T09:28:36Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Activation built: crates/server/src/activation.rs composes and sends one notice per heir of every vault through the mail providers in configured order, falling back on refusal; crates/server/src/unlock_routes.rs gates GET /api/unlock/{id}; crates/server/src/runner.rs::on_events dispatches on Event::Activate only. Notice catalogues in crates/server/notices/{en,es}.json, which keeps the Spanish as data and passes check-language. Store gained records(), which list() now reuses. All 8 DoD criteria pass; make check exits 0.\n\nCriteria 1, 4 and 6 were each proved non-decorative by mutation, reverted after each run. 1: removing the gate gives 200 instead of 404 (dies); adding a response header on the real-vault branch only, leaving status and body untouched, also dies, because the test compares status, every header and the body. 4: planting the vault password verbatim dies on the literal-notice anchor; with that anchor disabled, the encoding sweep alone still kills the password verbatim, the password hex-encoded, and share material base64-encoded. 6: an owner check-in that preserves the activated flag dies, and so does a gate latched open while the flag is false, anchored on the literal 404 and the literal closed body.\n\nAdded beyond the DoD: heirs_are_told_only_when_the_schedule_activates, the join between the schedule and the notices. Every DoD criterion calls notify_heirs directly, so a runner that never called it would have passed all of them. The test dies both when the runner stops notifying and when it notifies on events other than Activate.\n\nTwo notes for the verifier. The secret sweep in criterion 4 excludes two share fields, package and custodian, because they are the vault id (the unlock address the notice exists to carry) and the heir's own name (used in the greeting); each exclusion has an assertion beside it pinning the field to exactly that public value. And the test duplicates the English notice as a literal rather than reading the catalogue, deliberately, so editing the wording fails the test and a person reads the new text.\n\nWeb question added to docs/notes/for-david-web-decisions.md: what a single 404 message says to an heir who arrived early, an heir whose owner just checked in, and a stranger probing ids, without telling the third which they are. The server cannot settle it, since the three cases are identical to it by design."
     }
   ]
 }
