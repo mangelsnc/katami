@@ -1,0 +1,13 @@
+# Surviving mutants the project accepts, one per line (ADR 0020).
+#
+# Format:  <mutant as cargo-mutants names it> | <why it is tolerable>
+#
+# A survivor without a reason is not accepted, and no line here may sit in a
+# security-relevant path: constant-time comparison, associated data, salt
+# generation, key derivation or threshold validation. Those are closed with a
+# test or the gate stays red. `make check-mutants-accepted` enforces both.
+#
+# Everything else the first run found is listed in docs/mutants-report.md with
+# the verdict "close with a test" and belongs to T-043.
+
+crates/store/src/error.rs:28:9: replace <impl fmt::Display for Error>::fmt -> fmt::Result with Ok(Default::default()) | Renders an error for a human to read; no caller branches on the text, and the variant a caller matches on is unchanged by it.

@@ -15,3 +15,6 @@ __pycache__/
 
 # Reproducibility evidence, rebuilt by `make verify-repro`
 /dist
+
+# Raw cargo-mutants output; the triage that outlives it is docs/mutants-report.md
+mutants-out/

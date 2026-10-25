@@ -313,6 +313,61 @@ check-install-path: ## The owner's runtime base is pinned by digest (ADR 0022)
 .PHONY: rules
 rules: check-license check-no-network check-install-path ## Check the contest rules that are already verifiable by command
 
+# ── Mutation testing (ADR 0020) ─────────────────────────────────────────────
+
+# The engine crates, the only ones this decision covers. P= selects one of
+# them by its short name; with no P both are run.
+MUTANTS_CRATES := core store
+# Survivors are findings to triage, not a failure: cargo-mutants exits 2 when
+# any mutant lives, and ADR 0020 makes that output rather than a red build.
+MUTANTS_SURVIVORS_EXIT := 2
+# The engine's tests run Argon2id, which is memory-hard by design, so each job
+# needs real memory and oversubscribing the cores costs more in contention than
+# it buys in parallelism.
+MUTANTS_JOBS := 3
+# Unoptimised Argon2id makes the suite ~30s instead of ~3s, and a mutation run
+# pays that once per mutant. This profile buys the optimisation back without
+# the release profile's `panic = "abort"`, which a test harness needs to
+# unwind (Cargo.toml, [profile.mutants]).
+MUTANTS_PROFILE := mutants
+# Some mutations turn a bounded loop into an unbounded one (`i % GROUP` into
+# `i + GROUP`), and only a timeout can resolve such a mutant. The bound has to
+# stay clear of the real suite's time under `MUTANTS_JOBS` contention, or the
+# baseline itself times out and the run reports nothing at all.
+MUTANTS_TIMEOUT := 60
+
+.PHONY: mutants
+mutants: ## Mutation-test an engine crate (P=core|store, LIST=1 to only enumerate)
+	@for p in $${P:-$(MUTANTS_CRATES)}; do \
+		case " $(MUTANTS_CRATES) " in \
+			*" $$p "*) ;; \
+			*) echo "mutants: '$$p' is not an engine crate; expected one of: $(MUTANTS_CRATES)"; exit 2;; \
+		esac; \
+	done
+	@for p in $${P:-$(MUTANTS_CRATES)}; do \
+		echo "── cargo-mutants over crates/$$p ──"; \
+		if [ -n "$(LIST)" ]; then \
+			$(DEV) cargo mutants --package "eternia-$$p" --list --line-col true || exit $$?; \
+		else \
+			start=$$(date +%s); \
+			mkdir -p "mutants-out/$$p"; \
+			$(DEV) cargo mutants --package "eternia-$$p" --output "mutants-out/$$p" \
+				--jobs $(MUTANTS_JOBS) --timeout $(MUTANTS_TIMEOUT) \
+				--profile $(MUTANTS_PROFILE); \
+			rc=$$?; \
+			if [ $$rc -ne 0 ] && [ $$rc -ne $(MUTANTS_SURVIVORS_EXIT) ]; then exit $$rc; fi; \
+			echo "crates/$$p: $$(wc -l < mutants-out/$$p/mutants.out/missed.txt | tr -d ' ') survivors, $$(( $$(date +%s) - start ))s wall clock"; \
+		fi; \
+	done
+
+.PHONY: check-mutants-report
+check-mutants-report: ## Every survivor of the last run carries a verdict (ADR 0020)
+	@python3 scripts/check_mutants_report.py
+
+.PHONY: check-mutants-accepted
+check-mutants-accepted: ## docs/mutants-accepted.txt obeys ADR 0020's format and bound
+	@python3 scripts/check_mutants_accepted.py
+
 # ── Isolation ───────────────────────────────────────────────────────────────
 
 .PHONY: worktree

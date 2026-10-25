@@ -1,0 +1,110 @@
+# Mutation survivor map of the engine crates
+
+First full `cargo-mutants` run over `crates/core` and `crates/store`, produced
+under ADR 0020. Every surviving mutant below carries a verdict: **close with a
+test** (it belongs to T-043) or **accept, because ...** (it is recorded in
+`docs/mutants-accepted.txt`).
+
+Reproduce with `make mutants P=core` and `make mutants P=store`.
+
+## What the run cost
+
+| Crate | Mutants | Caught | Survivors | Unviable | Wall clock |
+|---|---|---|---|---|---|
+| `crates/core` | 115 | 74 | 18 | 23 | 4m03s |
+| `crates/store` | 69 | 35 | 12 | 22 | 4m50s |
+
+Both crates together are under ten minutes, which is what ADR 0020 assumed
+when it kept the run out of `make check`.
+
+### The configuration is part of the result
+
+The engine's tests derive keys with Argon2id at 64 MiB and 4 lanes. Built
+unoptimised, the `crates/store` suite takes about 32s; a mutation run pays
+that once per mutant, and at three parallel jobs it pushes past any workable
+timeout. A first configuration without an optimised profile reported **22
+timeouts and zero survivors** for `crates/store` — not a clean result but a
+blind one, because a mutant resolved by a timeout is never judged.
+
+`[profile.mutants]` in `Cargo.toml` restores the optimisation while keeping
+`panic = "unwind"`, which the test harness needs. The same crate then runs in
+under five minutes with **no timeouts at all**. Anyone changing
+`MUTANTS_JOBS`, `MUTANTS_TIMEOUT` or the profile should re-check that
+`timeout.txt` is still empty: timeouts silently convert findings into
+nothing.
+
+### The mutant set is deterministic
+
+`crates/store` was run three times. All three produced byte-identical
+`missed.txt` and `unviable.txt` (12 survivors, 22 unviable each time), so the
+survivor count is a number rather than a floor. This matters for T-043: an
+enforced gate is only meaningful over a stable set.
+
+The stability depends on the timeouts being gone. While mutants were timing
+out, which ones timed out moved with machine load, and a timing-dependent
+unviable or timeout set would make any count a floor.
+
+## `crates/core` — 18 survivors
+
+| # | Mutant | Verdict |
+|---|---|---|
+| 1 | `crates/core/src/bundle.rs:67:9: replace <impl std::fmt::Debug for DataKey>::fmt -> std::fmt::Result with Ok(Default::default())` | close with a test — the `Debug` impl exists to keep a data key out of logs and panic messages; emptying it is exactly the failure it guards against |
+| 2 | `crates/core/src/bundle.rs:169:9: replace Bundle::put -> Result<()> with Ok(())` | close with a test — storing nothing while reporting success loses the document silently |
+| 3 | `crates/core/src/bundle.rs:174:55: replace == with != in Bundle::put` | close with a test — inverts which document an overwrite replaces |
+| 4 | `crates/core/src/bundle.rs:190:28: replace == with != in Bundle::open_one` | close with a test — selects a document by id; inverted, it opens the wrong one |
+| 5 | `crates/core/src/bundle.rs:198:9: replace Bundle::open_all -> Result<Vec<Document>> with Ok(vec![])` | close with a test — returning no documents where documents exist reads as an empty vault |
+| 6 | `crates/core/src/bundle.rs:206:9: replace Bundle::remove -> bool with true` | close with a test — claims a removal that did not happen |
+| 7 | `crates/core/src/bundle.rs:206:9: replace Bundle::remove -> bool with false` | close with a test — denies a removal that did happen |
+| 8 | `crates/core/src/bundle.rs:207:40: replace != with == in Bundle::remove` | close with a test — inverted, `retain` drops every document but the named one |
+| 9 | `crates/core/src/bundle.rs:208:30: replace != with == in Bundle::remove` | close with a test — inverts the reported outcome of the removal |
+| 10 | `crates/core/src/integrity.rs:37:9: replace Digest32::as_bytes -> &[u8; COMMITMENT_LEN] with Box::leak(Box::new([0; COMMITMENT_LEN]))` | close with a test — a commitment that reads as a constant makes distinct shares indistinguishable |
+| 11 | `crates/core/src/integrity.rs:37:9: replace Digest32::as_bytes -> &[u8; COMMITMENT_LEN] with Box::leak(Box::new([1; COMMITMENT_LEN]))` | close with a test — same property as #10 |
+| 12 | `crates/core/src/integrity.rs:41:9: replace Digest32::to_hex -> String with String::new()` | close with a test — a commitment rendered as the empty string collapses every split id to the same value |
+| 13 | `crates/core/src/recovery.rs:62:9: replace <impl std::fmt::Display for UnlockFailed>::fmt -> std::fmt::Result with Ok(Default::default())` | close with a test — this is the message an heir reads when an unlock fails, and it is the whole of what they are told |
+| 14 | `crates/core/src/threshold.rs:86:14: replace > with == in split` | close with a test — the guard then rejects only exactly `MAX_CUSTODIANS` and admits any larger count |
+| 15 | `crates/core/src/threshold.rs:86:14: replace > with >= in split` | close with a test — off by one in a validation bound: rejects a legitimate `MAX_CUSTODIANS` split |
+| 16 | `crates/core/src/threshold.rs:174:5: replace participant_of -> &[u8] with Vec::leak(Vec::new())` | close with a test — the participant byte is what distinguishes one custodian's share from another inside the commitment |
+| 17 | `crates/core/src/threshold.rs:174:5: replace participant_of -> &[u8] with Vec::leak(vec![0])` | close with a test — same property as #16, with a constant identifier |
+| 18 | `crates/core/src/threshold.rs:174:5: replace participant_of -> &[u8] with Vec::leak(vec![1])` | close with a test — same property as #16 |
+
+## `crates/store` — 12 survivors
+
+| # | Mutant | Verdict |
+|---|---|---|
+| 1 | `crates/store/src/error.rs:28:9: replace <impl fmt::Display for Error>::fmt -> fmt::Result with Ok(Default::default())` | accept, because it renders an error for a human to read; no caller branches on the text, and the variant a caller matches on is unchanged by it |
+| 2 | `crates/store/src/secret.rs:39:22: replace && with \|\| in GeneratedSecret::generate` | close with a test — governs where the group separator falls in the rendered secret |
+| 3 | `crates/store/src/secret.rs:39:18: replace > with == in GeneratedSecret::generate` | close with a test — same separator condition as #2 |
+| 4 | `crates/store/src/secret.rs:39:18: replace > with < in GeneratedSecret::generate` | close with a test — same separator condition as #2 |
+| 5 | `crates/store/src/secret.rs:39:18: replace > with >= in GeneratedSecret::generate` | close with a test — same separator condition as #2 |
+| 6 | `crates/store/src/secret.rs:39:35: replace == with != in GeneratedSecret::generate` | close with a test — same separator condition as #2 |
+| 7 | `crates/store/src/secret.rs:39:27: replace % with / in GeneratedSecret::generate` | close with a test — same separator condition as #2 |
+| 8 | `crates/store/src/secret.rs:39:27: replace % with + in GeneratedSecret::generate` | close with a test — same separator condition as #2 |
+| 9 | `crates/store/src/secret.rs:42:43: replace % with / in GeneratedSecret::generate` | close with a test — **the worst survivor in either crate**, see below |
+| 10 | `crates/store/src/vault.rs:78:9: replace DataKey::as_bytes -> &[u8; KEY_LEN] with Box::leak(Box::new([0; KEY_LEN]))` | close with a test — every vault would be sealed under the same all-zero data key |
+| 11 | `crates/store/src/vault.rs:78:9: replace DataKey::as_bytes -> &[u8; KEY_LEN] with Box::leak(Box::new([1; KEY_LEN]))` | close with a test — same property as #10 |
+| 12 | `crates/store/src/vault.rs:90:9: replace <impl std::fmt::Debug for DataKey>::fmt -> std::fmt::Result with Ok(Default::default())` | close with a test — the redaction that keeps a data key out of logs and panic messages |
+
+### The worst one: `secret.rs:42:43`, `%` replaced by `/`
+
+The generated secret maps each random byte onto a 32-character alphabet with
+`ALPHABET[*b as usize % ALPHABET.len()]`. Replaced by `/`, the index becomes
+`b / 32`, which for a byte takes only the eight values `0..=7`: the alphabet
+collapses from 32 characters to 8.
+
+Over the 35 characters of a secret that is 35 × log2(8) = **105 bits instead
+of the 175 bits ADR 0015 claims**, and the whole suite stayed green. This is
+the case ADR 0020 was written for: the property is stated in a doc comment and
+nothing held it.
+
+Note that items #2-#8 sit on the adjacent separator condition and are
+comparatively harmless — they move hyphens. Item #9 is a different line with a
+different consequence, and should not be triaged alongside them.
+
+## Not in this map
+
+* The four survivors the T-023 verifier found by hand belong to T-042, which
+  writes those criteria independently of this run.
+* `crates/server` and the frontend are outside ADR 0020's scope.
+* Unviable mutants (23 in `core`, 22 in `store`) are not survivors: they fail
+  to compile, so no test could have caught them. They are listed in each
+  crate's `mutants-out/<crate>/mutants.out/unviable.txt`.
