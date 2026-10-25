@@ -311,3 +311,34 @@ fn the_outbox_is_readable_by_its_owner_alone() {
         assert_eq!(mode(&path), 0, "{} is private", path.display());
     }
 }
+
+/// The shipped example must work when the owner uncomments it: a documented
+/// configuration that does not parse teaches the owner to distrust the file.
+#[test]
+fn the_shipped_examples_pipeline_parses_when_uncommented() {
+    let shipped = include_str!("../../../deploy/eternia.toml");
+
+    let block: String = shipped
+        .lines()
+        .skip_while(|line| !line.starts_with("# [pipeline]"))
+        .map(|line| {
+            line.strip_prefix("# ")
+                .expect("every line of the block is commented configuration")
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(
+        block.contains("[[pipeline.notificationPipeline]]"),
+        "the shipped file documents the pipeline:\n{block}"
+    );
+
+    let uncommented = format!(
+        "{}\n{block}",
+        shipped
+            .lines()
+            .take_while(|line| !line.starts_with("# The dead man's switch"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
+    Config::parse(&uncommented).expect("the shipped example is a working configuration");
+}
