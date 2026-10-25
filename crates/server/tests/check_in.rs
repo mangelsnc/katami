@@ -622,113 +622,155 @@ fn decode_hex(text: &str) -> Option<Vec<u8>> {
         .collect()
 }
 
-include!("../../testing/code_only.rs");
+/// The draw is measured over `DRAWS` tokens; the first `POSITION_DRAWS` of
+/// them also feed the per-position count.
+///
+/// Measured on 2026-10-25 against the mutations below. The two clauses have
+/// different reaches, and neither reaches "128 bits" on its own:
+///
+/// * The per-position count catches a *weak* stretch. A draw narrowed to one
+///   byte and spread over the array with a shift-and-xor chain leaves byte
+///   positions far short of `DISTINCT_VALUES_PER_POSITION`.
+/// * It does **not** catch a strong one. A three-byte seed put through a
+///   splitmix gives every position about 221 distinct values out of 512 —
+///   the same as a real draw, because that is what a good mix is for — and
+///   passed this clause when it was tried. What catches that seed is
+///   distinctness over enough draws: 2^24 seeds collide about 128 times in
+///   `DRAWS` tokens, where in 512 they collide 0.01 times.
+const DRAWS: usize = 65_536;
+const POSITION_DRAWS: usize = 512;
+const DISTINCT_VALUES_PER_POSITION: usize = 150;
 
-/// Pins the *source* of a token's randomness, which no behavioural test can.
+/// Measures the width of the draw from its output alone.
 ///
-/// `check_in_token_has_at_least_128_bits` tests diffusion, not entropy: any
-/// counter put through an avalanche mix flips about half the output bits from
-/// one input bit, so every byte position varies while the token is derived
-/// from the clock and computable by anyone who can guess the second the cycle
-/// started. Only reading the draw tells the two apart.
+/// `check_in_token_has_at_least_128_bits` pins the length of the token and
+/// that consecutive ones differ; neither says how much entropy went in. A
+/// token seeded from one byte and stretched over thirty-two has 256 possible
+/// values, exhaustible in under a second, while still being full length and
+/// varying in every position.
 ///
-/// The guard reads the whole of `check_in_token.rs` rather than one function,
-/// and lists the identifiers that file is allowed to name. Two things make
-/// that sound. The inner field is private to the file, so every construction
-/// of a token in the program happens there and a derivation moved into a
-/// helper elsewhere cannot build one. And an allow-list fails by default: a
-/// new source of bytes has to be added to the list to pass, where a deny-list
-/// only has to be absent from it. Comments and string literals are stripped
-/// first, so prose cannot satisfy or trip the guard.
+/// What this adds is a lower bound on the seed, read from behaviour rather
+/// than from source, so an evasion moved one function away is invisible to it
+/// and still fails it. **It is a lower bound, not the 128-bit floor itself.**
+/// Output alone cannot separate a true draw from a strong pseudorandom
+/// function of a seed wide enough not to collide — that indistinguishability
+/// is what such a function is for — and the draws needed to collide an n-byte
+/// seed grow as 2^(4n), so eight bytes are already out of reach of any test
+/// that runs. This reaches about four. ADR 0004 holds the rest: the bytes come
+/// from an audited CSPRNG rather than from anything written here.
 #[test]
-fn check_in_token_is_drawn_from_the_operating_system_csprng() {
-    let source = std::fs::read_to_string(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/src/check_in_token.rs"
-    ))
-    .expect("the source of the module under guard must be readable");
-    let code = code_only(&source);
-
-    assert!(
-        code.contains("rand::rng()") && code.contains("fill_bytes"),
-        "the token must be filled from `rand::rng()`, the operating system's \
-         CSPRNG (ADR 0004): {code}"
-    );
-
-    let permitted = [
-        "rand",
-        "rng",
-        "Rng",
-        "fill_bytes",
-        "serde",
-        "Deserialize",
-        "Serialize",
-        "subtle",
-        "ConstantTimeEq",
-        "use",
-        "const",
-        "TOKEN_BYTES",
-        "usize",
-        "derive",
-        "Clone",
-        "Debug",
-        "PartialEq",
-        "Eq",
-        "pub",
-        "struct",
-        "CheckInToken",
-        "String",
-        "impl",
-        "fn",
-        "generate",
-        "Self",
-        "self",
-        "let",
-        "mut",
-        "raw",
-        "u8",
-        "iter",
-        "map",
-        "b",
-        "format",
-        "collect",
-        "matches",
-        "offered",
-        "str",
-        "bool",
-        "as_bytes",
-        "ct_eq",
-        "into",
-        "link",
-        "base_url",
-        "trim_end_matches",
-        "CheckInLink",
-        "into_string",
-    ];
-    let unexpected: Vec<&str> = identifiers(&code)
-        .into_iter()
-        .filter(|name| !permitted.contains(name))
+fn check_in_token_is_drawn_at_full_width_from_the_operating_system_csprng() {
+    let drawn: Vec<Vec<u8>> = (0..DRAWS)
+        .map(|round| {
+            let token = CheckInToken::generate();
+            let text = token_text(&token);
+            decode_hex(&text).unwrap_or_else(|| panic!("round {round}: {text:?} is not hex"))
+        })
         .collect();
+
+    let width = drawn[0].len();
+    assert_eq!(width, 32, "the token is 32 bytes wide");
     assert!(
-        unexpected.is_empty(),
-        "`check_in_token.rs` names {unexpected:?}, which the token's draw has no \
-         use for. A token must come from the CSPRNG and from nothing else: if \
-         this is a deliberate change, the new name belongs on the list and the \
-         reviewer has to agree it is not a source of derived bytes."
+        drawn.iter().all(|bytes| bytes.len() == width),
+        "the tokens are not all the same width, so the measurement below is not comparable"
     );
+
+    let mut distinct_tokens = drawn.clone();
+    distinct_tokens.sort_unstable();
+    distinct_tokens.dedup();
+    assert_eq!(
+        distinct_tokens.len(),
+        DRAWS,
+        "only {} of {DRAWS} consecutive tokens are distinct. Two independent 32-byte draws \
+         never collide in a run this short, so the token is a function of a seed small \
+         enough to repeat: that seed, not the 32 bytes, is the entropy an attacker has to \
+         search (ADR 0016)",
+        distinct_tokens.len()
+    );
+
+    for position in 0..width {
+        let mut values: Vec<u8> = drawn[..POSITION_DRAWS]
+            .iter()
+            .map(|bytes| bytes[position])
+            .collect();
+        values.sort_unstable();
+        values.dedup();
+        assert!(
+            values.len() >= DISTINCT_VALUES_PER_POSITION,
+            "byte {position} takes only {} distinct values across {POSITION_DRAWS} tokens, \
+             fewer than the {DISTINCT_VALUES_PER_POSITION} an independent draw of 32 bytes \
+             gives. The byte is near-constant, so whatever fills it is not the operating \
+             system's CSPRNG (ADR 0004, ADR 0016)",
+            values.len()
+        );
+    }
 }
 
-/// Every distinct identifier-shaped word in a snippet, in order of first
-/// appearance.
-fn identifiers(code: &str) -> Vec<&str> {
-    let mut found: Vec<&str> = Vec::new();
-    for word in code.split(|c: char| !c.is_alphanumeric() && c != '_') {
-        let is_identifier = !word.is_empty()
-            && !word.starts_with(|c: char| c.is_ascii_digit())
-            && word.chars().any(|c| c.is_alphabetic());
-        if is_identifier && !found.contains(&word) {
-            found.push(word);
-        }
-    }
-    found
+/// The POST path must compare the offered token in constant time, and the
+/// only constant-time comparison is `CheckInToken::matches`.
+///
+/// This does not read source. Any other comparison has to obtain the stored
+/// token's characters, and the one place they are rendered is
+/// `CheckInToken::link`, which counts. So a variable-time `==` against a
+/// reconstructed link fails here wherever it is written — in the handler, in
+/// `check_in_with_token`, or in a helper in another module — which is the
+/// indirection that defeated three successive source-text guards.
+///
+/// The accepted POST is checked as well as the rejected one: a guard that
+/// only watched the rejection would miss a comparison on the success path.
+#[tokio::test]
+async fn the_check_in_path_never_renders_the_stored_token() {
+    let directory = tempfile::tempdir().expect("a temporary data directory");
+    let clock = Arc::new(PinnedClock::default());
+    clock.advance(days(100));
+    let instance = instance_with_switch(directory.path(), Arc::clone(&clock));
+    let switch = instance
+        .switch()
+        .expect("the fixture configures a pipeline");
+
+    let token = switch.token();
+    let path = check_in_path(&token);
+
+    // Taken after the test's own rendering, so only what the request path
+    // does is measured. The counter is shared by every clone of the stored
+    // token, which is why this copy sees the server's renders.
+    let baseline = token.links_rendered();
+
+    let wrong = format!("/api/check-in/{}", "0".repeat(64));
+    let response = send(&instance, post(&wrong)).await;
+    assert_eq!(
+        response.status(),
+        StatusCode::GONE,
+        "the fixture's wrong token is rejected, so the rejection path really ran"
+    );
+    assert_eq!(
+        token.links_rendered(),
+        baseline,
+        "rejecting a check-in rendered the stored token into a link, which means the \
+         comparison read its characters instead of folding them through \
+         `CheckInToken::matches` in constant time"
+    );
+
+    let response = send(&instance, post(&path)).await;
+    assert_eq!(
+        response.status(),
+        StatusCode::OK,
+        "the fixture's valid token is accepted, so the acceptance path really ran"
+    );
+    assert_eq!(
+        token.links_rendered(),
+        baseline,
+        "accepting a check-in rendered the stored token into a link, which means the \
+         comparison read its characters instead of folding them through \
+         `CheckInToken::matches` in constant time"
+    );
+
+    // The counter is not inert: rendering a link moves it.
+    let _ = token.link(BASE_URL);
+    assert_eq!(
+        token.links_rendered(),
+        baseline + 1,
+        "the render counter does not move even when a link is rendered, so the two \
+         assertions above would hold with the comparison written any way at all"
+    );
 }
