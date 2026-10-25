@@ -65,6 +65,15 @@ The remaining 17 survivors are the rendering impls, the `Bundle` document
 operations and the `secret.rs:39` separator cluster. They belong to T-059,
 which closes or re-accepts them one at a time.
 
+What may never join them is enforced rather than described: ADR 0020 rule 3's
+enumeration lives in `scripts/check_mutants_accepted.py` and is held by `make
+check-mutants-accepted`. It refuses data-key handling, secret reconstruction,
+the vault id that doubles as the unlock-page address and the Argon2id salt
+parse — the last two are not survivors today, and are listed so they cannot
+become accepted ones. The separator cluster's exemption from that rule is
+keyed by mutation text as well as by source line, so an edit that moves an
+unrelated operation onto line 39 cannot hand it the exemption.
+
 ## The first run, for the record
 
 What follows is the map as first produced, before those closures.

@@ -49,10 +49,28 @@ SENSITIVE_FILES = {
 # sits in one of these files AND names one of the symbols beside it: that is
 # what lets the data key in `vault.rs` be closed by a test while the `Debug`
 # redaction in the same file is judged separately.
+#
+# `random_id` and `decode_hex` are not survivors today. They are here because
+# this enumeration is the standing bound on what may ever be accepted, and
+# both carry a property that survival would unhold: `random_id` draws the
+# 128-bit vault id that also serves as the address of the unlock page
+# (vault.rs), so a constant makes every instance's address identical, and
+# `decode_hex` parses the Argon2id salt out of the stored record.
 SENSITIVE_SYMBOLS = {
     "crates/store/src/vault.rs": (
-        ("as_bytes", "generate", "from_bytes", "wrap", "unwrap", "wrapping_key", "aad", "DataKey"),
-        "data-key handling",
+        (
+            "as_bytes",
+            "generate",
+            "from_bytes",
+            "wrap",
+            "unwrap",
+            "wrapping_key",
+            "aad",
+            "DataKey",
+            "random_id",
+            "decode_hex",
+        ),
+        "data-key handling, the vault id that addresses the unlock page, and the salt parse",
     ),
     "crates/core/src/bundle.rs": (
         ("as_bytes", "generate", "from_bytes", "seal", "DataKey", "Bundle::open ", "unseal"),
@@ -87,13 +105,26 @@ SENSITIVE_TEXT = {
 # one part that carries no entropy: it decides where a separator falls in the
 # rendered form and cannot change the draw or the alphabet. The index
 # expression on the following line is what the entropy claim rests on, and it
-# stays refused. Keyed by source line so a mutation of either cannot borrow
-# the other's judgement.
+# stays refused.
+#
+# The exemption is keyed by source line AND by mutation text. A line number is
+# not a stable identity: nothing stops an edit above from moving another
+# operation onto line 39, and an exemption that checked the prefix alone would
+# hand its judgement to whatever landed there — including
+# `replace Verifier::matches -> bool with true`, the destruction-gate bypass
+# rule 3 exists to refuse. The survivors this covers are all operator
+# substitutions inside `GeneratedSecret::generate`, so the text is pinned to
+# exactly that shape. scripts/check_mutants_sensitive_line_drift.py holds both
+# halves.
 SEPARATOR_CLUSTER = "crates/store/src/secret.rs:39:"
+SEPARATOR_MUTATION = re.compile(
+    r"^crates/store/src/secret\.rs:39:\d+:\s*"
+    r"replace \S+ with \S+ in GeneratedSecret::generate$"
+)
 
 
 def sensitive(mutant: str) -> str | None:
-    if mutant.startswith(SEPARATOR_CLUSTER):
+    if mutant.startswith(SEPARATOR_CLUSTER) and SEPARATOR_MUTATION.match(mutant):
         return None
     for path, why in SENSITIVE_FILES.items():
         if mutant.startswith(path):

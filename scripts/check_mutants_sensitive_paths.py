@@ -25,6 +25,9 @@ CHECKER = ROOT / "scripts" / "check_mutants_accepted.py"
 HEADER = "# Surviving mutants the project accepts, one per line (ADR 0020).\n\n"
 
 # Each must be refused: survival here means a security property is unheld.
+# `random_id` and `decode_hex` are not survivors today; they are listed
+# because this enumeration is the standing bound on what may ever be
+# accepted, not a record of what survives now.
 MUST_REFUSE = [
     (
         "the all-zero data key",
@@ -75,6 +78,26 @@ MUST_REFUSE = [
         "the generated alphabet",
         "crates/store/src/secret.rs:42:43: replace % with / in "
         "GeneratedSecret::generate",
+    ),
+    (
+        "the vault id, which doubles as the address of the unlock page, so a "
+        "constant makes every instance's address identical",
+        "crates/store/src/vault.rs:153:9: replace random_id -> String with "
+        'String::new()',
+    ),
+    (
+        "the same vault id read as one fixed value",
+        "crates/store/src/vault.rs:153:9: replace random_id -> String with "
+        '"xyzzy".into()',
+    ),
+    (
+        "the Argon2id salt parse",
+        "crates/store/src/vault.rs:264:9: replace decode_hex -> "
+        "Result<Vec<u8>> with Ok(vec![])",
+    ),
+    (
+        "a condition inside the salt parse",
+        "crates/store/src/vault.rs:265:8: replace ! with = in decode_hex",
     ),
 ]
 

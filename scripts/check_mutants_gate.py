@@ -5,7 +5,7 @@ Fails when a surviving mutant of `crates/core` or `crates/store` is absent
 from `docs/mutants-accepted.txt`, and names the offenders by file, line and
 mutation text.
 
-Three things it deliberately does not do, each because of a way such a gate
+Four things it deliberately does not do, each because of a way such a gate
 can exist and prove nothing:
 
 * It never compares raw files or line order. `missed.txt` is written in
@@ -20,6 +20,10 @@ can exist and prove nothing:
   files already on disk may describe a tree nobody measured. `make
   mutants-gate` clears that directory and produces the run before calling
   this script, which is the only path that makes the output trustworthy.
+* It never takes a crate's output on the strength of where it was found. A
+  `missed.txt` under one crate holding another's survivors would pass on
+  matching counts and accepted-set membership alone, so every line must name
+  the crate it was read from.
 """
 import argparse
 import sys
@@ -63,12 +67,32 @@ def accepted_mutants() -> set[str]:
     return found
 
 
+class Foreign(Exception):
+    """A crate's missed.txt holds mutants of some other crate."""
+
+
 def survivors(crate: str) -> set[str] | None:
-    """The set of mutants that survived, or None if the crate was not run."""
+    """The set of mutants that survived, or None if the crate was not run.
+
+    Every line must name the crate whose directory it was read from. Without
+    that, a file holding another engine crate's survivors passes whenever the
+    counts and the accepted-set membership happen to line up, and the crate's
+    own obligation is never checked.
+    """
     missed = MUTANTS_OUT / crate / "mutants.out" / "missed.txt"
     if not missed.is_file():
         return None
-    return {ln.strip() for ln in missed.read_text().splitlines() if ln.strip()}
+    found = {ln.strip() for ln in missed.read_text().splitlines() if ln.strip()}
+    prefix = f"crates/{crate}/"
+    foreign = sorted(m for m in found if not m.startswith(prefix))
+    if foreign:
+        raise Foreign(
+            f"mutants-out/{crate}/mutants.out/missed.txt holds "
+            f"{len(foreign)} mutant(s) that do not sit under {prefix}, so it "
+            f"does not describe a run of crates/{crate}:\n  "
+            + "\n  ".join(foreign)
+        )
+    return found
 
 
 def main() -> int:
@@ -87,7 +111,11 @@ def main() -> int:
 
     for crate in crates:
         expected = EXPECTED_SURVIVORS[crate]
-        found = survivors(crate)
+        try:
+            found = survivors(crate)
+        except Foreign as wrong:
+            failures.append(f"[{crate}] {wrong}")
+            continue
 
         if found is None:
             failures.append(
