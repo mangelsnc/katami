@@ -101,7 +101,12 @@
     },
     {
       "check": "docs/mutants-report.md states when the gate is expected to run and admits nothing enforces it between runs",
-      "verify": "manual"
+      "verify": "manual",
+      "resolved_by": {
+        "who": "owner",
+        "ts": "2026-10-25T16:51:00Z",
+        "why": "Judged by the owner on 2026-10-25, reading docs/mutants-report.md lines 10-28 in conversation: \"me parece franco, si\". The passage names the two occasions the gate is expected to run, states in three ways that nothing enforces either -- not make check, not CI, no hook -- and says in its own words that between runs the coverage is an assumption rather than a measured fact, and that whoever reads a green gate should also read its date.\n\nRecorded for whoever revisits this: the one sentence I put to the owner as arguable is the closing \"forgetting it is cheap to correct\". Running the gate late is cheap; having trusted a stale green in the meantime is not. The owner judged the section franker than that sentence is loose, and left it standing."
+      }
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
