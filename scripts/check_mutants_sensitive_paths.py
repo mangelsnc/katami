@@ -37,6 +37,17 @@ MUST_REFUSE = [
         "&[u8; KEY_LEN] with Box::leak(Box::new([0; KEY_LEN]))",
     ),
     (
+        "the DataKey Debug redaction in the store, refused for the same "
+        "reason as its twin in the core",
+        "crates/store/src/vault.rs:90:9: replace <impl std::fmt::Debug for "
+        "DataKey>::fmt -> std::fmt::Result with Ok(Default::default())",
+    ),
+    (
+        "the DataKey Debug redaction in the core",
+        "crates/core/src/bundle.rs:67:9: replace <impl std::fmt::Debug for "
+        "DataKey>::fmt -> std::fmt::Result with Ok(Default::default())",
+    ),
+    (
         "secret reconstruction",
         "crates/core/src/recovery.rs:10:9: replace unlock -> "
         "Result<Vec<u8>, UnlockFailed> with Ok(vec![])",

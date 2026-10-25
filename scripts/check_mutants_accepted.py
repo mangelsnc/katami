@@ -51,7 +51,7 @@ SENSITIVE_FILES = {
 # redaction in the same file is judged separately.
 SENSITIVE_SYMBOLS = {
     "crates/store/src/vault.rs": (
-        ("as_bytes", "generate", "from_bytes", "wrap", "unwrap", "wrapping_key", "aad"),
+        ("as_bytes", "generate", "from_bytes", "wrap", "unwrap", "wrapping_key", "aad", "DataKey"),
         "data-key handling",
     ),
     "crates/core/src/bundle.rs": (
