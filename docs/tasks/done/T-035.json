@@ -32,7 +32,12 @@
     },
     {
       "check": "Owner judgement: read README.md's trust-model section and its opening paragraph. Judge whether a reader learns, without opening an ADR, that their own server sees the shares and the documents at unlock, stores heir contacts in clear, and must stay online and backed up, and that nothing in the README still promises the withdrawn offline guarantees",
-      "verify": "manual"
+      "verify": "manual",
+      "resolved_by": {
+        "who": "owner",
+        "ts": "2026-10-25T16:54:25Z",
+        "why": "Judged by the owner on 2026-10-25, reading README.md's opening paragraph and its `## Trust model: what your instance can see` section in conversation: \"y t35 si se entiende\".\n\nThe section the owner read is the one on branch owner-answers, which carries a paragraph the earlier revisions did not: that whoever carries the instance's mail -- Resend, or whatever account a generic SMTP provider uses -- holds the heirs' addresses and learns both that the switch fired and who was told. That was added after Q-014 was answered on the same day, and it is part of what the owner judged. A reader of an older revision is reading a smaller trust model."
+      }
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -91,6 +96,12 @@
       "agent": "human",
       "action": "annotated",
       "note": "Five automated criteria verified. The verifier checked every claim against the code rather than greping for it, and broke one to prove it holds: adding reqwest to crates/core makes make check-no-network fail, so 'structural rather than a promise' is earned.\n\nCorrected after the merge, as the verifier warned: T-028 landed while this was in review, so the HTTP table listing four endpoints and the sentence saying no endpoint creates or lists a vault were false in main. Five endpoints now. Test counts recounted by running the suites: 111 Rust and 12 frontend, not 107 and 5, and the frontend is no longer a shell.\n\nCriterion 5 stays open for the owner. Two things the verifier recorded for the planner: the DoD has four criteria guarding text that was REMOVED and none guarding the 190 lines added, and nothing pins the test counts, which rot silently on the next test written. The three overclaims caught in this task were caught by the implementer's own discipline, not by the harness."
+    },
+    {
+      "ts": "2026-10-25T17:03:27Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }

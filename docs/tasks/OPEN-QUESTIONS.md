@@ -44,7 +44,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-011 | ADR 0016 assumption 3: opening the link shows a confirmation button | T-032 | open |
 | Q-012 | ADR 0016 assumption 4: an undelivered pipeline does not activate | T-031, T-037 | open |
 | Q-013 | ADR 0016 assumption 5: a check-in after activation closes unlock | T-033 | open |
-| Q-014 | Which mail and SMS providers first? | Real delivery in the MVP (no task yet) | open |
+| Q-014 | Which mail and SMS providers first? | Real delivery in the MVP | **answered 2026-10-25**: Resend and generic SMTP, both at launch. SMS not decided |
 | Q-015 | T-006: close manual criteria 3 and 5 as superseded? | T-006 done; ADR 0008 status; Q-017 | **closed 2026-10-23**: neither. T-006 is retired, so there is nothing left to judge |
 | Q-016 | T-017: retire it? | Backlog hygiene; depends on Q-005, Q-023 | **closed 2026-10-23**: yes, retired. ADR 0016 removed local custodian verification |
 | Q-017 | T-018: keep, retarget or retire? | Backlog hygiene; depends on Q-015, Q-023 | **closed 2026-10-23**: retired with T-006, whose criterion it existed to repair |
@@ -59,7 +59,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-026 | Accept ADR 0021 (when a criterion is manual: people and omissions, not claims about the code)? | T-048; T-045 criterion 4, which blocks the queue | open |
 | Q-027 | Accept ADR 0022 (Docker is the install path, the owner is technical by self-selection)? | T-052; T-036; amends 0019 | **closed 2026-10-24**: accepted. T-052 readied |
 | Q-028 | Reachability: how does the instance get a public HTTPS address? | T-036; contest rule 3; the heirs' and check-in links | open |
-| Q-029 | Should ADR 0020 rule 3's sensitive-path list be a governed artefact (an ADR) rather than a tested list in a script? | T-043 criterion 15; any future engine file | open |
+| Q-029 | Should ADR 0020 rule 3's sensitive-path list be a governed artefact (an ADR) rather than a tested list in a script? | T-043 criterion 15; any future engine file | **answered 2026-10-25**: (a), the tested list, plus a note in ADR 0020 |
 
 ## ADRs awaiting acceptance
 
@@ -225,6 +225,24 @@ Recommendations below are the planner's. They are not decisions.
   owner already has and names no vendor; SMS after the MVP. **Outbox only is not
   a real option for the MVP**: the outbox delivers nothing, so the switch would
   never reach the owner or the heirs.
+* **Answered 2026-10-25:** **two mail providers at launch -- Resend and
+  generic SMTP.** More are expected: ADR 0016 already models providers as a
+  declared set with an `id` and a `type`, so these two are the first
+  implementations of that interface and not a closed list. SMS is not decided
+  and is not needed for the MVP.
+* **Why two and not one, in the owner's framing:** Resend is a vendor. Generic
+  SMTP is the escape hatch -- an owner who already has a mail account uses it
+  and opens an account nowhere. That matters for contest rule 3, since Resend
+  alone would make "sign up with a third party" a mandatory install step for a
+  non-technical owner.
+* **What each costs, recorded so the install guide and the trust model carry
+  it:** with Resend, the heirs' addresses and the timing of an activation pass
+  through a vendor that learns the switch has fired and who was told. With
+  SMTP, nothing is delivered until the owner supplies a host, a port and
+  credentials their mail account allows, which is harder to configure and often
+  blocked on consumer accounts. Neither is free of a third party unless the
+  owner runs their own mail server. T-036 has to carry whichever path the owner
+  picks, and `README.md` says what the provider sees.
 * **Recorded in:** ADR 0016, `## More Information` ("Still open, and not decided
   here"); T-030 notes.
 * **Blocks:** real delivery in the MVP of 10 Feb 2027. **No task exists yet for
@@ -564,4 +582,25 @@ Recommendations below are the planner's. They are not decisions.
 * **Blocks:** nothing. T-043 is planned under (a) and is executable as written.
   If the owner prefers (b), T-043 criterion 15 stays as it is and an ADR is
   added alongside it.
-* **Status:** open
+* **Answered 2026-10-25:** **(a)**, and the owner asked for the note as well.
+  The list stays in `scripts/check_mutants_accepted.py`, held by T-043
+  criterion 15, and ADR 0020 gains a note recording that its prose enumeration
+  is not the enforced one and pointing at the script.
+
+  The owner's reasoning, asked which of (a) and (b) is more flexible: (a) makes
+  the change cheap -- a line and a test, added by whoever creates the sensitive
+  file, at the moment they create it. (b) is rigid by design, which is right
+  when the list must not move without review, but here the reviewer and the
+  editor are the same party, so the ceremony is self-imposed. The decisive
+  argument is that **what is expensive to update stays out of date**: if adding
+  a path costs an acceptance cycle, the temptation is not to add it, and an
+  incomplete sensitive-path list is worse than none because it reads as
+  coverage. That is exactly the gap T-041 found, where the mutant sealing every
+  vault under an all-zero data key could be accepted as harmless.
+
+  What (a) does not give up: rule 3 itself -- no accepted survivor in a
+  security-relevant path -- stays in ADR 0020, accepted and governed. Only its
+  enumeration moves to code, under a test that fails if those paths are ever
+  accepted.
+* **Status:** **closed 2026-10-25** -- (a) with the ADR note. T-043 proceeds as
+  planned; the ADR note is a separate small change.
