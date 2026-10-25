@@ -1,21 +1,25 @@
 {
   "id": "T-043",
-  "title": "Make engine mutation coverage enforceable: close the mapped survivors and gate on the accepted set",
-  "why": "A one-off audit decays: the map T-041 produces is true the day it is produced and says nothing the day after. The owner's requirement is that surviving mutants in the cryptographic engine are defects to close and that the state does not silently regress. ADR 0020 decides how: make mutants stays the audit with its survivors as findings, and a separate make mutants-gate makes the coverage a property the project can be held to. The gate is what turns 'we ran the tool once' into 'the engine has mutation coverage', which is the difference the owner asked for.",
+  "title": "Gate engine mutation coverage on the accepted set, and close the survivors that carry a security property",
+  "why": "A one-off audit decays: the map T-041 produced is true the day it was produced and says nothing the day after. ADR 0020 decides the remedy — `make mutants` stays the audit, and a separate `make mutants-gate` makes the coverage a property the project can be held to. T-041's verification found three ways such a gate can be built and still prove nothing, and they are the shape of this task. The run's survivor SET is stable but the line ORDER of `missed.txt` is not, so a gate that diffs files goes red on ordering alone and gets switched off. `check_mutants_report.py` passes vacuously on a truncated run — emptying `missed.txt` reports `18 checked` with rc=0 — so a gate that trusts the tool's output as its sole authority silently narrows the obligation instead of failing. And ADR 0020's rule 3 bounds the accepted file by naming security-relevant paths, but its enumeration omits data-key handling and secret reconstruction, so the all-zero data key mutant can be accepted with a one-word reason and no error. The gate is the part that must land: without it the map decays. The survivors closed here are the ones where survival means a real security property is unheld.",
   "scope": {
     "in": [
-      "Closing every survivor T-041's report marked 'close with a test', by adding tests to crates/core and crates/store test suites",
-      "A make mutants-gate target over crates/core and crates/store that fails when a surviving mutant is absent from docs/mutants-accepted.txt",
+      "A `make mutants-gate` target over crates/core and crates/store that fails when a surviving mutant is absent from docs/mutants-accepted.txt, comparing SETS of mutant lines and never raw file bytes or line order",
+      "The gate anchors on an absolute expected survivor count held as a literal in the repository, so a truncated, partial or stale run fails instead of narrowing the obligation",
+      "The gate runs cargo-mutants itself rather than reading leftover output: mutants-out/ is gitignored, so pre-existing files are never the authority",
       "The gate prints the offending survivors by file:line and mutation text, so a failure is actionable without reading the raw output",
+      "Closing the survivors whose survival means a security property is unheld: threshold.rs:86 (`>` to `==`), the three participant_of mutants, integrity.rs:37 (both constants), vault.rs:78 (both constants), and secret.rs:42 (`%` to `/`)",
+      "Extending check_mutants_accepted.py's sensitive-path enumeration to data-key handling (crates/store/src/vault.rs, crates/core/src/bundle.rs) and secret reconstruction (crates/core/src/recovery.rs), with a test that each is refused",
       "Updating docs/mutants-accepted.txt and docs/mutants-report.md to the post-closure state",
-      "A short section in docs/mutants-report.md stating when the gate is expected to run (closing an engine crate, and periodically) and that nothing enforces it between runs"
+      "A section in docs/mutants-report.md stating when the gate is expected to run and that nothing enforces it between runs"
     ],
     "out": [
       "Adding the gate to make check: ADR 0020's cadence decision stands",
+      "The cosmetic survivors — the Display and Debug rendering impls and the secret.rs:39 separator cluster — which T-059 closes or accepts separately. This task closes only the survivors carrying a security property",
       "Changing production code to make a mutant easier to catch, unless the survivor is a genuine defect. If one is, stop and raise it: a defect in the engine is its own task",
       "crates/server and the frontend",
-      "Scheduling the gate in CI: a separate decision once the run's cost is known from T-041",
-      "The four survivors T-042 covers: those criteria already exist by the time this runs"
+      "Scheduling the gate in CI: a separate decision now that T-041 has measured the run's cost",
+      "Amending ADR 0020 itself: the sensitive-path gap is carried as an enforced criterion here, not as a superseding ADR (see the log)"
     ]
   },
   "dod": [
@@ -24,27 +28,63 @@
       "verify": "make mutants-gate"
     },
     {
+      "check": "The gate compares SETS, not files: reversing the line order of a run's missed.txt leaves the gate green, so an ordering change that cargo-mutants produces by construction under parallel jobs cannot turn it red",
+      "verify": "python3 scripts/check_mutants_gate_order_insensitive.py"
+    },
+    {
+      "check": "The gate is anchored on an absolute expected survivor count: emptying a crate's missed.txt makes it fail rather than reporting a smaller obligation as success",
+      "verify": "python3 scripts/check_mutants_gate_truncation.py"
+    },
+    {
       "check": "The gate is not decorative: deleting a line from docs/mutants-accepted.txt while its survivor still exists turns the gate red and names that survivor",
-      "verify": "cp docs/mutants-accepted.txt /tmp/t40a.bak && python3 -c \"p='docs/mutants-accepted.txt';lines=[l for l in open(p).read().split('\\n')];hit=[i for i,l in enumerate(lines) if l.strip() and not l.lstrip().startswith('#')];assert hit,'the accepted file records no survivor to remove: if it is genuinely empty, this criterion must be replaced by one that injects a survivor instead';del lines[hit[0]];open(p,'w').write('\\n'.join(lines))\" && make mutants-gate >/dev/null 2>&1; rc=$?; cp /tmp/t40a.bak docs/mutants-accepted.txt; test $rc -ne 0"
+      "verify": "cp docs/mutants-accepted.txt /tmp/t43a.bak && python3 -c \"p='docs/mutants-accepted.txt';lines=open(p).read().split('\\n');hit=[i for i,l in enumerate(lines) if l.strip() and not l.lstrip().startswith('#')];assert hit,'the accepted file records no survivor to remove: if it is genuinely empty, this criterion must be replaced by one that injects a survivor instead';del lines[hit[0]];open(p,'w').write('\\n'.join(lines))\" && make mutants-gate >/dev/null 2>&1; rc=$?; cp /tmp/t43a.bak docs/mutants-accepted.txt; test $rc -ne 0"
     },
     {
-      "check": "A new uncaught mutant in the engine turns the gate red: removing the destruction-key comparison's effect, which no accepted line covers, makes the gate fail",
-      "verify": "cp crates/store/src/store.rs /tmp/t40g.bak && python3 -c \"p='crates/store/src/store.rs';s=open(p).read();m=s.replace('if !record.destruction_verifier.matches(destruction_key) {','if false {',1);assert m!=s,'mutation did not apply: the destruction gate in destroy_vault has moved';open(p,'w').write(m)\" && make mutants-gate >/dev/null 2>&1; rc=$?; cp /tmp/t40g.bak crates/store/src/store.rs; test $rc -ne 0"
+      "check": "The threshold upper bound is held: a split asking for more than MAX_CUSTODIANS is rejected, which the surviving `>` to `==` mutant would admit",
+      "verify": "docker compose run --rm dev cargo test -p eternia-core --test threshold split_rejects_more_than_max_custodians -- --exact"
     },
     {
-      "check": "The gate covers crates/core and not only crates/store: an uncaught mutant introduced in core turns it red",
-      "verify": "python3 scripts/check_mutants_gate_scope.py"
+      "check": "That test dies under the mapped mutant: replacing `>` with `==` at threshold.rs:86 makes it fail",
+      "verify": "cp crates/core/src/threshold.rs /tmp/t43t.bak && python3 -c \"p='crates/core/src/threshold.rs';s=open(p).read();old='if total > MAX_CUSTODIANS as usize {';assert old in s,'the MAX_CUSTODIANS guard at threshold.rs:86 has moved or been rewritten: re-point this mutation at the real comparison before trusting it';m=s.replace(old,'if total == MAX_CUSTODIANS as usize {',1);assert m!=s;open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-core --test threshold split_rejects_more_than_max_custodians -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t43t.bak crates/core/src/threshold.rs; test $rc -ne 0"
     },
     {
-      "check": "Every survivor T-041's report marked 'close with a test' is closed: a script cross-reads the report's verdicts against the current accepted file and the gate's output, and fails naming any that is still surviving and still unaccepted",
-      "verify": "python3 scripts/check_mutants_closed.py"
+      "check": "A share's participant identity is bound into its commitment: two custodians' shares of one secret produce different commitments, which all three participant_of mutants would collapse",
+      "verify": "docker compose run --rm dev cargo test -p eternia-core --test threshold participant_identity_changes_the_commitment -- --exact"
     },
     {
-      "check": "The closure check dies if a verdict is unmet: flipping one report entry from 'accept' to 'close with a test' while its survivor still lives makes it fail",
-      "verify": "cp docs/mutants-report.md /tmp/t40r.bak && python3 -c \"p='docs/mutants-report.md';s=open(p).read();m=s.replace('accept, because',' close with a test ',1);assert m!=s,'no accepted verdict in the report to flip: if every survivor was closed, replace this criterion with one that flips a closed entry the other way';open(p,'w').write(m)\" && python3 scripts/check_mutants_closed.py >/dev/null 2>&1; rc=$?; cp /tmp/t40r.bak docs/mutants-report.md; test $rc -ne 0"
+      "check": "That test dies under the mapped mutant: making participant_of return a constant makes it fail",
+      "verify": "cp crates/core/src/threshold.rs /tmp/t43p.bak && python3 -c \"import re;p='crates/core/src/threshold.rs';s=open(p).read();m,n=re.subn(r'(fn participant_of\\b[^{]*\\{)', r'\\\\1 return &[0];', s, count=1);assert n==1,'participant_of no longer matches: re-point this mutation at the real function before trusting it';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-core --test threshold participant_identity_changes_the_commitment -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t43p.bak crates/core/src/threshold.rs; test $rc -ne 0"
     },
     {
-      "check": "make mutants-gate is NOT reachable from make check: ADR 0020's cadence decision holds (the gate is slow and deliberately outside the inner loop)",
+      "check": "A commitment digest is not a constant: two different inputs commit to different digests, which the integrity.rs:37 Box::leak mutants would make indistinguishable",
+      "verify": "docker compose run --rm dev cargo test -p eternia-core --test integrity digest_bytes_vary_with_input -- --exact"
+    },
+    {
+      "check": "That test dies under the mapped mutant: making Digest32::as_bytes return a constant array makes it fail",
+      "verify": "cp crates/core/src/integrity.rs /tmp/t43i.bak && python3 -c \"import re;p='crates/core/src/integrity.rs';s=open(p).read();m,n=re.subn(r'(fn as_bytes\\b[^{]*\\{)', r'\\\\1 return Box::leak(Box::new([0; COMMITMENT_LEN]));', s, count=1);assert n==1,'Digest32::as_bytes no longer matches: re-point this mutation before trusting it';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-core --test integrity digest_bytes_vary_with_input -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t43i.bak crates/core/src/integrity.rs; test $rc -ne 0"
+    },
+    {
+      "check": "Two vaults are sealed under different data keys: the vault.rs:78 mutants would seal every vault under one constant key",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test vault distinct_vaults_use_distinct_data_keys -- --exact"
+    },
+    {
+      "check": "That test dies under the mapped mutant: making DataKey::as_bytes return an all-zero array makes it fail",
+      "verify": "cp crates/store/src/vault.rs /tmp/t43v.bak && python3 -c \"import re;p='crates/store/src/vault.rs';s=open(p).read();m,n=re.subn(r'(fn as_bytes\\b[^{]*\\{)', r'\\\\1 return Box::leak(Box::new([0; KEY_LEN]));', s, count=1);assert n==1,'DataKey::as_bytes no longer matches: re-point this mutation before trusting it';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-store --test vault distinct_vaults_use_distinct_data_keys -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t43v.bak crates/store/src/vault.rs; test $rc -ne 0"
+    },
+    {
+      "check": "The generated secret's alphabet is the full 32 characters, asserted by counting distinct characters observed over many generated secrets against a literal, not by re-deriving ALPHABET.len() from the code the mutant changes",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test secret generated_secret_uses_the_whole_alphabet -- --exact"
+    },
+    {
+      "check": "That test dies under the mapped mutant: replacing `%` with `/` at secret.rs:42, which collapses the alphabet to 8 characters and the entropy from 175 to 105 bits, makes it fail",
+      "verify": "cp crates/store/src/secret.rs /tmp/t43s.bak && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();old='ALPHABET[*b as usize % ALPHABET.len()]';assert old in s,'the alphabet index expression at secret.rs:42 has changed: re-point this mutation at the real line before trusting it';m=s.replace(old,'ALPHABET[*b as usize / ALPHABET.len()]',1);assert m!=s;open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-store --test secret generated_secret_uses_the_whole_alphabet -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t43s.bak crates/store/src/secret.rs; test $rc -ne 0"
+    },
+    {
+      "check": "ADR 0020 rule 3 now refuses data-key handling and secret reconstruction: accepting the all-zero data key mutant, a DataKey Debug mutant, or a reconstruct mutant each fails check_mutants_accepted.py, and a genuinely benign path still passes",
+      "verify": "python3 scripts/check_mutants_sensitive_paths.py"
+    },
+    {
+      "check": "make mutants-gate is NOT reachable from make check: ADR 0020's cadence decision holds",
       "verify": "make -n check 2>&1 | grep -q 'mutants-gate' && exit 1 || exit 0"
     },
     {
@@ -59,15 +99,19 @@
   "manual_check": [
     {
       "step": "make mutants-gate",
-      "expect": "it runs for minutes and ends with a line saying every engine survivor is accounted for; exit code 0"
+      "expect": "it runs for several minutes over both engine crates and ends saying every survivor is accounted for; exit code 0"
     },
     {
-      "step": "wc -l docs/mutants-accepted.txt",
-      "expect": "a short file: if it has grown past a page, the triage standard slipped and that is worth saying out loud"
+      "step": "cat docs/mutants-accepted.txt",
+      "expect": "a short file, every line carrying a reason, and nothing in it touching a data key, a commitment, a threshold bound or secret reconstruction. If it has grown past a page, the triage standard slipped and that is worth saying out loud"
     },
     {
-      "step": "docker compose run --rm dev cargo test -p eternia-core -p eternia-store",
-      "expect": "more tests than before this task, all passing"
+      "step": "make mutants P=store",
+      "expect": "fewer survivors than the 12 the report records today: secret.rs:42 and both vault.rs:78 entries are gone, closed by tests"
+    },
+    {
+      "step": "Read docs/mutants-report.md, the section on when the gate runs",
+      "expect": "it names the occasions (closing an engine crate, periodically) and says plainly that nothing enforces it between them"
     }
   ],
   "depends_on": [
@@ -78,14 +122,20 @@
     "0004",
     "0020"
   ],
-  "estimate_h": 7,
-  "notes": "Do not move to ready until ADR 0020 is accepted (Q-025) AND T-041's report exists: this task's size is a guess until someone has seen the survivor map, and the first thing its implementer should do is re-read docs/mutants-report.md and say in the log whether the closure work actually fits one session. If it does not, it is split there rather than rushed; the gate is the part that must land, because without it the map decays. Criterion 1 is the only criterion whose command is make mutants-gate alone; 2 and 3 run it under a mutation, so they fail for different reasons. Criteria 2 and 6 both carry an escape hatch in their assertion message, because whether the accepted file ends up non-empty is not knowable before T-041: if it is empty, both criteria must be rewritten rather than deleted, and an empty accepted file is a good outcome worth saying so. Criterion 3's mutation targets the destruction gate because T-042 guarantees a test covers it by the time this runs, so the gate must catch it; if T-042's test is what catches it, that is the point. The gate reads cargo-mutants' exit code 2 and mutants.out/missed.txt. Concurrency: this task touches both engine crates' tests and the Makefile; run it alone.",
+  "estimate_h": 8,
+  "notes": "Sized against T-041's actual map (30 survivors: 18 in core, 12 in store, 1 accepted). The full closure of all 29 does not fit one session alongside building the gate, so this task takes the gate plus the nine survivors that carry a security property, and T-059 takes the cosmetic remainder. The gate is the part that must land: without it the map decays.\n\nThree findings from T-041's verification are written into the DoD as criteria 2, 3 and 15 rather than left as advice, because each is a way the gate can exist and prove nothing. Criterion 2 (sets not files) exists because missed.txt and unviable.txt are written in completion order under --jobs 3: the survivor set is stable across runs but the line order is not, and a byte comparison would go red on ordering alone. Criterion 3 (truncation) exists because check_mutants_report.py today reports rc=0 and '18 checked' when missed.txt is emptied; the anchor must be an absolute literal in the repository, not a count the gate derives from the same output it is judging. Criterion 15 (sensitive paths) exists because ADR 0020 rule 3's enumeration omits the very mutant the report calls worst in crates/store.\n\nThe gate must run cargo-mutants itself. mutants-out/ is gitignored, so leftover output is never the authority and a gate that reads it without producing it can pass on a tree that was never measured.\n\nOn criterion 12: assert the observed alphabet size against the literal 32, counting distinct characters over enough generated secrets that the probability of a false failure is negligible. Do NOT compare against ALPHABET.len(), which the mutant leaves intact — a guard that computes both sides from the code under test is defeated by degenerating both.\n\nThe mutation criteria name the function they target with a regex and assert the substitution applied (n==1), so a renamed or moved function fails loudly instead of passing while mutating nothing. The implementer should re-check each target against the real code on the day they start; the line numbers come from T-041's run.\n\nEighteen criteria is a lot, but it is five properties each paired with the mutation that must kill its test, plus four criteria on the gate itself, plus scope and green. The pairs are not extra work; they are what stops a decorative test. If the session runs out, the gate (criteria 1-4, 15, 16) is what must land, and the uncovered survivors move to T-059 with a log entry saying which.\n\nConcurrency: this task touches both engine crates' tests, the Makefile and two checker scripts. Run it alone, in the main tree or its own worktree.",
   "log": [
     {
       "ts": "2026-10-19T20:00:07Z",
       "agent": "planner",
       "action": "created",
       "note": "From the owner's raised bar: the engine's mutation coverage must be demanded, not merely measurable. Sized after T-041 produces the map; its implementer re-sizes the closure work in the log before starting."
+    },
+    {
+      "ts": "2026-10-25T08:43:12Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Rewritten against T-041's actual survivor map, and the non-determinism blocker is resolved in substance.\n\nTHE BLOCKER. T-043 was held back on the mutant set being non-deterministic, which would have made any enforced gate meaningless. That is now settled: the survivor SET is stable. Three runs of make mutants P=store (the implementer's plus two by the planner) produced identical sets when sorted — 12 survivors, 22 unviable, every pairing clean. What is NOT stable is the line ORDER inside missed.txt and unviable.txt, because both are written in completion order under --jobs 3; unviable.txt differed in raw order between two consecutive runs on an idle machine. So the blocker is lifted with a condition attached rather than simply removed: the gate must compare sets and never files. That is now criterion 2. The stability is established on one machine under one load profile; it has never been compared across machines or core counts, and that caveat is in docs/mutants-report.md.\n\nSIZING. The map carries 30 survivors (18 core, 12 store, 1 accepted). The original T-043 asked for all 29 closures plus the gate, which does not fit one session. This task now takes the gate plus the nine survivors where survival means a security property is unheld; T-059 takes the remaining twenty, which are rendering impls, the Bundle document operations and the separator cluster. The gate is the part that must land, because without it the map decays.\n\nTHE ADR DECISION (finding 4). The verifier found that ADR 0020 rule 3's sensitive-path enumeration omits data-key handling and secret reconstruction: accepting crates/store/src/vault.rs:78 (the all-zero data key, which the report itself calls the mutant that would seal every vault under one key), crates/core/src/bundle.rs:67 and crates/core/src/recovery.rs:10 each passes check_mutants_accepted.py with rc=0 and no error. Reproduced by the planner.\n\nDecided: carry it as a criterion here (criterion 15), NOT as a new ADR superseding 0020.\n\nReasoning. An accepted ADR is amended by a superseding ADR when the DECISION changes. Here the decision does not change. Rule 3's principle — that no survivor may be accepted in a security-relevant path, because that is what bounds the file rather than merely making it honest — is correct as written and is exactly what catches this case in spirit. What is incomplete is the ENUMERATION of paths in check_mutants_accepted.py's SENSITIVE_FILES, which is implementation of the rule rather than the rule itself. Writing ADR 0023 to restate rule 3 with three more filenames would spend the owner's acceptance budget on a list that grows again with the next engine file, and it would set the precedent that adding a path to a script needs an architectural decision. The list is better treated as code under test, which is what criterion 15 makes it: the three paths must be refused and a genuinely benign path must still pass, so the enumeration cannot silently narrow.\n\nWhat would change this judgement: if the owner wants the enumerated list itself to be the governed artefact — reviewed and accepted rather than maintained — then it belongs in an ADR and this should be revisited. Raised as Q-029 so the owner can overrule rather than having the question buried here.\n\nTHE OTHER TWO FINDINGS are criteria 2 and 3. Criterion 3 exists because check_mutants_report.py passes vacuously on a truncated run: emptying mutants-out/store/mutants.out/missed.txt yields rc=0 and \"every surviving mutant carries a verdict (18 checked)\" instead of 30. Reproduced by the planner. The gate's anchor must be an absolute literal in the repository, never a count derived from the same output it is judging — a guard that computes both sides of a comparison is defeated by degenerating both. The task also now requires the gate to RUN cargo-mutants rather than read mutants-out/, which is gitignored and therefore never a trustworthy authority.\n\nON THE DURABILITY NOTE (criterion 11 of T-041): not added as a criterion here. See the planner's handover; judged over-engineering against the failure it prevents."
     }
   ]
 }

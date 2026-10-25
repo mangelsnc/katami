@@ -14,3 +14,15 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# Mutation runs execute the suite once per mutant, and Argon2id unoptimised
+# makes that suite two orders of magnitude slower than it needs to be, which
+# turns genuine results into timeouts. This keeps the optimisation without the
+# release profile's `panic = "abort"`, which a test harness needs to unwind.
+[profile.mutants]
+inherits = "release"
+opt-level = 2
+lto = false
+codegen-units = 16
+panic = "unwind"
+strip = false
