@@ -44,7 +44,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-011 | ADR 0016 assumption 3: opening the link shows a confirmation button | T-032 | open |
 | Q-012 | ADR 0016 assumption 4: an undelivered pipeline does not activate | T-031, T-037 | open |
 | Q-013 | ADR 0016 assumption 5: a check-in after activation closes unlock | T-033 | open |
-| Q-014 | Which mail and SMS providers first? | Real delivery in the MVP | **answered 2026-10-25**: Resend. SMS not decided |
+| Q-014 | Which mail and SMS providers first? | Real delivery in the MVP | **answered 2026-10-25**: Resend and generic SMTP, both at launch. SMS not decided |
 | Q-015 | T-006: close manual criteria 3 and 5 as superseded? | T-006 done; ADR 0008 status; Q-017 | **closed 2026-10-23**: neither. T-006 is retired, so there is nothing left to judge |
 | Q-016 | T-017: retire it? | Backlog hygiene; depends on Q-005, Q-023 | **closed 2026-10-23**: yes, retired. ADR 0016 removed local custodian verification |
 | Q-017 | T-018: keep, retarget or retire? | Backlog hygiene; depends on Q-015, Q-023 | **closed 2026-10-23**: retired with T-006, whose criterion it existed to repair |
@@ -225,20 +225,24 @@ Recommendations below are the planner's. They are not decisions.
   owner already has and names no vendor; SMS after the MVP. **Outbox only is not
   a real option for the MVP**: the outbox delivers nothing, so the switch would
   never reach the owner or the heirs.
-* **Answered 2026-10-25:** **Resend**, a transactional mail API. SMS is not
-  decided and is not needed for the MVP.
-* **What the owner should know, recorded because the answer has a cost the
-  question did not state:** Resend is a vendor with an account and an API key,
-  so an owner who self-hosts Eternia must still open an account somewhere else
-  before the switch can reach anyone. That is a step a non-technical owner has
-  to complete, which bears on contest rule 3, and it means the heirs' addresses
-  pass through a third party at the moment that matters most. Neither is a
-  reason to reverse the decision -- every delivery route has a third party
-  unless the owner runs a mail server -- but the install guide (T-036) has to
-  carry the account step, and the trust model in `README.md` has to say that an
-  activation notice reaches the heirs through Resend. A generic SMTP provider
-  alongside it would let an owner who already has a mail account use it instead;
-  whether to build both is the owner's call and is not settled here.
+* **Answered 2026-10-25:** **two mail providers at launch -- Resend and
+  generic SMTP.** More are expected: ADR 0016 already models providers as a
+  declared set with an `id` and a `type`, so these two are the first
+  implementations of that interface and not a closed list. SMS is not decided
+  and is not needed for the MVP.
+* **Why two and not one, in the owner's framing:** Resend is a vendor. Generic
+  SMTP is the escape hatch -- an owner who already has a mail account uses it
+  and opens an account nowhere. That matters for contest rule 3, since Resend
+  alone would make "sign up with a third party" a mandatory install step for a
+  non-technical owner.
+* **What each costs, recorded so the install guide and the trust model carry
+  it:** with Resend, the heirs' addresses and the timing of an activation pass
+  through a vendor that learns the switch has fired and who was told. With
+  SMTP, nothing is delivered until the owner supplies a host, a port and
+  credentials their mail account allows, which is harder to configure and often
+  blocked on consumer accounts. Neither is free of a third party unless the
+  owner runs their own mail server. T-036 has to carry whichever path the owner
+  picks, and `README.md` says what the provider sees.
 * **Recorded in:** ADR 0016, `## More Information` ("Still open, and not decided
   here"); T-030 notes.
 * **Blocks:** real delivery in the MVP of 10 Feb 2027. **No task exists yet for
