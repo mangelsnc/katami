@@ -45,7 +45,7 @@
     },
     {
       "check": "That test dies under the mapped mutant: replacing `>` with `==` at threshold.rs:86 makes it fail",
-      "verify": "cp crates/core/src/threshold.rs /tmp/t43t.bak && python3 -c \"import re;p='crates/core/src/threshold.rs';s=open(p).read();m=re.sub(r'n\\s*>\\s*MAX_CUSTODIANS','n == MAX_CUSTODIANS',s,count=1);assert m!=s,'the MAX_CUSTODIANS guard at threshold.rs:86 has moved: re-point this mutation at the real comparison before trusting it';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-core --test threshold split_rejects_more_than_max_custodians -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t43t.bak crates/core/src/threshold.rs; test $rc -ne 0"
+      "verify": "cp crates/core/src/threshold.rs /tmp/t43t.bak && python3 -c \"p='crates/core/src/threshold.rs';s=open(p).read();old='if total > MAX_CUSTODIANS as usize {';assert old in s,'the MAX_CUSTODIANS guard at threshold.rs:86 has moved or been rewritten: re-point this mutation at the real comparison before trusting it';m=s.replace(old,'if total == MAX_CUSTODIANS as usize {',1);assert m!=s;open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-core --test threshold split_rejects_more_than_max_custodians -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t43t.bak crates/core/src/threshold.rs; test $rc -ne 0"
     },
     {
       "check": "A share's participant identity is bound into its commitment: two custodians' shares of one secret produce different commitments, which all three participant_of mutants would collapse",
