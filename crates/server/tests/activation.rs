@@ -704,6 +704,26 @@ fn expected_english_notice(heir: &str, vault: &str, link: &str) -> String {
     )
 }
 
+/// The Spanish notice, subject and body, written out in full.
+///
+/// It lives in `tests/fixtures/es-notice.txt` rather than inline because this
+/// file is checked for Spanish prose (ADR 0010) and the fixture is the one
+/// place exempted. It still duplicates `crates/server/notices/es.json`, which
+/// is the point: editing the catalogue fails this test and a person reads the
+/// new wording.
+fn expected_spanish_notice(heir: &str, vault: &str, link: &str) -> (String, String) {
+    let raw = include_str!("fixtures/es-notice.txt");
+    let (subject, body) = raw
+        .trim_end_matches('\n')
+        .split_once("\n---\n")
+        .expect("the Spanish fixture separates subject from body");
+    let body = body
+        .replace("{heir}", heir)
+        .replace("{vault}", vault)
+        .replace("{link}", link);
+    (subject.to_string(), body)
+}
+
 /// The first provider refusing must not lose an heir: the next one is tried.
 #[tokio::test]
 async fn notice_falls_back_to_next_mail_provider() {
@@ -884,9 +904,15 @@ async fn heir_notice_uses_configured_language() {
         .find(|(_, m)| m.recipient == "ada@example.org")
         .expect("Ada was told in English");
 
+    let (expected_subject, expected_body) =
+        expected_spanish_notice("Ada Lovelace", "Papers", &link);
     assert_eq!(
-        spanish_notice.subject, "Eternia: se ha abierto una caja fuerte para ti",
+        spanish_notice.subject, expected_subject,
         "the subject is the Spanish one, word for word"
+    );
+    assert_eq!(
+        spanish_notice.body, expected_body,
+        "and so is every word of the body, including the unlock link"
     );
     assert_eq!(
         english_notice.subject, "Eternia: a vault has been opened for you",
@@ -895,21 +921,6 @@ async fn heir_notice_uses_configured_language() {
     assert_ne!(
         spanish_notice.body, english_notice.body,
         "the body changed with the language, not only the subject"
-    );
-    assert!(
-        spanish_notice.body.starts_with("Hola Ada Lovelace:"),
-        "the Spanish greeting addresses the heir: {:?}",
-        &spanish_notice.body[..40.min(spanish_notice.body.len())]
-    );
-    assert!(
-        spanish_notice
-            .body
-            .contains("La página por sí sola no abre nada."),
-        "and carries the sentence that matters most, that the link alone opens nothing"
-    );
-    assert!(
-        spanish_notice.body.contains(&link),
-        "with the same unlock link the English notice carries"
     );
     for english_only in ["The page alone opens nothing", "vault", "Hello"] {
         assert!(
