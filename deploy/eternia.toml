@@ -14,7 +14,8 @@ dataDirectory = "/data"
 # stays as it is, and the check-in and unlock links only work locally.
 publicBaseUrl = "http://localhost:8080"
 
-# The interface's language: "en" or "es".
+# The language of the messages this instance sends you, and of the notice
+# your heirs receive when the switch fires: "en" or "es".
 language = "en"
 
 # The dead man's switch (ADR 0016). Uncomment the block below to configure the

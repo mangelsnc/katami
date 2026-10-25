@@ -9,6 +9,7 @@
 //! the heirs' shares, so the rule is a property of the boundary rather than a
 //! setting the owner could turn off.
 
+pub mod activation;
 pub mod assets;
 pub mod check_in;
 pub mod check_in_routes;
@@ -20,6 +21,7 @@ pub mod runner;
 pub mod schedule;
 pub mod session;
 pub mod throttle;
+pub mod unlock_routes;
 pub mod vaults;
 
 pub use config::{Config, ConfigError, Language};
