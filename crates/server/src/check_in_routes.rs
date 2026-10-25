@@ -42,7 +42,7 @@ pub async fn inspect_check_in(
     let Some(switch) = instance.switch() else {
         return (StatusCode::NOT_FOUND, Json(NO_SWITCH)).into_response();
     };
-    if switch.token().as_str() == token {
+    if switch.token().matches(&token) {
         (
             StatusCode::OK,
             Json(Status {

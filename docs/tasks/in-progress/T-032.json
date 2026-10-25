@@ -31,8 +31,8 @@
       "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in used_or_superseded_token_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
-      "check": "Two tokens issued in a row differ and each decodes to at least 16 random bytes",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in check_in_token_has_at_least_128_bits -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "check": "Two tokens issued in a row differ, each decodes to at least 16 bytes, and the bytes are drawn from the operating system's CSPRNG rather than derived",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in check_in_token -- 2>&1 | grep -q 'test result: ok. 2 passed'"
     },
     {
       "check": "A runner restarted from the data directory resumes at the same step and does not resend what was already sent",
@@ -128,6 +128,12 @@
       "agent": "verifier",
       "action": "failed",
       "note": "Criterion 4 is decorative: the verifier replaced CheckInToken::generate with a deterministic splitmix of the wall-clock second plus a per-call increment -- no rand, no OS entropy, every token computable by anyone who can guess the second the cycle started -- and the whole suite stayed green. The byte-position check tests diffusion, not entropy: an avalanche mix flips about half the output bits from one input bit, so all sixteen positions vary. It caught a plain counter and a clock-seeded counter; it does not catch a mixed one. The shipped code is correct (rand::rng().fill_bytes over 32 bytes is the OS CSPRNG) -- what fails is that no criterion holds it to that, so a future change swapping the CSPRNG for something derived would pass. Pin the source of the randomness, not only the shape of the output. Also one line worth fixing while in there: inspect_check_in compares the token with ==, while check_in_with_token correctly uses subtle::ConstantTimeEq, so the GET leaks comparison timing the POST does not."
+    },
+    {
+      "ts": "2026-10-25T04:19:12Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
     }
   ]
 }

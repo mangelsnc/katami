@@ -57,7 +57,7 @@ impl CheckInToken {
 
     /// Compared in constant time: the comparison runs against a secret, and a
     /// token can be guessed one character at a time otherwise.
-    fn matches(&self, offered: &str) -> bool {
+    pub fn matches(&self, offered: &str) -> bool {
         self.0.as_bytes().ct_eq(offered.as_bytes()).into()
     }
 }

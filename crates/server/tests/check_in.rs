@@ -625,3 +625,89 @@ fn decode_hex(text: &str) -> Option<Vec<u8>> {
         .map(|i| u8::from_str_radix(&text[i..i + 2], 16).ok())
         .collect()
 }
+
+include!("../../testing/code_only.rs");
+
+/// Pins the *source* of a token's randomness, which the statistical check
+/// above cannot.
+///
+/// That check tests diffusion, not entropy: any counter put through an
+/// avalanche mix flips about half the output bits from one input bit, so
+/// every byte position varies and the check passes while the token is
+/// derived from the clock and computable by anyone who can guess the second
+/// the cycle started. Only reading the draw itself tells the two apart. The
+/// source is stripped of comments and string literals first, so a mention of
+/// `fill_bytes` in prose cannot satisfy the guard.
+#[test]
+fn check_in_token_is_drawn_from_the_operating_system_csprng() {
+    let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/check_in.rs"))
+        .expect("the source of the module under guard must be readable");
+
+    let body = source
+        .split("fn generate(")
+        .nth(1)
+        .and_then(|rest| rest.split("\n    }").next())
+        .map(code_only)
+        .expect("`CheckInToken::generate` must still be there to guard");
+
+    assert!(
+        body.contains("rand::rng()"),
+        "`CheckInToken::generate` must draw from `rand::rng()`, the operating \
+         system's CSPRNG (ADR 0004): {body}"
+    );
+    assert!(
+        body.contains("fill_bytes"),
+        "`CheckInToken::generate` must fill the token with `fill_bytes`: {body}"
+    );
+    for derived in [
+        "SystemTime",
+        "now()",
+        "elapsed",
+        "wrapping_mul",
+        "wrapping_add",
+        "from_seed",
+        "seed_from_u64",
+        "AtomicU64",
+        "AtomicUsize",
+    ] {
+        assert!(
+            !body.contains(derived),
+            "`CheckInToken::generate` must not derive the token from `{derived}`: \
+             a token computable from the clock or a counter is guessable: {body}"
+        );
+    }
+}
+
+/// The `GET` must compare the offered token the way the `POST` does.
+///
+/// Both endpoints compare the same secret, so an early-exit `==` on the
+/// inspect path reinstates on `GET` the character-at-a-time guess that
+/// `ConstantTimeEq` closes on `POST`. The asymmetry is invisible to every
+/// behavioural test — both spellings accept and refuse the same tokens — so
+/// only reading the comparison catches it.
+#[test]
+fn the_inspect_endpoint_compares_the_token_in_constant_time() {
+    let source = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/src/check_in_routes.rs"
+    ))
+    .expect("the source of the module under guard must be readable");
+
+    let body = source
+        .split("pub async fn inspect_check_in(")
+        .nth(1)
+        .and_then(|rest| rest.split("\n}").next())
+        .map(code_only)
+        .expect("`inspect_check_in` must still be there to guard");
+
+    assert!(
+        body.contains("matches("),
+        "`inspect_check_in` must compare the token through `CheckInToken::matches`, \
+         which folds in constant time: {body}"
+    );
+    assert!(
+        !body.contains("=="),
+        "`inspect_check_in` must not decide the match with `==`, which exits \
+         at the first differing byte: {body}"
+    );
+}
