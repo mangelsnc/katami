@@ -94,6 +94,18 @@
       "agent": "planner",
       "action": "note",
       "note": "Rewritten by the planner after the owner's answers of 2026-10-18 (web application self-hosted by each owner, no desktop app, no accounts, heirs keep shares, unlock by download). Proposed ADRs 0015-0019 record the model. Semantics now follow ADR 0016 as rewritten: relative restart, grace from the first accepted send, undelivered hand-over, no activation when nothing was delivered, downtime cannot skip a step, and a generated test of the safety margin."
+    },
+    {
+      "ts": "2026-10-25T03:07:13Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-25T03:07:13Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
     }
   ]
 }

@@ -13,6 +13,7 @@ pub mod assets;
 pub mod config;
 pub mod pipeline;
 pub mod router;
+pub mod schedule;
 pub mod session;
 pub mod throttle;
 pub mod vaults;
