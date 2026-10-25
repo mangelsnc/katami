@@ -125,6 +125,12 @@ invites the agent to satisfy your paraphrase instead of the contract.
 * **Never verify your own work.** If the orchestrator implemented something, a
   `verifier` agent still has to check it.
 * **One task per agent.** Never batch several tasks into one agent.
+* **Merge on the verifier's OK.** When it passes every criterion, the tests
+  and mutation probes hold and `make check` is green, merge the task to close
+  it and open the next. **Any doubt is the owner's**: a returned task, a
+  criterion the verifier would not close, a conflict whose resolution is a
+  judgement call. A task with an open manual criterion is never mergeable on
+  a verifier's word — that one is the owner's alone (ADR 0014).
 * **Pass the verifier's findings on verbatim.** Its report is not shown to the
   user, and softening a returned verdict defeats the point of having it.
 * **Hand over the `manual_check`** when a task closes, so the user can see the
