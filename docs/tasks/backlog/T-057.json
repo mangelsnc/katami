@@ -1,0 +1,61 @@
+{
+  "id": "T-057",
+  "title": "Create the outbox file already restricted, not restricted a moment later",
+  "why": "OutboxProvider writes each message with std::fs::write, which creates the file at the umask default, and chmods it to 0600 immediately after. Between those two calls the file is world-readable on a permissive umask, and it holds an heir's address and an unlock link -- a capability URL, so reading it once is enough to use it. The window is short and the parent directory is already 0700, which gates traversal, so the practical risk is low. But the atomic form costs nothing: OpenOptions::new().mode(0o600) sets the permissions at creation, and a secret that is never briefly exposed is better than one that is exposed briefly.",
+  "scope": {
+    "in": [
+      "Create each outbox file with its permissions set at creation rather than chmodded after",
+      "A test that fails if the file is created wide and narrowed afterwards",
+      "Check whether anything else in the instance writes a secret the same way"
+    ],
+    "out": [
+      "The directory, which is created restricted already",
+      "Encrypting the outbox: it is a development and demonstration provider and its contents are what the provider was handed",
+      "Windows, where the Unix mode has no meaning: the existing code is already cfg-gated"
+    ]
+  },
+  "dod": [
+    {
+      "check": "An outbox file is never observable with permissions wider than its owner",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config the_outbox_file_is_born_restricted -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Creating the file wide and narrowing it afterwards makes that test fail",
+      "verify": "b=$(mktemp) && cp crates/server/src/pipeline.rs \"$b\" && python3 -c \"p='crates/server/src/pipeline.rs';s=open(p).read();assert 'OpenOptions' in s,'mutation did not apply: the atomic create is not there';import re;m=re.sub(r'OpenOptions::new\\\\(\\\\)','std::fs::OpenOptions::new().mode(0o666)',s,count=1);assert m!=s;open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test pipeline_config the_outbox_file_is_born_restricted -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/pipeline.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [
+    "T-030"
+  ],
+  "adr": [
+    "0016"
+  ],
+  "estimate_h": 1,
+  "manual_check": [
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config",
+      "expect": "the pipeline tests pass, including the birth-permissions check"
+    },
+    {
+      "step": "make verify T=T-057",
+      "expect": "3 pass, 0 fail"
+    },
+    {
+      "step": "make check",
+      "expect": "exit 0"
+    }
+  ],
+  "notes": "Found by the T-030 verifier, which passed the task on everything else and probed the permissions under umask 000 rather than trusting the shipped test: a pre-existing 0777 directory is narrowed, a file written into an existing directory is still 0600, and the mask form can only clear bits. The only gap is the moment of creation. The verifier recorded it as information rather than a failure, which is right -- the DoD did not cover it.",
+  "log": [
+    {
+      "ts": "2026-10-25T03:01:14Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "std::fs::write creates at the umask default and chmods after, so an unlock link is briefly world-readable"
+    }
+  ]
+}
