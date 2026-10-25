@@ -101,6 +101,24 @@
       "agent": "planner",
       "action": "created",
       "note": "From the owner's decision that the cryptographic engine must have mutation testing, and that cargo-mutants is a separate target rather than part of make check. Scoped to producing the map, not closing it: the size of the survivor set is unknown until the first run."
+    },
+    {
+      "ts": "2026-10-25T06:32:59Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-25T06:33:53Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-25T08:14:58Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Added cargo-mutants 27.1.0 to the dev image (installed to /usr/local: CARGO_HOME=/cargo is masked by a volume mount), a make mutants target scoped by P= with LIST=1 passthrough, two checker scripts, docs/mutants-report.md and docs/mutants-accepted.txt. All 12 DoD criteria pass; make check green.\n\nThe configuration turned out to be part of the finding. A first run of crates/store with the default (debug) profile reported 22 timeouts and ZERO survivors in 26m. That is a blind result, not a clean one: a mutant resolved by a timeout is never judged. The engine derives keys with Argon2id at 64 MiB/4 lanes, which unoptimised makes the store suite ~32s, and three parallel jobs push it past any workable timeout. [profile.mutants] in Cargo.toml restores the optimisation while keeping panic = unwind for the test harness; the same crate then runs in 5m with no timeouts and 12 real survivors. Anyone retuning MUTANTS_JOBS/MUTANTS_TIMEOUT/the profile must re-check that timeout.txt is empty.\n\nReal counts: crates/core 115 mutants, 18 survivors, 23 unviable, 4m03s. crates/store 69 mutants, 12 survivors, 22 unviable, 4m50s. 30 survivors total.\n\nDeterminism: crates/store was run three times; all three produced byte-identical missed.txt AND unviable.txt (12 survivors, 22 unviable). The non-determinism reported from the earlier lost run did not reproduce. My reading is that it was an artefact of the timeout-dominated configuration, where which mutants timed out moved with machine load. T-043's blocker on this should be re-examined against the optimised profile.\n\nThe secret.rs survivor DID appear, and is confirmed genuine rather than a timeout: crates/store/src/secret.rs:42:43 replace % with /, which collapses the alphabet from 32 characters to 8. I computed the consequence rather than repeating it: 35*log2(32)=175 bits intended, 35*log2(8)=105 bits under the mutant. It is item 9 in the store table.\n\nTriage: only ONE survivor is accepted (store error.rs:28, a Display impl no caller branches on). The other 29 are 'close with a test' and belong to T-043. Nothing from secret.rs, keys.rs, integrity.rs or threshold.rs is accepted, per ADR 0020 rule 3.\n\nEvidence for the anti-decorative criteria. C7: removing a survivor line makes check_mutants_report.py fail naming that exact survivor (crates/core/src/bundle.rs:67:9). I also probed the other decay path separately: stripping a verdict while keeping the line fails with 'listed with no verdict'. During development the checker genuinely caught a real mismatch (Markdown pipe-escaping of the && with || mutant), which is evidence it matches on mutant text rather than passing vacuously. C9: a line with no separator fails with 'no reason after'. C10: the ct_eq line in a security path fails on rule 3. I isolated C10's two mechanisms rather than trusting one probe: sensitive TEXT in a benign path fails, benign text in a sensitive PATH fails, and benign-in-benign passes, so rule 3 is not enforced by accident. C11: make -n check does not reach cargo mutants, and I confirmed on a scratch Makefile that the grep does detect a reachable target.\n\nScope: no production code in crates/core or crates/store changed (verified with git status on those paths). No mutants-gate, no CI schedule, no survivors closed.\n\nNote for the verifier: criterion 5 re-runs make mutants P=store, so make verify T=T-041 takes about 10 minutes.\n\nOne judgement call worth flagging: I added [profile.mutants] to Cargo.toml. It is not production code and does not affect the shipped binary (the release profile is untouched), but it is a workspace manifest change and the task's scope.in did not anticipate it. Without it the tool reports nothing usable, so I treated it as part of delivering a working make mutants."
     }
   ],
   "depends_on": []
