@@ -71,5 +71,14 @@
     "remaining": "Quedan {count} por guardar.",
     "confirm": "Los he guardado todos. Entiendo que Eternia no volverá a enseñármelos.",
     "done": "He terminado: ocultar estos secretos"
+  },
+  "checkIn": {
+    "title": "Confirma que estás ahí",
+    "lead": "Eternia te ha enviado este enlace para comprobar que sigues pudiendo responder. No basta con abrir la página: pulsa el botón de abajo.",
+    "why": "El botón existe porque los filtros de correo y los escáneres de enlaces abren las direcciones por su cuenta. Solo una pulsación cuenta como tu respuesta.",
+    "confirm": "Sí, estoy aquí",
+    "confirmed": "Gracias. Tu confirmación queda registrada y la cuenta atrás vuelve a empezar.",
+    "spent": "Este enlace ya no funciona. O se ha usado, o lo ha sustituido uno más reciente. Busca el mensaje más reciente en tu correo, o entra en tu instancia.",
+    "failed": "No se ha podido registrar la confirmación. Inténtalo de nuevo y, si sigue fallando, entra en tu instancia."
   }
 }
