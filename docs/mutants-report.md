@@ -1,11 +1,86 @@
 # Mutation survivor map of the engine crates
 
-First full `cargo-mutants` run over `crates/core` and `crates/store`, produced
-under ADR 0020. Every surviving mutant below carries a verdict: **close with a
-test** (it belongs to T-043) or **accept, because ...** (it is recorded in
-`docs/mutants-accepted.txt`).
+`cargo-mutants` over `crates/core` and `crates/store`, produced under ADR
+0020. Every surviving mutant below carries a verdict: **close with a test**
+or **accept, because ...** (it is recorded in `docs/mutants-accepted.txt`).
 
-Reproduce with `make mutants P=core` and `make mutants P=store`.
+Reproduce with `make mutants P=core` and `make mutants P=store`. The enforced
+gate is `make mutants-gate`.
+
+## When the gate runs, and what holds between runs
+
+`make mutants-gate` is expected to run on two occasions:
+
+* **when an engine crate is closed** — any task that changes `crates/core` or
+  `crates/store`, as the last thing before submitting;
+* **periodically**, independently of whether anyone touched the engine, so
+  that a survivor introduced by a dependency bump or a toolchain change is
+  found rather than waited for.
+
+**Nothing enforces either occasion.** The gate is deliberately not part of
+`make check` (ADR 0020 keeps the cadence decision separate from the
+requirement), it is not scheduled in CI, and no hook runs it. Between two
+runs the engine's mutation coverage is an assumption, not a measured fact:
+the map below is true on the day it was produced and says nothing about the
+day after. Whoever reads a green gate should also read its date.
+
+Running it costs about nine minutes over both crates, which is the reason it
+is not in the inner loop and the reason forgetting it is cheap to correct.
+
+## The state after T-043
+
+T-043 closed the nine survivors whose survival meant a security property was
+unheld, plus the two `DataKey` `Debug` redactions that ADR 0020 rule 3's
+enumeration refuses to accept. The engine went from **30 survivors to 17**,
+all of which are now recorded in `docs/mutants-accepted.txt` with a reason.
+
+| Crate | Mutants | Caught | Survivors | Unviable | Timeouts | Wall clock |
+|---|---|---|---|---|---|---|
+| `crates/core` | 115 | 83 | 9 | 23 | 0 | 4m36s |
+| `crates/store` | 69 | 39 | 8 | 22 | 0 | 2m37s |
+
+What was closed, and by which test:
+
+| Survivor | Property | Test |
+|---|---|---|
+| `threshold.rs:86` `>` to `==`/`>=` | A split above `MAX_CUSTODIANS` is rejected, and exactly `MAX_CUSTODIANS` is accepted | `core/tests/threshold.rs::split_rejects_more_than_max_custodians` |
+| `participant_of` (three mutants) | The participant identifier in the first byte of the material is absorbed into the commitment | `core/tests/threshold.rs::participant_identity_changes_the_commitment` |
+| `integrity.rs:37` (two constants) | `Digest32::as_bytes` returns the digest's own bytes, not a constant | `core/tests/integrity.rs::digest_bytes_vary_with_input` |
+| `integrity.rs:41` `to_hex` | Caught by the same test, which pins `to_hex` against `as_bytes` | as above |
+| `vault.rs:78` (two constants) | Each vault is sealed under its own data key | `store/tests/vault.rs::distinct_vaults_use_distinct_data_keys` |
+| `secret.rs:42` `%` to `/` | The generated secret draws on all 32 alphabet characters | `store/tests/secret.rs::generated_secret_uses_the_whole_alphabet` |
+| `bundle.rs:67`, `vault.rs:90` `Debug` | A data key renders only as `DataKey(redacted)` | `a_data_key_renders_only_as_redacted` in each crate |
+
+The two commitment tests read through `as_bytes` deliberately: `Digest32`'s
+equality compares the inner array directly, so a digest that only rendered as
+a constant would still compare unequal and the mutant would survive a test
+written the obvious way.
+
+`generated_secret_uses_the_whole_alphabet` counts distinct characters over
+400 secrets against the **literal 32**, not against `ALPHABET.len()`. The
+mutation changes the index expression and leaves `ALPHABET` intact, so a
+comparison against it would pass with eight characters ever produced.
+
+The remaining 17 survivors are the rendering impls, the `Bundle` document
+operations and the `secret.rs:39` separator cluster. They belong to T-059,
+which closes or re-accepts them one at a time.
+
+What may never join them is enforced rather than described: ADR 0020 rule 3's
+enumeration lives in `scripts/check_mutants_accepted.py` and is held by `make
+check-mutants-accepted`. It refuses data-key handling, secret reconstruction,
+the vault id that doubles as the unlock-page address and the Argon2id salt
+parse — the last two are not survivors today, and are listed so they cannot
+become accepted ones. The separator cluster's exemption from that
+rule is an exact list of its seven mutants, line and column included, because
+nothing weaker separates them from what sits beside them: `replace % with /
+in GeneratedSecret::generate` is the harmless hyphen placement at column 27
+and the 175-to-105-bit alphabet collapse at column 43. Anything not on the
+list is refused, so an edit that moves another operation onto line 39 turns
+the gate red rather than exempting it.
+
+## The first run, for the record
+
+What follows is the map as first produced, before those closures.
 
 ## What the run cost
 

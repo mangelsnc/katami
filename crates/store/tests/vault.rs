@@ -1,0 +1,94 @@
+//! The data key of a vault, as every caller reads it (ADR 0015).
+
+use eternia_store::{create, unwrap_data_key, Heir, NewVaultRequest};
+
+const CREATED: &str = "2026-10-25T00:00:00Z";
+
+fn heirs(n: usize) -> Vec<Heir> {
+    (0..n)
+        .map(|i| Heir {
+            name: format!("Heir {i}"),
+            email: format!("heir{i}@example.org"),
+            phone: format!("+3460000000{i}"),
+        })
+        .collect()
+}
+
+fn a_vault(name: &str) -> eternia_store::NewVault {
+    let people = heirs(5);
+    create(&NewVaultRequest {
+        name,
+        threshold: 3,
+        heirs: &people,
+        created: CREATED,
+    })
+    .unwrap()
+}
+
+/// Each vault is sealed under its own data key, read through the accessor the
+/// sealing path uses.
+///
+/// Asserted on the bytes `as_bytes` returns rather than on the ciphertext:
+/// that accessor is what every caller seals with, and a constant there would
+/// put every vault under one key while leaving each vault's record distinct.
+#[test]
+fn distinct_vaults_use_distinct_data_keys() {
+    let keys: Vec<[u8; eternia_core::KEY_LEN]> = (0..8)
+        .map(|i| *a_vault(&format!("Vault {i}")).data_key.as_bytes())
+        .collect();
+
+    let mut distinct = keys.clone();
+    distinct.sort_unstable();
+    distinct.dedup();
+    assert_eq!(
+        distinct.len(),
+        keys.len(),
+        "eight vaults must yield eight different data keys"
+    );
+
+    for key in &keys {
+        assert_ne!(
+            key,
+            &[0u8; eternia_core::KEY_LEN],
+            "a data key is never the all-zero array"
+        );
+        assert_ne!(
+            key,
+            &[1u8; eternia_core::KEY_LEN],
+            "a data key is never the all-ones array"
+        );
+    }
+
+    // The accessor returns the key the vault holds, not a fresh constant:
+    // the key unwrapped from the stored record reads back as the key creation
+    // handed over.
+    let one = a_vault("Legacy");
+    let recovered = unwrap_data_key(&one.record, one.password.as_str()).unwrap();
+    assert_eq!(recovered.as_bytes(), one.data_key.as_bytes());
+}
+
+/// A data key never reaches a log or a panic message through its `Debug`,
+/// and neither does the record the instance stores and logs freely.
+///
+/// Pinned to the exact text rather than to the absence of key bytes: an
+/// empty rendering also hides the key, so absence alone would accept a
+/// `Debug` impl that had stopped saying anything at all. (The literal
+/// "DataKey(redacted)" itself contains valid hex pairs, so scanning a
+/// rendering for the key's bytes reports matches that are not leaks.)
+#[test]
+fn a_data_key_renders_only_as_redacted() {
+    let vault = a_vault("Legacy");
+    assert_eq!(format!("{:?}", vault.data_key), "DataKey(redacted)");
+
+    let record = format!("{:?}", vault.record);
+    let key_hex: String = vault
+        .data_key
+        .as_bytes()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert!(
+        !record.contains(&key_hex),
+        "the stored record must not carry the data key"
+    );
+}

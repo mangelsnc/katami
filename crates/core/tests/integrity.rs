@@ -374,3 +374,42 @@ fn split_id_depends_on_share_order() {
         "swapping two shares must change the split id"
     );
 }
+
+/// A commitment digest carries its input: the bytes a caller reads back
+/// through `as_bytes` differ for different inputs, and they are the bytes the
+/// digest was built from.
+///
+/// Read through `as_bytes` on purpose. `Digest32`'s equality compares the
+/// inner array directly, so a digest that only *renders* as a constant would
+/// still compare unequal; what this pins is the accessor every caller uses.
+#[test]
+fn digest_bytes_vary_with_input() {
+    let inputs: [&[u8]; 4] = [b"alpha", b"beta", b"", b"alpha "];
+    let digests: Vec<[u8; COMMITMENT_LEN]> = inputs
+        .iter()
+        .map(|i| *material_digest(&[1], i).as_bytes())
+        .collect();
+
+    let mut distinct = digests.clone();
+    distinct.sort_unstable();
+    distinct.dedup();
+    assert_eq!(
+        distinct.len(),
+        inputs.len(),
+        "four different inputs must yield four different digests"
+    );
+
+    for d in &digests {
+        assert_ne!(d, &[0u8; COMMITMENT_LEN], "a digest is not the zero array");
+        assert_ne!(
+            d, &[1u8; COMMITMENT_LEN],
+            "a digest is not the all-ones array"
+        );
+    }
+
+    // The accessor returns the digest's own bytes, not a fresh constant: the
+    // hex rendering of the same digest agrees with them byte for byte.
+    let one = material_digest(&[1], b"alpha");
+    let from_bytes: String = one.as_bytes().iter().map(|b| format!("{b:02x}")).collect();
+    assert_eq!(from_bytes, one.to_hex());
+}

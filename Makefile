@@ -360,6 +360,12 @@ mutants: ## Mutation-test an engine crate (P=core|store, LIST=1 to only enumerat
 		fi; \
 	done
 
+.PHONY: mutants-gate
+mutants-gate: ## The enforced gate: every engine survivor is closed or accepted (ADR 0020)
+	@rm -rf mutants-out
+	@$(MAKE) --no-print-directory mutants
+	@python3 scripts/check_mutants_gate.py
+
 .PHONY: check-mutants-report
 check-mutants-report: ## Every survivor of the last run carries a verdict (ADR 0020)
 	@python3 scripts/check_mutants_report.py
@@ -367,6 +373,17 @@ check-mutants-report: ## Every survivor of the last run carries a verdict (ADR 0
 .PHONY: check-mutants-accepted
 check-mutants-accepted: ## docs/mutants-accepted.txt obeys ADR 0020's format and bound
 	@python3 scripts/check_mutants_accepted.py
+	@python3 scripts/check_mutants_sensitive_paths.py
+	@python3 scripts/check_mutants_sensitive_line_drift.py
+
+# The gate's own properties, checked without a mutation run: each plants a
+# synthetic one in a temporary tree (ADR 0020).
+.PHONY: check-mutants-gate
+check-mutants-gate: ## The gate compares sets and is anchored on an absolute count
+	@python3 scripts/check_mutants_gate_order_insensitive.py
+	@python3 scripts/check_mutants_gate_truncation.py
+	@python3 scripts/check_mutants_gate_crate_mismatch.py
+	@python3 scripts/check_mutants_gate_not_in_check.py
 
 # ── Isolation ───────────────────────────────────────────────────────────────
 

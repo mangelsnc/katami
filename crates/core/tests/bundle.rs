@@ -208,3 +208,18 @@ fn bundle_survives_serialization() {
     assert_eq!(restored, bundle);
     assert_eq!(restored.recover(&shares[..3]).unwrap(), documents());
 }
+
+/// A data key never reaches a log or a panic message through its `Debug`.
+///
+/// Pinned to the exact text rather than to the absence of key bytes: an
+/// empty rendering also hides the key, so absence alone would accept a
+/// `Debug` impl that had stopped saying anything, and the next reader would
+/// not know a key was being held.
+#[test]
+fn a_data_key_renders_only_as_redacted() {
+    let key = DataKey::generate();
+    assert_eq!(format!("{key:?}"), "DataKey(redacted)");
+
+    let key_hex: String = key.as_bytes().iter().map(|b| format!("{b:02x}")).collect();
+    assert!(!format!("{key:?}").contains(&key_hex));
+}
