@@ -99,6 +99,12 @@
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-10-25T02:33:48Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Implemented the ADR 0016 configuration as an optional [pipeline] table in the server's configuration file, validated at load, plus the Provider trait and an outbox provider. Validation refuses: an empty pipeline, duplicate orders, duplicate provider ids, an undeclared provider, a zero frequency, a zero grace period, a reminder at or beyond its step's grace period, a mail step with no owner email, an SMS step with no owner phone. Durations parse as a number and a unit (s/m/h/d); an unknown unit, a missing unit and a missing number are refused. ProviderSettings renders only a count through Debug and zeroizes its values on drop. The outbox writes one file per message under dataDirectory/outbox, named from 128 random bits, carrying recipient, subject and body, and chmods the directory and each file to the owner alone: it holds heir addresses and unlock links, which are capability URLs. A provider answers Accepted or Failed and nothing else, so no reply, receipt or callback is an input to activation (salvaged note, section 1). The commented block in deploy/eternia.toml is parsed by a test, so the documented example is known to work. All 8 DoD criteria pass; make check and make check-no-network exit 0. Mutation evidence in the handover. Weakness to note for the verifier: criteria 1-7 are of the form 'named test passes', so emptying the test body satisfies them; they catch a broken implementation but not a hollowed-out test."
     }
   ]
 }
