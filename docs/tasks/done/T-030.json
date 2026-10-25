@@ -141,6 +141,12 @@
       "agent": "human",
       "action": "annotated",
       "note": "Two repairs by the owner's orchestrator, both of its own damage.\n\nFIRST, make check was gone from the DoD and nobody noticed because the arithmetic landed on nine: appending two criteria overwrote the make check verify while leaving its prose in place, so criterion 9 claimed to prove the suite green while running a Debug-redaction mutation. A criterion whose prose and command disagree is the defect this project keeps cataloguing, and this time I wrote it. make check is restored as its own criterion and the mutation has honest text. That is an eighth way a criterion lies: an edit that displaces rather than adds.\n\nSECOND, the duplicate-order mutation I withdrew after five attempts is restored, written by the verifier. Replacing the WHOLE guard rather than its condition keeps `orders` used, so the build stays clean -- which is what defeated every condition-only attempt I made. It kills exactly its own test, with the test's own message."
+    },
+    {
+      "ts": "2026-10-25T03:05:18Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }
