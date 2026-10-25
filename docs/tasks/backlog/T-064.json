@@ -1,0 +1,86 @@
+{
+  "id": "T-064",
+  "title": "Show the final grace period on the dashboard, with the day it ends and one way to stop it",
+  "why": "ADR 0023 pairs the notice with the dashboard for a reason: the channel that would carry a warning is the one that just failed, and a message to the owner's phone may reach whoever is holding them. The dashboard depends on no provider, it is where the owner looks the moment they recover any device, and it discloses nothing to anyone without the login. It is the half of the warning that cannot be intercepted or suppressed.",
+  "scope": {
+    "in": [
+      "The owner state endpoint reporting that the final grace period is running and the instant it ends",
+      "A dashboard panel, in English and Spanish, saying the switch is about to fire, when, and carrying the check-in button that stops it",
+      "The panel visually distinct from the ordinary state: this is the last warning, not a status line",
+      "Rust tests in crates/server/tests/check_in.rs, frontend tests through make web-test-one"
+    ],
+    "out": [
+      "The notice sent through the providers: T-062",
+      "The undelivered-step warning: T-037",
+      "Editing finalGracePeriod from the interface"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The state endpoint reports the final grace period as running, with the instant it ends, once the last step has expired in a cycle that reached the owner, under a pinned clock",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in state_reports_the_final_grace_and_when_it_ends -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The state endpoint does not report a final grace period in a cycle where every step was undelivered, because ADR 0023 never enters one",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in no_final_grace_is_reported_for_an_undelivered_cycle -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The state endpoint requires a session: without one it answers as it does for any unauthenticated owner request, so the panel's contents are not readable by whoever holds the owner's phone",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in the_final_grace_state_needs_a_session -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The panel renders when the state says the final grace is running, and does not render otherwise",
+      "verify": "make web-test-one T=final_grace_panel_shows_only_while_it_runs"
+    },
+    {
+      "check": "The panel's check-in button posts to the dashboard check-in endpoint",
+      "verify": "make web-test-one T=final_grace_panel_check_in_button_posts"
+    },
+    {
+      "check": "Both locale catalogues carry the panel's strings, so the warning is not English-only for a Spanish owner",
+      "verify": "make web-test-one T=final_grace_panel_has_both_catalogues"
+    },
+    {
+      "check": "Owner judgement: with the final grace period running, judge whether the dashboard makes it unmistakable that the switch is about to fire, by when, and that one button stops it. Judge it in English and in Spanish, and judge what is missing as much as whether what is there is true: a person who opens this panel after a week away should not have to work out what it means",
+      "verify": "manual"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-064",
+      "expect": "depends on T-061 and T-037; adr lists 0014, 0017, 0021 and 0023"
+    },
+    {
+      "step": "run the instance with a short pipeline and a finalGracePeriod of 10m, let the last step expire, then log in",
+      "expect": "after the work: the dashboard shows the final grace warning with the time it ends and a button to stop it"
+    },
+    {
+      "step": "make verify T=T-064",
+      "expect": "after the work: 7 pass, 0 fail, 1 manual awaiting the owner"
+    }
+  ],
+  "depends_on": [
+    "T-061",
+    "T-037"
+  ],
+  "adr": [
+    "0014",
+    "0017",
+    "0021",
+    "0023"
+  ],
+  "estimate_h": 4,
+  "notes": "Source: ADR 0023 section 3, the dashboard half. Do not move to ready until Q-030 is answered. Criterion 7 is manual under ADR 0021: it is a judgement about whether a person understands a warning and about what the panel omits, which no command decides. Criterion 3 is not decorative duplication of the session work: the panel's whole justification is that it discloses nothing to whoever holds the owner's device, so that it needs a login is the property, not a side effect. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: touches crates/server and web/; it must not run beside T-062 or T-037.",
+  "log": [
+    {
+      "ts": "2026-10-25T19:51:36Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "ADR 0023 section 3: the dashboard is the half of the final-grace warning that depends on no provider and tells nobody without the login. Criterion 7 is manual under ADR 0021 and belongs to the owner."
+    }
+  ]
+}

@@ -44,7 +44,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-011 | ADR 0016 assumption 3: opening the link shows a confirmation button | T-032 | open |
 | Q-012 | ADR 0016 assumption 4: an undelivered pipeline does not activate | T-031, T-037 | open |
 | Q-013 | ADR 0016 assumption 5: a check-in after activation closes unlock | T-033 | open |
-| Q-014 | Which mail and SMS providers first? | Real delivery in the MVP | **answered 2026-10-25**: Resend and generic SMTP, both at launch. SMS not decided |
+| Q-014 | Which mail and SMS providers first? | Real delivery in the MVP; **a usable MVP under ADR 0023**, which makes an SMS step mandatory | **partly answered**: mail decided 2026-10-25 (Resend + generic SMTP). **Which SMS provider is still open** |
 | Q-015 | T-006: close manual criteria 3 and 5 as superseded? | T-006 done; ADR 0008 status; Q-017 | **closed 2026-10-23**: neither. T-006 is retired, so there is nothing left to judge |
 | Q-016 | T-017: retire it? | Backlog hygiene; depends on Q-005, Q-023 | **closed 2026-10-23**: yes, retired. ADR 0016 removed local custodian verification |
 | Q-017 | T-018: keep, retarget or retire? | Backlog hygiene; depends on Q-015, Q-023 | **closed 2026-10-23**: retired with T-006, whose criterion it existed to repair |
@@ -60,6 +60,9 @@ Recommendations below are the planner's. They are not decisions.
 | Q-027 | Accept ADR 0022 (Docker is the install path, the owner is technical by self-selection)? | T-052; T-036; amends 0019 | **closed 2026-10-24**: accepted. T-052 readied |
 | Q-028 | Reachability: how does the instance get a public HTTPS address? | T-036; contest rule 3; the heirs' and check-in links | open |
 | Q-029 | Should ADR 0020 rule 3's sensitive-path list be a governed artefact (an ADR) rather than a tested list in a script? | T-043 criterion 15; any future engine file | **answered 2026-10-25**: (a), the tested list, plus a note in ADR 0020 |
+| Q-030 | Accept ADR 0023 (final grace period, two distinct channel types, late cancellation; supersedes 0016)? | T-060 to T-064; supersession of 0016 | open |
+| Q-031 | A duress signal: a second token that confirms life while freezing or silently activating? | Nothing today; it is the only mechanism discussed that acts against a patient attacker | open |
+| Q-032 | Does unlock accumulate shares across sittings, or stay one sitting (ADR 0015 assumption 3)? | The window late cancellation was reasoned about; T-034 scope; T-062 | open |
 
 ## ADRs awaiting acceptance
 
@@ -225,11 +228,25 @@ Recommendations below are the planner's. They are not decisions.
   owner already has and names no vendor; SMS after the MVP. **Outbox only is not
   a real option for the MVP**: the outbox delivers nothing, so the switch would
   never reach the owner or the heirs.
-* **Answered 2026-10-25:** **two mail providers at launch -- Resend and
-  generic SMTP.** More are expected: ADR 0016 already models providers as a
-  declared set with an `id` and a `type`, so these two are the first
-  implementations of that interface and not a closed list. SMS is not decided
-  and is not needed for the MVP.
+* **Answered 2026-10-25, for mail only:** **two mail providers at launch --
+  Resend and generic SMTP.** More are expected: ADR 0016 already models
+  providers as a declared set with an `id` and a `type`, so these two are the
+  first implementations of that interface and not a closed list.
+* **Correction, 2026-10-25 (planner):** this entry previously recorded the
+  answer as "Resend and generic SMTP, SMS not decided" and treated the question
+  as answered. **That was wrong twice over.** The owner answered the *mail* half
+  of a question whose title covers mail and SMS, and the planner did not flag
+  the gap; and the closing clause "SMS is not needed for the MVP" was the
+  planner's inference, not the owner's words, and it is now **false**. The
+  owner's decision of 2026-10-25 recorded in ADR 0023 makes SMS a heartbeat
+  channel and requires every pipeline to name at least two distinct channel
+  types, so an SMS step is mandatory to run an instance at all.
+* **Still open: which SMS provider.** No implementation and no vendor is
+  chosen. Until one exists the two-channel-type minimum can only be satisfied
+  with the outbox provider, which delivers nothing, so **a usable MVP for
+  10 Feb 2027 now depends on this**. The planner has no recommendation to
+  offer: the SMS market was not surveyed and naming a vendor here would be a
+  guess.
 * **Why two and not one, in the owner's framing:** Resend is a vendor. Generic
   SMTP is the escape hatch -- an owner who already has a mail account uses it
   and opens an account nowhere. That matters for contest rule 3, since Resend
@@ -244,10 +261,13 @@ Recommendations below are the planner's. They are not decisions.
   owner runs their own mail server. T-036 has to carry whichever path the owner
   picks, and `README.md` says what the provider sees.
 * **Recorded in:** ADR 0016, `## More Information` ("Still open, and not decided
-  here"); T-030 notes.
-* **Blocks:** real delivery in the MVP of 10 Feb 2027. **No task exists yet for
-  any real provider**; one is created once this is answered.
-* **Status:** open
+  here"); ADR 0023, `### Open questions` and its `Consequences` (SMS on the
+  critical path); T-030 notes.
+* **Blocks:** real delivery in the MVP of 10 Feb 2027, and under ADR 0023 the
+  ability to run an instance with anything but the outbox. **No task exists yet
+  for any real provider**, mail or SMS; T-063 creates the SMS one and is
+  deliberately left without a vendor until this is answered.
+* **Status:** **mail answered 2026-10-25; SMS open**
 
 ## Tasks waiting on the owner
 
@@ -604,3 +624,83 @@ Recommendations below are the planner's. They are not decisions.
   accepted.
 * **Status:** **closed 2026-10-25** -- (a) with the ADR note. T-043 proceeds as
   planned; the ADR note is a separate small change.
+
+### Q-030 Accept ADR 0023: a final grace period, two distinct channel types, and late cancellation
+
+* **Question:** Accept ADR 0023 as written, superseding ADR 0016?
+* **Options:** accept · amend first (say what) · reject.
+  **Recommended: accept.** It records four decisions the owner made on
+  2026-10-25; what the ADR adds is the accounting -- that the final grace
+  period does not stop a patient attacker, that the two-channel minimum puts an
+  SMS provider on the critical path, and that a late cancellation discards
+  shares heirs already entered.
+* **Why a new ADR and not an edit to 0016:** ADR 0016 is `accepted` and four
+  tasks were written against its `Semantics` section. This decision contradicts
+  that section's central sentence -- exhausting the last step is no longer
+  activation -- so editing 0016 in place would erase what the shipped code was
+  built to. Reasoning in ADR 0023, `### Why this supersedes rather than amends`.
+* **Recorded in:** `docs/adr/0023-final-grace-period-and-channel-diversity.md`
+  (status `proposed`); index row in `docs/adr/README.md`.
+* **Blocks:** T-060 to T-064. On acceptance, ADR 0016 becomes
+  `superseded by 0023`.
+* **Status:** open
+
+### Q-031 A duress signal
+
+* **Question:** Should the owner have a second token or password that looks
+  like a normal check-in but behaves differently -- freezing the pipeline so it
+  never activates, or silently activating it at once?
+* **Why it is asked:** it is the **only** mechanism discussed on 2026-10-25
+  that acts against the attacker the owner described. A final grace period
+  delays a patient kidnapper and nothing more, because the software is public
+  and the duration is the owner's own configuration. A duress signal is the one
+  idea that changes the outcome rather than the timing.
+* **Options:** (a) no duress signal · (b) a freeze token -- the pipeline stops
+  and the dashboard shows why, so an attacker watching sees a normal check-in ·
+  (c) a silent-activation token -- it reports success to the attacker while
+  firing the switch · (d) decide later, after the MVP.
+  **Recommended: (d) for now.** Each of (b) and (c) needs a second secret the
+  owner recalls correctly under duress, and each has a bad accident mode: (b)
+  is a switch that never fires, (c) is an activation nobody meant. Neither
+  belongs in the 10 Feb 2027 MVP ahead of the things that are eliminatory.
+* **Recorded in:** ADR 0023, `### Considered and not adopted`.
+* **Blocks:** nothing today. No task exists for it.
+* **Status:** open
+
+### Q-032 Does unlock accumulate shares across sittings?
+
+* **Question:** When the owner approved late cancellation they described
+  opening as a process: *"heirs receive links and enter shares over days, and
+  the vault opens when the k-th share arrives"*, so that a cancellation can
+  find shares the instance has already seen. **The current design does not work
+  that way.** ADR 0015 assumption 3 says heirs unlock in **one sitting** -- all
+  shares on one page, submitted together -- and T-034's `scope.out` excludes
+  "entering shares from separate devices over time" for that reason. Under
+  ADR 0015 the instance never holds a partial set, so the exposure window the
+  owner accepted does not exist.
+* **Why the planner did not resolve it:** this is ADR 0015's question, not
+  ADR 0023's, and it is already open with the owner as Q-008. Choosing here
+  would settle an accepted ADR's assumption inside an unrelated decision.
+* **Options:** (a) **unlock stays one sitting** -- ADR 0015 and T-034 are
+  unchanged, late cancellation is still worth having but covers only the days
+  between the heirs being notified and any of them acting, and no share is ever
+  held between requests · (b) **unlock accumulates** -- the instance holds
+  shares until k arrive, which is what the owner pictured, and ADR 0015
+  assumption 3 and T-034 both have to change · (c) decide with Q-008.
+  **Recommended: (c), and if forced to choose now, (a).** Accumulation means
+  the instance stores recovery material for a vault that has not opened, for
+  days, for an owner who may still be alive. That is a materially worse
+  exposure than anything the one-sitting model carries, and it should be
+  adopted deliberately for a usability reason, not inherited as a side effect
+  of a cancellation rule.
+* **What ADR 0023 does in the meantime:** it states the rule for both cases --
+  **no share the instance is holding for an incomplete unlock survives a
+  cancellation** -- and records plainly that under (a) there is nothing to
+  discard. T-062 is written so its criteria hold under (a) and do not presume
+  (b).
+* **Recorded in:** ADR 0023, section 5,
+  `#### The owner's premise and ADR 0015 disagree`; ADR 0015 assumption 3;
+  T-034 `scope.out`.
+* **Blocks:** nothing immediately. It decides whether T-034 and ADR 0015 need
+  rewriting, and whether T-062 gains a criterion about held shares.
+* **Status:** open
