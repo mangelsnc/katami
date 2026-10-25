@@ -21,6 +21,7 @@ use crate::check_in_routes::{accept_check_in, inspect_check_in, owner_check_in};
 use crate::config::Config;
 use crate::session::{Sessions, COOKIE_NAME};
 use crate::throttle::{Clock, SystemClock, Throttle};
+use crate::unlock_routes::describe_unlock;
 use crate::vaults::{create_vault, list_vaults};
 
 pub struct Instance {
@@ -124,6 +125,9 @@ pub fn router(instance: Arc<Instance>) -> Router {
             "/api/check-in/{token}",
             get(inspect_check_in).post(accept_check_in),
         )
+        // Closed until the switch fires, and closed in exactly the way an
+        // unknown id is closed (ADR 0015).
+        .route("/api/unlock/{id}", get(describe_unlock))
         .fallback(serve_embedded)
         .layer(axum::middleware::from_fn(secure_headers))
         .with_state(instance)

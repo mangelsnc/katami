@@ -103,6 +103,14 @@ impl Store {
     /// Every vault this directory holds, ordered by name so a listing is
     /// stable between calls.
     pub fn list(&self) -> Result<Vec<VaultSummary>> {
+        let mut out: Vec<VaultSummary> = self.records()?.iter().map(VaultSummary::from).collect();
+        out.sort_by(|a, b| a.name.cmp(&b.name).then(a.id.cmp(&b.id)));
+        Ok(out)
+    }
+
+    /// Every vault's full record, which activation needs: reaching an heir
+    /// takes the contacts, and those are not in a summary.
+    pub fn records(&self) -> Result<Vec<VaultRecord>> {
         let mut out = Vec::new();
         for entry in fs::read_dir(self.root.join(VAULTS_DIR))? {
             let path = entry?.path();
@@ -110,11 +118,12 @@ impl Store {
                 continue;
             }
             let bytes = fs::read(&path)?;
-            let record: VaultRecord = serde_json::from_slice(&bytes)
-                .map_err(|e| Error::Format(format!("unreadable vault record: {e}")))?;
-            out.push(VaultSummary::from(&record));
+            out.push(
+                serde_json::from_slice::<VaultRecord>(&bytes)
+                    .map_err(|e| Error::Format(format!("unreadable vault record: {e}")))?,
+            );
         }
-        out.sort_by(|a, b| a.name.cmp(&b.name).then(a.id.cmp(&b.id)));
+        out.sort_by(|a, b| a.id.cmp(&b.id));
         Ok(out)
     }
 

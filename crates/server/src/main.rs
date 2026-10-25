@@ -60,8 +60,23 @@ async fn main() -> ExitCode {
 
     if let Some(switch) = instance.switch().cloned() {
         let providers = built_providers(&instance);
-        let base_url = instance.config().public_base_url.clone();
-        tokio::spawn(runner::run(switch, providers, Arc::clone(&clock), base_url));
+        let config = instance.config();
+        let base_url = config.public_base_url.clone();
+        let heirs = Arc::new(runner::Heirs {
+            data_directory: config.data_directory.clone(),
+            pipeline: config
+                .pipeline
+                .clone()
+                .expect("a switch is only built when a pipeline is configured"),
+            language: config.language,
+        });
+        tokio::spawn(runner::run(
+            switch,
+            providers,
+            Arc::clone(&clock),
+            base_url,
+            heirs,
+        ));
     }
 
     let service = router(Arc::clone(&instance));
