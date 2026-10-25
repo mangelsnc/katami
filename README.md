@@ -81,6 +81,18 @@ machine. ADR 0018 requires that no request body ever reaches a log, because an
 unlock request carries shares; the instance logs no request today, and the test
 that will hold that rule once there is request logging has not been written.
 
+**Your mail provider sees who your heirs are.** The instance does not deliver
+mail itself: it hands each notice to a provider (Resend, by the decision of
+2026-10-25) over that provider's API. So the provider holds your heirs' email
+addresses, the subject and body of every notice, and the timing — which means
+it learns, at the moment it matters most, that your switch has fired and who
+is being told. The notices carry no share, no vault password and no
+destruction key (a test holds that), but the fact of an activation and the
+list of people it reached is not something self-hosting hides from them. An
+owner who does not want that has to run their own mail server, which this
+project does not do for you. You also need an account with that provider
+before the switch can reach anybody, including yourself.
+
 **It is a single point of failure.** If the instance is down, lost, or its disk
 is gone on the day it is needed, your heirs' shares open nothing. Keeping the
 data directory backed up is your job, and nobody else's.

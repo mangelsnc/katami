@@ -95,6 +95,20 @@ meant to hold it off, and they should be judged on whether they do:
 Rule 3 is the one that matters. Rules 1 and 2 make the file honest; rule 3
 makes it bounded.
 
+**The prose above is the rule; it is not the enforced list.** What the gate
+actually refuses is an enumeration in `scripts/check_mutants_accepted.py`,
+held by a test (T-043). Read the script, not this paragraph, to know which
+paths are closed today. The two are not guaranteed to agree: T-041's
+verification found the enumeration missing data-key handling and secret
+reconstruction, so a mutant sealing every vault under an all-zero data key
+could have been accepted with a one-word reason while the check exited zero.
+
+The list lives in code rather than here by the owner's decision of 2026-10-25
+(Q-029). The rule is the governed thing and does not change; its enumeration
+grows with every new engine file, and a list that costs an acceptance cycle to
+extend is a list that stays out of date — which is worse than none, because an
+incomplete sensitive-path list reads as coverage.
+
 ### Hand-written mutation criteria stay
 
 Finding a survivor with a tool and writing a criterion against it are not the

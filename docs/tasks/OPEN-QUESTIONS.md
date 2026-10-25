@@ -44,7 +44,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-011 | ADR 0016 assumption 3: opening the link shows a confirmation button | T-032 | open |
 | Q-012 | ADR 0016 assumption 4: an undelivered pipeline does not activate | T-031, T-037 | open |
 | Q-013 | ADR 0016 assumption 5: a check-in after activation closes unlock | T-033 | open |
-| Q-014 | Which mail and SMS providers first? | Real delivery in the MVP (no task yet) | open |
+| Q-014 | Which mail and SMS providers first? | Real delivery in the MVP | **answered 2026-10-25**: Resend. SMS not decided |
 | Q-015 | T-006: close manual criteria 3 and 5 as superseded? | T-006 done; ADR 0008 status; Q-017 | **closed 2026-10-23**: neither. T-006 is retired, so there is nothing left to judge |
 | Q-016 | T-017: retire it? | Backlog hygiene; depends on Q-005, Q-023 | **closed 2026-10-23**: yes, retired. ADR 0016 removed local custodian verification |
 | Q-017 | T-018: keep, retarget or retire? | Backlog hygiene; depends on Q-015, Q-023 | **closed 2026-10-23**: retired with T-006, whose criterion it existed to repair |
@@ -59,6 +59,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-026 | Accept ADR 0021 (when a criterion is manual: people and omissions, not claims about the code)? | T-048; T-045 criterion 4, which blocks the queue | open |
 | Q-027 | Accept ADR 0022 (Docker is the install path, the owner is technical by self-selection)? | T-052; T-036; amends 0019 | **closed 2026-10-24**: accepted. T-052 readied |
 | Q-028 | Reachability: how does the instance get a public HTTPS address? | T-036; contest rule 3; the heirs' and check-in links | open |
+| Q-029 | Should ADR 0020 rule 3's sensitive-path list be a governed artefact (an ADR) rather than a tested list in a script? | T-043 criterion 15; any future engine file | **answered 2026-10-25**: (a), the tested list, plus a note in ADR 0020 |
 
 ## ADRs awaiting acceptance
 
@@ -224,6 +225,20 @@ Recommendations below are the planner's. They are not decisions.
   owner already has and names no vendor; SMS after the MVP. **Outbox only is not
   a real option for the MVP**: the outbox delivers nothing, so the switch would
   never reach the owner or the heirs.
+* **Answered 2026-10-25:** **Resend**, a transactional mail API. SMS is not
+  decided and is not needed for the MVP.
+* **What the owner should know, recorded because the answer has a cost the
+  question did not state:** Resend is a vendor with an account and an API key,
+  so an owner who self-hosts Eternia must still open an account somewhere else
+  before the switch can reach anyone. That is a step a non-technical owner has
+  to complete, which bears on contest rule 3, and it means the heirs' addresses
+  pass through a third party at the moment that matters most. Neither is a
+  reason to reverse the decision -- every delivery route has a third party
+  unless the owner runs a mail server -- but the install guide (T-036) has to
+  carry the account step, and the trust model in `README.md` has to say that an
+  activation notice reaches the heirs through Resend. A generic SMTP provider
+  alongside it would let an owner who already has a mail account use it instead;
+  whether to build both is the owner's call and is not settled here.
 * **Recorded in:** ADR 0016, `## More Information` ("Still open, and not decided
   here"); T-030 notes.
 * **Blocks:** real delivery in the MVP of 10 Feb 2027. **No task exists yet for
@@ -524,3 +539,64 @@ Recommendations below are the planner's. They are not decisions.
 * **Blocks:** T-036 in full (the HTTPS section); contest rule 3's harder half.
   It does **not** block T-052: the three commands work on `localhost`.
 * **Status:** open
+
+### Q-029 ADR 0020 rule 3: is the sensitive-path list a governed artefact?
+
+* **Question:** ADR 0020 rule 3 forbids accepting a surviving mutant in a
+  security-relevant path, and names them in prose: constant-time comparison,
+  associated data, salt generation, key derivation, threshold validation. The
+  script that enforces it, `scripts/check_mutants_accepted.py`, turns that
+  prose into an enumerated `SENSITIVE_FILES` list. T-041's verification found
+  the enumeration incomplete: `crates/store/src/vault.rs:78` (the mutant that
+  would seal **every vault under the same all-zero data key**, which the
+  survivor map itself calls out), `crates/core/src/bundle.rs:67` and
+  `crates/core/src/recovery.rs:10` can each be added to
+  `docs/mutants-accepted.txt` with a one-word reason and the check still exits
+  zero. Nothing is accepted in those paths today, so the file is honest now;
+  the exposure is that rule 3 would not stop it later. Does closing this gap
+  need an ADR superseding 0020, or is extending the script's list under test
+  enough?
+* **Options:** (a) extend the list in the script and hold it with a test, no
+  ADR · (b) write an ADR superseding 0020 that restates rule 3 with the fuller
+  enumeration · (c) rewrite rule 3 in 0020 to name a *property* the script
+  derives, rather than any list. **Recommended: (a)**, and T-043 is planned
+  that way. The decision in rule 3 does not change — its principle already
+  covers these paths in spirit; what is incomplete is the implementation's
+  list. A superseding ADR would restate a correct rule with three more
+  filenames, spend an acceptance cycle on a list that grows again with the
+  next engine file, and set the precedent that adding a path to a script is an
+  architectural decision. T-043 criterion 15 makes the list code under test:
+  the three paths must be refused and a benign path must still pass.
+* **What would make (b) right:** if the owner wants the list itself reviewed
+  and accepted rather than maintained by whoever touches the script — i.e. the
+  enumeration is the governed thing, not the rule. That is a legitimate
+  position for a security boundary and is why this is asked rather than
+  assumed.
+* **Recorded in:** `docs/tasks/backlog/T-043.json`, planner log entry of
+  2026-10-25 (`THE ADR DECISION`); `docs/adr/0020-mutation-testing-for-the-engine.md`
+  rule 3.
+* **Blocks:** nothing. T-043 is planned under (a) and is executable as written.
+  If the owner prefers (b), T-043 criterion 15 stays as it is and an ADR is
+  added alongside it.
+* **Answered 2026-10-25:** **(a)**, and the owner asked for the note as well.
+  The list stays in `scripts/check_mutants_accepted.py`, held by T-043
+  criterion 15, and ADR 0020 gains a note recording that its prose enumeration
+  is not the enforced one and pointing at the script.
+
+  The owner's reasoning, asked which of (a) and (b) is more flexible: (a) makes
+  the change cheap -- a line and a test, added by whoever creates the sensitive
+  file, at the moment they create it. (b) is rigid by design, which is right
+  when the list must not move without review, but here the reviewer and the
+  editor are the same party, so the ceremony is self-imposed. The decisive
+  argument is that **what is expensive to update stays out of date**: if adding
+  a path costs an acceptance cycle, the temptation is not to add it, and an
+  incomplete sensitive-path list is worse than none because it reads as
+  coverage. That is exactly the gap T-041 found, where the mutant sealing every
+  vault under an all-zero data key could be accepted as harmless.
+
+  What (a) does not give up: rule 3 itself -- no accepted survivor in a
+  security-relevant path -- stays in ADR 0020, accepted and governed. Only its
+  enumeration moves to code, under a test that fails if those paths are ever
+  accepted.
+* **Status:** **closed 2026-10-25** -- (a) with the ADR note. T-043 proceeds as
+  planned; the ADR note is a separate small change.
