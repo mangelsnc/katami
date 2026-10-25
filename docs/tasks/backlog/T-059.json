@@ -1,0 +1,97 @@
+{
+  "id": "T-059",
+  "title": "Resolve the engine's cosmetic mutation survivors: close the rendering impls, judge the separator cluster",
+  "why": "T-041's map leaves 30 engine survivors and T-043 closes the nine that carry a security property. The remainder are not security properties but they are not nothing either, and ADR 0020 admits exactly two verdicts: close with a test, or accept with a reason. Leaving twenty survivors in neither state is what makes an accepted-survivors file decay into a file nobody reads. Two groups need different treatment. The Debug impls on DataKey exist to keep a data key out of logs and panic messages, so emptying one is precisely the failure they guard against and that is a test, not an acceptance. The Bundle document operations lose or misselect a document silently. The secret.rs:39 separator cluster moves hyphens in a rendered string, which is a presentation choice and may well be honest to accept — but the judgement has to be made and written down, not left implicit. This task makes every remaining survivor carry a verdict that someone chose.",
+  "scope": {
+    "in": [
+      "Closing the Debug and Display rendering survivors whose emptying is the failure the impl guards against: core/bundle.rs:67 and store/vault.rs:90 (a data key must not appear in a Debug rendering, and the redaction must still be present), and core/recovery.rs:62 (the message an heir reads when an unlock fails)",
+      "Closing the Bundle document survivors: put storing nothing while reporting success, the two == inversions selecting the wrong document, open_all returning an empty vec, and the four remove survivors",
+      "Closing core/integrity.rs:41 (to_hex returning an empty string, which collapses every split id to the same value)",
+      "Deciding the secret.rs:39 separator cluster (seven survivors) one way or the other: either a test pinning the rendered grouping to a literal, or accepted lines in docs/mutants-accepted.txt each carrying a reason",
+      "Updating docs/mutants-report.md and docs/mutants-accepted.txt to the post-closure state"
+    ],
+    "out": [
+      "The nine survivors T-043 closes: the threshold bound, participant_of, integrity.rs:37, vault.rs:78 and secret.rs:42",
+      "Building or changing make mutants-gate: T-043 owns it. This task's work is judged green by the gate T-043 delivers",
+      "Changing production code to make a mutant easier to catch, unless the survivor is a genuine defect. If one is, stop and raise it",
+      "crates/server and the frontend"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A DataKey's Debug rendering does not contain the key's bytes and does carry a redaction marker, which emptying the impl removes",
+      "verify": "docker compose run --rm dev cargo test -p eternia-store --test vault data_key_debug_is_redacted -- --exact"
+    },
+    {
+      "check": "That test dies if the redaction is emptied: replacing the DataKey Debug body with Ok(Default::default()) makes it fail",
+      "verify": "cp crates/store/src/vault.rs /tmp/t58d.bak && python3 -c \"import re;p='crates/store/src/vault.rs';s=open(p).read();m,n=re.subn(r'(impl std::fmt::Debug for DataKey \\\\{\\\\s*fn fmt\\\\([^)]*\\\\)[^{]*\\\\{)', r'\\\\1 return Ok(Default::default());', s, count=1);assert n==1,'the DataKey Debug impl no longer matches: re-point this mutation before trusting it';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-store --test vault data_key_debug_is_redacted -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t58d.bak crates/store/src/vault.rs; test $rc -ne 0"
+    },
+    {
+      "check": "The unlock failure message an heir reads is non-empty and names the failure, which emptying the Display impl removes",
+      "verify": "docker compose run --rm dev cargo test -p eternia-core --test recovery unlock_failed_message_is_not_empty -- --exact"
+    },
+    {
+      "check": "A document stored through Bundle::put is retrievable, which the put-returns-Ok(()) survivor would lose silently",
+      "verify": "docker compose run --rm dev cargo test -p eternia-core --test bundle put_then_open_returns_the_document -- --exact"
+    },
+    {
+      "check": "Bundle::open_one selects the document named and not another, which the == inversions would misselect",
+      "verify": "docker compose run --rm dev cargo test -p eternia-core --test bundle open_one_selects_the_named_document -- --exact"
+    },
+    {
+      "check": "Bundle::remove removes the named document, leaves the others, and reports truthfully whether it removed anything",
+      "verify": "docker compose run --rm dev cargo test -p eternia-core --test bundle remove_drops_only_the_named_document -- --exact"
+    },
+    {
+      "check": "A commitment's hex rendering is non-empty and differs between two different digests, which the to_hex-returns-empty survivor would collapse",
+      "verify": "docker compose run --rm dev cargo test -p eternia-core --test integrity to_hex_distinguishes_digests -- --exact"
+    },
+    {
+      "check": "The secret.rs:39 separator cluster is resolved either way: every one of the seven survivors is now caught by a test or carries a line with a reason in docs/mutants-accepted.txt, and the verdict in docs/mutants-report.md matches which it is",
+      "verify": "python3 scripts/check_separator_cluster_resolved.py"
+    },
+    {
+      "check": "Every survivor of a fresh run carries a verdict: no mutant of either engine crate is left untriaged",
+      "verify": "make mutants && make check-mutants-report"
+    },
+    {
+      "check": "The gate T-043 delivers is green on this tree: the remaining survivors are exactly the accepted set",
+      "verify": "make mutants-gate"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "cat docs/mutants-accepted.txt",
+      "expect": "every line carries a reason a reader can judge. Decide whether you believe each one: an accepted survivor is a property the project has chosen not to hold"
+    },
+    {
+      "step": "make mutants P=core",
+      "expect": "far fewer than the 18 survivors the report records today; whatever remains appears in the accepted file"
+    },
+    {
+      "step": "Read the secret.rs:39 section of docs/mutants-report.md",
+      "expect": "a stated decision on the separator cluster with its reasoning, not seven entries still saying 'close with a test'"
+    }
+  ],
+  "depends_on": [
+    "T-043"
+  ],
+  "adr": [
+    "0004",
+    "0020"
+  ],
+  "estimate_h": 6,
+  "notes": "Split out of T-043, which was sized before T-041's map existed and turned out to carry 29 closures plus the gate. T-043 takes the gate and the nine security-property survivors; this takes the remaining twenty.\n\nThe separator cluster (secret.rs:39, seven survivors) is the one place this task permits 'accept'. It governs where hyphens fall in the rendered secret, which is presentation. But note it is adjacent to secret.rs:42, whose mutation costs 70 bits of entropy, and T-041's report warns explicitly that the two should not be triaged together. If a test is cheap, prefer the test: pinning the rendered grouping to a literal shape is a few lines and removes the judgement entirely.\n\nDo not weaken a criterion by asserting only that a Debug rendering is non-empty. The property is that the key's bytes are absent AND a redaction marker is present; an impl that prints the key passes a non-emptiness check.\n\nconcurrency: depends on T-043's gate existing, so it runs after it, alone.",
+  "log": [
+    {
+      "ts": "2026-10-25T08:42:47Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Split out of T-043. T-043 was sized in October before T-041's survivor map existed; the map turned out to carry 29 'close with a test' verdicts plus the gate, which does not fit one session. T-043 keeps the gate and the nine survivors that carry a security property (the threshold bound, participant_of, the commitment digest, the data key, the secret alphabet); this task takes the remaining twenty, which are rendering impls, the Bundle document operations and the secret.rs:39 separator cluster. The separator cluster is the only group where 'accept' is permitted, and even there a test is preferred because it sits adjacent to secret.rs:42, whose mutation costs 70 bits of entropy."
+    }
+  ]
+}

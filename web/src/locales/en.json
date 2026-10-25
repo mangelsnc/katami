@@ -71,5 +71,14 @@
     "remaining": "{count} still to save.",
     "confirm": "I have saved all of them. I understand Eternia will never show them again.",
     "done": "I am finished — hide these secrets"
+  },
+  "checkIn": {
+    "title": "Confirm you are there",
+    "lead": "Eternia sent you this link to check that you are still able to answer. Opening the page is not enough: press the button below.",
+    "why": "The button exists because mail filters and link scanners open links on their own. Only a press counts as your answer.",
+    "confirm": "Yes, I am here",
+    "confirmed": "Thank you. Your check-in is recorded and the countdown starts again.",
+    "spent": "This link no longer works. It was already used, or a newer one has replaced it. Check your inbox for the most recent message, or sign in to your instance.",
+    "failed": "The check-in could not be recorded. Try again, and if it keeps failing, sign in to your instance."
   }
 }

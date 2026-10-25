@@ -13,3 +13,9 @@ WORKDIR /work
 
 # Registry cache across invocations (mounted as a volume from compose).
 ENV CARGO_HOME=/cargo
+
+# Mutation testing of the engine crates (ADR 0020), pinned so the tool is part
+# of the image rather than fetched per run. It installs to /usr/local because
+# CARGO_HOME is a volume mount at runtime, which would hide a binary placed
+# under /cargo/bin.
+RUN cargo install cargo-mutants --locked --version 27.1.0 --root /usr/local

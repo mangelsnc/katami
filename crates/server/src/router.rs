@@ -16,9 +16,12 @@ use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 
 use crate::assets::serve_embedded;
+use crate::check_in::Switch;
+use crate::check_in_routes::{accept_check_in, inspect_check_in, owner_check_in};
 use crate::config::Config;
 use crate::session::{Sessions, COOKIE_NAME};
 use crate::throttle::{Clock, SystemClock, Throttle};
+use crate::unlock_routes::describe_unlock;
 use crate::vaults::{create_vault, list_vaults};
 
 pub struct Instance {
@@ -26,6 +29,7 @@ pub struct Instance {
     sessions: Sessions,
     throttle: Throttle,
     clock: Arc<dyn Clock>,
+    switch: Option<Arc<Switch>>,
 }
 
 impl Instance {
@@ -39,7 +43,29 @@ impl Instance {
             sessions: Sessions::new(),
             throttle: Throttle::new(Arc::clone(&clock)),
             clock,
+            switch: None,
         }
+    }
+
+    /// Opens the switch from the data directory, resuming the stored cycle.
+    ///
+    /// An instance with no `[pipeline]` keeps no switch at all, and its
+    /// check-in endpoints answer that none is configured: there is no silent
+    /// default clock running behind the owner's back.
+    pub fn with_switch(mut self) -> std::io::Result<Self> {
+        if let Some(pipeline) = self.config.pipeline.clone() {
+            let now = self.clock.now();
+            self.switch = Some(Arc::new(Switch::open(
+                pipeline,
+                &self.config.data_directory,
+                now,
+            )?));
+        }
+        Ok(self)
+    }
+
+    pub fn switch(&self) -> Option<&Arc<Switch>> {
+        self.switch.as_ref()
     }
 
     pub fn config(&self) -> &Config {
@@ -92,6 +118,16 @@ pub fn router(instance: Arc<Instance>) -> Router {
         .route("/api/logout", post(logout))
         .route("/api/owner/session", get(owner_session))
         .route("/api/owner/vaults", get(list_vaults).post(create_vault))
+        .route("/api/owner/check-in", post(owner_check_in))
+        // A GET here reports the token's state and changes nothing; the
+        // cycle moves only on the POST (ADR 0016).
+        .route(
+            "/api/check-in/{token}",
+            get(inspect_check_in).post(accept_check_in),
+        )
+        // Closed until the switch fires, and closed in exactly the way an
+        // unknown id is closed (ADR 0015).
+        .route("/api/unlock/{id}", get(describe_unlock))
         .fallback(serve_embedded)
         .layer(axum::middleware::from_fn(secure_headers))
         .with_state(instance)
