@@ -105,6 +105,12 @@
       "agent": "implementer",
       "action": "note",
       "note": "Criteria 1-6 and 8 pass. Criterion 7 (the confirmation page) is NOT met: the owner scoped the web portals to David, so only the server side it needs was built. web-test-one reports 'no test matched', which is an honest failure rather than a stub. Mutation evidence, each run in a scratch worktree and restored: GET made to check in -> criterion 1 dies on 'a GET left the cycle unchanged'; token not rotated on check-in -> criterion 3 dies; TOKEN_BYTES 32->8 -> criterion 4 dies on 'decodes to 8 bytes'; token replaced by a full-length 32-byte counter (unique, non-constant) -> criterion 4 still dies on the byte-position check; restart discarding the stored state -> criterion 5 dies; stored instants rebased onto 'now' at load, i.e. elapsed times instead of instants -> criterion 5 dies; session check removed from the dashboard endpoint -> criterion 6 dies on 401 vs 200; POST rotating the token without resetting the cycle -> criterion 2 dies on 'the cycle restarts from the click'. A criterion named after a deleted test prints '0 passed' and the grep fails, so the 'grep -q' tail does not mask a missing test."
+    },
+    {
+      "ts": "2026-10-25T04:00:33Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": ""
     }
   ]
 }
