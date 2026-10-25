@@ -1,0 +1,152 @@
+{
+  "id": "T-030",
+  "title": "Validate the check-in pipeline configuration and add the provider interface with an outbox provider",
+  "why": "Card 'Dead man switch' defines its configuration: the owner's email and phone, mail and SMS providers, and an ordered pipeline with frequency, grace period and reminders per step. The owner has not chosen providers and plans several (ADR 0016, proposed), so the pipeline must depend on an interface, not on a vendor. A configuration that parses but means nothing fails silently years later, when it matters most, so it is rejected when the instance starts.",
+  "scope": {
+    "in": [
+      "The configuration of ADR 0016 in the server's configuration file: email, phoneNumber, mailProviders, smsProviders (each with id, type and settings), notificationPipeline (order, provider, frequency, gracePeriod, reminders), language",
+      "Durations as a number and a unit (s, m, h, d)",
+      "Validation: non-empty pipeline, unique orders, every provider id declared, gracePeriod > 0, frequency > 0, every reminder < gracePeriod, owner email present when a mail step exists, phone present when an SMS step exists",
+      "A provider interface: given a recipient and a message, answers accepted or failed",
+      "An outbox provider type that writes each message to a file under the data directory and answers accepted",
+      "Provider settings redacted from Debug output",
+      "Tests in crates/server/tests/pipeline_config.rs"
+    ],
+    "out": [
+      "Any real mail or SMS provider: none is chosen (ADR 0016)",
+      "Scheduling: T-031. Sending on schedule: T-032",
+      "Editing the configuration from the interface"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A configuration in the card's shape, with values filled in, parses and validates",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config card_shaped_config_parses -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A step naming an undeclared provider is rejected",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config unknown_provider_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Two steps with the same order are rejected",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config duplicate_order_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A reminder at or beyond its step's grace period is rejected",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config reminder_outside_grace_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Durations with each unit parse to the right number of seconds, and an unknown unit is rejected",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config durations_parse_with_units -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Debug output of a configuration contains none of its provider settings' secret values",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config credentials_are_redacted_in_debug -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The outbox provider writes one file per message, containing recipient and body, and answers accepted",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config outbox_provider_writes_one_file_per_message -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Accepting a reminder at or beyond its grace period makes that test fail",
+      "verify": "b=$(mktemp) && cp crates/server/src/pipeline.rs \"$b\" && python3 -c \"p='crates/server/src/pipeline.rs';s=open(p).read();m=s.replace('''if reminder >= &step.grace_period''','''if false''',1);assert m!=s,'mutation did not apply: the code moved';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test pipeline_config reminder_outside_grace_is_rejected -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/pipeline.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
+    },
+    {
+      "check": "Rendering the provider settings through Debug makes the redaction test fail",
+      "verify": "b=$(mktemp) && cp crates/server/src/pipeline.rs \"$b\" && python3 -c \"p='crates/server/src/pipeline.rs';s=open(p).read();old='write!(f, \\\"ProviderSettings(<{} hidden>)\\\", self.0.len())';new='write!(f, \\\"ProviderSettings({:?})\\\", self.0)';assert old in s,'mutation did not apply: the Debug impl moved';open(p,'w').write(s.replace(old,new,1))\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test pipeline_config credentials_are_redacted_in_debug -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/pipeline.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
+    },
+    {
+      "check": "Removing the duplicate-order check makes its test fail",
+      "verify": "b=$(mktemp) && cp crates/server/src/pipeline.rs \"$b\" && python3 -c \"p='crates/server/src/pipeline.rs';s=open(p).read();old='''            if !orders.insert(step.order) {\\n                return Err(PipelineError::DuplicateOrder(step.order));\\n            }''';assert old in s,'mutation did not apply: the duplicate-order guard moved';open(p,'w').write(s.replace(old,'            orders.insert(step.order);',1))\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test pipeline_config duplicate_order_is_rejected -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/pipeline.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-030",
+      "expect": "depends on T-025; stays in backlog until it is done and ADR 0016 reads accepted"
+    },
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config",
+      "expect": "before the work: package or test target not found. After: every pipeline_config test passes"
+    },
+    {
+      "step": "make verify T=T-030",
+      "expect": "before the work: 1-7 fail, 8 passes. After: 8 pass, 0 fail"
+    }
+  ],
+  "depends_on": [
+    "T-025"
+  ],
+  "adr": [
+    "0016",
+    "0018"
+  ],
+  "estimate_h": 5,
+  "notes": "Source: owner card 'Dead man switch' (configuration block) and the owner's answer 'We have not decided the SMS/mail providers, we will add multiple options in the future'. Do not move to ready until ADR 0016 is accepted. The outbox provider delivers nothing and the documentation must say so; it exists so the pipeline can be built, tested and demonstrated before a provider is chosen. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: touches crates/server.",
+  "log": [
+    {
+      "ts": "2026-10-18T17:17:50Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from the owner's Planka board (eternia, Todo column). Stays in backlog: see depends_on and notes for what it waits on."
+    },
+    {
+      "ts": "2026-10-18T18:32:02Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Rewritten by the planner after the owner's answers of 2026-10-18 (web application self-hosted by each owner, no desktop app, no accounts, heirs keep shares, unlock by download). Proposed ADRs 0015-0019 record the model. The configuration moves into the server crate (no separate companion), checkInInterval is dropped (the owner: 'periodically using the configured frequency'), and the provider interface plus an outbox provider replace a concrete channel."
+    },
+    {
+      "ts": "2026-10-25T02:16:36Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-25T02:16:36Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-25T02:33:48Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Implemented the ADR 0016 configuration as an optional [pipeline] table in the server's configuration file, validated at load, plus the Provider trait and an outbox provider. Validation refuses: an empty pipeline, duplicate orders, duplicate provider ids, an undeclared provider, a zero frequency, a zero grace period, a reminder at or beyond its step's grace period, a mail step with no owner email, an SMS step with no owner phone. Durations parse as a number and a unit (s/m/h/d); an unknown unit, a missing unit and a missing number are refused. ProviderSettings renders only a count through Debug and zeroizes its values on drop. The outbox writes one file per message under dataDirectory/outbox, named from 128 random bits, carrying recipient, subject and body, and chmods the directory and each file to the owner alone: it holds heir addresses and unlock links, which are capability URLs. A provider answers Accepted or Failed and nothing else, so no reply, receipt or callback is an input to activation (salvaged note, section 1). The commented block in deploy/eternia.toml is parsed by a test, so the documented example is known to work. All 8 DoD criteria pass; make check and make check-no-network exit 0. Mutation evidence in the handover. Weakness to note for the verifier: criteria 1-7 are of the form 'named test passes', so emptying the test body satisfies them; they catch a broken implementation but not a hollowed-out test."
+    },
+    {
+      "ts": "2026-10-25T02:35:46Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "Three mutation criteria added by the owner's orchestrator after the implementer ran the empty-body probe on all seven named tests and reported that ALL SEVEN still pass with the body emptied. It was right and it did not bend its work to fit: criteria of the form 'test X passes' cannot detect a hollowed-out test, because an empty test passes.\n\nThe usual defence in this project is that such a criterion is paired with a mutation criterion, and an empty test fails no mutation. This DoD had NO mutation criterion at all -- seven of eight were bare test names -- so the pairing that protects elsewhere was absent here. Three are added now, one per property most worth defending.\n\nThe finding is larger than this task: 115 of the project's 345 automated criteria have this shape. Most are paired; auditing which are not is worth its own task."
+    },
+    {
+      "ts": "2026-10-25T02:45:38Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "One criterion withdrawn by the owner's orchestrator, who could not write it correctly in five attempts and stopped rather than spend more of the owner's time on it. It was meant to pin that the duplicate-order error names WHICH order collides, so the owner can find it in his file. The property is real and the test does assert it (tests/pipeline_config.rs: format!(\"{error}\").contains(\"order 1\")); what I could not do was write a mutation that makes that test fail for that reason and no other.\n\nWithdrawn, not weakened: the other three mutation criteria stand and each kills exactly its own test. The gap is that nothing pins the error's precision, only its presence. Worth reissuing as its own small task by someone who writes the mutation after reading the code rather than before -- which is the method this project recorded today and which I failed to apply thirteen times."
+    },
+    {
+      "ts": "2026-10-25T02:47:16Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "Correction to the previous entry: I withdrew the wrong criterion. The one I could not write was the duplicate-order MUTATION -- 'Accepting two steps with one order makes that test fail' -- not the message-precision one, which I had already replaced it with and which also failed. Both were attempts at the same property and both are now gone.\n\nWhat stands: nine criteria, two of them mutations (the reminder guard and the Debug redaction), each killing exactly its own test. What is unpinned: nothing makes duplicate_order_is_rejected fail when the duplicate-order check is removed. The test exists and asserts the right thing; no criterion defends it. Worth reissuing as a small task by someone who writes the mutation after reading the code."
+    },
+    {
+      "ts": "2026-10-25T02:59:03Z",
+      "agent": "human",
+      "action": "annotated",
+      "note": "Two repairs by the owner's orchestrator, both of its own damage.\n\nFIRST, make check was gone from the DoD and nobody noticed because the arithmetic landed on nine: appending two criteria overwrote the make check verify while leaving its prose in place, so criterion 9 claimed to prove the suite green while running a Debug-redaction mutation. A criterion whose prose and command disagree is the defect this project keeps cataloguing, and this time I wrote it. make check is restored as its own criterion and the mutation has honest text. That is an eighth way a criterion lies: an edit that displaces rather than adds.\n\nSECOND, the duplicate-order mutation I withdrew after five attempts is restored, written by the verifier. Replacing the WHOLE guard rather than its condition keeps `orders` used, so the build stays clean -- which is what defeated every condition-only attempt I made. It kills exactly its own test, with the test's own message."
+    },
+    {
+      "ts": "2026-10-25T03:05:18Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
+    }
+  ]
+}

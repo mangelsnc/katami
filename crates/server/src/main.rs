@@ -6,7 +6,10 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use eternia_server::{router, Config, Instance};
+use eternia_server::check_in::{ConfiguredProviders, ProviderSet};
+use eternia_server::pipeline::{OutboxProvider, Provider};
+use eternia_server::throttle::{Clock, SystemClock};
+use eternia_server::{router, runner, Config, Instance};
 
 const DEFAULT_CONFIG: &str = "/etc/eternia/eternia.toml";
 const DEFAULT_ADDRESS: &str = "0.0.0.0:8080";
@@ -46,7 +49,22 @@ async fn main() -> ExitCode {
 
     tracing::info!("the instance is listening on {address}");
 
-    let service = router(Arc::new(Instance::new(config)));
+    let clock: Arc<dyn Clock> = Arc::new(SystemClock);
+    let instance = match Instance::with_clock(config, Arc::clone(&clock)).with_switch() {
+        Ok(instance) => Arc::new(instance),
+        Err(error) => {
+            eprintln!("the check-in state cannot be opened: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    if let Some(switch) = instance.switch().cloned() {
+        let providers = built_providers(&instance);
+        let base_url = instance.config().public_base_url.clone();
+        tokio::spawn(runner::run(switch, providers, Arc::clone(&clock), base_url));
+    }
+
+    let service = router(Arc::clone(&instance));
     if let Err(error) = axum::serve(listener, service)
         .with_graceful_shutdown(shutdown())
         .await
@@ -55,6 +73,26 @@ async fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
+}
+
+/// One provider per declared id. Only the outbox exists, and it delivers
+/// nothing (ADR 0016).
+fn built_providers(instance: &Instance) -> Arc<dyn ProviderSet> {
+    let config = instance.config();
+    let pipeline = config
+        .pipeline
+        .as_ref()
+        .expect("a switch is only built when a pipeline is configured");
+    let built = pipeline
+        .mail_providers
+        .iter()
+        .chain(pipeline.sms_providers.iter())
+        .map(|declared| {
+            let provider: Arc<dyn Provider> = Arc::new(OutboxProvider::new(&config.data_directory));
+            (declared.id.clone(), provider)
+        })
+        .collect();
+    Arc::new(ConfiguredProviders::new(built))
 }
 
 /// `docker stop` sends SIGTERM, so without this the container would always be

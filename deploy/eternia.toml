@@ -16,3 +16,29 @@ publicBaseUrl = "http://localhost:8080"
 
 # The interface's language: "en" or "es".
 language = "en"
+
+# The dead man's switch (ADR 0016). Uncomment the block below to configure the
+# check-in pipeline. Nothing is sent until it is present.
+#
+# Each step sends the check-in link through its provider every `frequency`,
+# reminds you at each offset before the end of `gracePeriod`, and hands over
+# to the next step by `order` when the grace period ends with no check-in.
+# Durations are a number and a unit: s, m, h or d.
+#
+# The only provider type is "outbox": it writes each message to a file under
+# dataDirectory/outbox and delivers nothing. No mail or SMS provider has been
+# chosen yet.
+
+# [pipeline]
+# email = "you@example.org"
+# phoneNumber = "+34600000000"
+# [[pipeline.mailProviders]]
+# id = "my-mail"
+# type = "outbox"
+# settings = { }
+# [[pipeline.notificationPipeline]]
+# order = 1
+# provider = "my-mail"
+# frequency = "7d"
+# gracePeriod = "30d"
+# reminders = ["7d", "1d"]

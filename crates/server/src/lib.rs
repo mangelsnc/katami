@@ -10,8 +10,14 @@
 //! setting the owner could turn off.
 
 pub mod assets;
+pub mod check_in;
+pub mod check_in_routes;
+pub mod check_in_token;
 pub mod config;
+pub mod pipeline;
 pub mod router;
+pub mod runner;
+pub mod schedule;
 pub mod session;
 pub mod throttle;
 pub mod vaults;

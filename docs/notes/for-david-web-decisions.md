@@ -44,6 +44,36 @@ them have to agree.
 Found by the T-028 verifier after the owner had already judged the screen, so
 his reading did not account for it.
 
+## The check-in page, and the one rule it must not break
+
+T-032 built the server half of the dead man's switch's check-in and left the
+page for you. The contract is small and one line of it is load-bearing.
+
+**Mail gateways and link scanners fetch URLs on their own.** If opening the
+link counted as proof the owner is alive, a spam filter would keep the switch
+disarmed forever while the owner was dead. The server makes that impossible
+from its side: `GET /api/check-in/{token}` is inert — it answers and changes
+nothing — and only `POST` checks in. **A page that posts on mount reopens the
+hole from the other side.**
+
+So:
+
+1. On mount it may call `readCheckIn(token)` and nothing else.
+2. `confirmCheckIn(token)` is called from the button's click handler only —
+   not from a watcher, not from a prefetch hint, not from a retry on mount.
+3. The route is `/check-in/:token`; the SPA fallback already serves it and it
+   is reachable without login, which it must be — the owner clicks it from an
+   email.
+4. The copy is already in both catalogues under `checkIn`: `title`, `lead`,
+   `why`, `confirm`, `confirmed`, `spent`, `failed`.
+5. `readCheckIn` returns `'spent'` rather than throwing on a dead link, so
+   that is a render branch and not an error boundary.
+
+`web/src/api.ts` has the three functions with five tests of their own. The
+missing piece is the component and a test named
+`check_in_page_posts_only_on_button`, which T-032's criterion 7 names and
+which is now recorded as yours.
+
 ## Structure
 
 The frontend is `web/`, entirely separate from the Rust in `crates/`. It can
