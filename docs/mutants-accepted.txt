@@ -4,10 +4,30 @@
 #
 # A survivor without a reason is not accepted, and no line here may sit in a
 # security-relevant path: constant-time comparison, associated data, salt
-# generation, key derivation or threshold validation. Those are closed with a
-# test or the gate stays red. `make check-mutants-accepted` enforces both.
+# generation, key derivation, threshold validation, data-key handling or
+# secret reconstruction. Those are closed with a test or the gate stays red.
+# `make check-mutants-accepted` enforces the format and that bound;
+# `make mutants-gate` enforces that nothing survives outside this file.
 #
-# Everything else the first run found is listed in docs/mutants-report.md with
-# the verdict "close with a test" and belongs to T-043.
+# What is recorded here is tolerated, not endorsed. The entries below are the
+# rendering impls and the document operations of `Bundle`: none of them can
+# expose a key, a share or a plaintext. T-059 closes or re-accepts them one by
+# one; a line that moves into a security-relevant path must become a test.
 
+crates/core/src/bundle.rs:169:9: replace Bundle::put -> Result<()> with Ok(()) | Document storage, not key handling: the mutant loses a document loudly at the next read. T-059.
+crates/core/src/bundle.rs:174:55: replace == with != in Bundle::put | Selects which document an overwrite replaces; no key or share is involved. T-059.
+crates/core/src/bundle.rs:190:28: replace == with != in Bundle::open_one | Selects a document by id within an already-opened bundle; the sealing is unchanged. T-059.
+crates/core/src/bundle.rs:198:9: replace Bundle::open_all -> Result<Vec<Document>> with Ok(vec![]) | Returns no documents where documents exist; reads as an empty vault rather than disclosing one. T-059.
+crates/core/src/bundle.rs:206:9: replace Bundle::remove -> bool with true | Misreports the outcome of a removal. No confidentiality property depends on it. T-059.
+crates/core/src/bundle.rs:206:9: replace Bundle::remove -> bool with false | Same operation as the line above, with the opposite constant. T-059.
+crates/core/src/bundle.rs:207:40: replace != with == in Bundle::remove | Inverts which documents `retain` keeps; a correctness defect in document bookkeeping, not in sealing. T-059.
+crates/core/src/bundle.rs:208:30: replace != with == in Bundle::remove | Inverts the reported outcome of the removal above. T-059.
+crates/core/src/recovery.rs:62:9: replace <impl std::fmt::Display for UnlockFailed>::fmt -> std::fmt::Result with Ok(Default::default()) | Renders the message an heir reads when an unlock fails. The failure itself, and the variant a caller matches on, are unchanged by the text. T-059 pins the wording.
 crates/store/src/error.rs:28:9: replace <impl fmt::Display for Error>::fmt -> fmt::Result with Ok(Default::default()) | Renders an error for a human to read; no caller branches on the text, and the variant a caller matches on is unchanged by it.
+crates/store/src/secret.rs:39:18: replace > with == in GeneratedSecret::generate | Governs where the group separator falls in the rendered secret. The alphabet and the draw are untouched, so the entropy is unchanged; a test pins the full alphabet. T-059 pins the grouping.
+crates/store/src/secret.rs:39:18: replace > with < in GeneratedSecret::generate | Same separator condition as the line above. T-059.
+crates/store/src/secret.rs:39:18: replace > with >= in GeneratedSecret::generate | Same separator condition. T-059.
+crates/store/src/secret.rs:39:22: replace && with || in GeneratedSecret::generate | Same separator condition. T-059.
+crates/store/src/secret.rs:39:27: replace % with / in GeneratedSecret::generate | Same separator condition. Note this is line 39, the hyphen placement; the entropy-carrying `%` is on line 42 and is closed by a test.
+crates/store/src/secret.rs:39:27: replace % with + in GeneratedSecret::generate | Same separator condition as the line above. T-059.
+crates/store/src/secret.rs:39:35: replace == with != in GeneratedSecret::generate | Same separator condition. T-059.

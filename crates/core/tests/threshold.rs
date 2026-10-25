@@ -1,4 +1,7 @@
-use eternia_core::{combine, split, Share, SplitParams};
+use base64::engine::general_purpose::STANDARD as B64;
+use base64::Engine;
+use eternia_core::integrity::commit;
+use eternia_core::{combine, split, Share, SplitParams, MAX_CUSTODIANS};
 
 const CREATED: &str = "2026-09-09T12:00:00Z";
 
@@ -269,4 +272,75 @@ fn k_minus_one_shares_reveal_nothing_even_bypassing_the_validation() {
             "with k-1 shares interpolation cannot yield the secret"
         ),
     }
+}
+
+/// `MAX_CUSTODIANS` is an upper bound, not a forbidden value: the split that
+/// asks for one more than it is rejected, and the split that asks for exactly
+/// it is accepted.
+#[test]
+fn split_rejects_more_than_max_custodians() {
+    let over: Vec<String> = (0..=(MAX_CUSTODIANS as usize))
+        .map(|i| format!("Custodian {i}"))
+        .collect();
+    assert_eq!(over.len(), MAX_CUSTODIANS as usize + 1);
+    assert!(
+        split(&secret(), &params("inheritance", &over, 3)).is_err(),
+        "a split of {} custodians is above the bound and must be rejected",
+        over.len()
+    );
+
+    let at_bound: Vec<String> = (0..(MAX_CUSTODIANS as usize))
+        .map(|i| format!("Custodian {i}"))
+        .collect();
+    split(&secret(), &params("inheritance", &at_bound, 3))
+        .expect("exactly MAX_CUSTODIANS custodians is within the bound");
+}
+
+/// Each share's commitment binds the participant identifier carried in the
+/// first byte of its material, recomputed here through the public
+/// `integrity::commit` rather than through the same extraction `split` used.
+///
+/// Two custodians of one split therefore commit to different values, and a
+/// commitment computed over another custodian's identifier does not match.
+#[test]
+fn participant_identity_changes_the_commitment() {
+    let people = custodians(&["Ana", "Bruno", "Carla", "Diego", "Elena"]);
+    let shares = split(&secret(), &params("inheritance", &people, 3)).unwrap();
+
+    let material: Vec<Vec<u8>> = shares
+        .iter()
+        .map(|s| B64.decode(&s.data).unwrap())
+        .collect();
+
+    let mut identifiers: Vec<u8> = material.iter().map(|d| d[0]).collect();
+    identifiers.sort_unstable();
+    identifiers.dedup();
+    assert_eq!(
+        identifiers.len(),
+        shares.len(),
+        "each custodian must carry a distinct participant identifier"
+    );
+
+    for (share, data) in shares.iter().zip(&material) {
+        assert_eq!(
+            commit(&share.split_id, &data[..1], data),
+            share.commitment,
+            "the stored commitment must absorb the identifier in the first byte of the material"
+        );
+        for other in &material {
+            if other[0] == data[0] {
+                continue;
+            }
+            assert_ne!(
+                commit(&share.split_id, &other[..1], data),
+                share.commitment,
+                "a commitment computed over another custodian's identifier must not match"
+            );
+        }
+    }
+
+    let mut seen: Vec<String> = shares.iter().map(|s| s.commitment.to_hex()).collect();
+    seen.sort();
+    seen.dedup();
+    assert_eq!(seen.len(), shares.len());
 }
