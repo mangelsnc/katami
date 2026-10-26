@@ -6,7 +6,7 @@ consulted: []
 informed: []
 ---
 
-# A final grace period, two distinct channel types, and late cancellation
+# A final grace period, two distinct channel types, late cancellation, and a duress signal
 
 Supersedes [ADR 0016](0016-check-in-pipeline-for-the-dead-mans-switch.md) once
 accepted.
@@ -42,6 +42,11 @@ hand-over on failure *is* "when the first channel fails it activates the second"
 What is new there is a **minimum**: at least two channels, which 0016 does not
 require — its only rule is that the pipeline is not empty, so a single mail step
 validates today.
+
+Clauses 6 and 7 were added after the first draft, on 2026-10-26: the numeric
+SMS sender, which is a finding about Spanish regulation rather than a change to
+0016, and the **duress signal**, which the owner decided after it had been
+recorded here as discussed and not adopted. Clause 7 carries their words.
 
 The other three are changes to what 0016 decided. A **final grace period after
 the last step** contradicts 0016's "activation happens when the last step has
@@ -95,13 +100,16 @@ For stopping an activation that should not have happened:
   implemented in spirit)
 * **C2. A check-in cancels until a vault is actually opened** — the owner's
   "late cancellation until the vault is opened"
-* **C3. A duress signal**: a second token that appears to confirm life while
-  freezing the instance or silently activating it
+* **C3. A duress signal**: a code that appears to confirm life while freezing
+  the instance, silently activating it, or alerting a third party
 
 ## Decision Outcome
 
 Chosen: **N3** for the notice, **C2** for cancellation, a **minimum of two
-distinct channel types**, and a **final grace period defaulting to 7 days**.
+distinct channel types**, a **final grace period defaulting to 7 days**, and
+**C3, the duress signal** — decided on 2026-10-26, after the rest of this ADR
+was written, as a PIN that both freezes the pipeline and alerts a third party
+(clause 7).
 
 ### 1. At least two distinct channel types
 
@@ -343,16 +351,312 @@ exemption is the load-bearing assumption of the whole SMS path, so
 **`make rules` must re-check it before the February 2027 deadline** rather
 than trusting this paragraph.
 
+### 7. A duress signal: a PIN that both freezes the pipeline and alerts a third party
+
+The owner decided this on 2026-10-26, across several exchanges, after it had
+been recorded below as discussed and not adopted. Their words, translated as
+ADR 0022 translates theirs:
+
+> "I misunderstood, my fault. A+C was my idea when I answered."
+
+— correcting an earlier "C, without a doubt", once it was pointed out that
+freezing had not in fact been agreed. A was freeze, C was alert a third party.
+
+> "the expiring block also seems a good idea to me."
+
+> "the notice to a third party was so that they could act in some way, raising
+> the alarm, outside the system of course."
+
+> "use the PIN, it is best."
+
+#### 7.1 What the signal does
+
+Using the duress code does two things and only these two:
+
+* **It freezes the pipeline.** No step sends, no hand-over happens, no
+  `FinalGraceBegins`, no `Activate`. Nothing goes to any heir and no unlock
+  address opens while the freeze is in force.
+* **It alerts a third party**, a contact the owner configured for exactly this.
+  That person is told that the owner has signalled duress, so they can act
+  **outside Eternia**: telephone, family, the police.
+
+It does **not** silently activate. Silent activation was the other behaviour on
+the table and was not chosen: it would mean the heirs get recovery links while
+the owner is standing next to the person who made them send, which is the one
+situation in which the estate must not move.
+
+A duress signal also **counts as a check-in for liveness purposes**: the owner
+answered, so a frozen pipeline is not a pipeline running out. What it does not
+do is start a fresh cycle, because the cycle is suspended rather than restarted
+— see 7.3.
+
+#### 7.2 The signal is a PIN on the confirmation page, not a second link
+
+Every check-in notice carries one link, as it does today. Opening it shows the
+confirmation page, which now asks for a code before its button will check
+anybody in. One code confirms life. A different code signals duress.
+
+The alternative was two links in every notice — one "I am fine", one "I am
+being coerced". It was rejected for one reason: **an attacker who can see that
+two options exist simply makes the owner use the safe one.** A single link with
+a single field hides the existence of the choice from whoever is reading over
+the owner's shoulder, and that is the whole mechanism.
+
+Therefore:
+
+* **The check-in page never mentions duress.** No second button, no "being
+  coerced? use this code instead", no help text that hints at a second code, in
+  either locale. Whoever configured the instance knows there is a second code;
+  whoever is watching the screen must not learn it from the screen. The page's
+  own copy is the attack surface here, so it is pinned: the strings are part of
+  what a test checks, and adding a hint to them is a change a test has to
+  fail on.
+* **A wrong code and a duress code must be indistinguishable to an observer of
+  the response.** The response to a duress code is **byte-identical** to the
+  response to a correct confirmation — the same status, the same body — because
+  the attacker is standing there watching the owner succeed. The response to a
+  code that is neither is the ordinary rejection, which is what the owner would
+  also see after a typo.
+* **Both comparisons always run.** The request compares the offered code
+  against the confirmation PIN *and* against the duress PIN, in constant time,
+  with no short-circuit on the first match and no early return that depends on
+  which matched. A duress signal that can be told from a confirmation by
+  response time is not a duress signal.
+* **Nothing about the duress path is logged on the owner's instance beyond
+  what a confirmation logs.** The instance's log is readable by whoever holds
+  the instance, and in this scenario that may be the attacker. The freeze
+  itself is state and is therefore visible to a reader of the state file;
+  that limit is stated in *Consequences* rather than claimed away.
+
+**The costs, stated and not glossed:**
+
+* A code set years earlier and recalled **under pressure** may not be recalled
+  at all. The owner then confirms with the code they do remember, which is the
+  ordinary one, and the mechanism gives them nothing.
+* A code **confused** under pressure does harm in both directions: entering the
+  duress code when nothing is wrong freezes a vault that should have been
+  running, and entering the ordinary code when under coercion confirms life
+  where there is none. The first is recoverable — the owner logs in and the
+  freeze is visible and expires anyway (7.3); the second is not, and no design
+  here fixes it.
+* The PIN is a **second secret**, which is the objection that kept this out of
+  the first draft. It stands. What answers it is only that the alternative
+  shapes are worse: a second link is visible to the attacker, and no signal at
+  all leaves the patient attacker unopposed.
+
+#### 7.3 The freeze expires, and what "resumes" means
+
+An indefinite freeze is exactly what a kidnapper wants: hold the owner until
+they reach for the signal, let them use it, release them, and the vault never
+opens. So the freeze has a duration.
+
+* **`duressFreezePeriod`** — a duration beside `finalGracePeriod`.
+  **Default: `30d`** when the field is absent. `0s` is **rejected**: a freeze
+  that ends the instant it begins is a configuration that silently does
+  nothing, and an owner who wants no freeze configures no duress PIN.
+* The default is thirty days because the freeze has to outlast the situation it
+  covers — a kidnapping, a coerced detention — and because it is the owner's
+  recourse to check in normally the moment they are free, which cancels the
+  freeze. A month of nothing happening costs the heirs a month; a week might
+  expire while the owner is still held.
+* **The state records `duress_since`**, an absolute instant like every other
+  field, so the freeze is derived from a recorded instant and not from an
+  elapsed span. Downtime does not extend it and a clock that runs backwards
+  does not shorten it.
+
+**What resumes.** When `duress_since + duressFreezePeriod` passes with no
+check-in, the pipeline **re-enters the final grace period** — it emits
+`FinalGraceBegins` at that instant and activates one `finalGracePeriod` later,
+exactly as clause 2 describes.
+
+The two alternatives were considered and rejected:
+
+* **Restart from step 1.** It is the wrong shape. A restart would send the
+  owner a fresh check-in link and wait a full cycle before even approaching
+  activation, which hands the attacker the whole margin again on top of the
+  freeze they just waited out. It also sends notices to a phone the attacker
+  may still hold, announcing that the freeze has ended.
+* **Activate immediately.** It takes away the last chance for an owner who was
+  released on the day the freeze ran out, and who would have answered a
+  notice. The final grace period exists for exactly that person; skipping it
+  for a duress case means the signal that was meant to help them removes the
+  safeguard they would otherwise have had.
+
+Re-entering the final grace is the only resumption that **adds** margin without
+re-arming the whole pipeline: the owner who signalled duress gets the freeze
+*and then* the final grace, and the notices of clause 3 reach them at a moment
+when they may have been released. The guaranteed margin from a duress signal
+to activation is therefore `duressFreezePeriod + finalGracePeriod`, and nothing
+can shorten it.
+
+**A check-in cancels the freeze.** A normal confirmation at any instant during
+the freeze clears `duress_since` and starts a fresh cycle from the first step,
+exactly as a check-in during any other phase does. A **second duress signal**
+during a freeze resets `duress_since` to the new instant and re-alerts the
+third party: an owner still held, reached again on a later notice, has their
+clock extended rather than ignored.
+
+#### 7.4 How it composes with the final grace and with the undelivered safeguard
+
+* **A duress signal during the final grace period is the expected case.** That
+  is when the owner knows the clock is running, because clause 3 has just told
+  them so through every channel. It freezes: `final_grace_since` is cleared and
+  `duress_since` is recorded. When the freeze expires, the final grace is
+  entered afresh and runs its full length again — the owner does not resume a
+  final grace period that is nearly over.
+* **A frozen pipeline sends nothing, so it cannot be undelivered.** The
+  reached-at-least-once condition of clause 4 is about a cycle's sends; a
+  freeze has none. On resumption the pipeline enters the final grace directly,
+  which means clause 4's condition is **not re-evaluated** at that point: it was
+  satisfied by the cycle that led to the duress signal, or the signal was given
+  during a cycle that was still running normally. A freeze is the owner's own
+  answer, which is stronger evidence of reachability than any provider's
+  acceptance, so requiring a delivered send on top of it would be requiring less
+  proof of more.
+* **The duress PIN is only accepted where the confirmation PIN is**, which is
+  the token link's confirmation page and the dashboard check-in. It is not a
+  login, it is not a second password, and it opens nothing.
+
+#### 7.5 The third party can raise the alarm and nothing else
+
+The contact is told **only when the duress signal is used**. They receive no
+routine check-in notice, no final-grace notice, nothing.
+
+The owner chose this over routine notices, on an argument worth recording: a
+notary who receives mail from the instance every month for ten years will not
+read the one that matters. A channel that is silent until it is not is a
+channel somebody reads.
+
+**The cost of that choice, which this ADR states rather than discovers later: a
+single unexpected message says everything.** Anyone with sight of that
+channel — the contact's inbox, their phone, their office — learns that the
+owner signalled duress, because that is the only thing the channel ever
+carries. The message's content cannot hide it; its arrival is the signal. This
+is the mirror of clause 3's thin notice and cannot be fixed the same way.
+
+**The contact gets no power inside Eternia.** No account, no session, no
+unfreeze, no extension, no cancellation, no view of the vaults, the heirs or
+the configuration. This is deliberate and it is not an omission to be filled in
+later:
+
+* A lever makes its holder a target. A contact who can unfreeze is a second
+  person to coerce, and one who is easier to coerce than the owner because they
+  have less at stake.
+* A lever puts someone else's judgement over the owner's estate. The owner
+  chose the quorum and the delays; a third party who can release or extend them
+  is an operator the trust model (ADR 0018) does not have.
+
+What the contact is told is thin for the same reason clause 3's notice is thin:
+that the owner of an Eternia instance has signalled they are under duress, and
+who the owner is. **No vault name, no heir name, no unlock link, no share, and
+no statement of how long the freeze lasts** — the last of those because the
+message may be read by the person holding the owner, who would otherwise learn
+exactly how long to keep holding them.
+
+#### 7.6 What the dashboard shows, and what the heirs see
+
+**The dashboard shows the freeze, including when it ends.** Clause 3 put the
+final-grace notice on the dashboard because the dashboard depends on no
+provider and hands nothing to anyone not already logged in. The same reasoning
+applies here and is not weakened by the owner having entered this state
+deliberately: the dashboard is behind the owner's login, and an attacker who
+has the owner's password and session does not need the dashboard to learn
+about a freeze — they can read the state file, and the freeze is already
+visible in the pipeline doing nothing.
+
+What the dashboard must do is let the owner **see and end** the state they are
+in: that the pipeline is frozen, the instant the freeze ends, and the check-in
+button that clears it. An owner who used the code by mistake, or who has been
+released, needs one place that tells them where they stand. Hiding it would
+mean a pipeline that visibly sends nothing with no explanation anywhere, which
+is worse for the honest case and no better for the hostile one.
+
+**The heirs see nothing.** No message is sent to any heir when a duress signal
+is given, when the freeze expires into the final grace period, or when a freeze
+is cancelled — exactly as clause 5 decides for a cancellation. Heirs are told
+once, at activation, and nothing before it. An heir who opens a link during a
+freeze sees what they would see for an unknown vault id.
+
+#### 7.7 Where the PIN lives, and `validate()`
+
+The duress PIN and the confirmation PIN are **two separate secrets in the
+configuration file**, beside `ownerPassword`:
+
+* **`checkInPin`** — the code that confirms life. Optional: when it is absent,
+  the confirmation page has no code field and the button checks in on its own,
+  which is ADR 0016's behaviour and stays the default.
+* **`duressPin`** — the code that freezes and alerts.
+
+They are two values and not one secret with two readings, because "the code
+that confirms" and "the code that signals duress" are two different strings by
+construction; there is no single secret of which they are both derivations
+that would not require deriving one from the other and thereby leaking it.
+
+**They are stored as configuration in clear, like `ownerPassword`, and this is
+stated rather than hidden.** ADR 0019's configuration file already holds the
+owner's password and the providers' credentials unhashed, for a reason that
+applies unchanged: whoever can read that file already holds the instance.
+Hashing the PINs in a file whose next field is a replayable provider credential
+would buy nothing and would read as a protection the design does not have.
+
+What the PINs do get is the hardening that `ownerPassword` and
+[`CheckInToken`] get, and it is the hardening that matters for a secret that is
+compared rather than replayed:
+
+* a type whose characters are **private to its own module**, so a
+  variable-time comparison written elsewhere does not compile — the pattern
+  `crates/server/src/check_in_token.rs` already establishes;
+* **constant-time comparison** through `subtle::ConstantTimeEq`;
+* `Debug` that **prints a redaction**, so no `{config:?}` puts a PIN in a log;
+* **zeroized on drop**, like `OwnerPassword`.
+
+The length is the owner's, with a floor: a PIN shorter than four characters is
+rejected, because the throttle (`crates/server/src/throttle.rs`) bounds guessing
+on the login and the check-in path has its own rate limit, but neither makes a
+one-character code worth having. A PIN is a human-memorable secret and this
+ADR claims nothing stronger for it.
+
+**`validate()` gains three rejections**, checked after the existing per-step
+rules and after `SingleChannelType`:
+
+* **`DuressWithoutContact`** — `duressPin` is set and no third-party contact is
+  configured. A duress signal that freezes and alerts nobody is half the
+  decision, and the half that was chosen for being the one that acts.
+* **`DuressWithoutCheckInPin`** — `duressPin` is set and `checkInPin` is not.
+  Without a confirmation code there is no field on the page to type either code
+  into, and the duress code would be the *only* code — which means the page
+  would have to ask for it, which is the one thing clause 7.2 forbids.
+* **`ZeroDuressFreezePeriod`** — `duressFreezePeriod` is `0s`. See 7.3.
+
+A `checkInPin` with no `duressPin` is **valid**: an owner may want a code on the
+confirmation page without a duress signal, and nothing about that is
+incoherent.
+
+**`equalPins` is also rejected**: a `duressPin` equal to the `checkInPin` is a
+configuration in which the duress signal can never be given, because the
+confirmation comparison would match first and the page would confirm life. The
+comparison is in constant time, so this rejection is made at validation and not
+at request time, where distinguishing them would be the leak itself.
+
 ### Considered and not adopted
 
 Recorded because they were discussed, so a later reader knows they were weighed:
 
-* **A duress signal** — a second token or password that looks like a normal
-  check-in but freezes the pipeline, or silently activates it. It is the only
-  mechanism discussed that acts against an attacker who waits. It was **not
-  decided**: it adds a second secret the owner must remember under duress, it
-  fails badly if used by accident, and whether "freeze" or "silent activate" is
-  the right behaviour is a product question in its own right. Logged as Q-031.
+* **Silent activation as the duress behaviour** — a code that reports success
+  to whoever is watching while firing the switch at once. It was on the table
+  with the freeze and the third-party alert, and only the latter two were
+  chosen (clause 7.1): sending the heirs their recovery links while the owner
+  stands beside the person who made them send is the one outcome the estate
+  must not have.
+* **Two links in every check-in notice**, one safe and one duress, instead of a
+  code. Rejected in clause 7.2: an attacker who can see two options makes the
+  owner use the safe one.
+* **Letting the third party unfreeze or extend the freeze.** Rejected in
+  clause 7.5: a lever makes its holder a target, and puts someone else's
+  judgement over the owner's estate.
+* **A freeze with no expiry.** Rejected in clause 7.3: an indefinite freeze is
+  the kidnapper's own goal — hold the owner until they signal, then release
+  them.
 * **The heir quorum as the real defence.** Against a patient attacker, the
   delay is not the protection — the protection is that activation opens a page
   that still needs k shares from k different people (ADR 0015). The owner called
@@ -399,6 +703,40 @@ Recorded because they were discussed, so a later reader knows they were weighed:
   larger picture.
 * Bad, because the margin from last check-in to activation grows by seven days
   by default, so an owner who dies is found seven days later than under 0016.
+* Good, because the duress signal is the one mechanism here that **changes the
+  outcome rather than the timing** against an attacker who is willing to wait:
+  it stops the pipeline and it puts a person outside the system on notice.
+* Bad, because it asks the owner to remember a **second secret under duress**,
+  years after setting it. If they cannot recall it, the mechanism gives them
+  nothing, and the design has no answer to that.
+* Bad, because a duress code entered **by mistake** freezes a vault that should
+  have been running, for thirty days by default. The dashboard shows the freeze
+  and a check-in clears it, so this is recoverable by an owner who notices — and
+  an owner who does not notice loses a month.
+* Bad, because the mirror error is unrecoverable: an owner who, under pressure,
+  enters the **ordinary** code confirms life where there is none, and nothing
+  here detects that.
+* Bad, because the third-party channel is **silent until it is not**, so a
+  single unexpected message on it tells anyone with sight of that inbox that the
+  owner signalled duress. That is the price of the choice that the contact reads
+  the one message that matters, and it cannot be mitigated by thinning the
+  content: the arrival is the signal.
+* Bad, because the freeze is **state on the instance**, so whoever holds the
+  instance — including an attacker who has coerced the owner's login — can read
+  that a duress signal was given. The signal hides from a person watching the
+  owner's screen (clause 7.2), not from a person holding the owner's server.
+* Bad, because the freeze **expires**, which means a patient attacker who waits
+  out `duressFreezePeriod` and then `finalGracePeriod` still gets the
+  activation. The duress signal buys more margin and a human outside the
+  system; it is not a defence that holds forever, and it must not be described
+  as one.
+* Bad, because **two more optional secrets** enter the configuration, and a
+  `checkInPin` makes every ordinary check-in a two-step action. The validation
+  rules of clause 7.7 keep a half-configured duress signal from existing, but
+  they cannot keep an owner from setting a PIN they will forget.
+* Bad, because the third-party alert needs a delivery path, and the provider
+  question (Q-014) is still open. Until a provider exists the contact is
+  alerted only through the outbox, which delivers nothing.
 
 ### Confirmation
 
@@ -418,6 +756,51 @@ against a literal copied from the source.
 
 Tests that the final-grace notice reaches every configured provider rather than
 one, and that it contains no vault name, heir name or unlock link.
+
+Deterministic tests of the duress signal, each failing on its own: a duress
+code recorded as `duress_since` and emitting no step event, no
+`FinalGraceBegins` and no `Activate` for the whole freeze; `FinalGraceBegins`
+emitted at `duress_since + duressFreezePeriod` and `Activate` one
+`finalGracePeriod` after that, both derived in the test from the configuration;
+a duress signal **during** the final grace period clearing `final_grace_since`
+and the final grace running its **full** length again on resumption rather than
+its remainder; a normal check-in during a freeze clearing it and starting a
+fresh cycle; a second duress signal during a freeze moving `duress_since`
+forward; and downtime longer than the freeze emitting the resumption events in
+order rather than skipping to activation.
+
+Tests that the confirmation page's response to a duress code is
+**byte-identical** to its response to a correct confirmation — same status,
+same headers that vary with the outcome, same body — and that its response to
+an unrecognised code is the ordinary rejection. A test that both comparisons
+run on every request whatever the offered code is, so neither the duress nor
+the confirmation branch can be told from the other by work done. A test that
+neither locale catalogue nor any page the check-in link serves contains a
+string that mentions coercion, duress or a second code, pinned as literals so a
+change has to fail rather than be judged.
+
+Tests that a PIN never leaves its type: `Debug` of the whole configuration
+contains neither PIN's characters, and the comparison is reachable only through
+the constant-time route, held the way `check_in_token.rs` holds the same
+property.
+
+Tests that the third party is told on a duress signal and on nothing else — not
+on a check-in, a hand-over, a reminder, a final grace, a cancellation or an
+activation — and that the message carries no vault name, no heir name, no
+unlock link and no statement of the freeze's length, checked against the real
+values a vault creation and the configuration return rather than against
+invented strings.
+
+Tests that no heir is told anything on a duress signal, on a freeze expiring or
+on a freeze being cancelled.
+
+Configuration tests that a `duressPin` without a third-party contact is
+rejected, that a `duressPin` without a `checkInPin` is rejected, that a
+`duressPin` equal to the `checkInPin` is rejected, that a
+`duressFreezePeriod` of `0s` is rejected, that a `checkInPin` alone is
+accepted, and that an absent `duressFreezePeriod` reads as thirty days —
+derived from `30 * 86400`, not compared against a literal copied from the
+source.
 
 Tests that a check-in after activation and before any vault opened closes every
 unlock address, that a vault already opened stays open across a later check-in,
@@ -452,9 +835,16 @@ that what was held is gone.
 ### C3. A duress signal
 
 * Good, because it is the only option that acts against an attacker who waits.
-* Bad, because it requires a second secret recalled correctly under duress, and
-  because its failure mode — an owner who uses the wrong token by mistake — is
-  either a frozen switch or an activation nobody intended. Not decided; Q-031.
+* Good, because the alert reaches somebody who can act outside the system,
+  which is the only kind of help a frozen vault cannot give.
+* Bad, because it requires a second secret recalled correctly under duress.
+  That objection was not answered by the decision; clause 7.2 states it as a
+  standing cost.
+* Bad, because a code used by mistake freezes a switch that should have been
+  running. Bounded by the freeze expiring and by the dashboard showing it
+  (clauses 7.3 and 7.6), not removed.
+* Chosen, as freeze **and** third-party alert, on 2026-10-26. Silent activation
+  was rejected; see *Considered and not adopted*.
 
 ## More Information
 
@@ -476,7 +866,10 @@ shares already entered.
   implementation is not decided, and clause 1 now makes it necessary rather than
   optional.
 * **Q-030** — accept this ADR.
-* **Q-031** — a duress signal: discussed, not decided.
+* **Q-031** — a duress signal: **answered 2026-10-26**, and the answer is
+  clause 7. A third-party contact channel is needed to deliver its alert, and
+  which channel that is sits under Q-014 with the rest of the delivery
+  question.
 * **Q-032** — whether unlock accumulates shares across sittings, which decides
   whether the window late cancellation was reasoned about exists. Depends on
   Q-008, ADR 0015 assumption 3.

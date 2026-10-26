@@ -1,0 +1,98 @@
+{
+  "id": "T-065",
+  "title": "Hold the check-in and duress PINs as closed, constant-time secrets and reject a half-configured duress signal",
+  "why": "ADR 0023 clause 7 decides the duress signal is a PIN on the one check-in link, not a second link, because an attacker who can see two options makes the owner use the safe one. That makes the two PINs credentials the instance compares on every confirmation, and the whole mechanism dies if a duress code can be told from a correct confirmation, or if either PIN reaches a log. Clause 7.7 also decides which half-configured duress signals are refused at start rather than on the day they matter: a PIN with nobody to alert, a duress PIN with no confirmation PIN to hide behind, a duress PIN equal to the confirmation PIN, and a freeze period of zero. This task is the configuration and the secret type; nothing freezes yet.",
+  "scope": {
+    "in": [
+      "A CheckInPin type in its own module, characters private to that module, constant-time comparison through subtle::ConstantTimeEq, Debug printing a redaction, zeroized on drop, following the pattern of crates/server/src/check_in_token.rs",
+      "checkInPin, duressPin, duressContact and duressFreezePeriod fields on PipelineConfig, all optional except duressFreezePeriod which defaults to 30 days",
+      "A PINs floor of four characters",
+      "Four PipelineError rejections: DuressWithoutContact, DuressWithoutCheckInPin, EqualPins, ZeroDuressFreezePeriod, checked after SingleChannelType",
+      "Tests in crates/server/tests/pipeline_config.rs"
+    ],
+    "out": [
+      "Accepting either PIN on any route: T-066 does the freeze and T-067 the confirmation page",
+      "Any behaviour of the freeze in the schedule: T-066",
+      "Alerting the duress contact: T-067",
+      "Which channel reaches the contact (Q-033). This task only stores the contact and rejects its absence"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A configuration with a duressPin and no duressContact is rejected with DuressWithoutContact, and the error text says a duress signal with nobody to alert is half the mechanism",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config a_duress_pin_without_a_contact_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A configuration with a duressPin and no checkInPin is rejected with DuressWithoutCheckInPin: without a confirmation code the page would have to ask for the duress code, which ADR 0023 clause 7.2 forbids",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config a_duress_pin_without_a_check_in_pin_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A duressPin equal to the checkInPin is rejected with EqualPins, so a duress signal that can never be given is refused at validation rather than silently confirming life",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config two_equal_pins_are_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A duressFreezePeriod of 0s is rejected with ZeroDuressFreezePeriod, and an absent duressFreezePeriod reads as thirty days, asserted against 30*86400 computed in the test rather than against a literal copied from the source",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config the_freeze_period_rejects_zero_and_defaults_to_thirty_days -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A checkInPin on its own, with no duressPin, validates: a code on the confirmation page without a duress signal is coherent and must not be refused",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config a_check_in_pin_alone_is_accepted -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A PIN shorter than four characters is rejected whichever of the two fields it is in, so the floor is not enforced on only one of them",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config a_pin_below_the_floor_is_rejected_in_either_field -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Debug of a whole Config carrying both PINs contains neither PIN's characters, checked against the exact strings the test configured rather than against invented needles",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config neither_pin_appears_in_the_debug_of_a_configuration -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Comparing a PIN against an offered code never hands out its characters: the pin module exposes no accessor returning the characters, so a variable-time comparison written outside that module does not compile. Checked by asserting the module's public surface, not by grepping for a word",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config the_pin_hands_out_no_characters_outside_its_module -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The duress rejections are ordered after the channel-type rule: a configuration that is both mail-only and has a duressPin without a contact reports SingleChannelType, so the rule order ADR 0023 clause 7.7 states is the one the code has",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config the_channel_minimum_is_reported_before_the_duress_rules -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Replacing the constant-time comparison with a plain equality makes the no-characters test fail with its own assertion, not with a compile error",
+      "verify": "b=$(mktemp) && cp crates/server/src/pin.rs \"$b\" && python3 -c \"p='crates/server/src/pin.rs';s=open(p).read();assert 'ct_eq' in s,'mutation did not apply: ct_eq is not in crates/server/src/pin.rs';m=s.replace('ct_eq','eq_short_circuit_marker',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test pipeline_config the_pin_hands_out_no_characters_outside_its_module -- --exact 2>&1); }; cp \"$b\" crates/server/src/pin.rs; echo \"$out\" | grep -q \"panicked at\" && echo \"$out\" | grep -q \"hands out no characters\""
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-065",
+      "expect": "adr lists 0023; notes say it waits on Q-030; depends on T-060"
+    },
+    {
+      "step": "add duressPin to a copy of deploy/eternia.toml without a duressContact and start the instance against it",
+      "expect": "after the work: the instance refuses to start and says the duress signal has nobody to alert"
+    },
+    {
+      "step": "make verify T=T-065",
+      "expect": "before the work: 1-10 fail because crates/server/src/pin.rs does not exist; 11 passes. After: 11 pass, 0 fail"
+    }
+  ],
+  "depends_on": [
+    "T-060"
+  ],
+  "adr": [
+    "0016",
+    "0019",
+    "0023"
+  ],
+  "estimate_h": 5,
+  "notes": "Source: ADR 0023 clause 7.7. Do not move to ready until Q-030 is answered: ADR 0023 is proposed. The PINs are stored in clear in the configuration file like ownerPassword (crates/server/src/config.rs states why: the same file carries replayable provider credentials, so whoever reads it already holds the instance). Do not hash them and do not add a comment claiming they are protected at rest. The secret type goes in a new crates/server/src/pin.rs; the mutation in criterion 10 names ct_eq, which is what crates/server/src/check_in_token.rs uses today (checked 2026-10-26) and what the new module is to use. Criterion 8 must assert the module's surface by calling it, not by grepping: a grep proves which words appear, never that they are true. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: adds crates/server/src/pin.rs and touches crates/server/src/pipeline.rs, crates/server/src/config.rs and crates/server/tests/pipeline_config.rs; it conflicts with T-060 on pipeline.rs and must not run beside it.",
+  "log": [
+    {
+      "ts": "2026-10-26T14:39:39Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "ADR 0023 clause 7.7, added 2026-10-26 when the owner decided the duress signal. The PIN type and the four validation rejections. Nothing freezes and nothing is alerted here: T-066 and T-067."
+    }
+  ]
+}

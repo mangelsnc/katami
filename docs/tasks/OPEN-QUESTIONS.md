@@ -61,8 +61,9 @@ Recommendations below are the planner's. They are not decisions.
 | Q-028 | Reachability: how does the instance get a public HTTPS address? | T-036; contest rule 3; the heirs' and check-in links | open |
 | Q-029 | Should ADR 0020 rule 3's sensitive-path list be a governed artefact (an ADR) rather than a tested list in a script? | T-043 criterion 15; any future engine file | **answered 2026-10-25**: (a), the tested list, plus a note in ADR 0020 |
 | Q-030 | Accept ADR 0023 (final grace period, two distinct channel types, late cancellation; supersedes 0016)? | T-060 to T-064; supersession of 0016 | open |
-| Q-031 | A duress signal: a second token that confirms life while freezing or silently activating? | Nothing today; it is the only mechanism discussed that acts against a patient attacker | open |
+| Q-031 | A duress signal: a second token that confirms life while freezing or silently activating? | T-065 to T-068; ADR 0023 clause 7 | **answered 2026-10-26**: a PIN that both freezes and alerts a third party; the freeze expires |
 | Q-032 | Does unlock accumulate shares across sittings, or stay one sitting (ADR 0015 assumption 3)? | The window late cancellation was reasoned about; T-034 scope; T-062 | open |
+| Q-033 | Which channel reaches the duress contact, and does it reuse a configured provider or need its own? | T-067; ADR 0023 clause 7.5 | open |
 
 ## ADRs awaiting acceptance
 
@@ -663,9 +664,40 @@ Recommendations below are the planner's. They are not decisions.
   owner recalls correctly under duress, and each has a bad accident mode: (b)
   is a switch that never fires, (c) is an activation nobody meant. Neither
   belongs in the 10 Feb 2027 MVP ahead of the things that are eliminatory.
-* **Recorded in:** ADR 0023, `### Considered and not adopted`.
-* **Blocks:** nothing today. No task exists for it.
-* **Status:** open
+* **Answered 2026-10-26**, across several exchanges, translated as ADR 0022
+  translates the owner's words:
+
+  > "I misunderstood, my fault. A+C was my idea when I answered."
+
+  — correcting an earlier "C, without a doubt" once it was pointed out that
+  freezing had not in fact been agreed. A was freeze, C was alert a third
+  party. So **both**: the signal freezes the pipeline **and** alerts a third
+  party. Silent activation was rejected.
+
+  > "the expiring block also seems a good idea to me."
+
+  — so the freeze has a configured duration and then the pipeline resumes,
+  rather than holding forever.
+
+  > "the notice to a third party was so that they could act in some way,
+  > raising the alarm, outside the system of course."
+
+  — so the contact gets no power inside Eternia: no unfreeze, no extension, no
+  view of the vaults. They are told **only** on a duress signal, not on routine
+  notices.
+
+  > "use the PIN, it is best."
+
+  — so the signal is a code on the one check-in link's confirmation page, not a
+  second link in the notice.
+
+* **Recorded in:** ADR 0023, `### 7. A duress signal: a PIN that both freezes
+  the pipeline and alerts a third party`. The *not adopted* section now carries
+  only the branches that were rejected (silent activation, two links, a
+  third-party lever, a freeze with no expiry).
+* **Blocks:** T-065, T-066, T-067, T-068. Still gated on Q-030 (accepting
+  ADR 0023 as a whole) and, for the contact's delivery, on Q-033.
+* **Status:** **answered 2026-10-26**
 
 ### Q-032 Does unlock accumulate shares across sittings?
 
@@ -703,4 +735,30 @@ Recommendations below are the planner's. They are not decisions.
   T-034 `scope.out`.
 * **Blocks:** nothing immediately. It decides whether T-034 and ADR 0015 need
   rewriting, and whether T-062 gains a criterion about held shares.
+* **Status:** open
+
+### Q-033 Which channel reaches the duress contact
+
+* **Question:** ADR 0023 clause 7.5 decides the duress contact is alerted only
+  when the signal is used, and gets no power inside Eternia. It does **not**
+  decide *how* the alert reaches them. Is the contact a mail address, a phone
+  number, or either; and is the alert sent through the providers already
+  declared for the check-in pipeline, or through a provider of its own?
+* **Why it is asked:** the pipeline's providers exist to reach the **owner**.
+  Reusing them for the contact means a mail account the attacker may have
+  compromised is also the one that alerts the person meant to raise the alarm.
+  Giving the alert its own provider is one more credential in the
+  configuration, which is one more thing an owner has to set up correctly for a
+  path that fires once in a lifetime or never.
+* **Options:** (a) one contact address, alerted through every configured
+  provider of the matching channel, exactly as clause 3's final-grace notice
+  goes out · (b) one contact with its own dedicated provider, independent of
+  the check-in pipeline · (c) several contacts, any channel, all alerted.
+  **Recommended: (a)**, because it needs no new provider machinery and clause 3
+  already establishes the fan-out, and because the attack where the owner's
+  mail provider is compromised is answered better by the contact being a
+  *different address* than by the message taking a different route.
+* **Recorded in:** ADR 0023 clause 7.5; this entry.
+* **Blocks:** T-067, which implements the alert. T-065 and T-066 do not depend
+  on it.
 * **Status:** open

@@ -39,4 +39,4 @@ Statuses: `proposed` · `accepted` · `rejected` · `deprecated` · `superseded 
 | [0020](0020-mutation-testing-for-the-engine.md) | Mutation testing is required of the cryptographic engine, on its own cadence | accepted |
 | [0021](0021-when-a-criterion-is-manual.md) | When a criterion is manual: people and omissions, not claims about the code | proposed |
 | [0022](0022-docker-as-the-install-path.md) | Docker is the install path, and the owner is technical by self-selection (answers Q-020, amends 0019) | accepted |
-| [0023](0023-final-grace-period-and-channel-diversity.md) | A final grace period, two distinct channel types, and late cancellation (supersedes 0016 once accepted) | proposed |
+| [0023](0023-final-grace-period-and-channel-diversity.md) | A final grace period, two distinct channel types, late cancellation, and a duress signal (supersedes 0016 once accepted) | proposed |
