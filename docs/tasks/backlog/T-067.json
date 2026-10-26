@@ -12,10 +12,11 @@
       "Tests in crates/server/tests/check_in.rs and web/src"
     ],
     "out": [
-      "Which channel reaches the contact and whether it reuses a configured provider: Q-033. Until it is answered the alert goes out as clause 3's final-grace notice does, through every configured provider of the matching channel, and the implementer does not invent a second provider interface",
+      "Inventing a provider interface for the contact. Q-033 is answered: the owner configures the contact and its channel, and the alert goes out through the configured providers of that channel exactly as clause 3's final-grace notice fans out. The endpoint that sets the contact is T-071",
       "The freeze's timing: T-066 provides it",
       "The dashboard panel for a freeze: T-068",
-      "Rate limiting the code field beyond the throttle that already exists"
+      "Rate limiting the code field beyond the throttle that already exists",
+      "Where the PINs are stored and how they are set: T-065 holds them as Argon2id hashes, T-071 serves the endpoint that sets them"
     ]
   },
   "dod": [
@@ -28,7 +29,7 @@
       "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in an_unrecognised_code_is_the_ordinary_rejection -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
-      "check": "Both comparisons run on every request whatever the offered code is: a correct confirmation, a duress code and a wrong code each consume the same number of comparisons against the stored PINs, counted through the pin type rather than measured as wall-clock time",
+      "check": "Both Argon2id verifications run on every request whatever the offered code is: a correct confirmation, a duress code and a wrong code each consume the same number of verifications against the stored PIN hashes, counted through the pin type rather than measured as wall-clock time. Under hashing each one costs tens of milliseconds, so a short-circuit is visible on a stopwatch and this is what forbids it",
       "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in every_offered_code_is_compared_against_both_pins -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
@@ -100,21 +101,29 @@
   ],
   "depends_on": [
     "T-066",
-    "T-062"
+    "T-062",
+    "T-065"
   ],
   "adr": [
     "0016",
     "0017",
-    "0023"
+    "0023",
+    "0024"
   ],
   "estimate_h": 7,
-  "notes": "Source: ADR 0023 clauses 7.2 and 7.5. Do not move to ready until Q-030 is answered, and read Q-033 before building the contact's delivery: the channel is not decided, and scope.out says what to do meanwhile. Criterion 3 counts comparisons through the pin type rather than timing the request, because a wall-clock assertion in CI is a flake, not a proof; the counter is the same shape as CheckInToken::characters_read in crates/server/src/check_in_token.rs. Criterion 1 compares the whole response and not chosen fields, because the defect that survives here is a header or a body byte that diverges after a later edit. Criterion 15's mutation adds a full stop to a message that exists in web/src/locales/en.json today as 'Thank you. Your check-in is recorded and the countdown starts again.'; that string moves into or beside crates/server/src/check_in_routes.rs when the route starts answering identically for both codes, so the implementer re-checks the mutation string against what they wrote. Criterion 11 pins literals, because a program cannot be asked to decide whether English prose hints at a second code. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: touches crates/server/src/check_in.rs, crates/server/src/check_in_routes.rs, web/src and both locale catalogues; it conflicts with T-066 and T-068 and must not run beside either.",
+  "notes": "Source: ADR 0023 clauses 7.2 and 7.5. Q-030 is answered (ADR 0023 accepted 2026-10-26) and Q-033 is answered (the owner configures the contact and its channel). Do not move to ready until Q-034 is answered: ADR 0024 changes what the PINs are. Criterion 3 counts comparisons through the pin type rather than timing the request, because a wall-clock assertion in CI is a flake, not a proof; the counter is the same shape as CheckInToken::characters_read in crates/server/src/check_in_token.rs. Criterion 1 compares the whole response and not chosen fields, because the defect that survives here is a header or a body byte that diverges after a later edit. Criterion 15's mutation adds a full stop to a message that exists in web/src/locales/en.json today as 'Thank you. Your check-in is recorded and the countdown starts again.'; that string moves into or beside crates/server/src/check_in_routes.rs when the route starts answering identically for both codes, so the implementer re-checks the mutation string against what they wrote. Criterion 11 pins literals, because a program cannot be asked to decide whether English prose hints at a second code. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: touches crates/server/src/check_in.rs, crates/server/src/check_in_routes.rs, web/src and both locale catalogues; it conflicts with T-066 and T-068 and must not run beside either. UPDATE 2026-10-26: ADR 0024 makes both PINs Argon2id hashes rather than cleartext configuration. For this task that RAISES the stakes of criterion 3 rather than changing its shape: each comparison is now an Argon2id verification costing tens of milliseconds, so a short-circuit that was previously a nanosecond-scale timing difference is now measurable with a stopwatch, and byte-identical responses would no longer hide it. The counter stays the way to assert it -- a wall-clock assertion in CI is a flake, not a proof. The cost is also why T-069 bounds how many verifications run at once; this task does not, and must not add its own limit (scope.out).",
   "log": [
     {
       "ts": "2026-10-26T14:39:39Z",
       "agent": "planner",
       "action": "created",
       "note": "ADR 0023 clauses 7.2 and 7.5, added 2026-10-26. The route, the indistinguishable response, the silent page and the contact's alert. The timing of the freeze is T-066."
+    },
+    {
+      "ts": "2026-10-26T16:50:32Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "ADR 0024 (2026-10-26) makes both PINs Argon2id hashes set from the interface, not cleartext configuration. Criterion 3 was sharpened rather than replaced: each comparison is now an Argon2id verification of tens of milliseconds, so a short-circuit becomes measurable by stopwatch and the both-verifications rule carries more weight than it did. Q-033 is answered, so the Q-033 caveat left scope.out and became a prohibition on inventing a provider interface. Depends on T-065 now, which owns the stored PINs."
     }
   ]
 }

@@ -1,0 +1,96 @@
+{
+  "id": "T-070",
+  "title": "Hash the owner's password, and make the configuration file's copy an initial credential the instance warns about",
+  "why": "crates/server/src/config.rs holds ownerPassword as a plain string and its module documentation argues that hashing it would buy nothing, because the same file carries replayable provider credentials. ADR 0024 records that the owner overruled this and why the argument was wrong: a provider credential is replayed and the original is structurally required, while a password is only ever compared, so a one-way function answers the only question the instance asks. What it buys is concrete -- whoever obtains a backup, an old disk or a pasted configuration does not thereby obtain the credential that opens the dashboard. There is one thing hashing cannot remove, because without it there is no first login at all: the owner has to be able to write an initial password into a file they can edit. ADR 0024 clause 3 bounds that to a single install credential the instance hashes on first start and then warns about on every start until the owner deletes the field.",
+  "scope": {
+    "in": [
+      "Authenticating the login against an Argon2id hash held in the instance's settings record, reusing T-065's Pin type rather than a second hashing path",
+      "On first start with a plaintext ownerPassword and no stored hash: hashing it into the settings record and authenticating against the hash thereafter",
+      "A warning on every start while a plaintext ownerPassword remains in the configuration file, naming the file and saying to delete the field",
+      "A wrong username costing the same hash verification as a wrong password, so the username does not become a timing oracle",
+      "Replacing config.rs's module documentation, whose stated reason for the cleartext password is the reasoning ADR 0024 records as wrong",
+      "Tests in crates/server/tests/http.rs"
+    ],
+    "out": [
+      "The endpoint that changes the password: T-071",
+      "The PIN type and the settings record itself: T-065 builds both",
+      "Whether the throttle survives the new cost: T-069",
+      "Removing the ownerPassword field from the configuration schema: it is the bootstrap, and ADR 0024 keeps it deliberately",
+      "Any page or form: David's side"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A login with the correct username and password succeeds against a stored Argon2id hash with no plaintext password anywhere in the instance's state, and a wrong password is refused with the same response as a wrong username",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http the_login_authenticates_against_a_stored_hash -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A wrong username costs exactly one hash verification, the same as a wrong password does, counted from inside the verification: otherwise an attacker learns the username by timing",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http a_wrong_username_costs_the_same_verification_as_a_wrong_password -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "On first start with a plaintext ownerPassword and no stored hash, the instance writes a hash of it to the settings record and the plaintext appears nowhere in that record, read back from disk",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http the_first_start_hashes_the_initial_password_into_the_settings -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "On every start while a plaintext ownerPassword remains in the configuration file, the instance emits a warning that names the configuration file and says to delete the field, and it still emits it on the second start when the hash already exists",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http the_initial_password_is_warned_about_on_every_start -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Once a hash is stored, a changed plaintext ownerPassword in the configuration file does NOT become the login password, so the file cannot be used to reset the credential by whoever can write it",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http the_configuration_file_cannot_reset_a_stored_password -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "config.rs's module documentation no longer states that hashing the password would buy nothing: the exact sentences carrying that reasoning are gone, pinned as literals so any return of them fails",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http the_cleartext_justification_is_gone_from_the_configuration_module -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Letting the configuration file's plaintext override a stored hash makes the no-reset test fail with its own assertion, not with a compile error",
+      "verify": "b=$(mktemp) && cp crates/server/src/router.rs \"$b\" && python3 -c \"p='crates/server/src/router.rs';s=open(p).read();assert 'stored_password_hash' in s,'mutation did not apply: stored_password_hash is not in crates/server/src/router.rs';m=s.replace('stored_password_hash','config_password_fallback',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test http the_configuration_file_cannot_reset_a_stored_password -- --exact 2>&1); }; cp \"$b\" crates/server/src/router.rs; echo \"$out\" | grep -q 'panicked at' && echo \"$out\" | grep -q 'stored password'"
+    },
+    {
+      "check": "Skipping the verification when the username does not match makes the equal-cost test fail with its own assertion naming the verification count, not with a compile error",
+      "verify": "b=$(mktemp) && cp crates/server/src/router.rs \"$b\" && python3 -c \"p='crates/server/src/router.rs';s=open(p).read();assert 'fn credentials_match' in s,'mutation did not apply: credentials_match is not in crates/server/src/router.rs';i=s.index('fn credentials_match');j=s.index('{',i)+1;m=s[:j]+'\\n    if config.owner_username != offered.username { return false; }\\n'+s[j:];assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test http a_wrong_username_costs_the_same_verification_as_a_wrong_password -- --exact 2>&1); }; cp \"$b\" crates/server/src/router.rs; echo \"$out\" | grep -q 'panicked at' && echo \"$out\" | grep -q 'verification'"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make install && make run, then log in at http://localhost:5000 with the credentials in deploy/eternia.toml",
+      "expect": "the login still works exactly as before; the owner notices no difference"
+    },
+    {
+      "step": "read the instance's start-up output",
+      "expect": "after the work: a warning naming deploy/eternia.toml and telling the owner to delete the ownerPassword field now that it has been hashed"
+    },
+    {
+      "step": "change ownerPassword in deploy/eternia.toml to something else, restart, and try to log in with the new value",
+      "expect": "after the work: the new value is refused and the original one still works, because the stored hash is what authenticates"
+    },
+    {
+      "step": "make verify T=T-070",
+      "expect": "before the work: 1-8 fail because the login compares a plaintext; 9 passes. After: 9 pass, 0 fail"
+    }
+  ],
+  "depends_on": [
+    "T-065"
+  ],
+  "adr": [
+    "0015",
+    "0019",
+    "0024"
+  ],
+  "estimate_h": 5,
+  "notes": "Source: ADR 0024 clauses 1, 3 and 4. Do not move to ready until Q-034 is answered. This amends ADR 0015's instance login, which stays otherwise unchanged: one username and one password, no accounts, compared in constant time. Today crates/server/src/router.rs::credentials_match compares both halves with subtle::ConstantTimeEq and returns their AND, which is already the right shape (checked 2026-10-26). What changes is that the password half becomes an Argon2id verification, and that introduces a problem the cleartext version did not have: a verification is expensive, so skipping it when the username is wrong would make the username observable by timing. Criterion 2 and its mutation in criterion 8 exist for exactly that, and it is the defect most likely to be introduced here as an optimisation. Criterion 5 is the one that makes the bootstrap safe rather than a permanent back door: the file seeds the credential once and can never override it afterwards. The name stored_password_hash is specified by criterion 7's mutation; keep it. Criterion 6 pins the removed sentences as literals because the artefact is prose and no program should be asked to decide whether a justification is still being made -- see docs/tasks/README.md on that. The install guide and deploy/eternia.toml's comments also describe the password as a plain value; T-036 owns the guide and is not a dependency, but say in the submit note what documentation still disagrees. Concurrency: touches crates/server/src/router.rs and crates/server/src/config.rs. It conflicts with T-065 on config.rs and with T-069 and T-071 on router.rs; run it on its own, after T-065.",
+  "log": [
+    {
+      "ts": "2026-10-26T16:49:11Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Source: ADR 0024, written 2026-10-26. The owner's words covered 'the PIN or the password', so the password moves too. It is a separate task from T-065 because it is ADR 0015's login rather than ADR 0023's duress signal, and because it carries the one plaintext ADR 0024 deliberately keeps: the initial credential, without which there is no first login."
+    }
+  ]
+}

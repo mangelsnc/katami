@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-10-25
 deciders: [mangel]
 consulted: []
@@ -8,8 +8,11 @@ informed: []
 
 # A final grace period, two distinct channel types, late cancellation, and a duress signal
 
-Supersedes [ADR 0016](0016-check-in-pipeline-for-the-dead-mans-switch.md) once
-accepted.
+Supersedes [ADR 0016](0016-check-in-pipeline-for-the-dead-mans-switch.md).
+Accepted 2026-10-26 (Q-030). Clause 7.3 was **corrected the same day** by
+[ADR 0024](0024-comparable-secrets-are-hashed.md): both PINs are stored as
+Argon2id hashes and the owner sets them from the instance's settings page, not
+in clear in the configuration file. Clause 7.5 records Q-033's answer.
 
 ## Context and Problem Statement
 
@@ -428,21 +431,30 @@ Therefore:
   itself is state and is therefore visible to a reader of the state file;
   that limit is stated in *Consequences* rather than claimed away.
 
-**The costs, stated and not glossed:**
+**What the owner gets from this, and what it asks of them:**
 
-* A code set years earlier and recalled **under pressure** may not be recalled
-  at all. The owner then confirms with the code they do remember, which is the
-  ordinary one, and the mechanism gives them nothing.
-* A code **confused** under pressure does harm in both directions: entering the
-  duress code when nothing is wrong freezes a vault that should have been
-  running, and entering the ordinary code when under coercion confirms life
-  where there is none. The first is recoverable — the owner logs in and the
-  freeze is visible and expires anyway (7.3); the second is not, and no design
-  here fixes it.
+What it gives the person under threat is a way to act while being watched. They
+can comply — open the link, type a code, let the screen show success — and have
+the pipeline stop and someone outside be told, with nothing on the screen or in
+the response to show what they did. That is the point of the shape: the choice
+exists and only they know it is there.
+
+What it asks of them is to recall one code under pressure, and the honest limits
+of that are these:
+
+* The owner must **remember which code is which** at the moment it counts, years
+  after setting it. If they reach for the ordinary one, they have confirmed life
+  and the mechanism did not help; the design has no answer to that, and the
+  settings page is where a code worth remembering gets chosen (ADR 0024).
+* **A code entered by mistake is recoverable.** Signalling duress when nothing
+  is wrong freezes a vault that should have been running — and the owner logs
+  in, sees the freeze and the day it ends on the dashboard (7.6), and clears it
+  with one check-in. The reverse mistake, confirming life under coercion, is
+  not recoverable, and nothing here detects it.
 * The PIN is a **second secret**, which is the objection that kept this out of
-  the first draft. It stands. What answers it is only that the alternative
-  shapes are worse: a second link is visible to the attacker, and no signal at
-  all leaves the patient attacker unopposed.
+  the first draft. It stands, and what answers it is that the alternatives give
+  the owner less: a second link hands the choice to whoever is watching, and no
+  signal at all leaves them with nothing to do but comply.
 
 #### 7.3 The freeze expires, and what "resumes" means
 
@@ -519,6 +531,15 @@ clock extended rather than ignored.
 
 #### 7.5 The third party can raise the alarm and nothing else
 
+**The owner configures the contact and the channel that reaches them**, from the
+instance's settings page (ADR 0024). The owner answered this on 2026-10-26,
+translated as ADR 0022 translates theirs: *"the owner of the vault and of the
+DMS configures it"* — so the contact is one more field of the owner's
+configuration, an address or a number with the channel it belongs to, and not a
+provider interface of its own. The alert goes out through the configured
+providers of that channel, exactly as clause 3's final-grace notice fans out.
+That answers Q-033 with its option (a).
+
 The contact is told **only when the duress signal is used**. They receive no
 routine check-in notice, no final-grace notice, nothing.
 
@@ -579,8 +600,13 @@ freeze sees what they would see for an unknown vault id.
 
 #### 7.7 Where the PIN lives, and `validate()`
 
-The duress PIN and the confirmation PIN are **two separate secrets in the
-configuration file**, beside `ownerPassword`:
+> **Corrected 2026-10-26 by [ADR 0024](0024-comparable-secrets-are-hashed.md).**
+> This clause originally decided that both PINs were stored **in clear** in the
+> configuration file. The owner overruled it the same day and the correction is
+> applied below. The wrong reasoning is kept, marked as wrong, because the
+> distinction it missed will be missed again.
+
+The duress PIN and the confirmation PIN are **two separate secrets**:
 
 * **`checkInPin`** — the code that confirms life. Optional: when it is absent,
   the confirmation page has no code field and the button checks in on its own,
@@ -592,29 +618,74 @@ that confirms" and "the code that signals duress" are two different strings by
 construction; there is no single secret of which they are both derivations
 that would not require deriving one from the other and thereby leaking it.
 
-**They are stored as configuration in clear, like `ownerPassword`, and this is
-stated rather than hidden.** ADR 0019's configuration file already holds the
-owner's password and the providers' credentials unhashed, for a reason that
-applies unchanged: whoever can read that file already holds the instance.
-Hashing the PINs in a file whose next field is a replayable provider credential
-would buy nothing and would read as a protection the design does not have.
+**Both are stored as Argon2id hashes, and the owner sets them from the
+instance's settings page.** The parameters are the ones `crates/core` already
+uses and verifies against RFC 9106 (ADR 0004): `m=65536, t=3, p=4`, each value
+with its own salt. The plaintext exists only inside the request that sets it and
+inside the request that offers it for comparison; the instance holds no
+plaintext of either PIN at rest, ever. A plaintext `checkInPin` or `duressPin`
+in the configuration file is **rejected at start**. Where the hash is persisted,
+why it is not the configuration file, and what the settings page may and may not
+show, are ADR 0024's.
 
-What the PINs do get is the hardening that `ownerPassword` and
-[`CheckInToken`] get, and it is the hardening that matters for a secret that is
-compared rather than replayed:
+**What this clause said before, and why it was wrong.** It said: the
+configuration file already holds the owner's password and the providers'
+credentials unhashed, for a reason that applies unchanged — whoever can read
+that file already holds the instance — so hashing the PINs in a file whose next
+field is a replayable provider credential would buy nothing and would read as a
+protection the design does not have.
+
+That conflated two kinds of secret. **A provider credential is replayed**: the
+instance must present it verbatim to Resend or to an SMTP server, unattended, so
+the original is structurally required and hashing it is impossible. **A PIN is
+compared**: the instance never has to reproduce it, only answer whether what
+somebody typed matches, and a one-way function answers that exactly as well.
+That the replayable credentials cannot be helped is an argument about the
+replayable credentials and about nothing else.
+
+What the correction concretely buys: whoever obtains a copy of the file — a
+mislaid backup, an old disk, a hosting panel — does not obtain the owner's
+password or their duress PIN. They can still send mail as the instance; they
+cannot log in and they cannot freeze a vault.
+
+**And a cleartext `duressPin` defeated clause 7.2 above.** The whole design
+there is that the signal is indistinguishable, so that a person reading over the
+owner's shoulder cannot learn a second code exists. A cleartext PIN in a file
+told any reader of that file both **that the owner holds the card and what the
+card is** — enough to type it, and enough to make the owner's silence about it
+the thing they demand. The hash closes the value. It does not hide that a PIN is
+configured, which ADR 0024 states as the part this does not fix.
+
+What the PINs get on top of the hash is the hardening of [`CheckInToken`],
+retargeted at the **offered plaintext** rather than at a stored secret, since
+there is no longer a stored secret to protect:
 
 * a type whose characters are **private to its own module**, so a
-  variable-time comparison written elsewhere does not compile — the pattern
-  `crates/server/src/check_in_token.rs` already establishes;
-* **constant-time comparison** through `subtle::ConstantTimeEq`;
-* `Debug` that **prints a redaction**, so no `{config:?}` puts a PIN in a log;
-* **zeroized on drop**, like `OwnerPassword`.
+  variable-time comparison or a log line written elsewhere does not compile —
+  the pattern `crates/server/src/check_in_token.rs` already establishes;
+* **constant-time comparison** through `subtle::ConstantTimeEq`, which the
+  Argon2id verification does not make redundant: it is what the `equalPins`
+  rule below and clause 7.2's indistinguishability rest on;
+* `Debug` that **prints a redaction**, so no `{req:?}` puts a PIN in a log;
+* **zeroized on drop**, for the plaintext a person typed. Zeroizing the stored
+  hash is not claimed to protect anything: the file it came from is still on the
+  disk.
+
+**Clause 7.2's byte-identical response grows one obligation under hashing:**
+both verifications are Argon2id, both cost the same tens of milliseconds, and
+**both must run** on every offered code with no short-circuit. A confirmation
+that verifies one hash and a duress code that verifies two are told apart by a
+stopwatch. That also means a check-in attempt costs about 128 MiB, so the
+throttle must admit the request before any hash is computed — ADR 0024 puts the
+measurement of that on T-069.
 
 The length is the owner's, with a floor: a PIN shorter than four characters is
 rejected, because the throttle (`crates/server/src/throttle.rs`) bounds guessing
 on the login and the check-in path has its own rate limit, but neither makes a
-one-character code worth having. A PIN is a human-memorable secret and this
-ADR claims nothing stronger for it.
+one-character code worth having. Argon2id raises the cost of guessing a PIN
+offline from a leaked file to the point where a short numeric code is the
+binding limit rather than the hash, which is why the floor stays and why this
+ADR still claims nothing stronger than a human-memorable secret.
 
 **`validate()` gains three rejections**, checked after the existing per-step
 rules and after `SingleChannelType`:
@@ -635,8 +706,18 @@ incoherent.
 **`equalPins` is also rejected**: a `duressPin` equal to the `checkInPin` is a
 configuration in which the duress signal can never be given, because the
 confirmation comparison would match first and the page would confirm life. The
-comparison is in constant time, so this rejection is made at validation and not
-at request time, where distinguishing them would be the leak itself.
+comparison is in constant time, so this rejection is made at the moment a PIN is
+set and not at request time, where distinguishing them would be the leak itself.
+
+Under ADR 0024 the two stored values are salted hashes, so **they cannot be
+compared as strings**: two equal PINs hash to two different encodings. The rule
+is therefore checked where the plaintext exists — in the settings request that
+sets one of them, against the other's stored hash. Setting a `duressPin` that
+verifies against the stored `checkInPin`, or the reverse, is refused there.
+This is the one place where the hashing makes a validation rule harder rather
+than easier, and refusing at request time is still right: discovering at
+check-in that the two codes coincide means discovering it by watching which one
+wins.
 
 ### Considered and not adopted
 
@@ -674,13 +755,19 @@ Recorded because they were discussed, so a later reader knows they were weighed:
   failure — one mail account — impossible to configure.
 * Good, because the notice through every channel plus the dashboard gives the
   owner a path back that does not depend on the channel which just failed.
-* Bad, because **it does not stop the attacker the owner described.** A
-  kidnapper who reads the configuration waits out the final grace period. The
-  product must not be marketed as protecting against coercion; what it offers is
-  a delay whose length the owner chooses.
-* Bad, because the final grace notice goes to a phone or a mailbox the attacker
-  may control, and tells them the switch is about to fire. The notice is kept
-  content-free for exactly that reason, but it still confirms the system exists.
+* Good, because the final grace period is **time the owner chooses for
+  themselves**: whatever span they judge they would need to get free, get to a
+  phone and answer, they configure, and the switch cannot fire inside it.
+* Bad, because the delay **is** the whole of what the final grace period
+  contributes, and a span is not a barrier: an attacker who holds the owner past
+  the end of it reaches activation. The documentation must describe it as a
+  window the owner sets to escape through, never as protection against coercion.
+* Good, because the notice reaches the owner wherever they are, through every
+  channel at once, at the one moment when knowing the clock has started is worth
+  something to them.
+* Bad, because the same notice reaches a phone or a mailbox the attacker may
+  control, and tells them the switch is about to fire. Keeping it content-free
+  is what bounds that, and it does not hide that the system exists.
 * Bad, because **SMS delivery becomes mandatory to run the instance**, and no
   SMS provider is implemented or even chosen (Q-014). Until one exists, an
   owner can only satisfy the minimum with the outbox provider, which delivers
@@ -707,12 +794,15 @@ Recorded because they were discussed, so a later reader knows they were weighed:
   outcome rather than the timing** against an attacker who is willing to wait:
   it stops the pipeline and it puts a person outside the system on notice.
 * Bad, because it asks the owner to remember a **second secret under duress**,
-  years after setting it. If they cannot recall it, the mechanism gives them
-  nothing, and the design has no answer to that.
-* Bad, because a duress code entered **by mistake** freezes a vault that should
-  have been running, for thirty days by default. The dashboard shows the freeze
-  and a check-in clears it, so this is recoverable by an owner who notices — and
-  an owner who does not notice loses a month.
+  years after setting it. If they reach for the wrong code the mechanism gives
+  them nothing, and the design has no answer to that. What it can do is let them
+  choose and change the code easily enough to pick one they will not forget
+  (ADR 0024).
+* Good, because the mistake that costs the owner most — signalling duress when
+  nothing is wrong — is the **recoverable** one: the dashboard names the freeze
+  and the day it ends, and one check-in clears it. An owner who never looks
+  loses a month of the switch running; nothing is destroyed and no heir is
+  affected.
 * Bad, because the mirror error is unrecoverable: an owner who, under pressure,
   enters the **ordinary** code confirms life where there is none, and nothing
   here detects that.
@@ -725,15 +815,25 @@ Recorded because they were discussed, so a later reader knows they were weighed:
   instance — including an attacker who has coerced the owner's login — can read
   that a duress signal was given. The signal hides from a person watching the
   owner's screen (clause 7.2), not from a person holding the owner's server.
-* Bad, because the freeze **expires**, which means a patient attacker who waits
-  out `duressFreezePeriod` and then `finalGracePeriod` still gets the
-  activation. The duress signal buys more margin and a human outside the
-  system; it is not a defence that holds forever, and it must not be described
-  as one.
-* Bad, because **two more optional secrets** enter the configuration, and a
+* Good, because a duress signal guarantees the owner
+  `duressFreezePeriod + finalGracePeriod` — thirty-seven days by default — in
+  which nothing can open, and nothing the attacker does shortens it. It also
+  puts a person outside the system on notice on the day it is given, which is
+  the one thing here that can bring help rather than buy time.
+* Bad, because the freeze **expires**, so an attacker who keeps the owner past
+  both spans reaches the activation. The signal must be described as what it is:
+  more than a month of the owner's own, plus somebody told — not a state that
+  holds indefinitely.
+* Bad, because **two more secrets** enter the owner's configuration, and a
   `checkInPin` makes every ordinary check-in a two-step action. The validation
   rules of clause 7.7 keep a half-configured duress signal from existing, but
   they cannot keep an owner from setting a PIN they will forget.
+* Good, because neither PIN is stored in clear (ADR 0024), so a leaked backup of
+  the instance does not hand an attacker the owner's duress code — which would
+  have handed them clause 7.2's whole mechanism.
+* Bad, because a leaked backup still shows **that** a duress PIN is configured,
+  even though not what it is. Hiding its existence is a different problem and
+  ADR 0024 does not solve it.
 * Bad, because the third-party alert needs a delivery path, and the provider
   question (Q-014) is still open. Until a provider exists the contact is
   alerted only through the outbox, which delivers nothing.

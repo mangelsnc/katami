@@ -1,0 +1,87 @@
+{
+  "id": "T-069",
+  "title": "Measure whether the throttle survives two Argon2id verifications per check-in attempt, and gate the hash behind it",
+  "why": "ADR 0024 makes every comparable credential an Argon2id hash at m=65536 KiB, t=3, p=4, and ADR 0023 clause 7.2 requires BOTH the check-in PIN and the duress PIN to be verified on every offered code, with no short-circuit, so that a duress signal cannot be told from a confirmation by response time. That is about 128 MiB and twice the work per attempt. The existing throttle (crates/server/src/throttle.rs) is one counter of five failures in a fifteen-minute window: it bounds how many attempts eventually succeed, and it does not bound how many run at once. A handful of concurrent check-in requests could therefore exhaust the host's memory -- and an instance that cannot serve is an instance that cannot send, which is a path toward activation. ADR 0024 says this is a measurement and not an assumption, so this task measures it and then gates the hash behind whatever the measurement shows is needed.",
+  "scope": {
+    "in": [
+      "A measurement, recorded in the task log, of the peak resident memory and wall time of one Argon2id verification at the project's parameters, and of N concurrent ones",
+      "A bound on how many verifications may be in flight at once, enforced in the server rather than documented",
+      "No hash computed before the throttle and the new bound have both admitted the request, on the login route and on the check-in route",
+      "A rejection, when the bound is reached, that is indistinguishable between a confirmation code, a duress code and a wrong code, so the bound does not become the leak clause 7.2 forbids",
+      "Tests in crates/server/tests/throttle.rs"
+    ],
+    "out": [
+      "Changing the Argon2id parameters: they are ADR 0004's and crates/core's, and lowering them to make this easier is not in scope",
+      "Any rate limit on routes that compute no hash",
+      "The PIN type itself: T-065",
+      "A distributed or cross-process limit: the instance is one process (ADR 0019)"
+    ]
+  },
+  "dod": [
+    {
+      "check": "One Argon2id verification at the project's parameters is measured, and the test asserts the measured peak allocation is at least 60 MiB, so a parameter change that quietly made it cheap would fail here rather than pass silently",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test throttle one_verification_costs_at_least_sixty_mebibytes -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "No hash is computed on the login route before the throttle admits the attempt: under a burst of attempts past MAX_FAILURES the count of verifications performed equals MAX_FAILURES and not the number of requests",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test throttle the_login_route_hashes_nothing_the_throttle_refused -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "No hash is computed on the check-in route before the throttle admits the attempt, counted separately from the login route so a guard on one does not stand in for a guard on the other",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test throttle the_check_in_route_hashes_nothing_the_throttle_refused -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The number of verifications in flight at once never exceeds the configured bound, asserted by observing the concurrent count from inside the verification rather than by timing the requests",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test throttle verifications_in_flight_never_exceed_the_bound -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "When the in-flight bound rejects a check-in request, the response is byte-identical whether the offered code was the confirmation PIN, the duress PIN or neither, so the bound cannot be used to probe which code was given",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test throttle the_in_flight_rejection_does_not_distinguish_the_offered_code -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Removing the in-flight bound makes the in-flight test fail with its own assertion naming the bound, not with a compile error",
+      "verify": "b=$(mktemp) && cp crates/server/src/throttle.rs \"$b\" && python3 -c \"p='crates/server/src/throttle.rs';s=open(p).read();assert 'MAX_IN_FLIGHT' in s,'mutation did not apply: MAX_IN_FLIGHT is not in crates/server/src/throttle.rs';m=s.replace('MAX_IN_FLIGHT','1024',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test throttle verifications_in_flight_never_exceed_the_bound -- --exact 2>&1); }; cp \"$b\" crates/server/src/throttle.rs; echo \"$out\" | grep -q 'panicked at' && echo \"$out\" | grep -q 'in flight'"
+    },
+    {
+      "check": "Computing the hash before consulting the throttle on the check-in route makes the check-in gating test fail with its own assertion, not with a compile error",
+      "verify": "b=$(mktemp) && cp crates/server/src/check_in_routes.rs \"$b\" && python3 -c \"p='crates/server/src/check_in_routes.rs';s=open(p).read();assert 'allows_attempt' in s,'mutation did not apply: allows_attempt is not in crates/server/src/check_in_routes.rs';m=s.replace('allows_attempt','always_allows_for_the_mutation',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test throttle the_check_in_route_hashes_nothing_the_throttle_refused -- --exact 2>&1); }; cp \"$b\" crates/server/src/check_in_routes.rs; echo \"$out\" | grep -q 'panicked at' && echo \"$out\" | grep -q 'verification'"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-069",
+      "expect": "the log carries the measured peak memory and wall time of one verification, as numbers, so nobody has to re-derive them"
+    },
+    {
+      "step": "make test-one T=verifications_in_flight_never_exceed_the_bound",
+      "expect": "after the work: the test passes and takes noticeably longer than a unit test, because it performs real Argon2id work"
+    },
+    {
+      "step": "make verify T=T-069",
+      "expect": "before the work: 1-7 fail because crates/server/tests/throttle.rs does not exist; 8 passes. After: 8 pass, 0 fail"
+    }
+  ],
+  "depends_on": [
+    "T-065"
+  ],
+  "adr": [
+    "0004",
+    "0019",
+    "0023",
+    "0024"
+  ],
+  "estimate_h": 5,
+  "notes": "Source: ADR 0024, the throttle paragraph in clause 5, and ADR 0023 clause 7.2's both-comparisons rule. DO NOT RE-DERIVE: the parameters are m=65536 KiB, t=3, p=4 from crates/core/src/keys.rs (checked 2026-10-26), and clause 7.2 requires two verifications per check-in attempt, so about 128 MiB. Do not lower the parameters to make the bound easier: that is explicitly out of scope and would be changing ADR 0004's primitive to fit a resource problem. The throttle today is one global counter, MAX_FAILURES=5 over WINDOW=900s (crates/server/src/throttle.rs, checked 2026-10-26). It bounds eventual success and not concurrency, which is the gap this task closes; the name MAX_IN_FLIGHT is specified by criterion 6's mutation, so keep it. Criterion 1 is an absolute anchor and not a comparison the code also computes: 60 MiB is a literal no refactor moves, and a relative check against 'what the parameters say' could be defeated by degenerating both. Criterion 5 exists because a resource bound is a side channel if its rejection depends on the offered code -- that would hand back exactly what clause 7.2 pays to hide. Concurrency: touches crates/server/src/throttle.rs, crates/server/src/router.rs and crates/server/src/check_in_routes.rs, and adds crates/server/tests/throttle.rs. It conflicts with T-067 on check_in_routes.rs and with T-070 on router.rs; run it on its own.",
+  "log": [
+    {
+      "ts": "2026-10-26T16:48:18Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Source: ADR 0024, written 2026-10-26 after the owner overruled ADR 0023 clause 7.3. Hashing the comparable credentials turns every login and check-in attempt into 64-128 MiB of Argon2id, and the existing throttle bounds eventual success rather than concurrency. ADR 0024 states this as a measurement and not an assumption, so this task measures it and gates the hash behind the result."
+    }
+  ]
+}

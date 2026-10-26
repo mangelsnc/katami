@@ -81,6 +81,12 @@
       "agent": "planner",
       "action": "created",
       "note": "ADR 0023 sections 1 and 2: the two-distinct-channel-types minimum and the finalGracePeriod field with its seven-day default. Configuration only; the schedule's use of the field is T-061."
+    },
+    {
+      "ts": "2026-10-26T16:50:51Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "ADR 0024 (2026-10-26) decides the owner sets finalGracePeriod and duressFreezePeriod from the instance's settings page rather than only from the configuration file, so a duration may later be read from the settings record instead of PipelineConfig. This task is NOT changed by that: a duration is not a secret, the field and its default are the same either way, and where it is read from is a reorganisation T-071 and Q-035 own. Build it on PipelineConfig as written."
     }
   ]
 }

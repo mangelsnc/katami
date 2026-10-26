@@ -107,6 +107,12 @@
       "agent": "planner",
       "action": "created",
       "note": "ADR 0023 clauses 7.1, 7.3 and 7.4, added 2026-10-26. The freeze as a phase of the pure schedule, and its resumption into a fresh final grace. The route that accepts the PIN is T-067."
+    },
+    {
+      "ts": "2026-10-26T16:50:51Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Checked against ADR 0024 on 2026-10-26: unaffected. This task is the pure schedule, which reads duress_since and duressFreezePeriod and never a PIN. Hashing the PINs changes who stores them and how, not what advance() computes. Its dependency on T-065 stands because T-065 still defines duressFreezePeriod and the freeze's validation rules."
     }
   ]
 }

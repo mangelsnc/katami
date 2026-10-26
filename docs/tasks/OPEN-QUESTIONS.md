@@ -60,10 +60,12 @@ Recommendations below are the planner's. They are not decisions.
 | Q-027 | Accept ADR 0022 (Docker is the install path, the owner is technical by self-selection)? | T-052; T-036; amends 0019 | **closed 2026-10-24**: accepted. T-052 readied |
 | Q-028 | Reachability: how does the instance get a public HTTPS address? | T-036; contest rule 3; the heirs' and check-in links | open |
 | Q-029 | Should ADR 0020 rule 3's sensitive-path list be a governed artefact (an ADR) rather than a tested list in a script? | T-043 criterion 15; any future engine file | **answered 2026-10-25**: (a), the tested list, plus a note in ADR 0020 |
-| Q-030 | Accept ADR 0023 (final grace period, two distinct channel types, late cancellation; supersedes 0016)? | T-060 to T-064; supersession of 0016 | open |
+| Q-030 | Accept ADR 0023 (final grace period, two distinct channel types, late cancellation; supersedes 0016)? | T-060 to T-064; supersession of 0016 | **answered 2026-10-26**: accepted. 0023 is `accepted`, 0016 `superseded by 0023`; clause 7.3 then corrected by 0024 |
 | Q-031 | A duress signal: a second token that confirms life while freezing or silently activating? | T-065 to T-068; ADR 0023 clause 7 | **answered 2026-10-26**: a PIN that both freezes and alerts a third party; the freeze expires |
 | Q-032 | Does unlock accumulate shares across sittings, or stay one sitting (ADR 0015 assumption 3)? | The window late cancellation was reasoned about; T-034 scope; T-062 | open |
-| Q-033 | Which channel reaches the duress contact, and does it reuse a configured provider or need its own? | T-067; ADR 0023 clause 7.5 | open |
+| Q-033 | Which channel reaches the duress contact, and does it reuse a configured provider or need its own? | T-067; ADR 0023 clause 7.5 | **answered 2026-10-26**: the owner configures it; option (a), the configured providers of that channel |
+| Q-034 | Accept ADR 0024 (nothing comparable is stored in clear, and the owner sets it from the interface)? | T-065, T-069, T-070, T-071; corrects 0023 clause 7.3, amends 0015 | open |
+| Q-035 | Does the settings area replace hand-edited configuration entirely, and does it extend to the provider credentials? | T-070, T-071, David's settings pages, the install guide | open |
 
 ## ADRs awaiting acceptance
 
@@ -644,7 +646,16 @@ Recommendations below are the planner's. They are not decisions.
   (status `proposed`); index row in `docs/adr/README.md`.
 * **Blocks:** T-060 to T-064. On acceptance, ADR 0016 becomes
   `superseded by 0023`.
-* **Status:** open
+* **Answered 2026-10-26:** the owner **approved ADR 0023**. ADR 0023 is now
+  `accepted` and ADR 0016 is `superseded by 0023`, with the index updated.
+* **What happened next, the same day:** the owner **overruled clause 7.3** of
+  the ADR they had just accepted — the clause storing both PINs in clear — and
+  then overruled the first correction's mechanics as well. Both corrections are
+  ADR 0024, and clause 7.3 of 0023 carries the amendment in place with the
+  reasoning that was wrong kept and marked. Accepting 0023 is therefore
+  accepting it **as corrected**; the clause as originally written is not the
+  decision.
+* **Status:** **answered 2026-10-26**
 
 ### Q-031 A duress signal
 
@@ -758,7 +769,106 @@ Recommendations below are the planner's. They are not decisions.
   already establishes the fan-out, and because the attack where the owner's
   mail provider is compromised is answered better by the contact being a
   *different address* than by the message taking a different route.
-* **Recorded in:** ADR 0023 clause 7.5; this entry.
+* **Answered 2026-10-26**, translated as ADR 0022 translates the owner's words:
+
+  > "The owner of the vault and of the DMS configures it."
+
+  So the contact and the channel that reaches them are **the owner's
+  configuration**, set from the instance's settings page (ADR 0024), and not a
+  provider interface of their own. That is option **(a)**: one contact, with the
+  channel it belongs to, alerted through the configured providers of that
+  channel exactly as clause 3's final-grace notice fans out. No new provider
+  machinery.
+* **Recorded in:** ADR 0023 clause 7.5 (rewritten with the answer); ADR 0024
+  clause 2, which lists the duress contact among what the settings area sets;
+  this entry.
 * **Blocks:** T-067, which implements the alert. T-065 and T-066 do not depend
-  on it.
+  on it. T-065 stores the contact and rejects its absence, which the answer does
+  not change.
+* **Status:** **answered 2026-10-26**
+
+### Q-034 Accept ADR 0024: nothing comparable is stored in clear, and the owner sets it from the interface
+
+* **Question:** Accept ADR 0024 as written? It is the planner's working-out of
+  two corrections the owner already made, so the substance is theirs; what needs
+  confirming is the mechanics and where the cost lands.
+* **What the owner already decided**, and what is therefore not in question:
+  nothing comparable is stored in clear, and the owner configures it from the
+  interface rather than from a command.
+* **What the ADR adds, and what acceptance is really about:**
+  * **`ownerPassword` moves too**, which the owner's "the PIN or the password"
+    asked for, recorded in a new ADR rather than inside 0023 or by editing the
+    accepted 0015. Reasoning in ADR 0024 clause 4.
+  * **The hash is persisted in the data directory, not in the configuration
+    file**, because the instance writes one and the owner writes the other, and
+    a programmatic rewrite of a hand-edited TOML destroys its comments and
+    races its edits. So settings now live in **two files** and the install guide
+    has to say which is which. ADR 0024 clause 3.
+  * **One plaintext survives, deliberately: the initial `ownerPassword`.** There
+    is no first login without it. The instance hashes it on first start and
+    warns on every start until the owner deletes the field. A backup taken
+    during setup therefore still contains the install password. This is the
+    single remaining instance of the leak the decision closes, and it is bounded
+    to a credential the owner is told to change.
+  * **Neither PIN ever accepts a plaintext from the file**, at any time: an
+    instance that finds one refuses to start.
+  * **A measured cost:** each Argon2id verification is about 64 MiB and tens of
+    milliseconds, and clause 7.2's indistinguishability requires **two** per
+    check-in attempt, about 128 MiB. Unless the throttle admits a request before
+    any hash is computed, the check-in route is a memory-amplification denial of
+    service — and a stalled instance sends nothing, which is a path toward
+    activation. Whether the existing throttle's bounds suffice is **measured by
+    T-069, not assumed.**
+* **What it costs the owner:** at install, nothing they would not already do —
+  they set a password on a page. What it takes away is the ability to read a
+  forgotten PIN out of their own file; what it gives back is changing it in
+  thirty seconds from a page.
+* **What it does not fix, stated so nobody later believes it did:** a reader of
+  the configuration or the settings file still learns **that** a duress PIN is
+  configured, only not what it is. Hiding its existence is a different problem
+  and this does not solve it.
+* **Options:** accept · amend first (say what) · reject.
+  **Recommended: accept.**
+* **Recorded in:** `docs/adr/0024-comparable-secrets-are-hashed.md` (status
+  `proposed`); index row in `docs/adr/README.md`; clause 7.3 and 7.5 of
+  ADR 0023, amended in place.
+* **Blocks:** T-065 (rewritten against it), T-069, T-070, T-071. David's
+  settings pages, which are noted in
+  `docs/notes/for-david-web-decisions.md`.
+* **Status:** open
+
+### Q-035 How far does the settings area go, and does it reach the provider credentials?
+
+* **Question:** The owner said "all of that has to be configurable through the
+  interface". ADR 0024 takes the wide reading: the login password, both PINs,
+  the duress contact and channel, `finalGracePeriod`, `duressFreezePeriod` and
+  the check-in pipeline itself. Two things that reading leaves undecided:
+  1. **Do the provider credentials move to the interface too?** They are
+     replayable, so they are stored in clear whatever page sets them, and a form
+     that collects them is a form holding a replayable secret. The interface
+     would be more usable; nothing is gained at rest.
+  2. **Does the configuration file keep anything the interface cannot set?**
+     ADR 0024 leaves it the data directory, the public address and the language
+     — settings that are properties of the deployment rather than of the owner's
+     plan. Whether even those should be editable from a page is a question about
+     whether the instance can safely change a path it is running on.
+* **Why it is asked rather than decided:** it is the difference between a
+  settings area and a full administration interface, which is a materially
+  larger piece of work on David's side, on the critical path to 10 Feb 2027
+  beside the SMS provider.
+* **Options:** (a) ADR 0024's scope as written — the owner's plan is in the
+  interface, the deployment is in the file, credentials stay in the file ·
+  (b) (a) plus the provider credentials · (c) everything in the interface,
+  including the deployment settings, and the configuration file reduced to a
+  pointer at the data directory.
+  **Recommended: (b).** The credentials are the most error-prone thing an owner
+  pastes and the one a page can validate by sending a test message, which is
+  worth more to contest rule 3 than keeping them out of a form buys. (c) means
+  an instance that can change the path it is reading its own state from, which
+  is a failure mode with no good recovery.
+* **Recorded in:** ADR 0024, `### 2. The owner sets them from a page in the
+  instance`, where the narrower reading's one stated reason is the credentials;
+  this entry; `docs/notes/for-david-web-decisions.md`.
+* **Blocks:** nothing immediately. It decides how many settings endpoints T-070
+  and T-071 cover and how many pages David builds.
 * **Status:** open

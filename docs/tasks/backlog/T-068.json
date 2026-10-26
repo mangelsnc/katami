@@ -88,6 +88,12 @@
       "agent": "planner",
       "action": "created",
       "note": "ADR 0023 clause 7.6, added 2026-10-26. The freeze on the dashboard, kept distinct from the final-grace panel. The alert and the route are T-067."
+    },
+    {
+      "ts": "2026-10-26T16:50:51Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Checked against ADR 0024 on 2026-10-26: unaffected. The dashboard panel reports a freeze and the instant it ends, neither of which is a PIN. Note for whoever builds it: ADR 0024 decides the settings page may name the duress PIN plainly because its reader is the owner configuring it, and must never display or return either PIN's value. The dashboard panel is under the same rule and already satisfies it, since it shows a state and not a credential."
     }
   ]
 }

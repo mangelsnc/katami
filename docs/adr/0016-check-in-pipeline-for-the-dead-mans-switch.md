@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by 0023
 date: 2026-10-18
 deciders: [mangel]
 consulted: []
@@ -8,7 +8,11 @@ informed: []
 
 # Check-in pipeline for the dead man's switch
 
-Supersedes [ADR 0005](0005-two-activation-mechanisms.md) once accepted.
+Supersedes [ADR 0005](0005-two-activation-mechanisms.md). **Superseded in turn
+by [ADR 0023](0023-final-grace-period-and-channel-diversity.md)** (accepted
+2026-10-26): exhausting the last step is no longer activation. This ADR stays
+the record of the pipeline's base semantics, which 0023 keeps except where it
+says otherwise.
 
 ## Context and Problem Statement
 
