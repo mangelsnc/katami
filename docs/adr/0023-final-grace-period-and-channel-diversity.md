@@ -18,27 +18,26 @@ computes the pipeline as a pure function, `pipeline.rs` validates the
 configuration, and T-033 built activation. The owner has since changed three
 things about it and settled a fourth that 0016 left open.
 
-Verbatim, 2026-10-25:
+The owner's words, 2026-10-25, translated as ADR 0022 translates theirs:
 
-> "El SMS como parte de los canales de heartbeat: email y SMS, el usuario
-> decide que flujo usar, pero debe de usar al menos dos canales distintos,
-> cuando el primer canal falla, activa el segundo, si el segundo falla, activa
-> el tercero (y asi hasta n canales configurados)"
+> "SMS as part of the heartbeat channels: email and SMS, the user decides which
+> flow to use, but must use at least two distinct channels. When the first
+> channel fails it activates the second, if the second fails it activates the
+> third, and so on for as many channels as are configured."
 
-> "quiero un periodo de gracia final, quiero cubrir un escenario concreto:
-> Alguien 'secuestra' al legador hasta que expiren los heartbeats, le privan de
-> acceso movil, de equipos informaticos... etc. Quiero que tenga la posibilidad
-> de configurar un 'periodo de gracia' para 'escapar' de la situacion."
+> "I want a final grace period. I want to cover a specific scenario: someone
+> 'kidnaps' the person leaving the estate until the heartbeats expire, denying
+> them mobile access, computers and so on. I want them to have the option of
+> configuring a 'grace period' to 'escape' from the situation."
 
-> "Cuando el ultimo canal falla, tendria que avisar de que se te considera
-> muerto en este punto, y tu ya sabes que configuraste un periodo de gracia. Es
-> como la apertura retardada de una caja fuerte de banco."
+> "When the last channel fails it should warn that you are considered dead at
+> this point, and you already know you configured a grace period. It is like
+> the delayed opening of a bank vault."
 
-> "me gustan tus propuestas, y la cancelacion tardia hasta que se abra la
-> boveda"
+> "I like your proposals, and late cancellation until the vault is opened."
 
 Most of the first quote is already ADR 0016: the ordered pipeline with
-hand-over on failure *is* "cuando el primer canal falla, activa el segundo", and
+hand-over on failure *is* "when the first channel fails it activates the second", and
 `smsProviders` and `Channel::Sms` already exist with their own validation rule.
 What is new there is a **minimum**: at least two channels, which 0016 does not
 require — its only rule is that the pipeline is not empty, so a single mail step
@@ -95,7 +94,7 @@ For stopping an activation that should not have happened:
 * **C1. A check-in cancels only until the activation event fires** (ADR 0016 as
   implemented in spirit)
 * **C2. A check-in cancels until a vault is actually opened** — the owner's
-  "cancelacion tardia hasta que se abra la boveda"
+  "late cancellation until the vault is opened"
 * **C3. A duress signal**: a second token that appears to confirm life while
   freezing the instance or silently activating it
 
@@ -271,9 +270,24 @@ either opens the vault or does not, so a cancellation can never find partial
 shares waiting. The window the owner described does not exist in the current
 design.
 
-This ADR **does not resolve that**, because which model is right is ADR 0015's
-question and it is already open with the owner as Q-008. What this ADR decides
-is the rule in either case:
+**The owner settled this on 2026-10-26: unlock stays one sitting**, and gave a
+reason the design did not have. In most real uses one of the shareholders will
+be a **notary or comparable professional**, and the opening is an event those
+people already hold in person, with everyone present. One sitting is not a
+constraint the product imposes on them — it is what they were going to do
+anyway. The convenience of letting heirs drift in over days buys nothing for
+the case the product is actually for, and costs the instance holding recovery
+material for days for an owner who may be alive.
+
+Recorded as a correction, because the question reached the owner through an
+error: they were told heirs enter shares over days, which is not what ADR 0015
+says. They approved a consequence derived from that mistake before it was
+caught. The decision above is theirs with the premise corrected, and Q-008 —
+which asks the same question from ADR 0015's side — is answered by it.
+
+The rule below therefore governs the one-sitting case; the accumulation branch
+is kept because it states what would have to be built if that assumption is
+ever revisited:
 
 * **If unlock stays one sitting (ADR 0015 as written):** cancellation is simple.
   Every vault not yet opened closes, nothing partial is held, and the only
@@ -298,6 +312,36 @@ after one. Heirs already notified are **not** told that the activation was
 cancelled: no message is sent. Telling them would confirm to anyone holding the
 owner that a cancellation happened, and would mean the instance sends mail about
 a person who is alive and has just said so.
+
+### 6. SMS is sent from a numeric sender, never a name
+
+An SMS whose sender is text — `ETERNIA` rather than a number — is **blocked
+outright** by Spanish operators unless the name is pre-registered in the CNMC
+*Registro de Alias*, mandatory since 15 September 2026 under Orden
+TDF/149/2025. Registration requires a tax ID, a legal representative and proof
+of a legitimate claim to the name (a registered trademark, a trade name, a
+Commercial Registry entry or a domain), and takes up to a month. The provider
+is expressly forbidden from supplying the holder's details on the sender's
+behalf.
+
+For an individual self-hosting a dead man's switch that is not a path. A
+**purely numeric sender falls outside the regulation** and needs no
+registration at all, in Spain or anywhere else found.
+
+So the numeric sender is a decision, not a default: Eternia sends from a
+number, and the configuration offers no way to set an alphanumeric sender.
+This is recorded as a decision precisely because it looks like a cosmetic
+shortcoming — a later reader will be tempted to "improve" it into a branded
+sender and will silently break delivery to every Spanish number. If a
+deployment ever needs a name, registering it is the owner's own undertaking
+and the code should not make it easy by accident.
+
+The same shape is spreading: other EU states may follow Spain, and the numeric
+default protects against that too. The enforcement date already moved twice
+(7 June, then 15 September 2026), interpretation is still settling, and this
+exemption is the load-bearing assumption of the whole SMS path, so
+**`make rules` must re-check it before the February 2027 deadline** rather
+than trusting this paragraph.
 
 ### Considered and not adopted
 
