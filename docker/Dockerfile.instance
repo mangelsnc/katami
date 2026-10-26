@@ -43,6 +43,6 @@ COPY --from=server /build/target/release/eternia-server /usr/local/bin/eternia-s
 RUN mkdir -p /data /etc/eternia
 VOLUME /data
 
-EXPOSE 8080
+EXPOSE 5000
 
 CMD ["eternia-server"]

@@ -12,7 +12,7 @@ dataDirectory = "/data"
 
 # The address heirs will be sent to. On a machine with no public address this
 # stays as it is, and the check-in and unlock links only work locally.
-publicBaseUrl = "http://localhost:8080"
+publicBaseUrl = "http://localhost:5000"
 
 # The language of the messages this instance sends you, and of the notice
 # your heirs receive when the switch fires: "en" or "es".

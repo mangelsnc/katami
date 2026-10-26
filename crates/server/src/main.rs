@@ -12,7 +12,7 @@ use eternia_server::throttle::{Clock, SystemClock};
 use eternia_server::{router, runner, Config, Instance};
 
 const DEFAULT_CONFIG: &str = "/etc/eternia/eternia.toml";
-const DEFAULT_ADDRESS: &str = "0.0.0.0:8080";
+const DEFAULT_ADDRESS: &str = "0.0.0.0:5000";
 
 #[tokio::main]
 async fn main() -> ExitCode {
