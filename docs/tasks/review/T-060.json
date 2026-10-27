@@ -99,6 +99,12 @@
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-10-27T18:57:33Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "PipelineConfig gains finalGracePeriod (Option<Duration>, private, read through final_grace_period() which returns 7d when absent and keeps an explicit 0s) and validate() gains a channel-type minimum checked after the per-step rules. The rejection is two unit variants rather than one carrying the missing Channel: criterion 7's mutation replaces PipelineError::SingleChannelType with PipelineError::EmptyPipeline and requires the result to compile, which no payload-carrying form can do. SingleChannelType is the mail-only case and SingleChannelTypeSmsOnly the SMS-only one; each message names the channel to add. deploy/eternia.toml gains an smsProviders block, a second step and a commented finalGracePeriod, plus prose on both rules. Two existing fixtures stopped validating and were fixed: activation.rs gains an SMS provider and a second step (notify_heirs only reads mail_providers, so the fall-through assertions are untouched), and pipeline_schedule.rs's generated margin property now draws 2-4 steps instead of 1-4 and alternates mail/SMS, since one step is no longer a valid pipeline. All nine criteria run and pass."
     }
   ]
 }
