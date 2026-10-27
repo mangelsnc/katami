@@ -191,11 +191,11 @@ pub enum PipelineError {
     },
     MissingOwnerEmail(String),
     MissingOwnerPhone(String),
-    /// Every step is a mail step: the mail account the owner loses silences
-    /// all of them at once (ADR 0023).
-    SingleChannelType,
-    /// The same failure on the other channel: every step is an SMS step.
-    SingleChannelTypeSmsOnly,
+    /// Every step resolves to the same channel, so one lost account silences
+    /// all of them at once (ADR 0023). `missing` is the channel to add.
+    SingleChannelType {
+        missing: Channel,
+    },
 }
 
 impl std::fmt::Display for PipelineError {
@@ -232,12 +232,16 @@ impl std::fmt::Display for PipelineError {
                 f,
                 "the step using the SMS provider {id:?} has no owner phone number to send to"
             ),
-            Self::SingleChannelType => f.write_str(
-                "every notification step sends mail, and they all fail together: add a step on SMS",
-            ),
-            Self::SingleChannelTypeSmsOnly => f.write_str(
-                "every notification step sends SMS, and they all fail together: add a step on mail",
-            ),
+            Self::SingleChannelType { missing } => {
+                let (present, absent) = match missing {
+                    Channel::Mail => ("SMS", "mail"),
+                    Channel::Sms => ("mail", "SMS"),
+                };
+                write!(
+                    f,
+                    "every notification step sends {present}, and they all fail together: add a step on {absent}"
+                )
+            }
         }
     }
 }
@@ -299,10 +303,12 @@ impl PipelineConfig {
         }
 
         if channels.len() < 2 {
-            return Err(if channels.contains(&Channel::Mail) {
-                PipelineError::SingleChannelType
-            } else {
-                PipelineError::SingleChannelTypeSmsOnly
+            return Err(PipelineError::SingleChannelType {
+                missing: if channels.contains(&Channel::Mail) {
+                    Channel::Sms
+                } else {
+                    Channel::Mail
+                },
             });
         }
         Ok(())

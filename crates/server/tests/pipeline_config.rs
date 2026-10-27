@@ -4,7 +4,7 @@
 //! fails years later, on the one day it has to work. Every test here is a
 //! way that happens.
 
-use eternia_server::config::Config;
+use eternia_server::config::{Config, ConfigError};
 use eternia_server::pipeline::{
     Delivery, Duration, Message, OutboxProvider, PipelineConfig, Provider, ProviderType,
     OUTBOX_DIRECTORY,
@@ -458,5 +458,53 @@ fn a_worse_problem_is_reported_before_the_channel_minimum() {
     assert!(
         !rendered.contains("SMS"),
         "the channel minimum did not pre-empt the duplicate order: {rendered}"
+    );
+}
+
+/// ADR 0023 section 1 gives `validate()` one rejection for the channel
+/// minimum, carrying the channel the pipeline is missing. One discriminant
+/// for both cases, and the two errors still differ.
+#[test]
+fn one_rejection_carries_the_missing_channel() {
+    let mail_only = card_shaped_config()
+        .replace(r#"id = "backup-sms""#, r#"id = "backup-mail""#)
+        .replace("[[pipeline.smsProviders]]", "[[pipeline.mailProviders]]")
+        .replace(r#"provider = "backup-sms""#, r#"provider = "backup-mail""#);
+    let sms_only = card_shaped_config()
+        .replace(r#"id = "primary-mail""#, r#"id = "primary-sms""#)
+        .replace("[[pipeline.mailProviders]]", "[[pipeline.smsProviders]]")
+        .replace(
+            r#"provider = "primary-mail""#,
+            r#"provider = "primary-sms""#,
+        );
+
+    let missing_sms = match Config::parse(&mail_only).expect_err("a pipeline on mail alone") {
+        ConfigError::Pipeline(error) => error,
+        other => panic!("the channel minimum is a pipeline rejection: {other}"),
+    };
+    let missing_mail = match Config::parse(&sms_only).expect_err("a pipeline on SMS alone") {
+        ConfigError::Pipeline(error) => error,
+        other => panic!("the channel minimum is a pipeline rejection: {other}"),
+    };
+
+    assert_eq!(
+        std::mem::discriminant(&missing_sms),
+        std::mem::discriminant(&missing_mail),
+        "both cases are the same rejection: {missing_sms} / {missing_mail}"
+    );
+    assert_ne!(
+        missing_sms, missing_mail,
+        "the rejection carries which channel is missing"
+    );
+
+    let sms_text = format!("{missing_sms}");
+    assert!(
+        sms_text.contains("add a step on SMS") && !sms_text.contains("add a step on mail"),
+        "the mail-only pipeline is told to add SMS: {sms_text}"
+    );
+    let mail_text = format!("{missing_mail}");
+    assert!(
+        mail_text.contains("add a step on mail") && !mail_text.contains("add a step on SMS"),
+        "the SMS-only pipeline is told to add mail: {mail_text}"
     );
 }
