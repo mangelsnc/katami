@@ -38,8 +38,9 @@ const DAY: u64 = 86_400;
 const CLOSED_BODY: &str = r#"{"message":"not found"}"#;
 
 /// One mail provider, then a second: the order the fall-through follows.
-/// A single 5-day step with a 10-day grace, so activation is reachable in one
-/// hand-over-free cycle.
+/// A 5-day mail step with a 10-day grace, so activation is reachable in one
+/// hand-over-free cycle, and an SMS step behind it because a pipeline needs
+/// two channel types to validate (ADR 0023).
 fn config_text(data_directory: &std::path::Path, language: &str) -> String {
     format!(
         r#"
@@ -51,6 +52,7 @@ language = "{language}"
 
 [pipeline]
 email = "owner@example.org"
+phoneNumber = "+34600000000"
 
 [[pipeline.mailProviders]]
 id = "primary-mail"
@@ -60,11 +62,21 @@ type = "outbox"
 id = "backup-mail"
 type = "outbox"
 
+[[pipeline.smsProviders]]
+id = "backup-sms"
+type = "outbox"
+
 [[pipeline.notificationPipeline]]
 order = 1
 provider = "primary-mail"
 frequency = "5d"
 gracePeriod = "10d"
+
+[[pipeline.notificationPipeline]]
+order = 2
+provider = "backup-sms"
+frequency = "2d"
+gracePeriod = "6d"
 "#,
         data_directory.display()
     )
@@ -97,7 +109,7 @@ impl Providers {
     fn accepting_all() -> Self {
         Self {
             sent: Mutex::new(Vec::new()),
-            accepting: ["primary-mail", "backup-mail"]
+            accepting: ["primary-mail", "backup-mail", "backup-sms"]
                 .into_iter()
                 .map(String::from)
                 .collect(),

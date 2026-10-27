@@ -29,12 +29,26 @@ language = "en"
 # The only provider type is "outbox": it writes each message to a file under
 # dataDirectory/outbox and delivers nothing. No mail or SMS provider has been
 # chosen yet.
+#
+# A pipeline must use at least two different channels, mail and SMS, because
+# the account you lose takes every step behind it with it (ADR 0023). Two mail
+# steps to two addresses do not count as two channels.
+#
+# finalGracePeriod is the delay between the last step running out and your
+# heirs being told. It is there so an absence longer than the pipeline --
+# hospital, detention, a country with no coverage -- can still be stopped.
+# Leave it out and it is 7 days; "0s" switches it off.
 
 # [pipeline]
 # email = "you@example.org"
 # phoneNumber = "+34600000000"
+# finalGracePeriod = "7d"
 # [[pipeline.mailProviders]]
 # id = "my-mail"
+# type = "outbox"
+# settings = { }
+# [[pipeline.smsProviders]]
+# id = "my-sms"
 # type = "outbox"
 # settings = { }
 # [[pipeline.notificationPipeline]]
@@ -43,3 +57,9 @@ language = "en"
 # frequency = "7d"
 # gracePeriod = "30d"
 # reminders = ["7d", "1d"]
+# [[pipeline.notificationPipeline]]
+# order = 2
+# provider = "my-sms"
+# frequency = "2d"
+# gracePeriod = "10d"
+# reminders = ["1d"]

@@ -87,6 +87,18 @@
       "agent": "planner",
       "action": "note",
       "note": "ADR 0024 (2026-10-26) decides the owner sets finalGracePeriod and duressFreezePeriod from the instance's settings page rather than only from the configuration file, so a duration may later be read from the settings record instead of PipelineConfig. This task is NOT changed by that: a duration is not a secret, the field and its default are the same either way, and where it is read from is a reorganisation T-071 and Q-035 own. Build it on PipelineConfig as written."
+    },
+    {
+      "ts": "2026-10-27T18:45:59Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-27T18:45:59Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
     }
   ]
 }

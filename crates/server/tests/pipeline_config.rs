@@ -342,3 +342,121 @@ fn the_shipped_examples_pipeline_parses_when_uncommented() {
     );
     Config::parse(&uncommented).expect("the shipped example is a working configuration");
 }
+
+/// Two different channel types, because the mail account the owner loses
+/// takes every mail step behind it (ADR 0023).
+#[test]
+fn mail_only_pipeline_is_rejected() {
+    let text = card_shaped_config()
+        .replace(r#"id = "backup-sms""#, r#"id = "backup-mail""#)
+        .replace("[[pipeline.smsProviders]]", "[[pipeline.mailProviders]]")
+        .replace(r#"provider = "backup-sms""#, r#"provider = "backup-mail""#);
+    assert!(!text.contains("smsProviders"), "the fixture is mail only");
+
+    let error = Config::parse(&text).expect_err("a pipeline on mail alone is refused");
+
+    let rendered = format!("{error}");
+    assert!(
+        rendered.contains("SMS"),
+        "the owner is told to add an SMS step: {rendered}"
+    );
+}
+
+#[test]
+fn sms_only_pipeline_is_rejected() {
+    let text = card_shaped_config()
+        .replace(r#"id = "primary-mail""#, r#"id = "primary-sms""#)
+        .replace("[[pipeline.mailProviders]]", "[[pipeline.smsProviders]]")
+        .replace(
+            r#"provider = "primary-mail""#,
+            r#"provider = "primary-sms""#,
+        );
+    assert!(!text.contains("mailProviders"), "the fixture is SMS only");
+
+    let error = Config::parse(&text).expect_err("a pipeline on SMS alone is refused");
+
+    let rendered = format!("{error}");
+    assert!(
+        rendered.contains("mail"),
+        "the owner is told to add a mail step: {rendered}"
+    );
+}
+
+/// The minimum counts channel types, not steps: two addresses behind two mail
+/// providers still fail together.
+#[test]
+fn two_steps_of_one_type_do_not_satisfy_the_minimum() {
+    assert!(
+        Config::parse(&card_shaped_config()).is_ok(),
+        "one mail step and one SMS step is a valid pipeline"
+    );
+
+    let two_mail = card_shaped_config()
+        .replace(r#"id = "backup-sms""#, r#"id = "backup-mail""#)
+        .replace("[[pipeline.smsProviders]]", "[[pipeline.mailProviders]]")
+        .replace(r#"provider = "backup-sms""#, r#"provider = "backup-mail""#);
+    assert_eq!(
+        two_mail
+            .matches("[[pipeline.notificationPipeline]]")
+            .count(),
+        2,
+        "the second fixture still has two steps"
+    );
+    assert!(
+        Config::parse(&two_mail).is_err(),
+        "two mail steps to two providers are still one channel type"
+    );
+}
+
+#[test]
+fn absent_final_grace_defaults_to_seven_days() {
+    let text = card_shaped_config();
+    assert!(
+        !text.contains("finalGracePeriod"),
+        "the fixture leaves the field out"
+    );
+
+    let pipeline = pipeline_of(&text);
+
+    assert_eq!(pipeline.final_grace_period().as_secs(), 7 * 86_400);
+}
+
+/// `0s` is ADR 0016's timing exactly: the switch fires as the last step ends.
+#[test]
+fn explicit_zero_final_grace_is_kept() {
+    let text = card_shaped_config().replace(
+        r#"phoneNumber = "+34600000000""#,
+        "phoneNumber = \"+34600000000\"\nfinalGracePeriod = \"0s\"",
+    );
+    assert!(text.contains(r#"finalGracePeriod = "0s""#));
+
+    let pipeline = pipeline_of(&text);
+
+    assert_eq!(pipeline.final_grace_period().as_secs(), 0);
+    assert!(pipeline.final_grace_period().is_zero());
+}
+
+/// The channel minimum is checked last, so a configuration that is broken in
+/// a worse way is still told about that first.
+#[test]
+fn a_worse_problem_is_reported_before_the_channel_minimum() {
+    let text = card_shaped_config()
+        .replace(r#"id = "backup-sms""#, r#"id = "backup-mail""#)
+        .replace("[[pipeline.smsProviders]]", "[[pipeline.mailProviders]]")
+        .replace(r#"provider = "backup-sms""#, r#"provider = "backup-mail""#)
+        .replacen("order = 2", "order = 1", 1);
+    assert!(!text.contains("smsProviders"), "the fixture is mail only");
+    assert_eq!(text.matches("order = 1").count(), 2);
+
+    let error = Config::parse(&text).expect_err("the duplicate order is refused");
+
+    let rendered = format!("{error}");
+    assert!(
+        rendered.contains("order 1"),
+        "the duplicate order is what the owner is told about: {rendered}"
+    );
+    assert!(
+        !rendered.contains("SMS"),
+        "the channel minimum did not pre-empt the duplicate order: {rendered}"
+    );
+}
