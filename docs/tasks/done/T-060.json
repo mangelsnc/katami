@@ -121,6 +121,24 @@
       "agent": "planner",
       "action": "note",
       "note": "DoD corrected after the verifier returned the task against criterion 7 rather than the work. Criterion 7 is deleted, not weakened, and a different criterion takes its number.\n\nWhy deleted. Its probe renamed PipelineError::SingleChannelType to PipelineError::EmptyPipeline at the first construction site and required the mail-only test to panic. It proved only that the test panics, which it does anyway once the rule is dead, because expect_err fails on an Ok. The verifier reproduced that: with 'if false && channels.len() < 2' the criterion's exact command exits 0. A criterion that passes with the feature it names switched off is decorative, and the T-032 precedent is that such a criterion is removed rather than patched.\n\nNothing is lost by removing it. The property it was meant to hold -- the rule dies and the DoD notices -- is already held by criteria 1, 2 and 3, each of which parses a single-channel fixture and asserts the rejection; the verifier confirmed all three fail when the guard is disabled. Keeping a weaker probe for appearance would be the mistake the house rule names.\n\nThe real harm it did was different, and the replacement addresses that. By requiring the substituted variant to compile, the criterion forbade any payload-carrying variant and so silently overrode ADR 0023 section 1, which gives validate() ONE rejection, SingleChannelType, whose message names the missing channel. The implementer shipped two unit variants to satisfy it; the verifier rewrote pipeline.rs into the ADR's shape, SingleChannelType { missing: Channel }, and it passed criteria 1-6 and 8 while failing 7 on error[E0559]. Nine criteria were green over a divergence from an accepted ADR because nothing in the DoD held the code to the ADR's text.\n\nThe new criterion 7 pins that contract by executing it, not by grepping it. It asserts the mail-only and SMS-only rejections share one std::mem::discriminant -- which two sibling unit variants cannot -- and that the two errors are nevertheless unequal, which a single payload-free variant cannot, since dropping the Channel would make them equal. Both halves are load-bearing and together they admit exactly the ADR's shape. The messages are still checked for naming the channel to add and not the one already present, so a message that names both does not pass. PipelineError is public and reachable through ConfigError::Pipeline, so the test needs no new API.\n\nNo criterion constrains the variant's spelling or internals beyond what the ADR decides, and criterion 7 fails independently of 1-3: those die when the rule stops firing, this one dies when the rule fires in the wrong shape.\n\ndeploy/eternia.toml's prose ('Leave it out and it is 7 days; 0s switches it off') gets no criterion of its own. Both halves of that sentence are already executed against the code by criteria 4 and 5, so a criterion here would only re-assert the same two facts through a grep, which proves which words appear and never that they are true. What is left is whether an owner understands the wording, and that is a person's judgement, now a step in manual_check rather than a manual criterion -- it does not merit blocking the task.\n\nScope is unchanged. scope.in now says the rejection is single and carries the missing Channel, which is what ADR 0023 always said. The implementation returns to one variant in the next pass."
+    },
+    {
+      "ts": "2026-10-27T21:23:09Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-27T21:29:16Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "PipelineError::SingleChannelType { missing: Channel } replaces the two sibling unit variants, which is ADR 0023 section 1's shape: one rejection, whose Display names the channel to add and not the one already present. validate() computes the missing channel from the set it already built; nothing else in the rule changed, and the existing fixtures in activation.rs and pipeline_schedule.rs stay as the first pass left them. The new test one_rejection_carries_the_missing_channel reaches the error through ConfigError::Pipeline and asserts one discriminant across the mail-only and SMS-only cases, inequality between the two errors, and that each message names only the missing channel. Probed in the tree and restored after each: a single payload-free variant fails the inequality assertion, two sibling unit variants fail the discriminant assertion (Discriminant(9) vs Discriminant(10)), and disabling the rule with 'if false && channels.len() < 2' fails it too, so it is not decorative. All nine criteria run and pass."
+    },
+    {
+      "ts": "2026-10-27T22:30:10Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }
