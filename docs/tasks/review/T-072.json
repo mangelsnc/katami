@@ -78,6 +78,12 @@
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-10-27T22:55:12Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Strengthened the three loose tests in crates/server/tests/pipeline_config.rs. mail_only_pipeline_is_rejected and sms_only_pipeline_is_rejected now assert the PipelineError variant with its Channel payload by equality and the whole rendered sentence as a literal, instead of contains() on a word both sentences carry. a_step_needs_the_address_its_channel_sends_to asserts MissingOwnerEmail(\"primary-mail\") and MissingOwnerPhone(\"backup-sms\") by equality instead of is_err(), so each half is pinned to the provider of its own channel. Added a rejection_of() helper that unwraps ConfigError::Pipeline, and imported Channel and PipelineError. one_rejection_carries_the_missing_channel is untouched. crates/server/src/pipeline.rs is untouched: git diff of crates/server/src since branch HEAD is empty. Both mutations were run in a scratch worktree (make worktree N=t072-mutate, removed after): reversing the Display mapping now fails mail_only_pipeline_is_rejected, sms_only_pipeline_is_rejected and one_rejection_carries_the_missing_channel, where before it failed only the last; exchanging the two match arms in validate() fails a_step_needs_the_address_its_channel_sends_to. make verify T=T-072 is 6 pass, 0 fail. Note for the verifier: the stale-binary hazard recurred. After the scratch worktree ran the mutated build, the main tree's targeted run reproduced the mutated failure with a clean source; touch crates/server/src/pipeline.rs forced a recompile and the suite is 18/18 green. The scratch worktree evidently shared the cargo target volume. If a targeted run disagrees with the source, touch before believing it."
     }
   ]
 }
