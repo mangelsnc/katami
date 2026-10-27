@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-10-26
 deciders: [mangel]
 consulted: []
@@ -178,7 +178,30 @@ and changes, with no file editing and no command:
   configuration, not a separate provider interface);
 * `finalGracePeriod` and `duressFreezePeriod`;
 * the check-in pipeline itself — the steps, their order, the owner's email and
-  phone.
+  phone;
+* **the provider credentials** — the Resend key, the SMTP host and password,
+  the SMS provider's key. Q-035, answered 2026-10-27.
+
+The credentials are the one group whose inclusion needed an argument, because
+hashing them is impossible: they are replayed to the provider, so the instance
+needs the original whatever page sets them, and a form that collects them is a
+form holding a replayable secret. They are in the interface anyway, for a
+reason that has nothing to do with storage: **they are the most error-prone
+thing an owner ever pastes, and a page can validate them by sending a test
+message**. An owner who mistypes an SMTP password into a TOML file finds out
+when their switch fails to reach them; an owner who mistypes it into a page
+finds out in five seconds. For a product whose failure mode is silence, that
+is worth more than keeping them out of a form costs.
+
+What stays in the configuration file is `dataDirectory`, `publicBaseUrl` and
+`language` — three fields, every one a property of **where the instance runs**
+rather than of what the owner wants it to do. The owner asked for a platform
+that is "100% configurable, simply", which read literally would put these in
+the interface too; they settled on leaving them out after one failure was put
+to them. A page that can change `dataDirectory` can leave the instance reading
+state from somewhere its state is not, and recovering from that needs the
+login, which needs the state. The install guide must be honest that a first run
+still touches a file, and that the distance from "100%" is those three lines.
 
 The owner said "all of that has to be configurable through the interface", and
 the wider reading is taken deliberately: a frequency or a grace period an owner

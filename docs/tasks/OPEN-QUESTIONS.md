@@ -64,8 +64,8 @@ Recommendations below are the planner's. They are not decisions.
 | Q-031 | A duress signal: a second token that confirms life while freezing or silently activating? | T-065 to T-068; ADR 0023 clause 7 | **answered 2026-10-26**: a PIN that both freezes and alerts a third party; the freeze expires |
 | Q-032 | Does unlock accumulate shares across sittings, or stay one sitting (ADR 0015 assumption 3)? | The window late cancellation was reasoned about; T-034 scope; T-062 | open |
 | Q-033 | Which channel reaches the duress contact, and does it reuse a configured provider or need its own? | T-067; ADR 0023 clause 7.5 | **answered 2026-10-26**: the owner configures it; option (a), the configured providers of that channel |
-| Q-034 | Accept ADR 0024 (nothing comparable is stored in clear, and the owner sets it from the interface)? | T-065, T-069, T-070, T-071; corrects 0023 clause 7.3, amends 0015 | open |
-| Q-035 | Does the settings area replace hand-edited configuration entirely, and does it extend to the provider credentials? | T-070, T-071, David's settings pages, the install guide | open |
+| Q-034 | Accept ADR 0024 (nothing comparable is stored in clear, and the owner sets it from the interface)? | T-065, T-069, T-070, T-071; corrects 0023 clause 7.3, amends 0015 | **answered 2026-10-27**: accepted |
+| Q-035 | Does the settings area replace hand-edited configuration entirely, and does it extend to the provider credentials? | T-070, T-071, David's settings pages, the install guide | **answered 2026-10-27**: (b), the credentials included |
 
 ## ADRs awaiting acceptance
 
@@ -832,10 +832,15 @@ Recommendations below are the planner's. They are not decisions.
 * **Recorded in:** `docs/adr/0024-comparable-secrets-are-hashed.md` (status
   `proposed`); index row in `docs/adr/README.md`; clause 7.3 and 7.5 of
   ADR 0023, amended in place.
-* **Blocks:** T-065 (rewritten against it), T-069, T-070, T-071. David's
-  settings pages, which are noted in
+* **Answered 2026-10-27: accepted.** The owner read a summary of the ADR in
+  conversation -- the replayed/compared distinction, what hashing buys, the
+  three costs (the install password staying in the file until deleted, ~64 MiB
+  per verification twice per attempt, and settings split across two files), and
+  what it does not fix -- and accepted it as written.
+* **Blocks:** nothing now. T-065 (rewritten against it), T-069, T-070 and T-071
+  may be readied, and David's settings pages are noted in
   `docs/notes/for-david-web-decisions.md`.
-* **Status:** open
+* **Status:** **closed 2026-10-27** -- accepted
 
 ### Q-035 How far does the settings area go, and does it reach the provider credentials?
 
@@ -866,9 +871,27 @@ Recommendations below are the planner's. They are not decisions.
   worth more to contest rule 3 than keeping them out of a form buys. (c) means
   an instance that can change the path it is reading its own state from, which
   is a failure mode with no good recovery.
+* **Answered 2026-10-27: (b)** -- the owner's whole plan in the interface, the
+  provider credentials included.
+
+  The owner's instruction was wider than (b): *"Piensa en el caso de un usuario
+  no tecnico. La plataforma tiene que ser 100% configurable de manera
+  sencilla."* ("Think about the non-technical user. The platform has to be 100%
+  configurable, simply.") Read literally that is (c), and it was put to them
+  that (c) carries one failure with no recovery: a page that can change
+  `dataDirectory` can leave the instance reading state from somewhere its state
+  is not, and fixing that needs the login, which needs the state. They settled
+  on (b) with the deployment settings left in the file.
+
+  So the file keeps exactly three fields -- `dataDirectory`, `publicBaseUrl`,
+  `language` -- and every one of them is a property of **where the instance
+  runs**, not of what the owner wants it to do. Nothing about a vault, a
+  schedule, a channel, a contact or a secret is in a file any more. The install
+  guide has to be honest that a first run still touches one, and the gap to
+  "100% configurable" is those three lines.
 * **Recorded in:** ADR 0024, `### 2. The owner sets them from a page in the
   instance`, where the narrower reading's one stated reason is the credentials;
   this entry; `docs/notes/for-david-web-decisions.md`.
-* **Blocks:** nothing immediately. It decides how many settings endpoints T-070
-  and T-071 cover and how many pages David builds.
-* **Status:** open
+* **Blocks:** nothing. It decides how many settings endpoints T-070 and T-071
+  cover and how many pages David builds; both grow by the provider credentials.
+* **Status:** **closed 2026-10-27** -- (b)
