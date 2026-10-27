@@ -1,4 +1,12 @@
 # All work happens in containers: nothing is installed on the machine (ADR 0003).
+
+# Without this, Compose names the project after the directory, so every
+# worktree builds its own `<dirname>-dev` image and its own cache volumes.
+# Twenty-five stray images and eighty-five stray volumes accumulated that way
+# before anyone noticed. An agent that wants its own isolated set overrides
+# COMPOSE_PROJECT_NAME, keeping the `eternia` prefix so a human can find them.
+name: eternia
+
 services:
   dev:
     build:

@@ -1,0 +1,138 @@
+{
+  "id": "T-065",
+  "title": "Hold the check-in and duress PINs as Argon2id hashes the instance can only compare",
+  "why": "ADR 0023 clause 7.2 makes the duress signal a code on the one check-in link, because an attacker who can see two options makes the owner use the safe one. ADR 0024 then decides what the instance stores: both PINs are Argon2id hashes and never a plaintext, because a secret the instance only ever compares does not need to be reproduced, and a cleartext duressPin in a file hands a reader of that file both the fact that the owner holds the card and the card itself -- which is clause 7.2's whole mechanism, given away. This task is the stored credential and the rules that refuse a half-configured duress signal at start rather than on the day it matters: a PIN with nobody to alert, a duress PIN with no confirmation PIN to hide behind, two PINs that coincide, and a freeze period of zero. Nothing freezes and no page exists yet.",
+  "scope": {
+    "in": [
+      "A Pin type in a new crates/server/src/pin.rs holding an Argon2id PHC string, verifying an offered plaintext against it with the parameters crates/core already uses (m=65536, t=3, p=4)",
+      "An OfferedPin type for the plaintext a person typed: characters private to the module, Debug printing a redaction, zeroized on drop",
+      "A settings record in the data directory holding the two PIN hashes, the duress contact and its channel, and duressFreezePeriod, written by the instance only and restricted to the owner like state.json",
+      "Rejecting a plaintext checkInPin or duressPin found in the configuration file, at load, naming the field",
+      "A PIN floor of four characters, enforced where a plaintext is set",
+      "Four validation rejections: DuressWithoutContact, DuressWithoutCheckInPin, EqualPins, ZeroDuressFreezePeriod, the first and the last checked after SingleChannelType",
+      "Tests in crates/server/tests/pipeline_config.rs and a new crates/server/tests/pin.rs"
+    ],
+    "out": [
+      "The HTTP endpoints that set a PIN: T-071",
+      "ownerPassword moving to a hash and the first-start bootstrap: T-070",
+      "Whether the throttle's bounds survive 128 MiB per check-in attempt: T-069 measures it",
+      "Accepting either PIN on any route: T-066 does the freeze and T-067 the confirmation page",
+      "Any behaviour of the freeze in the schedule: T-066",
+      "Alerting the duress contact: T-067",
+      "Any page or form: David's side, per docs/notes/for-david-web-decisions.md"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A plaintext value hashed through the Pin type verifies against the offered plaintext and against nothing else: the same characters verify, a different value of the same length does not, and the stored form is a PHC $argon2id$ string",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pin a_pin_verifies_its_own_plaintext_and_no_other -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The stored hash carries m=65536, t=3, p=4, asserted by parsing the PHC string's own parameter fields and comparing them to those numbers, not by grepping the source for the constants",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pin the_stored_hash_declares_the_projects_argon2id_parameters -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Hashing the same PIN twice yields two different stored strings, so a reader of the settings file cannot tell two equal PINs apart by comparing them, and both still verify",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pin the_same_pin_hashed_twice_differs_and_both_verify -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Neither the plaintext nor any prefix of it appears in the Debug of an OfferedPin, of a Pin or of the whole settings record, checked against the exact string the test used rather than an invented needle",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pin no_debug_rendering_carries_the_plaintext -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The pin module hands out no characters of an offered plaintext: its public surface exposes no accessor returning them, asserted by exercising the surface rather than by grepping for a word",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pin the_offered_plaintext_leaves_the_module_only_as_a_verdict -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A configuration file carrying a plaintext checkInPin is rejected at load, with an error naming that field, so a hand-written PIN can never become a value nothing will ever match",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config a_plaintext_check_in_pin_in_the_configuration_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A configuration file carrying a plaintext duressPin is rejected at load naming that field, so the rejection is enforced on both fields and not only on the first",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config a_plaintext_duress_pin_in_the_configuration_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A settings record with a duress PIN and no duress contact is rejected with DuressWithoutContact, and the error text says a duress signal with nobody to alert is half the mechanism",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config a_duress_pin_without_a_contact_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A settings record with a duress PIN and no check-in PIN is rejected with DuressWithoutCheckInPin: with no confirmation code the page would have to ask for the duress code, which ADR 0023 clause 7.2 forbids",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config a_duress_pin_without_a_check_in_pin_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Setting a duress PIN whose plaintext verifies against the stored check-in PIN is rejected with EqualPins, which under distinct salts cannot be decided by comparing the two stored strings and must be decided where the plaintext is",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config a_duress_pin_that_verifies_as_the_check_in_pin_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A duressFreezePeriod of 0s is rejected with ZeroDuressFreezePeriod, and an absent one reads as thirty days, asserted against 30*86400 computed in the test rather than a literal copied from the source",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config the_freeze_period_rejects_zero_and_defaults_to_thirty_days -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A check-in PIN on its own, with no duress PIN, validates: a code on the confirmation page without a duress signal is coherent and must not be refused",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config a_check_in_pin_alone_is_accepted -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A plaintext shorter than four characters is refused whichever of the two PINs it is being set as, so the floor is not enforced on only one of them",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config a_pin_below_the_floor_is_rejected_in_either_field -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The duress rejections are ordered after the channel-type rule: a configuration that is both mail-only and carries a duress PIN with no contact reports SingleChannelType, so the rule order ADR 0023 clause 7.7 states is the one the code has",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config the_channel_minimum_is_reported_before_the_duress_rules -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The settings file the instance writes is restricted to its owner and holds no plaintext of either PIN, read back from disk after a PIN is set rather than asserted about the in-memory record",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pin the_settings_file_is_owner_only_and_holds_no_plaintext -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Storing the plaintext instead of its hash makes the no-plaintext-on-disk test fail with its own assertion naming the plaintext, not with a compile error",
+      "verify": "b=$(mktemp) && cp crates/server/src/pin.rs \"$b\" && python3 -c \"p='crates/server/src/pin.rs';s=open(p).read();assert 'ARGON2_MEMORY_KIB' in s,'mutation did not apply: ARGON2_MEMORY_KIB is not in crates/server/src/pin.rs';m=s.replace('ARGON2_MEMORY_KIB','8',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test pin the_stored_hash_declares_the_projects_argon2id_parameters -- --exact 2>&1); }; if [ -s \"$b\" ]; then cp \"$b\" crates/server/src/pin.rs; fi; echo \"$out\" | grep -q 'panicked at' && echo \"$out\" | grep -q 'argon2id parameters'"
+    },
+    {
+      "check": "Accepting a configuration field as a PIN without checking it is a PHC encoding makes the plaintext-rejection test fail with its own assertion, not with a compile error",
+      "verify": "b=$(mktemp) && cp crates/server/src/config.rs \"$b\" && python3 -c \"p='crates/server/src/config.rs';s=open(p).read();n='\\$argon2id\\$';assert n in s,'mutation did not apply: the PHC prefix is not in crates/server/src/config.rs';m=s.replace(n,'\\$notahash\\$',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test pipeline_config a_plaintext_duress_pin_in_the_configuration_is_rejected -- --exact 2>&1); }; cp \"$b\" crates/server/src/config.rs; echo \"$out\" | grep -q 'panicked at' && echo \"$out\" | grep -q 'duressPin'"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-065",
+      "expect": "adr lists 0023 and 0024; notes say it waits on Q-034; depends on T-060"
+    },
+    {
+      "step": "add duressPin = \"4921\" to a copy of deploy/eternia.toml and start the instance against it",
+      "expect": "after the work: the instance refuses to start and says duressPin is not a hash and is set from the settings page, instead of silently treating 4921 as a hash nothing will match"
+    },
+    {
+      "step": "make verify T=T-065",
+      "expect": "before the work: 1-17 fail because crates/server/src/pin.rs does not exist; 18 passes. After: 18 pass, 0 fail"
+    }
+  ],
+  "depends_on": [
+    "T-060"
+  ],
+  "adr": [
+    "0016",
+    "0019",
+    "0023",
+    "0024"
+  ],
+  "estimate_h": 6,
+  "notes": "Source: ADR 0023 clause 7.7 as corrected by ADR 0024. Do not move to ready until Q-034 is answered (ADR 0024 is proposed) and Q-030's acceptance of 0023 holds as corrected. DO NOT RE-DERIVE THE ARGON2 PARAMETERS: m=65536 KiB, t=3, p=4, Argon2id v0x13, as in crates/core/src/keys.rs (ARGON2_MEMORY_KIB, ARGON2_TIME_COST, ARGON2_LANES, checked 2026-10-26) and verified against RFC 9106 in crates/core/tests/vectors.rs. Reuse them, do not pick new ones and do not write any cryptography (ADR 0004): the argon2 crate's PasswordHasher is what produces the PHC string. The settings record is a new file in the data directory, not the configuration file, and not state.json: ADR 0024 clause 3 says why. Follow the 0600 restriction crates/server/src/check_in.rs already applies with restrict_to_owner (checked 2026-10-26). EqualPins can no longer be decided by comparing stored strings, because the salts differ: it is decided when a plaintext is set, against the other PIN's stored hash. That is criterion 10 and it is the one rule hashing makes harder. Criterion 16's mutation names ARGON2_MEMORY_KIB, which the new pin.rs is to define or import; criterion 17's names the literal PHC prefix, which config.rs is to check for. Both strings are specified by this task rather than observed in code that does not exist yet, so the implementer must keep them: if the implementation names them differently, the task is blocked rather than the criterion adjusted. Criterion 5 must exercise the module's surface by calling it, not grep for a word: a grep proves which words appear, never that they are true. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: adds crates/server/src/pin.rs and crates/server/tests/pin.rs, and touches crates/server/src/pipeline.rs, crates/server/src/config.rs and crates/server/tests/pipeline_config.rs. It conflicts with T-060 on pipeline.rs and with T-070 on config.rs, and must not run beside either.",
+  "log": [
+    {
+      "ts": "2026-10-26T14:39:39Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "ADR 0023 clause 7.7, added 2026-10-26 when the owner decided the duress signal. The PIN type and the four validation rejections. Nothing freezes and nothing is alerted here: T-066 and T-067."
+    },
+    {
+      "ts": "2026-10-26T16:47:04Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Rewritten against ADR 0024: the owner overruled clause 7.3 of ADR 0023 on 2026-10-26, so both PINs are Argon2id hashes and never a plaintext, and the owner sets them from the interface rather than from the configuration file. The DoD changed shape: the five configuration-field criteria became two rejections of a plaintext found in the file, EqualPins moved to where a plaintext is set because distinct salts make the stored strings incomparable, and three criteria about the hash itself were added. The closed-type hardening survives aimed at the offered plaintext rather than at a stored secret. The throttle measurement became T-069, ownerPassword T-070, the endpoints T-071."
+    }
+  ]
+}

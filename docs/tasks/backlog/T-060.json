@@ -1,0 +1,92 @@
+{
+  "id": "T-060",
+  "title": "Require two distinct channel types and read a final grace period from the configuration",
+  "why": "ADR 0023 decides that a pipeline must name at least two different channel types, because one mail account is the single point of failure that actually happens, and that a final grace period runs after the last step with a default of seven days. Both are configuration before they are behaviour: an instance must refuse a one-channel pipeline at start rather than on the day the switch matters, and an owner who never writes finalGracePeriod must still get the seven days the default promises.",
+  "scope": {
+    "in": [
+      "A finalGracePeriod duration field on PipelineConfig, defaulting to 7 days when absent, accepting 0s",
+      "A SingleChannelType rejection in PipelineConfig::validate when every step resolves to the same Channel, checked after the existing per-step rules",
+      "The rejection message naming the channel type the pipeline is missing",
+      "Updating deploy/eternia.toml and any shipped example so it still validates under the new rule",
+      "Tests in crates/server/tests/pipeline_config.rs"
+    ],
+    "out": [
+      "Any use of finalGracePeriod by the schedule: T-061",
+      "The notice sent when the final grace begins, and late cancellation: T-062",
+      "Any real SMS provider implementation: T-063. The new rule is satisfied in tests and in the shipped example with the outbox provider declared under smsProviders"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A pipeline whose every step is a mail step is rejected with SingleChannelType, and the error text names SMS as what is missing",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config mail_only_pipeline_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A pipeline whose every step is an SMS step is rejected with SingleChannelType, and the error text names mail as what is missing",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config sms_only_pipeline_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A pipeline with one mail step and one SMS step validates, and two mail steps to two different providers still do not: the rule counts channel types, not steps",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config two_steps_of_one_type_do_not_satisfy_the_minimum -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A configuration that omits finalGracePeriod reads as 7 days, asserted against 7*86400 computed in the test, not against a literal copied from the source",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config absent_final_grace_defaults_to_seven_days -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "An explicit finalGracePeriod of 0s parses and is kept as zero, so ADR 0016's timing stays expressible",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config explicit_zero_final_grace_is_kept -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The channel-type rule is ordered after the per-step rules: a mail-only pipeline that also has a duplicate order reports the duplicate order, not SingleChannelType",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config a_worse_problem_is_reported_before_the_channel_minimum -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Disabling the channel-type rule makes the mail-only test fail with its own assertion, not with a compile error: the rejection branch is forced never to fire and the test must still panic",
+      "verify": "b=$(mktemp) && cp crates/server/src/pipeline.rs \"$b\" && python3 -c \"p='crates/server/src/pipeline.rs';s=open(p).read();assert 'SingleChannelType' in s,'mutation did not apply: the channel-type rejection is not in pipeline.rs';m=s.replace('PipelineError::SingleChannelType','PipelineError::EmptyPipeline',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test pipeline_config mail_only_pipeline_is_rejected -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/pipeline.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
+    },
+    {
+      "check": "The shipped deploy/eternia.toml validates under the new rule",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config the_shipped_examples_pipeline_parses_when_uncommented -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-060",
+      "expect": "depends on nothing; adr lists 0023; it waits on Q-030 before moving to ready"
+    },
+    {
+      "step": "edit a copy of deploy/eternia.toml to leave only mail steps and start the instance against it",
+      "expect": "after the work: the instance refuses to start and says the pipeline needs an SMS step as well"
+    },
+    {
+      "step": "make verify T=T-060",
+      "expect": "before the work: 1-7 fail, 8 and 9 pass. After: 9 pass, 0 fail"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0016",
+    "0023"
+  ],
+  "estimate_h": 4,
+  "notes": "Source: ADR 0023 sections 1 and 2. Do not move to ready until Q-030 is answered: ADR 0023 is proposed. Mutation string 'SingleChannelType' is the variant this task itself adds, so the implementer checks it against the code they wrote; the criterion requires a test failure and not a compile error, which is why the mutation renames the variant at its construction site rather than deleting the branch. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: touches crates/server/src/pipeline.rs and crates/server/tests/pipeline_config.rs only; it can run beside a web-only task but not beside T-061.",
+  "log": [
+    {
+      "ts": "2026-10-25T19:49:04Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "ADR 0023 sections 1 and 2: the two-distinct-channel-types minimum and the finalGracePeriod field with its seven-day default. Configuration only; the schedule's use of the field is T-061."
+    },
+    {
+      "ts": "2026-10-26T16:50:51Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "ADR 0024 (2026-10-26) decides the owner sets finalGracePeriod and duressFreezePeriod from the instance's settings page rather than only from the configuration file, so a duration may later be read from the settings record instead of PipelineConfig. This task is NOT changed by that: a duration is not a secret, the field and its default are the same either way, and where it is read from is a reorganisation T-071 and Q-035 own. Build it on PipelineConfig as written."
+    }
+  ]
+}

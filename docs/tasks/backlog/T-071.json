@@ -1,0 +1,102 @@
+{
+  "id": "T-071",
+  "title": "Serve the owner's settings: one endpoint that sets a credential, one that reads back only whether it is set",
+  "why": "The owner refused a command for this on 2026-10-26: everything has to be configurable from the interface, because it must be friendly for users of every level -- and ease of use is the second-heaviest judging criterion. ADR 0024 clause 2 decides what that means on the server: the owner posts a plaintext over their existing session, the instance hashes it and persists the hash, and the plaintext exists only for that request. Reading the settings back must therefore report whether a PIN is set and never its value, because the instance does not have the value. Two rules of ADR 0023 reach into the shape of this API: a settings page may name the duress PIN plainly, since its reader is the owner deciding what to configure, and changing a duress PIN must not be distinguishable from changing any other setting by anything the network sees -- which is why one endpoint takes both and not one each.",
+  "scope": {
+    "in": [
+      "GET and PUT under the owner's session for: the login password, the check-in PIN, the duress PIN, the duress contact and its channel, finalGracePeriod, duressFreezePeriod",
+      "One endpoint covering both PINs, so a proxy log cannot say which was changed",
+      "The GET reporting, for each credential, only whether it is set",
+      "Hashing on receipt through T-065's type, and zeroizing the plaintext when the handler returns",
+      "Rejecting a settings change that would leave an invalid configuration, with T-065's four rejections, before anything is written",
+      "Tests in crates/server/tests/settings.rs"
+    ],
+    "out": [
+      "The pages themselves: David's, per docs/notes/for-david-web-decisions.md",
+      "Whether the provider credentials and the deployment settings also move to the interface: Q-035",
+      "Editing the check-in pipeline's steps from the interface: it is in ADR 0024's scope and needs its own task once Q-035 is answered",
+      "The first-start bootstrap of ownerPassword: T-070",
+      "Rate limiting: T-069 owns the bound on hash work"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A PIN set through the endpoint then verifies: a later request offering that plaintext matches, and a different plaintext of the same length does not",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test settings a_pin_set_through_the_endpoint_verifies_afterwards -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The plaintext posted appears nowhere afterwards: not in the settings file on disk, not in the state file, not in the instance's log output, checked against the exact string the test posted",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test settings the_posted_plaintext_survives_nowhere -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The PUT's response body carries no PIN value and no derivative of one, and the GET reports only whether each credential is set, asserted by requiring the rendered JSON to contain neither the plaintext nor any part of the stored hash",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test settings the_settings_are_read_back_as_set_or_not_set_and_never_as_a_value -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Both PINs are set through the same path and method, so the request line and the status of a duress-PIN change are identical to those of a check-in-PIN change: asserted by comparing the two requests' method, path and response status",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test settings changing_either_pin_looks_the_same_from_outside -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Every settings route refuses a request with no session, and refuses it the same way whether the target credential is set or not, so an unauthenticated prober learns nothing about the instance's configuration",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test settings the_settings_routes_tell_a_stranger_nothing -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A settings change that would leave a duress PIN with no contact is refused and writes nothing: the stored settings after the refused request are byte-identical to those before it",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test settings a_refused_change_writes_nothing -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Setting a duress PIN that verifies against the stored check-in PIN is refused through the endpoint, so ADR 0023's EqualPins rule is enforced where the plaintext is rather than being unenforceable against salted hashes",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test settings the_endpoint_refuses_a_duress_pin_equal_to_the_check_in_pin -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Echoing the submitted value back in the PUT response makes the read-back test fail with its own assertion naming the value, not with a compile error",
+      "verify": "b=$(mktemp) && cp crates/server/src/settings_routes.rs \"$b\" && python3 -c \"p='crates/server/src/settings_routes.rs';s=open(p).read();assert 'is_set' in s,'mutation did not apply: is_set is not in crates/server/src/settings_routes.rs';m=s.replace('is_set','submitted_value',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test settings the_settings_are_read_back_as_set_or_not_set_and_never_as_a_value -- --exact 2>&1); }; cp \"$b\" crates/server/src/settings_routes.rs; echo \"$out\" | grep -q 'panicked at' && echo \"$out\" | grep -q 'never as a value'"
+    },
+    {
+      "check": "Writing the settings before validating them makes the writes-nothing test fail with its own assertion, not with a compile error",
+      "verify": "b=$(mktemp) && cp crates/server/src/settings_routes.rs \"$b\" && python3 -c \"p='crates/server/src/settings_routes.rs';s=open(p).read();assert 'validate' in s,'mutation did not apply: validate is not in crates/server/src/settings_routes.rs';m=s.replace('validate','skip_validation_for_the_mutation',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test settings a_refused_change_writes_nothing -- --exact 2>&1); }; cp \"$b\" crates/server/src/settings_routes.rs; echo \"$out\" | grep -q 'panicked at' && echo \"$out\" | grep -q 'writes nothing'"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make install && make run, log in, then PUT a check-in PIN through the settings endpoint with curl and the session cookie",
+      "expect": "after the work: 200, and a response body that says the check-in PIN is set without repeating the value"
+    },
+    {
+      "step": "GET the same settings endpoint",
+      "expect": "after the work: each credential reported as set or not set; no PIN value and no hash anywhere in the response"
+    },
+    {
+      "step": "grep the data directory for the PIN you just set",
+      "expect": "after the work: no match anywhere, including the settings file, because only a salted hash of it was stored"
+    },
+    {
+      "step": "make verify T=T-071",
+      "expect": "before the work: 1-9 fail because crates/server/src/settings_routes.rs does not exist; 10 passes. After: 10 pass, 0 fail"
+    }
+  ],
+  "depends_on": [
+    "T-065",
+    "T-070"
+  ],
+  "adr": [
+    "0017",
+    "0019",
+    "0023",
+    "0024"
+  ],
+  "estimate_h": 6,
+  "notes": "Source: ADR 0024 clause 2, including its 'What the settings page must not do'. Do not move to ready until Q-034 is answered; read Q-035 before deciding how many settings the endpoints cover, and do not widen them past this task's scope.in on your own. This is the SERVER half only. The pages are David's -- the owner's split of 2026-10-24 is that the engine and the server are this side's work and the web portals are his -- and what he needs to know about these endpoints is in docs/notes/for-david-web-decisions.md. Criterion 4 exists because ADR 0024 decides one endpoint takes both PINs: separate endpoints would let a reverse proxy's access log say which PIN the owner changed, which is the same disclosure clause 7.2 spends the whole mechanism avoiding. Do not split them for tidiness. Criterion 3 asserts the hash does not leak either, not only the plaintext: a stored hash in a response body is an offline guessing target handed to anyone who sees the response. The names settings_routes.rs, is_set and validate are specified by criteria 8 and 9's mutations; if the implementation names them differently the task is blocked rather than the criteria adjusted. Concurrency: adds crates/server/src/settings_routes.rs and crates/server/tests/settings.rs, and touches crates/server/src/router.rs and crates/server/src/lib.rs. It conflicts with T-069 and T-070 on router.rs; run it after both.",
+  "log": [
+    {
+      "ts": "2026-10-26T16:50:00Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Source: ADR 0024 clause 2, written 2026-10-26 after the owner rejected a make target for setting a PIN: 'I do not want a command, I want an interface -- all of that has to be configurable through the interface. Remember it has to be friendly for users of every level.' This is the server half; the pages are David's."
+    }
+  ]
+}

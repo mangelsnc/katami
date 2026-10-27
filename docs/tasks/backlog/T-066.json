@@ -1,0 +1,118 @@
+{
+  "id": "T-066",
+  "title": "Freeze the pipeline on a duress signal, and resume into a fresh final grace when the freeze expires",
+  "why": "ADR 0023 clause 7.1 decides a duress signal freezes the pipeline: nothing sends, nothing hands over, no heir is told. Clause 7.3 decides the freeze expires, because an indefinite freeze is the kidnapper's own goal, and that it resumes by re-entering the final grace period rather than restarting the cycle or activating at once. Clause 7.4 decides a duress signal during the final grace clears it, so the owner gets a full final grace again on resumption and not its remainder. All of this is timing, which belongs in the pure schedule: advance(config, state, now) reads no clock and derives every span from a recorded absolute instant, and that must survive the new phase.",
+  "scope": {
+    "in": [
+      "duress_since on SwitchState, an absolute instant, carried through StoredState",
+      "A DuressSignalled event, and no step event, FinalGraceBegins or Activate emitted while the freeze is in force",
+      "FinalGraceBegins emitted at duress_since + duressFreezePeriod, and Activate one finalGracePeriod after that",
+      "A duress signal during the final grace clearing final_grace_since, so the final grace runs its full length again on resumption",
+      "A normal check-in during a freeze clearing it and starting a fresh cycle; a second duress signal moving duress_since forward",
+      "next_due during a freeze returning the instant the freeze ends",
+      "Tests in crates/server/tests/pipeline_schedule.rs"
+    ],
+    "out": [
+      "The route that accepts the duress PIN: T-067",
+      "Alerting the duress contact: T-067",
+      "The dashboard panel for a freeze: T-068",
+      "The PIN type and the configuration fields: T-065 provides them"
+    ]
+  },
+  "dod": [
+    {
+      "check": "While a freeze is in force no event of any kind is emitted: no SendRequest, no SendReminder, no HandOver, no HandOverUndelivered, no FinalGraceBegins, no Activate and no RestartUndelivered, at any instant between duress_since and the freeze's end",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule a_freeze_emits_nothing_while_it_holds -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "FinalGraceBegins is emitted at exactly duress_since + duressFreezePeriod and Activate exactly finalGracePeriod after that, both instants computed in the test from the configuration rather than from constants in the source",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule a_freeze_resumes_into_the_final_grace_and_then_activates -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A freeze does not resume by restarting the cycle: no SendRequest for step 0 is emitted at the instant the freeze ends, so an attacker who waited out the freeze is not handed the whole pipeline margin again",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule a_freeze_does_not_resume_by_restarting_the_cycle -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A freeze does not resume by activating at once: Activate is not emitted at the instant the freeze ends, so the owner released that day still has the final grace ADR 0023 clause 7.3 keeps for them",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule a_freeze_does_not_resume_by_activating_at_once -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A duress signal given during the final grace period clears final_grace_since, and on resumption the final grace runs its full finalGracePeriod again rather than the remainder it had when the signal arrived",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule a_duress_signal_during_the_final_grace_restarts_it_whole -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A normal check-in at any instant inside a freeze clears duress_since, starts a fresh cycle from the first step, and no Activate is emitted afterwards for that cycle",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule a_check_in_inside_a_freeze_clears_it -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A second duress signal during a freeze moves duress_since to the later instant, so activation is pushed back by a full freeze period from the second signal and not from the first",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule a_second_duress_signal_extends_the_freeze_from_the_new_instant -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "An instance resumed after downtime longer than the freeze plus the final grace emits FinalGraceBegins before Activate, each at the instant it was due, rather than skipping straight to activation",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule downtime_cannot_skip_a_freeze_or_its_final_grace -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A clock that runs backwards during a freeze brings activation no closer: the freeze is derived from the recorded absolute instant, so time that un-passes is not time the owner spent held",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule a_backwards_clock_during_a_freeze_brings_nothing_forward -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "next_due during a freeze returns the instant the freeze ends, so a runner sleeping on it wakes when the pipeline resumes and not after",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule next_due_points_at_the_end_of_a_freeze -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Over many generated configurations and event sequences, a duress signal is never followed by an activation sooner than duressFreezePeriod plus finalGracePeriod after it. The test is a new one and not activation_never_precedes_the_margin_including_the_final_grace, which says nothing about a freeze and passes once T-061 lands",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule activation_never_precedes_a_freeze_plus_the_final_grace -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "advance still takes no clock of its own: the schedule module names no function that reads the current time, so every instant it uses is an argument or a recorded state field",
+      "verify": "! grep -nE 'SystemTime::now|Instant::now|Utc::now|chrono::' crates/server/src/schedule.rs"
+    },
+    {
+      "check": "Deriving the freeze's end from an elapsed span instead of the recorded instant makes the generated margin property fail with its own assertion, not with a compile error",
+      "verify": "b=$(mktemp) && cp crates/server/src/schedule.rs \"$b\" && python3 -c \"p='crates/server/src/schedule.rs';s=open(p).read();assert 'duress_since' in s,'mutation did not apply: duress_since is not in crates/server/src/schedule.rs';m=s.replace('duress_since','duress_since_unused',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule activation_never_precedes_a_freeze_plus_the_final_grace -- --exact 2>&1); }; cp \"$b\" crates/server/src/schedule.rs; echo \"$out\" | grep -q \"panicked at\" && echo \"$out\" | grep -q \"freeze\""
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-066",
+      "expect": "depends on T-061 and T-065; adr lists 0023; notes say it waits on Q-030"
+    },
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule",
+      "expect": "after the work: every test passes, and the names include a_freeze_emits_nothing_while_it_holds and a_freeze_resumes_into_the_final_grace_and_then_activates"
+    },
+    {
+      "step": "make verify T=T-066",
+      "expect": "before the work: 1-11 and 13 fail; 12 and 14 pass. After: 14 pass, 0 fail"
+    }
+  ],
+  "depends_on": [
+    "T-061",
+    "T-065"
+  ],
+  "adr": [
+    "0016",
+    "0023"
+  ],
+  "estimate_h": 6,
+  "notes": "Source: ADR 0023 clauses 7.1, 7.3 and 7.4. Do not move to ready until Q-030 is answered. The resumption semantics are decided and are not the implementer's to choose: the freeze re-enters the final grace, it does not restart the cycle and it does not activate; criteria 3 and 4 exist so neither of the rejected shapes can pass. Clause 7.4 also decides the reached-at-least-once condition of clause 4 is NOT re-evaluated on resumption: a freeze is the owner's own answer. Keep advance pure (criterion 12). The mutation in criterion 13 names duress_since, a field this task itself adds, so the implementer checks it against the code they wrote; it renames the field's first use rather than deleting the phase, so the failure is an assertion and not a compile error. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: touches crates/server/src/schedule.rs, crates/server/src/check_in.rs and crates/server/tests/pipeline_schedule.rs; it conflicts with T-061 and T-062 and must run after both have merged.",
+  "log": [
+    {
+      "ts": "2026-10-26T14:39:39Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "ADR 0023 clauses 7.1, 7.3 and 7.4, added 2026-10-26. The freeze as a phase of the pure schedule, and its resumption into a fresh final grace. The route that accepts the PIN is T-067."
+    },
+    {
+      "ts": "2026-10-26T16:50:51Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Checked against ADR 0024 on 2026-10-26: unaffected. This task is the pure schedule, which reads duress_since and duressFreezePeriod and never a PIN. Hashing the PINs changes who stores them and how, not what advance() computes. Its dependency on T-065 stands because T-065 still defines duressFreezePeriod and the freeze's validation rules."
+    }
+  ]
+}

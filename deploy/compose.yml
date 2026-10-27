@@ -7,7 +7,7 @@ services:
     container_name: eternia-instance
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "5000:5000"
     volumes:
       # Everything the instance keeps lives here, so removing the container
       # loses nothing and deleting this directory loses everything.

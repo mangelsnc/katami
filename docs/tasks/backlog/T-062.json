@@ -1,0 +1,92 @@
+{
+  "id": "T-062",
+  "title": "Warn the owner through every channel when the final grace begins, and let a check-in cancel until a vault opens",
+  "why": "ADR 0023: the last channel has just failed, so the warning that the owner is about to be presumed dead cannot go through that channel alone. It goes through every configured provider, because the owner may have regained only one device. And the owner's veto does not end when the switch fires: it runs until a vault actually opens, which is the window in which a false positive can still be undone.",
+  "scope": {
+    "in": [
+      "On T-061's FinalGraceBegins event: one notice through every configured provider, mail and SMS, not only the step that last failed",
+      "The notice content: that the switch fires, when, and how to stop it. No vault name, no heir name, no unlock link",
+      "A check-in after activation closing every unlock address that has not opened, and starting a fresh cycle",
+      "A vault whose unlock has already completed staying open across a later check-in",
+      "Discarding any share the instance is holding for an incomplete unlock at a cancellation, and holding none afterwards",
+      "Tests in crates/server/tests/check_in.rs and crates/server/tests/activation.rs"
+    ],
+    "out": [
+      "The dashboard panel for the final grace period: T-064",
+      "Telling heirs that an activation was cancelled: ADR 0023 decides they are not told",
+      "Any real provider: T-063. The notice is tested through recording providers",
+      "Changing whether unlock accumulates shares across sittings: that is Q-032 and ADR 0015's question"
+    ]
+  },
+  "dod": [
+    {
+      "check": "On FinalGraceBegins, every provider declared in the configuration receives the notice exactly once, including providers whose step never ran and the provider whose step just failed",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in the_final_grace_notice_reaches_every_configured_provider -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The final grace notice contains no vault name, no heir name and no unlock link, checked against the real values a vault creation returns rather than against invented strings",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in the_final_grace_notice_names_no_vault_and_no_heir -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "No notice at all is sent on a hand-over, a re-send or an undelivered restart: only FinalGraceBegins and Activate tell anyone anything",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in only_the_final_grace_and_activation_tell_anyone -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A check-in after activation and before any unlock has completed makes every vault's unlock address answer byte-identically to an unknown id again",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test activation a_late_check_in_closes_every_unopened_vault -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A vault whose unlock has already completed is not closed by a later check-in: what was released cannot be unreleased",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test activation a_completed_unlock_survives_a_late_check_in -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "After a cancellation the instance holds no share for any vault, and a later activation presents an heir who had already submitted with an unlock that needs their share again",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test activation a_cancellation_leaves_no_share_held -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "No message is sent to any heir on a cancellation: the providers record nothing between the check-in and the end of the tick",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test activation a_cancellation_tells_no_heir -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Routing the final-grace notice off its own event makes the every-provider test fail with its own assertion, not with a compile error",
+      "verify": "b=$(mktemp) && cp crates/server/src/runner.rs \"$b\" && python3 -c \"p='crates/server/src/runner.rs';s=open(p).read();assert 'FinalGraceBegins' in s,'mutation did not apply: runner.rs does not act on FinalGraceBegins';m=s.replace('Event::FinalGraceBegins','Event::HandOver',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test check_in the_final_grace_notice_reaches_every_configured_provider -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/runner.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-062",
+      "expect": "depends on T-061 and T-033; adr lists 0015, 0016 and 0023; it waits on Q-030 before moving to ready"
+    },
+    {
+      "step": "run the instance with two outbox providers and a short pipeline, let the last step expire, then read the outbox directory",
+      "expect": "after the work: two files written at the same moment, one per provider, each saying the switch fires and when, and neither naming a vault or an heir"
+    },
+    {
+      "step": "make verify T=T-062",
+      "expect": "before the work: 1-8 fail, 9 passes. After: 9 pass, 0 fail"
+    }
+  ],
+  "depends_on": [
+    "T-061",
+    "T-034"
+  ],
+  "adr": [
+    "0015",
+    "0016",
+    "0023"
+  ],
+  "estimate_h": 6,
+  "notes": "Source: ADR 0023 sections 3 and 5. Do not move to ready until Q-030 is answered. Criterion 6 is written so it holds under ADR 0015's one-sitting unlock, where the honest reading is that the instance holds no share between requests and the test asserts exactly that; if Q-032 is ever answered in favour of accumulation, this criterion needs the stronger form and the task should be revisited rather than quietly reinterpreted. Criterion 5 presumes T-034's unlock exists; if T-034 is not done when this is picked up, the implementer blocks rather than weakening the criterion. Mutation string 'Event::FinalGraceBegins' is the variant T-061 adds. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: touches crates/server/src/runner.rs, activation.rs, unlock_routes.rs; it must not run beside T-061 or T-064.",
+  "log": [
+    {
+      "ts": "2026-10-25T19:50:30Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "ADR 0023 section 3 (the notice through every channel) and section 5 (late cancellation until a vault opens, and no share surviving it). Criterion 6 is deliberately written to the one-sitting unlock of ADR 0015, because Q-032 is open."
+    }
+  ]
+}

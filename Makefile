@@ -11,7 +11,7 @@ INSTANCE_IMAGE := eternia-instance:local
 # A project name of its own: sharing the default (the directory name) made
 # `make stop --remove-orphans` delete the dev container as a stray.
 INSTANCE_DC    := $(DC) -f deploy/compose.yml -p eternia-instance
-INSTANCE_URL   := http://localhost:8080
+INSTANCE_URL   := http://localhost:5000
 # The instance has this long to answer before `make run` calls the start failed.
 INSTANCE_WAIT  := 60
 
@@ -397,9 +397,15 @@ worktree-list: ## List the active worktrees
 	@git worktree list
 
 .PHONY: worktree-clean
-worktree-clean: ## Remove a worktree (N=name)
+worktree-clean: ## Remove a worktree and the Docker images and volumes it built (N=name)
 	@test -n "$(N)" || { echo "usage: make worktree-clean N=name"; exit 2; }
 	@git worktree remove "../eternia-$(N)" && echo "worktree $(N) removed"
+	@COMPOSE_PROJECT_NAME="eternia-$(N)" docker compose down --volumes --rmi local 2>/dev/null || true
+	@echo "docker images and cache volumes for eternia-$(N) removed"
+
+.PHONY: docker-stray
+docker-stray: ## List this project's Docker images and volumes with no live worktree
+	@scripts/docker_stray.sh
 
 # ── GitHub ──────────────────────────────────────────────────────────────────
 

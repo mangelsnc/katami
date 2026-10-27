@@ -44,7 +44,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-011 | ADR 0016 assumption 3: opening the link shows a confirmation button | T-032 | open |
 | Q-012 | ADR 0016 assumption 4: an undelivered pipeline does not activate | T-031, T-037 | open |
 | Q-013 | ADR 0016 assumption 5: a check-in after activation closes unlock | T-033 | open |
-| Q-014 | Which mail and SMS providers first? | Real delivery in the MVP | **answered 2026-10-25**: Resend and generic SMTP, both at launch. SMS not decided |
+| Q-014 | Which mail and SMS providers first? | Real delivery in the MVP; **a usable MVP under ADR 0023**, which makes an SMS step mandatory | **partly answered**: mail decided 2026-10-25 (Resend + generic SMTP). **Which SMS provider is still open** |
 | Q-015 | T-006: close manual criteria 3 and 5 as superseded? | T-006 done; ADR 0008 status; Q-017 | **closed 2026-10-23**: neither. T-006 is retired, so there is nothing left to judge |
 | Q-016 | T-017: retire it? | Backlog hygiene; depends on Q-005, Q-023 | **closed 2026-10-23**: yes, retired. ADR 0016 removed local custodian verification |
 | Q-017 | T-018: keep, retarget or retire? | Backlog hygiene; depends on Q-015, Q-023 | **closed 2026-10-23**: retired with T-006, whose criterion it existed to repair |
@@ -60,6 +60,12 @@ Recommendations below are the planner's. They are not decisions.
 | Q-027 | Accept ADR 0022 (Docker is the install path, the owner is technical by self-selection)? | T-052; T-036; amends 0019 | **closed 2026-10-24**: accepted. T-052 readied |
 | Q-028 | Reachability: how does the instance get a public HTTPS address? | T-036; contest rule 3; the heirs' and check-in links | open |
 | Q-029 | Should ADR 0020 rule 3's sensitive-path list be a governed artefact (an ADR) rather than a tested list in a script? | T-043 criterion 15; any future engine file | **answered 2026-10-25**: (a), the tested list, plus a note in ADR 0020 |
+| Q-030 | Accept ADR 0023 (final grace period, two distinct channel types, late cancellation; supersedes 0016)? | T-060 to T-064; supersession of 0016 | **answered 2026-10-26**: accepted. 0023 is `accepted`, 0016 `superseded by 0023`; clause 7.3 then corrected by 0024 |
+| Q-031 | A duress signal: a second token that confirms life while freezing or silently activating? | T-065 to T-068; ADR 0023 clause 7 | **answered 2026-10-26**: a PIN that both freezes and alerts a third party; the freeze expires |
+| Q-032 | Does unlock accumulate shares across sittings, or stay one sitting (ADR 0015 assumption 3)? | The window late cancellation was reasoned about; T-034 scope; T-062 | open |
+| Q-033 | Which channel reaches the duress contact, and does it reuse a configured provider or need its own? | T-067; ADR 0023 clause 7.5 | **answered 2026-10-26**: the owner configures it; option (a), the configured providers of that channel |
+| Q-034 | Accept ADR 0024 (nothing comparable is stored in clear, and the owner sets it from the interface)? | T-065, T-069, T-070, T-071; corrects 0023 clause 7.3, amends 0015 | **answered 2026-10-27**: accepted |
+| Q-035 | Does the settings area replace hand-edited configuration entirely, and does it extend to the provider credentials? | T-070, T-071, David's settings pages, the install guide | **answered 2026-10-27**: (b), the credentials included |
 
 ## ADRs awaiting acceptance
 
@@ -225,11 +231,25 @@ Recommendations below are the planner's. They are not decisions.
   owner already has and names no vendor; SMS after the MVP. **Outbox only is not
   a real option for the MVP**: the outbox delivers nothing, so the switch would
   never reach the owner or the heirs.
-* **Answered 2026-10-25:** **two mail providers at launch -- Resend and
-  generic SMTP.** More are expected: ADR 0016 already models providers as a
-  declared set with an `id` and a `type`, so these two are the first
-  implementations of that interface and not a closed list. SMS is not decided
-  and is not needed for the MVP.
+* **Answered 2026-10-25, for mail only:** **two mail providers at launch --
+  Resend and generic SMTP.** More are expected: ADR 0016 already models
+  providers as a declared set with an `id` and a `type`, so these two are the
+  first implementations of that interface and not a closed list.
+* **Correction, 2026-10-25 (planner):** this entry previously recorded the
+  answer as "Resend and generic SMTP, SMS not decided" and treated the question
+  as answered. **That was wrong twice over.** The owner answered the *mail* half
+  of a question whose title covers mail and SMS, and the planner did not flag
+  the gap; and the closing clause "SMS is not needed for the MVP" was the
+  planner's inference, not the owner's words, and it is now **false**. The
+  owner's decision of 2026-10-25 recorded in ADR 0023 makes SMS a heartbeat
+  channel and requires every pipeline to name at least two distinct channel
+  types, so an SMS step is mandatory to run an instance at all.
+* **Still open: which SMS provider.** No implementation and no vendor is
+  chosen. Until one exists the two-channel-type minimum can only be satisfied
+  with the outbox provider, which delivers nothing, so **a usable MVP for
+  10 Feb 2027 now depends on this**. The planner has no recommendation to
+  offer: the SMS market was not surveyed and naming a vendor here would be a
+  guess.
 * **Why two and not one, in the owner's framing:** Resend is a vendor. Generic
   SMTP is the escape hatch -- an owner who already has a mail account uses it
   and opens an account nowhere. That matters for contest rule 3, since Resend
@@ -244,10 +264,13 @@ Recommendations below are the planner's. They are not decisions.
   owner runs their own mail server. T-036 has to carry whichever path the owner
   picks, and `README.md` says what the provider sees.
 * **Recorded in:** ADR 0016, `## More Information` ("Still open, and not decided
-  here"); T-030 notes.
-* **Blocks:** real delivery in the MVP of 10 Feb 2027. **No task exists yet for
-  any real provider**; one is created once this is answered.
-* **Status:** open
+  here"); ADR 0023, `### Open questions` and its `Consequences` (SMS on the
+  critical path); T-030 notes.
+* **Blocks:** real delivery in the MVP of 10 Feb 2027, and under ADR 0023 the
+  ability to run an instance with anything but the outbox. **No task exists yet
+  for any real provider**, mail or SMS; T-063 creates the SMS one and is
+  deliberately left without a vendor until this is answered.
+* **Status:** **mail answered 2026-10-25; SMS open**
 
 ## Tasks waiting on the owner
 
@@ -604,3 +627,271 @@ Recommendations below are the planner's. They are not decisions.
   accepted.
 * **Status:** **closed 2026-10-25** -- (a) with the ADR note. T-043 proceeds as
   planned; the ADR note is a separate small change.
+
+### Q-030 Accept ADR 0023: a final grace period, two distinct channel types, and late cancellation
+
+* **Question:** Accept ADR 0023 as written, superseding ADR 0016?
+* **Options:** accept · amend first (say what) · reject.
+  **Recommended: accept.** It records four decisions the owner made on
+  2026-10-25; what the ADR adds is the accounting -- that the final grace
+  period does not stop a patient attacker, that the two-channel minimum puts an
+  SMS provider on the critical path, and that a late cancellation discards
+  shares heirs already entered.
+* **Why a new ADR and not an edit to 0016:** ADR 0016 is `accepted` and four
+  tasks were written against its `Semantics` section. This decision contradicts
+  that section's central sentence -- exhausting the last step is no longer
+  activation -- so editing 0016 in place would erase what the shipped code was
+  built to. Reasoning in ADR 0023, `### Why this supersedes rather than amends`.
+* **Recorded in:** `docs/adr/0023-final-grace-period-and-channel-diversity.md`
+  (status `proposed`); index row in `docs/adr/README.md`.
+* **Blocks:** T-060 to T-064. On acceptance, ADR 0016 becomes
+  `superseded by 0023`.
+* **Answered 2026-10-26:** the owner **approved ADR 0023**. ADR 0023 is now
+  `accepted` and ADR 0016 is `superseded by 0023`, with the index updated.
+* **What happened next, the same day:** the owner **overruled clause 7.3** of
+  the ADR they had just accepted — the clause storing both PINs in clear — and
+  then overruled the first correction's mechanics as well. Both corrections are
+  ADR 0024, and clause 7.3 of 0023 carries the amendment in place with the
+  reasoning that was wrong kept and marked. Accepting 0023 is therefore
+  accepting it **as corrected**; the clause as originally written is not the
+  decision.
+* **Status:** **answered 2026-10-26**
+
+### Q-031 A duress signal
+
+* **Question:** Should the owner have a second token or password that looks
+  like a normal check-in but behaves differently -- freezing the pipeline so it
+  never activates, or silently activating it at once?
+* **Why it is asked:** it is the **only** mechanism discussed on 2026-10-25
+  that acts against the attacker the owner described. A final grace period
+  delays a patient kidnapper and nothing more, because the software is public
+  and the duration is the owner's own configuration. A duress signal is the one
+  idea that changes the outcome rather than the timing.
+* **Options:** (a) no duress signal · (b) a freeze token -- the pipeline stops
+  and the dashboard shows why, so an attacker watching sees a normal check-in ·
+  (c) a silent-activation token -- it reports success to the attacker while
+  firing the switch · (d) decide later, after the MVP.
+  **Recommended: (d) for now.** Each of (b) and (c) needs a second secret the
+  owner recalls correctly under duress, and each has a bad accident mode: (b)
+  is a switch that never fires, (c) is an activation nobody meant. Neither
+  belongs in the 10 Feb 2027 MVP ahead of the things that are eliminatory.
+* **Answered 2026-10-26**, across several exchanges, translated as ADR 0022
+  translates the owner's words:
+
+  > "I misunderstood, my fault. A+C was my idea when I answered."
+
+  — correcting an earlier "C, without a doubt" once it was pointed out that
+  freezing had not in fact been agreed. A was freeze, C was alert a third
+  party. So **both**: the signal freezes the pipeline **and** alerts a third
+  party. Silent activation was rejected.
+
+  > "the expiring block also seems a good idea to me."
+
+  — so the freeze has a configured duration and then the pipeline resumes,
+  rather than holding forever.
+
+  > "the notice to a third party was so that they could act in some way,
+  > raising the alarm, outside the system of course."
+
+  — so the contact gets no power inside Eternia: no unfreeze, no extension, no
+  view of the vaults. They are told **only** on a duress signal, not on routine
+  notices.
+
+  > "use the PIN, it is best."
+
+  — so the signal is a code on the one check-in link's confirmation page, not a
+  second link in the notice.
+
+* **Recorded in:** ADR 0023, `### 7. A duress signal: a PIN that both freezes
+  the pipeline and alerts a third party`. The *not adopted* section now carries
+  only the branches that were rejected (silent activation, two links, a
+  third-party lever, a freeze with no expiry).
+* **Blocks:** T-065, T-066, T-067, T-068. Still gated on Q-030 (accepting
+  ADR 0023 as a whole) and, for the contact's delivery, on Q-033.
+* **Status:** **answered 2026-10-26**
+
+### Q-032 Does unlock accumulate shares across sittings?
+
+* **Question:** When the owner approved late cancellation they described
+  opening as a process: *"heirs receive links and enter shares over days, and
+  the vault opens when the k-th share arrives"*, so that a cancellation can
+  find shares the instance has already seen. **The current design does not work
+  that way.** ADR 0015 assumption 3 says heirs unlock in **one sitting** -- all
+  shares on one page, submitted together -- and T-034's `scope.out` excludes
+  "entering shares from separate devices over time" for that reason. Under
+  ADR 0015 the instance never holds a partial set, so the exposure window the
+  owner accepted does not exist.
+* **Why the planner did not resolve it:** this is ADR 0015's question, not
+  ADR 0023's, and it is already open with the owner as Q-008. Choosing here
+  would settle an accepted ADR's assumption inside an unrelated decision.
+* **Options:** (a) **unlock stays one sitting** -- ADR 0015 and T-034 are
+  unchanged, late cancellation is still worth having but covers only the days
+  between the heirs being notified and any of them acting, and no share is ever
+  held between requests · (b) **unlock accumulates** -- the instance holds
+  shares until k arrive, which is what the owner pictured, and ADR 0015
+  assumption 3 and T-034 both have to change · (c) decide with Q-008.
+  **Recommended: (c), and if forced to choose now, (a).** Accumulation means
+  the instance stores recovery material for a vault that has not opened, for
+  days, for an owner who may still be alive. That is a materially worse
+  exposure than anything the one-sitting model carries, and it should be
+  adopted deliberately for a usability reason, not inherited as a side effect
+  of a cancellation rule.
+* **What ADR 0023 does in the meantime:** it states the rule for both cases --
+  **no share the instance is holding for an incomplete unlock survives a
+  cancellation** -- and records plainly that under (a) there is nothing to
+  discard. T-062 is written so its criteria hold under (a) and do not presume
+  (b).
+* **Recorded in:** ADR 0023, section 5,
+  `#### The owner's premise and ADR 0015 disagree`; ADR 0015 assumption 3;
+  T-034 `scope.out`.
+* **Blocks:** nothing immediately. It decides whether T-034 and ADR 0015 need
+  rewriting, and whether T-062 gains a criterion about held shares.
+* **Status:** open
+
+### Q-033 Which channel reaches the duress contact
+
+* **Question:** ADR 0023 clause 7.5 decides the duress contact is alerted only
+  when the signal is used, and gets no power inside Eternia. It does **not**
+  decide *how* the alert reaches them. Is the contact a mail address, a phone
+  number, or either; and is the alert sent through the providers already
+  declared for the check-in pipeline, or through a provider of its own?
+* **Why it is asked:** the pipeline's providers exist to reach the **owner**.
+  Reusing them for the contact means a mail account the attacker may have
+  compromised is also the one that alerts the person meant to raise the alarm.
+  Giving the alert its own provider is one more credential in the
+  configuration, which is one more thing an owner has to set up correctly for a
+  path that fires once in a lifetime or never.
+* **Options:** (a) one contact address, alerted through every configured
+  provider of the matching channel, exactly as clause 3's final-grace notice
+  goes out · (b) one contact with its own dedicated provider, independent of
+  the check-in pipeline · (c) several contacts, any channel, all alerted.
+  **Recommended: (a)**, because it needs no new provider machinery and clause 3
+  already establishes the fan-out, and because the attack where the owner's
+  mail provider is compromised is answered better by the contact being a
+  *different address* than by the message taking a different route.
+* **Answered 2026-10-26**, translated as ADR 0022 translates the owner's words:
+
+  > "The owner of the vault and of the DMS configures it."
+
+  So the contact and the channel that reaches them are **the owner's
+  configuration**, set from the instance's settings page (ADR 0024), and not a
+  provider interface of their own. That is option **(a)**: one contact, with the
+  channel it belongs to, alerted through the configured providers of that
+  channel exactly as clause 3's final-grace notice fans out. No new provider
+  machinery.
+* **Recorded in:** ADR 0023 clause 7.5 (rewritten with the answer); ADR 0024
+  clause 2, which lists the duress contact among what the settings area sets;
+  this entry.
+* **Blocks:** T-067, which implements the alert. T-065 and T-066 do not depend
+  on it. T-065 stores the contact and rejects its absence, which the answer does
+  not change.
+* **Status:** **answered 2026-10-26**
+
+### Q-034 Accept ADR 0024: nothing comparable is stored in clear, and the owner sets it from the interface
+
+* **Question:** Accept ADR 0024 as written? It is the planner's working-out of
+  two corrections the owner already made, so the substance is theirs; what needs
+  confirming is the mechanics and where the cost lands.
+* **What the owner already decided**, and what is therefore not in question:
+  nothing comparable is stored in clear, and the owner configures it from the
+  interface rather than from a command.
+* **What the ADR adds, and what acceptance is really about:**
+  * **`ownerPassword` moves too**, which the owner's "the PIN or the password"
+    asked for, recorded in a new ADR rather than inside 0023 or by editing the
+    accepted 0015. Reasoning in ADR 0024 clause 4.
+  * **The hash is persisted in the data directory, not in the configuration
+    file**, because the instance writes one and the owner writes the other, and
+    a programmatic rewrite of a hand-edited TOML destroys its comments and
+    races its edits. So settings now live in **two files** and the install guide
+    has to say which is which. ADR 0024 clause 3.
+  * **One plaintext survives, deliberately: the initial `ownerPassword`.** There
+    is no first login without it. The instance hashes it on first start and
+    warns on every start until the owner deletes the field. A backup taken
+    during setup therefore still contains the install password. This is the
+    single remaining instance of the leak the decision closes, and it is bounded
+    to a credential the owner is told to change.
+  * **Neither PIN ever accepts a plaintext from the file**, at any time: an
+    instance that finds one refuses to start.
+  * **A measured cost:** each Argon2id verification is about 64 MiB and tens of
+    milliseconds, and clause 7.2's indistinguishability requires **two** per
+    check-in attempt, about 128 MiB. Unless the throttle admits a request before
+    any hash is computed, the check-in route is a memory-amplification denial of
+    service — and a stalled instance sends nothing, which is a path toward
+    activation. Whether the existing throttle's bounds suffice is **measured by
+    T-069, not assumed.**
+* **What it costs the owner:** at install, nothing they would not already do —
+  they set a password on a page. What it takes away is the ability to read a
+  forgotten PIN out of their own file; what it gives back is changing it in
+  thirty seconds from a page.
+* **What it does not fix, stated so nobody later believes it did:** a reader of
+  the configuration or the settings file still learns **that** a duress PIN is
+  configured, only not what it is. Hiding its existence is a different problem
+  and this does not solve it.
+* **Options:** accept · amend first (say what) · reject.
+  **Recommended: accept.**
+* **Recorded in:** `docs/adr/0024-comparable-secrets-are-hashed.md` (status
+  `proposed`); index row in `docs/adr/README.md`; clause 7.3 and 7.5 of
+  ADR 0023, amended in place.
+* **Answered 2026-10-27: accepted.** The owner read a summary of the ADR in
+  conversation -- the replayed/compared distinction, what hashing buys, the
+  three costs (the install password staying in the file until deleted, ~64 MiB
+  per verification twice per attempt, and settings split across two files), and
+  what it does not fix -- and accepted it as written.
+* **Blocks:** nothing now. T-065 (rewritten against it), T-069, T-070 and T-071
+  may be readied, and David's settings pages are noted in
+  `docs/notes/for-david-web-decisions.md`.
+* **Status:** **closed 2026-10-27** -- accepted
+
+### Q-035 How far does the settings area go, and does it reach the provider credentials?
+
+* **Question:** The owner said "all of that has to be configurable through the
+  interface". ADR 0024 takes the wide reading: the login password, both PINs,
+  the duress contact and channel, `finalGracePeriod`, `duressFreezePeriod` and
+  the check-in pipeline itself. Two things that reading leaves undecided:
+  1. **Do the provider credentials move to the interface too?** They are
+     replayable, so they are stored in clear whatever page sets them, and a form
+     that collects them is a form holding a replayable secret. The interface
+     would be more usable; nothing is gained at rest.
+  2. **Does the configuration file keep anything the interface cannot set?**
+     ADR 0024 leaves it the data directory, the public address and the language
+     — settings that are properties of the deployment rather than of the owner's
+     plan. Whether even those should be editable from a page is a question about
+     whether the instance can safely change a path it is running on.
+* **Why it is asked rather than decided:** it is the difference between a
+  settings area and a full administration interface, which is a materially
+  larger piece of work on David's side, on the critical path to 10 Feb 2027
+  beside the SMS provider.
+* **Options:** (a) ADR 0024's scope as written — the owner's plan is in the
+  interface, the deployment is in the file, credentials stay in the file ·
+  (b) (a) plus the provider credentials · (c) everything in the interface,
+  including the deployment settings, and the configuration file reduced to a
+  pointer at the data directory.
+  **Recommended: (b).** The credentials are the most error-prone thing an owner
+  pastes and the one a page can validate by sending a test message, which is
+  worth more to contest rule 3 than keeping them out of a form buys. (c) means
+  an instance that can change the path it is reading its own state from, which
+  is a failure mode with no good recovery.
+* **Answered 2026-10-27: (b)** -- the owner's whole plan in the interface, the
+  provider credentials included.
+
+  The owner's instruction was wider than (b): *"Piensa en el caso de un usuario
+  no tecnico. La plataforma tiene que ser 100% configurable de manera
+  sencilla."* ("Think about the non-technical user. The platform has to be 100%
+  configurable, simply.") Read literally that is (c), and it was put to them
+  that (c) carries one failure with no recovery: a page that can change
+  `dataDirectory` can leave the instance reading state from somewhere its state
+  is not, and fixing that needs the login, which needs the state. They settled
+  on (b) with the deployment settings left in the file.
+
+  So the file keeps exactly three fields -- `dataDirectory`, `publicBaseUrl`,
+  `language` -- and every one of them is a property of **where the instance
+  runs**, not of what the owner wants it to do. Nothing about a vault, a
+  schedule, a channel, a contact or a secret is in a file any more. The install
+  guide has to be honest that a first run still touches one, and the gap to
+  "100% configurable" is those three lines.
+* **Recorded in:** ADR 0024, `### 2. The owner sets them from a page in the
+  instance`, where the narrower reading's one stated reason is the credentials;
+  this entry; `docs/notes/for-david-web-decisions.md`.
+* **Blocks:** nothing. It decides how many settings endpoints T-070 and T-071
+  cover and how many pages David builds; both grow by the provider credentials.
+* **Status:** **closed 2026-10-27** -- (b)

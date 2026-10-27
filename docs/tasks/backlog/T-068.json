@@ -1,0 +1,99 @@
+{
+  "id": "T-068",
+  "title": "Show a duress freeze on the owner's dashboard, with the day it ends and one way to end it sooner",
+  "why": "ADR 0023 clause 7.6 decides the freeze is shown on the dashboard, including when it ends and the button that clears it. The reason is the honest case: an owner who used the code by mistake, or who has been released, otherwise faces a pipeline that visibly sends nothing with no explanation anywhere. Hiding it buys nothing against the hostile case either, because an attacker who holds the owner's login can read the state file. What the dashboard must not do is hand the state to anyone without a session, since in this scenario the owner's phone may not be the owner's.",
+  "scope": {
+    "in": [
+      "The owner state endpoint reporting that the pipeline is frozen and the instant the freeze ends",
+      "A dashboard panel, in English and Spanish, saying the pipeline is frozen, until when, and carrying the check-in button that clears it",
+      "The panel distinguishable from the final-grace panel, so the two states are not read for each other",
+      "Rust tests in crates/server/tests/check_in.rs, frontend tests through make web-test-one"
+    ],
+    "out": [
+      "The alert to the duress contact: T-067",
+      "The freeze's timing: T-066",
+      "The final-grace panel: T-064",
+      "Editing duressFreezePeriod, duressPin or the contact from the interface"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The state endpoint reports the pipeline as frozen with the instant the freeze ends, under a pinned clock, once a duress signal has been recorded",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in state_reports_a_freeze_and_when_it_ends -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The state endpoint reports no freeze when none was signalled, so an ordinary cycle does not render the panel",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in no_freeze_is_reported_for_an_ordinary_cycle -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The state endpoint requires a session: without one it answers as it does for any unauthenticated owner request, so whoever holds the owner's phone cannot read that a duress signal was given",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in the_freeze_state_needs_a_session -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The state endpoint reports a freeze and a final grace as distinct states and never both at once: a duress signal during the final grace clears it, so the two can never be reported together",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in a_freeze_and_a_final_grace_are_never_reported_together -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The panel renders when the state says the pipeline is frozen, and does not render otherwise",
+      "verify": "make web-test-one T=the_freeze_panel_shows_only_while_the_freeze_holds"
+    },
+    {
+      "check": "The freeze panel and the final-grace panel are not the same panel: when the state says frozen, the final-grace panel does not render, and the two carry different strings",
+      "verify": "make web-test-one T=the_freeze_panel_is_not_the_final_grace_panel"
+    },
+    {
+      "check": "The panel's check-in button posts to the dashboard check-in endpoint, so the owner can clear the freeze from the one place that shows it",
+      "verify": "make web-test-one T=the_freeze_panel_check_in_button_posts"
+    },
+    {
+      "check": "Both locale catalogues carry the panel's strings, so a Spanish owner is not shown an English explanation of why nothing is happening",
+      "verify": "make web-test-one T=the_freeze_panel_has_both_catalogues"
+    },
+    {
+      "check": "Owner judgement: with a freeze running, judge whether the dashboard makes it unmistakable that the pipeline is frozen, until when, and that one button ends it. Judge it in English and in Spanish. Judge what is missing as much as whether what is there is true: a person who signalled duress by mistake and logs in a week later should be able to work out from this panel alone what state they are in and how to leave it, without the word duress being used anywhere a person reading over their shoulder could see it",
+      "verify": "manual"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-068",
+      "expect": "depends on T-066 and T-064; adr lists 0023; one manual criterion, number 9"
+    },
+    {
+      "step": "sign in to a frozen instance and open the dashboard",
+      "expect": "after the work: a panel saying the pipeline is frozen, the date it ends, and a button to end it; no final-grace panel beside it"
+    },
+    {
+      "step": "make verify T=T-068",
+      "expect": "before the work: 1-8 fail; 10 passes; 9 is manual and the owner closes it. After: 9 pass, 0 fail, 1 manual outstanding"
+    }
+  ],
+  "depends_on": [
+    "T-066",
+    "T-064"
+  ],
+  "adr": [
+    "0017",
+    "0023"
+  ],
+  "estimate_h": 4,
+  "notes": "Source: ADR 0023 clause 7.6. Do not move to ready until Q-030 is answered. Criterion 9 is manual because what is judged is whether a person under pressure understands a state, and whether the panel says too much where it can be overlooked; ADR 0014 means the owner closes it and the task stays in review until they do. The panel's wording has a constraint that is not usability: T-067 criterion 11 pins that the check-in page never mentions duress, and the same reasoning applies to a dashboard somebody may be reading over the owner's shoulder, which is why criterion 9 asks for that explicitly. Concurrency: touches crates/server/src/check_in.rs, crates/server/src/router.rs, web/src and both locale catalogues; it conflicts with T-064 and T-067 and must run after both have merged.",
+  "log": [
+    {
+      "ts": "2026-10-26T14:39:39Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "ADR 0023 clause 7.6, added 2026-10-26. The freeze on the dashboard, kept distinct from the final-grace panel. The alert and the route are T-067."
+    },
+    {
+      "ts": "2026-10-26T16:50:51Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Checked against ADR 0024 on 2026-10-26: unaffected. The dashboard panel reports a freeze and the instant it ends, neither of which is a PIN. Note for whoever builds it: ADR 0024 decides the settings page may name the duress PIN plainly because its reader is the owner configuring it, and must never display or return either PIN's value. The dashboard panel is under the same rule and already satisfies it, since it shows a state and not a credential."
+    }
+  ]
+}

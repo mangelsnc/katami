@@ -1,0 +1,129 @@
+{
+  "id": "T-067",
+  "title": "Accept a duress PIN indistinguishably from a confirmation, and alert the contact on that and nothing else",
+  "why": "ADR 0023 clause 7.2 decides the duress signal is a code on the one check-in link, and that the whole mechanism rests on an attacker standing beside the owner being unable to tell a duress code from a confirmation: the response must be byte-identical, both comparisons must always run, and the page must never mention duress in either language. Clause 7.5 decides the contact is told only when the signal is used, because a notary who gets routine mail for ten years will not read the one that matters, and that the message carries no vault name, no heir, no link and not even the freeze's length, because the person holding the owner may read it.",
+  "scope": {
+    "in": [
+      "A code field on the confirmation page when checkInPin is configured, in English and Spanish, with no mention of duress or a second code in either catalogue",
+      "POST /api/check-in/:token accepting a code: the confirmation PIN checks in, the duress PIN freezes through T-066's state, anything else is the ordinary rejection",
+      "Both comparisons running on every request with no short-circuit on the first match",
+      "The alert to the duress contact on a duress signal and on no other event",
+      "The alert's content: that the owner of an Eternia instance has signalled duress, and who the owner is. No vault name, no heir name, no unlock link, no freeze length",
+      "Tests in crates/server/tests/check_in.rs and web/src"
+    ],
+    "out": [
+      "Inventing a provider interface for the contact. Q-033 is answered: the owner configures the contact and its channel, and the alert goes out through the configured providers of that channel exactly as clause 3's final-grace notice fans out. The endpoint that sets the contact is T-071",
+      "The freeze's timing: T-066 provides it",
+      "The dashboard panel for a freeze: T-068",
+      "Rate limiting the code field beyond the throttle that already exists",
+      "Where the PINs are stored and how they are set: T-065 holds them as Argon2id hashes, T-071 serves the endpoint that sets them"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The response to a duress code is byte-identical to the response to a correct confirmation: the same status, the same body bytes and the same headers, compared whole rather than field by field, so a header added later cannot diverge unnoticed",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in a_duress_code_answers_byte_identically_to_a_confirmation -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The response to a code that is neither PIN is the ordinary rejection and differs from both of the above, so a typo is not silently read as a duress signal",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in an_unrecognised_code_is_the_ordinary_rejection -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Both Argon2id verifications run on every request whatever the offered code is: a correct confirmation, a duress code and a wrong code each consume the same number of verifications against the stored PIN hashes, counted through the pin type rather than measured as wall-clock time. Under hashing each one costs tens of milliseconds, so a short-circuit is visible on a stopwatch and this is what forbids it",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in every_offered_code_is_compared_against_both_pins -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A duress code records the freeze: after the POST the stored state carries duress_since at the request's instant, so the route reaches T-066's phase rather than only answering",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in a_duress_code_records_the_freeze_in_the_stored_state -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A duress code does not check the owner in: the cycle's step and the check-in instant are unchanged by it, so a freeze is not a confirmation wearing its clothes",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in a_duress_code_is_not_recorded_as_a_check_in -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "With a checkInPin configured, a POST carrying no code at all checks nobody in, so configuring a PIN cannot be bypassed by omitting the field",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in a_post_with_no_code_checks_nobody_in_when_a_pin_is_configured -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "With no checkInPin configured the confirmation button checks in on its own, which is ADR 0016's behaviour and stays the default",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in without_a_pin_the_button_still_checks_in_on_its_own -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The duress contact is alerted exactly once on a duress signal, and on nothing else: not on a check-in, a reminder, a hand-over, an undelivered restart, a final grace, a cancellation or an activation. The test drives all of those and asserts the contact's provider recorded nothing",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in the_contact_is_alerted_on_a_duress_signal_and_on_nothing_else -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The alert carries no vault name, no heir name, no unlock link and no statement of the freeze's length, checked against the real values a vault creation and the configuration return rather than against invented strings",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in the_duress_alert_names_no_vault_no_heir_and_no_duration -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "No heir is told anything on a duress signal: the heirs' providers record nothing between the POST and the end of the tick",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in a_duress_signal_tells_no_heir -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Neither locale catalogue contains any string mentioning coercion, duress, a second code or an emergency, pinned as the exact set of strings the check-in page serves so that adding a hint fails the test rather than being left to a reader's judgement",
+      "verify": "make web-test-one T=the_check_in_page_never_mentions_duress"
+    },
+    {
+      "check": "The code field renders on the confirmation page when the instance says a code is required, and does not render otherwise, so an instance with no PIN shows no field to explain",
+      "verify": "make web-test-one T=the_code_field_appears_only_when_a_code_is_required"
+    },
+    {
+      "check": "Both locale catalogues carry the code field's strings, so the field is not English-only for a Spanish owner",
+      "verify": "make web-test-one T=the_code_field_has_both_catalogues"
+    },
+    {
+      "check": "Short-circuiting the duress comparison when the confirmation matches makes the both-comparisons test fail with its own assertion, not with a compile error",
+      "verify": "b=$(mktemp) && cp crates/server/src/check_in.rs \"$b\" && python3 -c \"p='crates/server/src/check_in.rs';s=open(p).read();assert 'duress' in s,'mutation did not apply: duress is not in crates/server/src/check_in.rs';m=s.replace('duress','duress_skipped_marker',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test check_in every_offered_code_is_compared_against_both_pins -- --exact 2>&1); }; cp \"$b\" crates/server/src/check_in.rs; echo \"$out\" | grep -q \"panicked at\" && echo \"$out\" | grep -q \"compared against both\""
+    },
+    {
+      "check": "Making the duress response differ from the confirmation by one byte makes the byte-identity test fail with its own assertion, not with a compile error. The mutation is an adversarial one: a difference small enough to look like a harmless wording change, not an obviously different status",
+      "verify": "b=$(mktemp) && cp crates/server/src/check_in_routes.rs \"$b\" && python3 -c \"p='crates/server/src/check_in_routes.rs';s=open(p).read();assert 'your check-in is recorded' in s,'mutation did not apply: your check-in is recorded is not in crates/server/src/check_in_routes.rs';m=s.replace('your check-in is recorded','your check-in is recorded.',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test check_in a_duress_code_answers_byte_identically_to_a_confirmation -- --exact 2>&1); }; cp \"$b\" crates/server/src/check_in_routes.rs; echo \"$out\" | grep -q \"panicked at\" && echo \"$out\" | grep -q \"byte-identical\""
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-067",
+      "expect": "depends on T-066; adr lists 0023; notes say it waits on Q-030 and on Q-033 for the contact's channel"
+    },
+    {
+      "step": "open the check-in link on a configured instance and read the page in English and in Spanish",
+      "expect": "after the work: one code field, one button, and nothing anywhere on either page that hints a second code exists"
+    },
+    {
+      "step": "make verify T=T-067",
+      "expect": "before the work: 1-15 fail; 16 passes. After: 16 pass, 0 fail"
+    }
+  ],
+  "depends_on": [
+    "T-066",
+    "T-062",
+    "T-065"
+  ],
+  "adr": [
+    "0016",
+    "0017",
+    "0023",
+    "0024"
+  ],
+  "estimate_h": 7,
+  "notes": "Source: ADR 0023 clauses 7.2 and 7.5. Q-030 is answered (ADR 0023 accepted 2026-10-26) and Q-033 is answered (the owner configures the contact and its channel). Do not move to ready until Q-034 is answered: ADR 0024 changes what the PINs are. Criterion 3 counts comparisons through the pin type rather than timing the request, because a wall-clock assertion in CI is a flake, not a proof; the counter is the same shape as CheckInToken::characters_read in crates/server/src/check_in_token.rs. Criterion 1 compares the whole response and not chosen fields, because the defect that survives here is a header or a body byte that diverges after a later edit. Criterion 15's mutation adds a full stop to a message that exists in web/src/locales/en.json today as 'Thank you. Your check-in is recorded and the countdown starts again.'; that string moves into or beside crates/server/src/check_in_routes.rs when the route starts answering identically for both codes, so the implementer re-checks the mutation string against what they wrote. Criterion 11 pins literals, because a program cannot be asked to decide whether English prose hints at a second code. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: touches crates/server/src/check_in.rs, crates/server/src/check_in_routes.rs, web/src and both locale catalogues; it conflicts with T-066 and T-068 and must not run beside either. UPDATE 2026-10-26: ADR 0024 makes both PINs Argon2id hashes rather than cleartext configuration. For this task that RAISES the stakes of criterion 3 rather than changing its shape: each comparison is now an Argon2id verification costing tens of milliseconds, so a short-circuit that was previously a nanosecond-scale timing difference is now measurable with a stopwatch, and byte-identical responses would no longer hide it. The counter stays the way to assert it -- a wall-clock assertion in CI is a flake, not a proof. The cost is also why T-069 bounds how many verifications run at once; this task does not, and must not add its own limit (scope.out).",
+  "log": [
+    {
+      "ts": "2026-10-26T14:39:39Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "ADR 0023 clauses 7.2 and 7.5, added 2026-10-26. The route, the indistinguishable response, the silent page and the contact's alert. The timing of the freeze is T-066."
+    },
+    {
+      "ts": "2026-10-26T16:50:32Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "ADR 0024 (2026-10-26) makes both PINs Argon2id hashes set from the interface, not cleartext configuration. Criterion 3 was sharpened rather than replaced: each comparison is now an Argon2id verification of tens of milliseconds, so a short-circuit becomes measurable by stopwatch and the both-verifications rule carries more weight than it did. Q-033 is answered, so the Q-033 caveat left scope.out and became a prohibition on inventing a provider interface. Depends on T-065 now, which owns the stored PINs."
+    }
+  ]
+}

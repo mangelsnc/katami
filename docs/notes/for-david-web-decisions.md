@@ -12,7 +12,7 @@ understands the screen **unaided** — and he has watched it being designed, so
 he cannot un-know what each secret is for. Only a reader who has not seen the
 project can answer it.
 
-Run `make install && make run`, log in at `http://localhost:8080` as `owner`
+Run `make install && make run`, log in at `http://localhost:5000` as `owner`
 with the password in `deploy/eternia.toml`, create a vault with three heirs
 and a threshold of two, and read the screen that follows as if you had never
 heard of Eternia. Three questions, judged separately:
@@ -189,3 +189,92 @@ The contract the screens use, from `crates/server/src/vaults.rs`:
 The three secrets in that response exist exactly once. Nothing stores them and
 no later read returns them, which is the property the create screen's design
 has to make legible.
+
+## The settings pages, and one rule on them that is load-bearing
+
+**Added 2026-10-26.** This is new work and it is yours. It can be read on its
+own; nothing below assumes you followed the discussion that produced it.
+
+The owner asked for it in these words, translated: *"I do not want a command, I
+want an interface — all of that has to be configurable through the interface.
+Remember it has to be friendly for users of every level."* He said that after
+being shown a design where the owner would have set a security code by running
+a terminal command. He was right to refuse it: ease of use is the
+second-heaviest judging criterion in the contest, behind privacy impact only.
+
+So there is a **settings area**, behind the owner's existing login, from which
+they set and change: the login password, two security codes, an emergency
+contact and the channel that reaches them, and two waiting periods. The server
+side is specified in `docs/adr/0024-comparable-secrets-are-hashed.md` and is
+being built as T-071; the pages are yours.
+
+### What the instance holds, so the pages do not promise otherwise
+
+Every one of those credentials is stored as a one-way hash. **The server does
+not know what the owner's password or either code is.** It can only answer
+whether a value somebody just typed matches.
+
+That decides the shape of the pages, and it is not negotiable:
+
+* There is **no "show" button, no masked preview, no partial reveal** for any
+  of them. There is nothing to reveal — the value does not exist on the server.
+* The honest rendering of an existing credential is **"set" or "not set"**, plus
+  a field to replace it. The read endpoint returns exactly that and nothing
+  more.
+* **Forgetting a code is normal and the page should make replacing one feel
+  routine**, because looking the old one up is impossible. A page that treats a
+  change as an alarming operation pushes owners toward codes they will not
+  forget for the wrong reason — writing them down beside the server.
+
+### The one rule that is load-bearing
+
+One of the two codes is a **duress code**: the owner types it instead of their
+normal code when they are being coerced, and the instance quietly stops the
+dead man's switch and alerts their emergency contact, while the screen shows an
+ordinary success. The whole mechanism depends on an observer not learning that
+a second code exists.
+
+That rule applies to **the check-in page** — the page the owner lands on from
+the notice, which is the one somebody may be reading over their shoulder. It is
+specified in `docs/adr/0023-final-grace-period-and-channel-diversity.md`, clause
+7.2, and it is absolute: no second button, no "being coerced? use this code
+instead", no hint in either language's copy. That page shows one field and one
+button.
+
+**The settings page is the opposite case and should say it plainly.** Its
+reader is the owner deciding what to configure, with a session, at their own
+screen. A settings page that hides the feature from the person setting it
+configures nothing. So: name it, explain what it does, explain that it freezes
+the switch and alerts the contact, and explain that it looks like a normal
+confirmation to anyone watching. That explanation is the thing that makes the
+owner remember the code when it matters.
+
+Two things it still must not do:
+
+* Never display either code's value. See above — it does not have it.
+* Never make the duress code's own field look different in a way that would
+  show up in a screenshot of the page pasted into a support request. The
+  existence of the field is already visible to anyone with the owner's session;
+  that is a limit the design accepts, and it is written down in ADR 0024 as
+  something hashing does *not* fix.
+
+### Open questions that are partly yours
+
+* **Q-035 — how far the settings area goes.** Whether the provider credentials
+  (the mail and SMS API keys) and the deployment settings (data directory,
+  public address, language) also move into the interface, or stay in the
+  configuration file. The recommendation is that the credentials move and the
+  deployment settings do not, but it is open. It decides how many pages this is.
+* **How a non-technical owner is meant to choose a waiting period.** Two of
+  these settings are durations — how long after the last missed check-in the
+  switch waits before firing, and how long a duress freeze lasts. The defaults
+  are seven days and thirty days. A free-text duration field invites `7` with
+  no unit; a dropdown of sensible spans probably reads better, but the owner's
+  own scenario was escaping a situation, and only they know how long that takes.
+  This is a usability judgement and it is unowned today.
+
+### What exists today
+
+Nothing. No settings route, no page, no catalogue entries. The server endpoints
+are T-071 and they are not built yet either, so the contract above is what
+ADR 0024 specifies rather than what you can call.
