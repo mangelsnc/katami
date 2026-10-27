@@ -72,6 +72,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Ran make verify T=T-072 before handing over. First pass showed criteria 1-3 already green, which would have made them decorative: they only re-ran the existing loose tests by name, and those pass today. Rewrote them to require the strengthened assertion to exist in the file AND the test to pass, so each fails now and dies on a reversed Display mapping later. Now 4 fail, 2 pass (criterion 4 guards the test that already works, criterion 6 is the green check). Separately: pipeline_config.rs first appeared 4/18 red on this tree, which looked like a regression in T-060's committed work. It was a stale build artifact in the shared target/ -- two pipeline_config-* binaries existed and the targeted run picked the old one. touch crates/server/src/pipeline.rs forced a recompile and the suite is 18/18 green on HEAD. T-060's work is intact; the shared-target hazard is real on this tree."
+    },
+    {
+      "ts": "2026-10-27T22:47:33Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
     }
   ]
 }

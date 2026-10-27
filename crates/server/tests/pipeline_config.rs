@@ -6,8 +6,8 @@
 
 use eternia_server::config::{Config, ConfigError};
 use eternia_server::pipeline::{
-    Delivery, Duration, Message, OutboxProvider, PipelineConfig, Provider, ProviderType,
-    OUTBOX_DIRECTORY,
+    Channel, Delivery, Duration, Message, OutboxProvider, PipelineConfig, PipelineError, Provider,
+    ProviderType, OUTBOX_DIRECTORY,
 };
 
 const MAIL_API_KEY: &str = "sk-live-the-owners-mail-credential";
@@ -52,6 +52,13 @@ gracePeriod = "10d"
 reminders = ["1d"]
 "#
     )
+}
+
+fn rejection_of(text: &str) -> PipelineError {
+    match Config::parse(text).expect_err("the configuration is refused") {
+        ConfigError::Pipeline(error) => error,
+        other => panic!("the refusal is a pipeline rejection: {other}"),
+    }
 }
 
 fn pipeline_of(text: &str) -> PipelineConfig {
@@ -203,17 +210,19 @@ fn empty_pipeline_and_zero_durations_are_rejected() {
 fn a_step_needs_the_address_its_channel_sends_to() {
     let no_email = card_shaped_config().replace(r#"email = "owner@example.org""#, r#"email = """#);
     assert!(no_email.contains(r#"email = """#));
-    assert!(
-        Config::parse(&no_email).is_err(),
-        "a mail step with no owner email is refused"
+    assert_eq!(
+        rejection_of(&no_email),
+        PipelineError::MissingOwnerEmail("primary-mail".to_string()),
+        "the mail step names its own mail provider"
     );
 
     let no_phone =
         card_shaped_config().replace(r#"phoneNumber = "+34600000000""#, r#"phoneNumber = """#);
     assert!(no_phone.contains(r#"phoneNumber = """#));
-    assert!(
-        Config::parse(&no_phone).is_err(),
-        "an SMS step with no owner phone number is refused"
+    assert_eq!(
+        rejection_of(&no_phone),
+        PipelineError::MissingOwnerPhone("backup-sms".to_string()),
+        "the SMS step names its own SMS provider"
     );
 }
 
@@ -353,12 +362,17 @@ fn mail_only_pipeline_is_rejected() {
         .replace(r#"provider = "backup-sms""#, r#"provider = "backup-mail""#);
     assert!(!text.contains("smsProviders"), "the fixture is mail only");
 
-    let error = Config::parse(&text).expect_err("a pipeline on mail alone is refused");
+    let error = rejection_of(&text);
 
-    let rendered = format!("{error}");
-    assert!(
-        rendered.contains("SMS"),
-        "the owner is told to add an SMS step: {rendered}"
+    assert_eq!(
+        error,
+        PipelineError::SingleChannelType {
+            missing: Channel::Sms
+        }
+    );
+    assert_eq!(
+        format!("{error}"),
+        "every notification step sends mail, and they all fail together: add a step on SMS"
     );
 }
 
@@ -373,12 +387,17 @@ fn sms_only_pipeline_is_rejected() {
         );
     assert!(!text.contains("mailProviders"), "the fixture is SMS only");
 
-    let error = Config::parse(&text).expect_err("a pipeline on SMS alone is refused");
+    let error = rejection_of(&text);
 
-    let rendered = format!("{error}");
-    assert!(
-        rendered.contains("mail"),
-        "the owner is told to add a mail step: {rendered}"
+    assert_eq!(
+        error,
+        PipelineError::SingleChannelType {
+            missing: Channel::Mail
+        }
+    );
+    assert_eq!(
+        format!("{error}"),
+        "every notification step sends SMS, and they all fail together: add a step on mail"
     );
 }
 
