@@ -1,4 +1,4 @@
-//! The check-in pipeline's schedule (ADR 0016).
+//! The check-in pipeline's schedule (ADR 0016, ADR 0023).
 //!
 //! A pure function of the configuration, the stored state and the instant it
 //! is asked about. It sends nothing, stores nothing and reads no clock of its
@@ -16,6 +16,12 @@
 //! snapshot resumed — is read as no time having passed: every elapsed span is
 //! saturating, so the schedule stalls until the clock catches up rather than
 //! treating the jump as a span the owner failed to answer.
+//!
+//! Exhausting the last step does not activate: it opens the final grace
+//! period of ADR 0023, and activation waits for that to run out too. A
+//! cycle no provider ever accepted anything in never enters it — that is ADR
+//! 0016's undelivered safeguard, and it sits ahead of the final grace rather
+//! than inside it.
 
 use std::time::Duration;
 
@@ -40,6 +46,10 @@ pub struct SwitchState {
     pub reminders_sent: Vec<Duration>,
     /// Whether any step of the current cycle reached the owner's provider.
     pub delivered_in_cycle: bool,
+    /// When the final grace period began, once the last step ran out in a
+    /// cycle that reached the owner. Activation is due one `finalGracePeriod`
+    /// after this instant and is derived from nothing else.
+    pub final_grace_since: Option<Duration>,
     pub activated: bool,
 }
 
@@ -54,6 +64,7 @@ impl SwitchState {
             last_attempt: None,
             reminders_sent: Vec::new(),
             delivered_in_cycle: false,
+            final_grace_since: None,
             activated: false,
         }
     }
@@ -74,7 +85,10 @@ pub enum Event {
     HandOver { from: usize, at: Duration },
     /// The step never had a send accepted within one grace period.
     HandOverUndelivered { from: usize, at: Duration },
-    /// The last step is done and the owner was reached at least once.
+    /// The last step is done and the owner was reached at least once. The
+    /// owner has one `finalGracePeriod` left to answer before activation.
+    FinalGraceBegins { at: Duration },
+    /// The final grace period ran out with no check-in.
     Activate { at: Duration },
     /// The last step is done and no provider ever accepted a message.
     RestartUndelivered { at: Duration },
@@ -101,6 +115,7 @@ pub fn initial_state(started: Duration) -> SwitchState {
 /// continuously or not.
 pub fn advance(config: &PipelineConfig, state: &SwitchState, now: Duration) -> Outcome {
     let steps = config.steps_in_order();
+    let final_grace = Duration::from_secs(config.final_grace_period().as_secs());
     let mut state = state.clone();
     let mut events = Vec::new();
 
@@ -109,6 +124,15 @@ pub fn advance(config: &PipelineConfig, state: &SwitchState, now: Duration) -> O
     loop {
         if state.activated {
             break;
+        }
+        if let Some(since) = state.final_grace_since {
+            let due = since + final_grace;
+            if due > now {
+                break;
+            }
+            events.push(Event::Activate { at: due });
+            state.activated = true;
+            continue;
         }
         let step = steps[state.active_step];
         let frequency = Duration::from_secs(step.frequency.as_secs());
@@ -191,8 +215,8 @@ pub fn advance(config: &PipelineConfig, state: &SwitchState, now: Duration) -> O
                     state.last_attempt = None;
                     state.reminders_sent.clear();
                 } else if state.delivered_in_cycle {
-                    events.push(Event::Activate { at });
-                    state.activated = true;
+                    events.push(Event::FinalGraceBegins { at });
+                    state.final_grace_since = Some(at);
                 } else {
                     events.push(Event::RestartUndelivered { at });
                     state = SwitchState::after_check_in(at);
@@ -218,6 +242,9 @@ pub fn record_accepted(state: &mut SwitchState, at: Duration) {
 pub fn next_due(config: &PipelineConfig, state: &SwitchState) -> Option<Duration> {
     if state.activated {
         return None;
+    }
+    if let Some(since) = state.final_grace_since {
+        return Some(since + Duration::from_secs(config.final_grace_period().as_secs()));
     }
     let steps = config.steps_in_order();
     let step = steps[state.active_step];

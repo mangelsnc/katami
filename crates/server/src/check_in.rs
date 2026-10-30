@@ -43,6 +43,8 @@ pub struct StoredState {
     pub last_attempt_epoch_secs: Option<u64>,
     pub reminders_sent_secs: Vec<u64>,
     pub delivered_in_cycle: bool,
+    #[serde(default)]
+    pub final_grace_since_epoch_secs: Option<u64>,
     pub activated: bool,
     pub token: CheckInToken,
 }
@@ -56,6 +58,7 @@ impl StoredState {
             last_attempt_epoch_secs: state.last_attempt.map(|at| at.as_secs()),
             reminders_sent_secs: state.reminders_sent.iter().map(Duration::as_secs).collect(),
             delivered_in_cycle: state.delivered_in_cycle,
+            final_grace_since_epoch_secs: state.final_grace_since.map(|at| at.as_secs()),
             activated: state.activated,
             token: token.clone(),
         }
@@ -74,6 +77,7 @@ impl StoredState {
                 .map(Duration::from_secs)
                 .collect(),
             delivered_in_cycle: self.delivered_in_cycle,
+            final_grace_since: self.final_grace_since_epoch_secs.map(Duration::from_secs),
             activated: self.activated,
         }
     }
