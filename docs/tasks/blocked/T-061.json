@@ -1,0 +1,119 @@
+{
+  "id": "T-061",
+  "title": "Put a final grace period between the last step and activation, in the pure schedule",
+  "why": "ADR 0023: exhausting the last channel no longer activates the switch. It opens a final grace period the owner configured, and only its expiry activates. This is the change that makes the owner's escape window real, and it is the one place a mistake fires the switch early, so it is decided in the pure schedule where it can be tested under a pinned clock without waiting for a day to pass.",
+  "scope": {
+    "in": [
+      "A FinalGraceBegins event emitted where Activate is emitted today, and Activate moved to finalGracePeriod after it",
+      "final_grace_since on SwitchState, written as an absolute instant like every other field, and carried through StoredState",
+      "ADR 0016's reached-at-least-once condition kept and moved onto FinalGraceBegins: an undelivered cycle emits RestartUndelivered and never enters the final grace period",
+      "A check-in during the final grace period cancelling it and starting a fresh cycle",
+      "next_due accounting for the final grace period, so the runner sleeps until it and not past it",
+      "Tests in crates/server/tests/pipeline_schedule.rs"
+    ],
+    "out": [
+      "The notice sent when the final grace begins, and what the dashboard shows: T-062 and T-064",
+      "Reading finalGracePeriod from the configuration file: T-060 provides the field",
+      "Late cancellation after activation: T-062"
+    ]
+  },
+  "dod": [
+    {
+      "check": "When the last step's grace expires in a cycle that reached the owner, FinalGraceBegins is emitted at that instant and Activate is not",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule final_grace_begins_when_the_last_step_expires -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Activate is emitted exactly once, exactly finalGracePeriod after FinalGraceBegins, measured against a value the test computes from the configuration rather than a constant in the source",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule activation_follows_the_final_grace_period -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A check-in at any instant inside the final grace period starts a fresh cycle from the first step and no Activate is ever emitted afterwards for that cycle",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule a_check_in_inside_the_final_grace_cancels_activation -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A cycle in which no provider ever accepted a send emits RestartUndelivered at the last step's expiry and never emits FinalGraceBegins: ADR 0016's safeguard sits ahead of the final grace, not inside it",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule an_undelivered_cycle_never_enters_the_final_grace -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "With finalGracePeriod of 0s, FinalGraceBegins and Activate are emitted at the same instant and in that order, reproducing ADR 0016's timing through the same code path",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule a_zero_final_grace_reproduces_the_previous_timing -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "An instance resumed after downtime longer than every step plus the final grace emits FinalGraceBegins before Activate, each at the instant it was due, rather than skipping straight to activation",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule downtime_cannot_skip_the_final_grace -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Over many generated configurations and event sequences, activation never comes sooner after the last check-in than the first step's frequency plus the sum of every grace period PLUS the final grace period. The test is a new one and not the existing activation_never_precedes_the_configured_margin, which states the weaker pre-ADR-0023 bound and passes today: a criterion pointed at it would be green before any work",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule activation_never_precedes_the_margin_including_the_final_grace -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A clock that runs backwards during the final grace period brings activation no closer: the span is derived from the recorded absolute instant, so time that un-passes is not time the owner failed to answer",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule a_backwards_clock_during_the_final_grace_brings_nothing_forward -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "next_due during the final grace period returns the instant activation is due, so a runner sleeping on it wakes at activation and not after it",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule next_due_points_at_the_end_of_the_final_grace -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "advance still takes no clock of its own: the schedule module names no function that reads the current time, so every instant it uses is an argument or a recorded state field",
+      "verify": "! grep -nE 'SystemTime::now|Instant::now|Utc::now|chrono::' crates/server/src/schedule.rs"
+    },
+    {
+      "check": "Severing the final grace period from its recorded instant makes the margin property fail with its own assertion, not with a compile error",
+      "verify": "b=$(mktemp) && cp crates/server/src/schedule.rs \"$b\" && python3 -c \"p='crates/server/src/schedule.rs';s=open(p).read();assert 'FinalGraceBegins' in s,'mutation did not apply: the final grace phase is not in schedule.rs';m=s.replace('final_grace_since','final_grace_since_unused',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule activation_never_precedes_the_margin_including_the_final_grace -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/schedule.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-061",
+      "expect": "depends on T-060; adr lists 0016 and 0023; it waits on Q-030 before moving to ready"
+    },
+    {
+      "step": "run the instance with a two-step pipeline of minutes and a finalGracePeriod of 2m, and do not check in",
+      "expect": "after the work: the log shows FinalGraceBegins when the last step expires, and Activate two minutes later, not at the same moment"
+    },
+    {
+      "step": "make verify T=T-061",
+      "expect": "before the work: 1-9 and 11 fail, 10 and 12 pass. After: 12 pass, 0 fail"
+    }
+  ],
+  "depends_on": [
+    "T-060"
+  ],
+  "adr": [
+    "0016",
+    "0023"
+  ],
+  "estimate_h": 7,
+  "notes": "Source: ADR 0023 sections 2 and 4. Do not move to ready until Q-030 is answered. Criterion 7 names a NEW test. The existing activation_never_precedes_the_configured_margin states the pre-ADR-0023 bound and passes today, so a criterion aimed at it would be green before any work was done; that was caught by running make verify on this task before handing it over. The implementer also widens the existing test to the new bound, but the criterion is held by the new name. Criterion 10 is a grep and is deliberately only about the absence of a clock, which is what a grep can decide; the purity that matters is held by criteria 2, 6 and 8, which compute instants. Mutation string 'final_grace_since' is the field this task itself adds. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: touches crates/server/src/schedule.rs, check_in.rs and tests/pipeline_schedule.rs; it must not run beside T-060 or T-062.",
+  "log": [
+    {
+      "ts": "2026-10-25T19:49:55Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "ADR 0023 section 2: the final grace period as a phase of the pure schedule, and section 4: ADR 0016's reached-at-least-once safeguard composed ahead of it rather than inside it."
+    },
+    {
+      "ts": "2026-10-30T08:17:49Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-30T08:17:49Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-30T08:34:13Z",
+      "agent": "implementer",
+      "action": "blocked",
+      "note": "Criteria 1-10 and 12 pass; the implementation is committed as b46c004. Criterion 11 cannot pass under any honest implementation. Its probe renames the first textual occurrence of 'final_grace_since' in schedule.rs, which is the declaration of the SwitchState field, and Rust then rejects every remaining use: the probe run produces 'error[E0609]: no field final_grace_since on type SwitchState' and no 'panicked at', which is exactly the compile-error outcome the criterion rules out. There is no Rust construct in which renaming a single declaration site leaves its uses valid, so no shape of the code satisfies it. Suggested replacement, verified to fail with its own assertion in a scratch worktree: replace the derivation of the activation instant rather than the name, e.g. s.replace('let due = since + final_grace;','let due = since;',1). Under it the margin property panics with 'case 0: activation at 45792000s precedes the margin 46915200s, which includes a final grace period of 1123200s'. Three further probes were run in the same scratch worktree and all land on named tests: forcing the undelivered branch ('} else if state.delivered_in_cycle {' -> '} else if true {') kills an_undelivered_cycle_never_enters_the_final_grace; an off-by-one on the due comparison ('if due > now' -> 'if due >= now') kills a_zero_final_grace_reproduces_the_previous_timing, activation_follows_the_final_grace_period, next_due_points_at_the_end_of_the_final_grace and the backwards-clock test. The same probe wording appears in T-066 for 'duress_since' and will fail there for the same reason."
+    }
+  ]
+}
