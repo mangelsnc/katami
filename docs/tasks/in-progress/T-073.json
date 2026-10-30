@@ -51,6 +51,18 @@
       "verify": "bash scripts/check_worktree_clean_removes_volumes.sh"
     },
     {
+      "check": "A refused `make worktree-clean` destroys nothing: a worktree holding uncommitted work survives with its .env intact, the target exits non-zero, and the main tree's cache volumes still exist",
+      "verify": "bash scripts/check_worktree_clean_refusal.sh"
+    },
+    {
+      "check": "Both the working-tree and the committed docker-compose.yml resolve a worktree to its own Compose project, so the isolation cannot be correct in the working tree while `name: eternia` is what is committed",
+      "verify": "bash scripts/check_committed_compose_isolates.sh"
+    },
+    {
+      "check": "Every `docker compose down --volumes` goes through a guard that refuses any project but a throwaway `eternia-<something>`, and that guard still tears a throwaway down",
+      "verify": "bash scripts/check_compose_down_guarded.sh"
+    },
+    {
       "check": "Every isolation and stray check above is wired into make check, so a later change cannot silently undo the isolation",
       "verify": "make check"
     }
@@ -110,6 +122,12 @@
       "agent": "verifier",
       "action": "failed",
       "note": "worktree-clean destroys the main tree's caches when git worktree remove refuses. It deletes the generated .env BEFORE 'git worktree remove', so on refusal (uncommitted work in the tree) the .env is gone, compose_project.sh falls back to 'eternia', and the following 'ETERNIA_PROJECT=$project docker compose down --volumes --rmi local' destroys eternia_target-cache, eternia_cargo-registry, eternia_npm-cache and the eternia-dev image. Reproduced twice on unmutated delivered code. The target also prints 'removed' and exits 0 although the worktree survives, and the surviving worktree now resolves to 'eternia', re-creating the exact shared-cache defect T-073 fixes. No DoD criterion covers the refusal path: check_worktree_clean_removes_volumes.sh only exercises a clean removal. Second finding: check_worktree_cache_isolation.sh and check_worktree_project_name.sh copy the WORKING TREE's docker-compose.yml into the probe worktree, so both pass while the COMMITTED file says 'name: eternia'. Proven by committing that file and watching both checks report OK while a real worktree from that commit resolved to 'eternia'. The two checks that hold the central property are blind to what is committed."
+    },
+    {
+      "ts": "2026-10-30T07:48:32Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
     }
   ]
 }

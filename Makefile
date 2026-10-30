@@ -404,16 +404,22 @@ worktree: ## Create an isolated worktree, ready to build (N=name)
 worktree-list: ## List the active worktrees
 	@git worktree list
 
-# The project name has to be read before the directory goes, and the generated
-# `.env` has to go before `git worktree remove`, which refuses on an untracked
-# file. Removing only that file keeps the refusal for real uncommitted work.
+# The project name is read while the `.env` still exists, because nothing can
+# recover it afterwards. Then the removal is attempted FIRST and everything
+# destructive hangs off its success: when `git worktree remove` refuses on
+# uncommitted work, the tree keeps its `.env` and its caches, and this target
+# fails. Deleting the `.env` ahead of the removal would leave a surviving tree
+# resolving to `eternia` again, sharing the main tree's cache.
 .PHONY: worktree-clean
 worktree-clean: ## Remove a worktree and the Docker images and volumes it built (N=name)
 	@test -n "$(N)" || { echo "usage: make worktree-clean N=name"; exit 2; }
 	@project=$$(bash scripts/compose_project.sh "../eternia-$(N)"); \
-	rm -f "../eternia-$(N)/.env"; \
-	git worktree remove "../eternia-$(N)" && echo "worktree $(N) removed"; \
-	ETERNIA_PROJECT="$$project" docker compose down --volumes --rmi local 2>/dev/null || true; \
+	git worktree remove "../eternia-$(N)" || { \
+		echo "worktree $(N) was not removed; its .env and caches are untouched" >&2; \
+		exit 1; \
+	}; \
+	echo "worktree $(N) removed"; \
+	bash scripts/compose_down_isolated.sh "$$project"; \
 	echo "docker images and cache volumes for $$project removed"
 
 .PHONY: docker-stray
@@ -428,10 +434,13 @@ docker-stray: ## List this project's Docker images and volumes with no live work
 check-isolation: ## A worktree has its own build cache, and cleanup finds it
 	@bash scripts/check_worktree_cache_isolation.sh
 	@bash scripts/check_worktree_project_name.sh
+	@bash scripts/check_committed_compose_isolates.sh
+	@bash scripts/check_compose_down_guarded.sh
 	@bash scripts/check_docker_stray_anchoring.sh
 	@bash scripts/check_docker_stray_live_worktree.sh
 	@bash scripts/check_docker_stray_dead_worktree.sh
 	@bash scripts/check_worktree_clean_removes_volumes.sh
+	@bash scripts/check_worktree_clean_refusal.sh
 
 # ── GitHub ──────────────────────────────────────────────────────────────────
 

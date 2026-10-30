@@ -15,7 +15,7 @@ tree="$root/../eternia-$name"
 marker="isolation-$$.marker"
 
 cleanup() {
-  ETERNIA_PROJECT="eternia-$name" docker compose down --volumes --rmi local >/dev/null 2>&1 || true
+  bash "$root/scripts/compose_down_isolated.sh" "eternia-$name"
   git worktree remove --force "$tree" >/dev/null 2>&1 || true
   git branch -D "$name" >/dev/null 2>&1 || true
   docker compose run --rm -T dev sh -c "rm -f /work/target/$marker" >/dev/null 2>&1 || true
