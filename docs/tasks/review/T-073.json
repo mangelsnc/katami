@@ -128,6 +128,12 @@
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-10-30T08:02:35Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Three defects fixed. 1) worktree-clean no longer destroys the main tree's caches on a refused removal: git worktree remove runs FIRST and the .env deletion and 'docker compose down --volumes' hang off its success, the target exits non-zero on refusal and no longer prints 'removed'. An ignored .env does not block the removal (verified directly), so the premise that it had to go first was wrong. 2) Every 'docker compose down --volumes' now goes through scripts/compose_down_isolated.sh, which runs only for a project named eternia-<something>; check_worktree_cache_isolation.sh's cleanup trap was unguarded. 3) check_committed_compose_isolates.sh reads BOTH the working-tree and the committed docker-compose.yml, closing the blindness to HEAD while keeping the cp so a fix is validatable before commit. Also fixed compose_project.sh to resolve as Compose does (exported variable wins, whitespace and quotes stripped), verified against real Compose in all three cases. Three DoD criteria added, each verified failing before the fix and passing after. 11 pass, 0 fail, 0 manual; make check green. Owner's eight orphan volumes and the three main-tree caches verified intact."
     }
   ]
 }
