@@ -18,3 +18,8 @@ __pycache__/
 
 # Raw cargo-mutants output; the triage that outlives it is docs/mutants-report.md
 mutants-out/
+
+# Per-tree Compose project name, written by `make worktree`. The main tree has
+# no .env and so stays the `eternia` project; committing one would give every
+# tree the same cache again.
+/.env

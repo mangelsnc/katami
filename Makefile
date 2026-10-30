@@ -137,7 +137,7 @@ fmt-check: ## Check formatting without modifying
 	$(DEV) cargo fmt --check
 
 .PHONY: check
-check: fmt-check lint test web-test test-harness validate-tasks check-language check-adr-index check-install-path ## Everything that must pass before submitting
+check: fmt-check lint test web-test test-harness validate-tasks check-language check-adr-index check-install-path check-isolation ## Everything that must pass before submitting
 
 .PHONY: build
 build: ## Build in release mode
@@ -387,25 +387,60 @@ check-mutants-gate: ## The gate compares sets and is anchored on an absolute cou
 
 # ── Isolation ───────────────────────────────────────────────────────────────
 
+# The `.env` is what gives the new tree its own target-cache and cargo-registry
+# volumes; without it Compose resolves it to `eternia` and it would build into
+# the main tree's cache. The frontend is installed and built here because
+# crates/server embeds web/dist (ADR 0019) and neither it nor node_modules is
+# tracked, so a worktree without this step cannot compile the server at all.
 .PHONY: worktree
-worktree: ## Create an isolated worktree (N=name)
+worktree: ## Create an isolated worktree, ready to build (N=name)
 	@test -n "$(N)" || { echo "usage: make worktree N=name"; exit 2; }
-	@git worktree add "../eternia-$(N)" -b "$(N)" && 	 echo "worktree at ../eternia-$(N) (branch $(N))"
+	@git worktree add "../eternia-$(N)" -b "$(N)"
+	@echo "ETERNIA_PROJECT=eternia-$(N)" > "../eternia-$(N)/.env"
+	@$(MAKE) --no-print-directory -C "../eternia-$(N)" web-install web-build
+	@echo "worktree at ../eternia-$(N) (branch $(N), compose project eternia-$(N))"
 
 .PHONY: worktree-list
 worktree-list: ## List the active worktrees
 	@git worktree list
 
+# The project name is read while the `.env` still exists, because nothing can
+# recover it afterwards. Then the removal is attempted FIRST and everything
+# destructive hangs off its success: when `git worktree remove` refuses on
+# uncommitted work, the tree keeps its `.env` and its caches, and this target
+# fails. Deleting the `.env` ahead of the removal would leave a surviving tree
+# resolving to `eternia` again, sharing the main tree's cache.
 .PHONY: worktree-clean
 worktree-clean: ## Remove a worktree and the Docker images and volumes it built (N=name)
 	@test -n "$(N)" || { echo "usage: make worktree-clean N=name"; exit 2; }
-	@git worktree remove "../eternia-$(N)" && echo "worktree $(N) removed"
-	@COMPOSE_PROJECT_NAME="eternia-$(N)" docker compose down --volumes --rmi local 2>/dev/null || true
-	@echo "docker images and cache volumes for eternia-$(N) removed"
+	@project=$$(bash scripts/compose_project.sh "../eternia-$(N)"); \
+	git worktree remove "../eternia-$(N)" || { \
+		echo "worktree $(N) was not removed; its .env and caches are untouched" >&2; \
+		exit 1; \
+	}; \
+	echo "worktree $(N) removed"; \
+	bash scripts/compose_down_isolated.sh "$$project"; \
+	echo "docker images and cache volumes for $$project removed"
 
 .PHONY: docker-stray
 docker-stray: ## List this project's Docker images and volumes with no live worktree
 	@scripts/docker_stray.sh
+
+# In `make check` because the isolation it proves is what every mutation probe
+# in a scratch worktree rests on (ADR 0013): a shared build cache can let a
+# probe report a pass for code that would fail if rebuilt. Each check creates
+# its own throwaway worktree and volumes and removes only those.
+.PHONY: check-isolation
+check-isolation: ## A worktree has its own build cache, and cleanup finds it
+	@bash scripts/check_worktree_cache_isolation.sh
+	@bash scripts/check_worktree_project_name.sh
+	@bash scripts/check_committed_compose_isolates.sh
+	@bash scripts/check_compose_down_guarded.sh
+	@bash scripts/check_docker_stray_anchoring.sh
+	@bash scripts/check_docker_stray_live_worktree.sh
+	@bash scripts/check_docker_stray_dead_worktree.sh
+	@bash scripts/check_worktree_clean_removes_volumes.sh
+	@bash scripts/check_worktree_clean_refusal.sh
 
 # ── GitHub ──────────────────────────────────────────────────────────────────
 

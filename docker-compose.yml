@@ -1,11 +1,12 @@
 # All work happens in containers: nothing is installed on the machine (ADR 0003).
 
-# Without this, Compose names the project after the directory, so every
-# worktree builds its own `<dirname>-dev` image and its own cache volumes.
-# Twenty-five stray images and eighty-five stray volumes accumulated that way
-# before anyone noticed. An agent that wants its own isolated set overrides
-# COMPOSE_PROJECT_NAME, keeping the `eternia` prefix so a human can find them.
-name: eternia
+# The project name decides which cache volumes a tree mounts, so a worktree
+# that resolves to `eternia` shares /work/target with the main tree and a
+# stale artifact can make a verification pass for code that would fail if
+# rebuilt. `make worktree` writes ETERNIA_PROJECT into the new tree's `.env`;
+# a tree without one is the main tree and stays `eternia` exactly. The
+# `eternia-` prefix is what `make docker-stray` and a human search by.
+name: ${ETERNIA_PROJECT:-eternia}
 
 services:
   dev:
