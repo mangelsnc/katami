@@ -9,14 +9,18 @@
 # these are rebuildable caches, not data).
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+here=$(cd "$(dirname "$0")" && pwd)
+cd "$here/.."
 
-live=$(git worktree list --porcelain | awk '/^worktree /{print $2}' | xargs -n1 basename 2>/dev/null || true)
+# A volume carries the Compose project name, never the directory basename, so
+# the keep-list is built from each live tree's resolved project name.
+live=$(git worktree list --porcelain | awk '/^worktree /{print $2}')
 
-keep_re='^(eternia|cryptografree)$'
+keep='eternia|cryptografree'
 for w in $live; do
-  keep_re="${keep_re%$}|^${w}$"
+  keep="${keep}|$(bash "$here/compose_project.sh" "$w")"
 done
+keep_re="^(${keep})\$"
 
 stray_images=$(docker images --format '{{.Repository}}' 2>/dev/null \
   | grep -E -- '-dev$' \
