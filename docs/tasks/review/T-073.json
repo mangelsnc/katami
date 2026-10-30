@@ -98,6 +98,12 @@
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-10-30T07:20:49Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Compose project name is now : a tree with no .env is the main tree and stays exactly 'eternia', so no existing volume, image or container is orphaned. make worktree writes ETERNIA_PROJECT=eternia-<name> into the new tree's .env, which .gitignore keeps untracked so no tree inherits another's cache. Isolation is proven by round trip, not by configuration: a marker written into /work/target from one tree's container is unreadable from the other's, in both directions.\n\ndocker_stray.sh: closing anchor restored (it was stripped by , keeping every eternia* name), and the keep-list is now built from each live tree's resolved Compose project name rather than its directory basename. Both repairs were mutation-probed in isolation -- reverting either makes its own check fail with the defect's exact signature, and nothing else. It now reports the four orphan sets it previously hid (eternia-engine-gaps, eternia-entropy-claims, eternia-pr-review, eternia-probe), and still only lists and prints the removal command: check_docker_stray_dead_worktree.sh fails if it ever removes one. The eight pre-existing orphan volumes are untouched; the volume inventory is byte-identical to the start of the run.\n\nmake worktree-clean reads the project name before the directory goes and removes that project's volumes. It removes only the generated .env before 'git worktree remove', so the refusal on genuinely uncommitted work is preserved rather than forced past.\n\nFolded in the verifier finding that make worktree left a tree unable to build crates/server: it now runs web-install and web-build, because the server embeds web/dist (ADR 0019) and neither it nor node_modules is tracked. Verified end to end from committed HEAD: a fresh worktree resolves to its own project and 'cargo build -p eternia-server' finishes there.\n\nSix checks wired into make check via check-isolation; each creates its own throwaway worktree and volumes and removes only those. All 8/8 DoD criteria pass and make check exits 0.\n\nNot done: ADR 0013 is unamended, which the task puts out of scope (Q-036). The cargo-registry volume is per-worktree rather than shared, which the scope allowed either way; a fresh worktree therefore re-downloads dependencies on its first build."
     }
   ]
 }
