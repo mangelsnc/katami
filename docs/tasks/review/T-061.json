@@ -126,6 +126,18 @@
       "agent": "planner",
       "action": "note",
       "note": "Criterion 11 rewritten; the blocker is gone. The implementer's diagnosis was right and is accepted: the old probe renamed the first textual occurrence of 'final_grace_since', which is necessarily the SwitchState field declaration, so Rust severed every remaining use and the probe died on a compile error -- the one outcome the criterion excluded. No shape of the code satisfied it. The replacement keys on behaviour instead of on an identifier's spelling: it zeroes every span the schedule derives from config.final_grace_period(), leaving all names, events and other instants intact. Verified in an isolated worktree against b46c004: the probe compiles and the property dies at its own margin assertion, 'case 0: activation at 45792000s precedes the margin 46915200s, which includes a final grace period of 1123200s' (pipeline_schedule.rs:989), and the criterion exits 0. Also verified non-vacuous: renaming the accessor so the replacement matches nothing makes the probe fail on its own assertion rather than pass. The criterion was kept rather than deleted because criterion 7 is a generated property over 500 configurations and criteria 1-10 are fixed scenarios: nothing else in this DoD shows the generated bound is sensitive to the final grace at all. The same defect was fixed in T-066's criterion 13 in this change."
+    },
+    {
+      "ts": "2026-10-30T08:56:02Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-30T08:56:02Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": ""
     }
   ]
 }
