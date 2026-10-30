@@ -66,6 +66,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-033 | Which channel reaches the duress contact, and does it reuse a configured provider or need its own? | T-067; ADR 0023 clause 7.5 | **answered 2026-10-26**: the owner configures it; option (a), the configured providers of that channel |
 | Q-034 | Accept ADR 0024 (nothing comparable is stored in clear, and the owner sets it from the interface)? | T-065, T-069, T-070, T-071; corrects 0023 clause 7.3, amends 0015 | **answered 2026-10-27**: accepted |
 | Q-035 | Does the settings area replace hand-edited configuration entirely, and does it extend to the provider credentials? | T-070, T-071, David's settings pages, the install guide | **answered 2026-10-27**: (b), the credentials included |
+| Q-036 | Does ADR 0013 get amended in place, or superseded, now that its worktree remedy is proven not to isolate the build cache? | ADR 0013's text; nothing in T-073, which is executable as written | **open** |
 
 ## ADRs awaiting acceptance
 
@@ -895,3 +896,46 @@ Recommendations below are the planner's. They are not decisions.
 * **Blocks:** nothing. It decides how many settings endpoints T-070 and T-071
   cover and how many pages David builds; both grow by the provider credentials.
 * **Status:** **closed 2026-10-27** -- (b)
+
+### Q-036 Does ADR 0013 get amended in place, or superseded?
+
+* **Question:** ADR 0013 (`accepted`) says that giving each agent its own
+  worktree means each 'gets its own `target/`, its own task board and its own
+  temporary files, so no run can be corrupted by another'. The first clause is
+  false, and was false when it was written. `docker-compose.yml` pins
+  `name: eternia`, so every worktree resolves to the same Compose project and
+  mounts the same `eternia_target-cache` volume at `/work/target`. Proven on
+  2026-10-30 by writing a marker into `/work/target` from a worktree's
+  container and reading it back from the main tree's container. The ADR's
+  remedy is weaker than the ADR implies, and CLAUDE.md's rule 'mutate in a
+  scratch worktree, never a shared one' rests on it.
+* **Why it is asked rather than decided:** amending an `accepted` ADR is the
+  owner's call, and the choice between amending 0013 in place and superseding
+  it is a judgement about how the decision record reads, not a technical one.
+  The substance is the same either way.
+* **What the amendment should say**, whichever form it takes: that a git
+  worktree isolates the filesystem and the task board but **not** the
+  container build cache, which is isolated only by the Compose project name;
+  that a shared `target/` can make a verification report success for code that
+  would fail if rebuilt, which is how a mutation probe stops proving anything
+  while still printing a pass; and that the per-worktree cache moves out of an
+  agent's discretion into the Confirmation section as something a command
+  checks. That last point strengthens the ADR: it currently states that its
+  rule is 'reviewable, not enforceable by command', and after T-073 one half
+  of it is enforceable.
+* **Options:** (a) amend 0013 in place, keeping it `accepted`, adding the
+  cache caveat and the new Confirmation command · (b) write a new ADR
+  superseding 0013 · (c) leave 0013 as it is and let T-073's code carry the
+  correction alone.
+  **Recommended: (a).** The decision itself -- one writer per tree -- is
+  unchanged and still right; what was wrong is a factual claim about what a
+  worktree isolates and a remedy that was weaker than stated. That is a
+  correction to an ADR that stands, which is what an amendment is for, and
+  0024 set the precedent here by correcting 0023's clause 7.3 rather than
+  superseding it. (c) is rejected: the false clause would stay in an
+  `accepted` ADR, and CLAUDE.md's mutation rule would keep pointing at it.
+* **Recorded in:** this entry; T-073's `notes`, which states the amendment in
+  full and deliberately does not write it.
+* **Blocks:** nothing. T-073 is executable exactly as written whichever option
+  is chosen -- it changes no ADR.
+* **Status:** **open**

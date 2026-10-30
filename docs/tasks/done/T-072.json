@@ -1,0 +1,95 @@
+{
+  "id": "T-072",
+  "title": "Make the channel-minimum tests fail on a reversed message, not only on a word",
+  "why": "ADR 0023 section 1 says the SingleChannelType message must name the channel the pipeline is MISSING, because it is the one error a non-technical owner acts on directly. Both rendered sentences contain both the words \"mail\" and \"SMS\" -- the present channel and the absent one -- so an assertion that the message merely contains a word is satisfied by either sentence. Swapping the (present, absent) mapping in PipelineError's Display produces exactly the backwards advice: the mail-only pipeline is told to add mail. That mutation was applied and mail_only_pipeline_is_rejected, sms_only_pipeline_is_rejected and a_worse_problem_is_reported_before_the_channel_minimum all still passed; only one_rejection_carries_the_missing_channel caught it. One test is the whole guard, and the failure it guards against is worse than no message: an owner following it adds the channel they already have and stays on one point of failure. The same looseness sits in a_step_needs_the_address_its_channel_sends_to, which asserts only is_err() while its name claims each channel is matched to its own address.",
+  "scope": {
+    "in": [
+      "Strengthening mail_only_pipeline_is_rejected and sms_only_pipeline_is_rejected in crates/server/tests/pipeline_config.rs so each asserts the exact PipelineError variant with its Channel payload and the exact rendered sentence as a literal, rather than a substring",
+      "Strengthening a_step_needs_the_address_its_channel_sends_to so each half asserts the specific variant (MissingOwnerEmail / MissingOwnerPhone) naming the provider of its own channel, rather than only is_err()",
+      "Keeping one_rejection_carries_the_missing_channel as it stands: it is the test that caught this and it is not to be weakened or folded into the others"
+    ],
+    "out": [
+      "Any change to crates/server/src/pipeline.rs. The messages are correct today; this task pins them, it does not reword them. If the implementer believes a sentence should change, that is a separate task",
+      "The remaining substring assertions in this file that are not directional: unknown_provider_is_rejected and duplicate_order_is_rejected each assert on a value the test itself injected (\"typo\", \"order 1\") that appears in no sibling message, so a swap has nothing to swap with. They are left alone deliberately",
+      "Every other test file. Only crates/server/tests/pipeline_config.rs was examined"
+    ]
+  },
+  "dod": [
+    {
+      "check": "mail_only_pipeline_is_rejected asserts the whole error by equality, not a substring: the test contains an assert_eq! against PipelineError::SingleChannelType { missing: Channel::Sms } and an assert_eq! of the rendered message against the literal \"every notification step sends mail, and they all fail together: add a step on SMS\", and the test passes. The grep fails today, because the test asserts only contains(\"SMS\"); the test run fails if the Display mapping is reversed, because the reversed sentence is not that literal.",
+      "verify": "grep -q 'missing: Channel::Sms' crates/server/tests/pipeline_config.rs && grep -q 'every notification step sends mail, and they all fail together: add a step on SMS' crates/server/tests/pipeline_config.rs && docker compose run --rm dev cargo test -p eternia-server --test pipeline_config mail_only_pipeline_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "sms_only_pipeline_is_rejected does the same for the other direction: an assert_eq! against PipelineError::SingleChannelType { missing: Channel::Mail } and an assert_eq! of the rendered message against the literal \"every notification step sends SMS, and they all fail together: add a step on mail\", and the test passes. The two literals are each other's reversal, so a swapped mapping cannot satisfy this criterion and the previous one at once.",
+      "verify": "grep -q 'missing: Channel::Mail' crates/server/tests/pipeline_config.rs && grep -q 'every notification step sends SMS, and they all fail together: add a step on mail' crates/server/tests/pipeline_config.rs && docker compose run --rm dev cargo test -p eternia-server --test pipeline_config sms_only_pipeline_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "a_step_needs_the_address_its_channel_sends_to names the variant each half expects instead of asserting is_err(): the test contains PipelineError::MissingOwnerEmail and PipelineError::MissingOwnerPhone, no longer contains an is_err() assertion, and passes. Exchanging the two match arms in validate() then fails it; today is_err() alone cannot tell the two apart.",
+      "verify": "grep -q 'PipelineError::MissingOwnerEmail' crates/server/tests/pipeline_config.rs && grep -q 'PipelineError::MissingOwnerPhone' crates/server/tests/pipeline_config.rs && ! sed -n '/fn a_step_needs_the_address_its_channel_sends_to/,/^}/p' crates/server/tests/pipeline_config.rs | grep -q 'is_err()' && docker compose run --rm dev cargo test -p eternia-server --test pipeline_config a_step_needs_the_address_its_channel_sends_to -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The test that caught the reversal is still present and still directional: one_rejection_carries_the_missing_channel passes, and the file still contains both of its paired assertions, each asserting the channel to add AND the absence of the other channel's instruction.",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config one_rejection_carries_the_missing_channel -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && grep -q 'contains(\"add a step on SMS\") && !sms_text.contains(\"add a step on mail\")' crates/server/tests/pipeline_config.rs && grep -q 'contains(\"add a step on mail\") && !mail_text.contains(\"add a step on SMS\")' crates/server/tests/pipeline_config.rs"
+    },
+    {
+      "check": "No assertion in this file still accepts a message by a bare word that both channel sentences carry: the file contains no `rendered.contains(\"SMS\")` or `rendered.contains(\"mail\")` as a positive assertion. The negative one in a_worse_problem_is_reported_before_the_channel_minimum stays, since it proves the channel error did not fire at all.",
+      "verify": "docker compose run --rm dev sh -c 'grep -n \"rendered.contains(\\\"SMS\\\")\\|rendered.contains(\\\"mail\\\")\" crates/server/tests/pipeline_config.rs | grep -v \"!rendered\" ; test $? -ne 0'"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "docker compose run --rm dev sh -c 'sed -i \"s/Channel::Mail => (\\\"SMS\\\", \\\"mail\\\")/Channel::Mail => (\\\"mail\\\", \\\"SMS\\\")/\" crates/server/src/pipeline.rs && cargo test -p eternia-server --test pipeline_config'; git checkout crates/server/src/pipeline.rs",
+      "expect": "with the mapping reversed, mail_only_pipeline_is_rejected and sms_only_pipeline_is_rejected now FAIL alongside one_rejection_carries_the_missing_channel. Before this task only the last of the three failed. The git checkout at the end restores the file -- confirm with git status that the tree is clean"
+    },
+    {
+      "step": "make verify T=T-072",
+      "expect": "6 pass, 0 fail"
+    },
+    {
+      "step": "git diff --stat main -- crates/server/src",
+      "expect": "no output: the production code is untouched, only the tests changed"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0023"
+  ],
+  "estimate_h": 2,
+  "notes": "T-060 is done and its DoD is history; this task is about the tests in crates/server/tests/pipeline_config.rs, not about re-opening that contract. Set to ready rather than backlog, and with no depends_on, because T-063 and T-065 both build on this error type and this file: the guard should be in place before more code leans on it. It is independent of T-061, so either order works, but running it first is cheaper. The DoD deliberately contains no in-place source mutation: a verify command that edits crates/ mutates the shared tree, and the house rule is that mutations happen in a scratch worktree only. The directional strength is carried by the tests themselves -- pinned literals and variant equality die when the mapping is swapped, with no probe needed. The mutation IS offered in manual_check, where a person runs it deliberately and restores the file. Reversal evidence, from T-060's verifier: swapping the (present, absent) pair left criteria 1, 2 and 6 green. The two sentences, verbatim from Display today, are \"every notification step sends mail, and they all fail together: add a step on SMS\" for the mail-only case and \"every notification step sends SMS, and they all fail together: add a step on mail\" for the SMS-only one -- each contains both words, which is why contains() decides nothing. Surveyed the rest of pipeline_config.rs for the same pattern: a_step_needs_the_address_its_channel_sends_to is the one other case and is in scope. unknown_provider_is_rejected and duplicate_order_is_rejected assert on test-injected needles with no sibling to confuse them, and credentials_are_redacted_in_debug asserts absence, which has no direction to get wrong. Files outside this one were not examined.",
+  "log": [
+    {
+      "ts": "2026-10-27T22:34:20Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Raised from T-060's verifier finding: both SingleChannelType sentences carry the words \"mail\" and \"SMS\", so the contains() assertions behind T-060's criteria 1 and 2 pass under a reversed Display mapping. Only one_rejection_carries_the_missing_channel caught the swap, leaving the whole directional guard on one test. Created directly in ready with no depends_on, since T-063 and T-065 build on this error type."
+    },
+    {
+      "ts": "2026-10-27T22:44:37Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Ran make verify T=T-072 before handing over. First pass showed criteria 1-3 already green, which would have made them decorative: they only re-ran the existing loose tests by name, and those pass today. Rewrote them to require the strengthened assertion to exist in the file AND the test to pass, so each fails now and dies on a reversed Display mapping later. Now 4 fail, 2 pass (criterion 4 guards the test that already works, criterion 6 is the green check). Separately: pipeline_config.rs first appeared 4/18 red on this tree, which looked like a regression in T-060's committed work. It was a stale build artifact in the shared target/ -- two pipeline_config-* binaries existed and the targeted run picked the old one. touch crates/server/src/pipeline.rs forced a recompile and the suite is 18/18 green on HEAD. T-060's work is intact; the shared-target hazard is real on this tree."
+    },
+    {
+      "ts": "2026-10-27T22:47:33Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-27T22:55:12Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Strengthened the three loose tests in crates/server/tests/pipeline_config.rs. mail_only_pipeline_is_rejected and sms_only_pipeline_is_rejected now assert the PipelineError variant with its Channel payload by equality and the whole rendered sentence as a literal, instead of contains() on a word both sentences carry. a_step_needs_the_address_its_channel_sends_to asserts MissingOwnerEmail(\"primary-mail\") and MissingOwnerPhone(\"backup-sms\") by equality instead of is_err(), so each half is pinned to the provider of its own channel. Added a rejection_of() helper that unwraps ConfigError::Pipeline, and imported Channel and PipelineError. one_rejection_carries_the_missing_channel is untouched. crates/server/src/pipeline.rs is untouched: git diff of crates/server/src since branch HEAD is empty. Both mutations were run in a scratch worktree (make worktree N=t072-mutate, removed after): reversing the Display mapping now fails mail_only_pipeline_is_rejected, sms_only_pipeline_is_rejected and one_rejection_carries_the_missing_channel, where before it failed only the last; exchanging the two match arms in validate() fails a_step_needs_the_address_its_channel_sends_to. make verify T=T-072 is 6 pass, 0 fail. Note for the verifier: the stale-binary hazard recurred. After the scratch worktree ran the mutated build, the main tree's targeted run reproduced the mutated failure with a clean source; touch crates/server/src/pipeline.rs forced a recompile and the suite is 18/18 green. The scratch worktree evidently shared the cargo target volume. If a targeted run disagrees with the source, touch before believing it."
+    },
+    {
+      "ts": "2026-10-30T07:06:25Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
+    }
+  ]
+}

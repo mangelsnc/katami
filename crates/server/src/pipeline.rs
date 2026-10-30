@@ -17,6 +17,9 @@ use rand::Rng;
 use serde::Deserialize;
 use zeroize::Zeroize;
 
+/// ADR 0023: the default delay between the last step and activation.
+const DEFAULT_FINAL_GRACE_DAYS: u64 = 7;
+
 /// A number and a unit, as the owner writes it: `30s`, `15m`, `6h`, `30d`.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Duration(std::time::Duration);
@@ -162,11 +165,13 @@ pub struct PipelineConfig {
     #[serde(default)]
     pub sms_providers: Vec<ProviderConfig>,
     pub notification_pipeline: Vec<PipelineStep>,
+    #[serde(default)]
+    final_grace_period: Option<Duration>,
 }
 
 /// Which list a step's provider was declared in, which is what decides
 /// whether the owner needs an email or a phone number.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Channel {
     Mail,
     Sms,
@@ -180,9 +185,17 @@ pub enum PipelineError {
     DuplicateProviderId(String),
     ZeroFrequency(u32),
     ZeroGracePeriod(u32),
-    ReminderOutsideGrace { order: u32, reminder: u64 },
+    ReminderOutsideGrace {
+        order: u32,
+        reminder: u64,
+    },
     MissingOwnerEmail(String),
     MissingOwnerPhone(String),
+    /// Every step resolves to the same channel, so one lost account silences
+    /// all of them at once (ADR 0023). `missing` is the channel to add.
+    SingleChannelType {
+        missing: Channel,
+    },
 }
 
 impl std::fmt::Display for PipelineError {
@@ -219,6 +232,16 @@ impl std::fmt::Display for PipelineError {
                 f,
                 "the step using the SMS provider {id:?} has no owner phone number to send to"
             ),
+            Self::SingleChannelType { missing } => {
+                let (present, absent) = match missing {
+                    Channel::Mail => ("SMS", "mail"),
+                    Channel::Sms => ("mail", "SMS"),
+                };
+                write!(
+                    f,
+                    "every notification step sends {present}, and they all fail together: add a step on {absent}"
+                )
+            }
         }
     }
 }
@@ -245,6 +268,7 @@ impl PipelineConfig {
         }
 
         let mut orders = BTreeSet::new();
+        let mut channels = BTreeSet::new();
         for step in &self.notification_pipeline {
             if !orders.insert(step.order) {
                 return Err(PipelineError::DuplicateOrder(step.order));
@@ -275,8 +299,28 @@ impl PipelineConfig {
                 }
                 _ => {}
             }
+            channels.insert(*channel);
+        }
+
+        if channels.len() < 2 {
+            return Err(PipelineError::SingleChannelType {
+                missing: if channels.contains(&Channel::Mail) {
+                    Channel::Sms
+                } else {
+                    Channel::Mail
+                },
+            });
         }
         Ok(())
+    }
+
+    /// The delay between the last step running out and activation
+    /// (ADR 0023). Absent means seven days; an explicit `0s` is kept.
+    pub fn final_grace_period(&self) -> Duration {
+        self.final_grace_period
+            .unwrap_or(Duration(std::time::Duration::from_secs(
+                DEFAULT_FINAL_GRACE_DAYS * 86_400,
+            )))
     }
 
     /// Steps in the order they take over from one another.

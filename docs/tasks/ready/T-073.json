@@ -1,0 +1,97 @@
+{
+  "id": "T-073",
+  "title": "Give each worktree its own build cache, and make the stray cleanup actually find it",
+  "why": "ADR 0013 and CLAUDE.md both carry the rule 'mutate in a scratch worktree, never a shared one'. That rule promises isolation the setup does not deliver. `docker-compose.yml` pins `name: eternia`, so every worktree resolves to the same Compose project and therefore the same `eternia_target-cache` volume mounted at `/work/target`. Proven directly on 2026-10-30: from a worktree created with `git worktree add -d`, `docker compose config` reports `project: eternia`, and a marker file written to `/work/target` from the worktree's container was read back from the main tree's container. There is no isolation at all for build artifacts.\n\nThis has already cost two verifications in one day. T-072's implementer ran a mutation probe in a scratch worktree; afterwards the main tree's targeted test run reproduced the mutated failure `MissingOwnerPhone(\"primary-mail\")` against provably clean source (`git diff -- crates/server/src` was empty), and `touch crates/server/src/pipeline.rs` forced a recompile that went green. Earlier the same day T-072's planner saw a targeted `cargo test --test pipeline_config` disagree with `make check`, with two `pipeline_config-*` binaries in the container's `target/debug/deps/`.\n\nThe benign direction is a verification failing for someone else's mutation. The dangerous direction is a stale artifact letting a verification report success for code that would fail if rebuilt -- which is exactly how a mutation probe stops proving anything while still printing a pass. Every remaining channel task runs mutation probes on this tree.\n\nA second defect was found while proving the first, and it is why the fix cannot simply be 'override the project name'. `scripts/docker_stray.sh` builds its keep-list with `keep_re=\"${keep_re%$}|^${w}$\"`. That strips the trailing `$` from `^(eternia|cryptografree)$`, leaving the unanchored `^(eternia|cryptografree)`, which matches every name beginning `eternia`. On top of that, the keep-list holds worktree basenames while the volumes are named after the Compose project. With both faults, `make docker-stray` printed 'no stray docker images or volumes' on 2026-10-30 while five stray volume sets existed: eternia-engine-gaps, eternia-entropy-claims, eternia-pr-review, eternia-probe and the probe's own. Isolating caches per worktree without repairing this would recreate the sprawl that `name: eternia` was added to stop.",
+  "scope": {
+    "in": [
+      "A per-worktree Compose project name, so each worktree gets its own target-cache and cargo-registry volumes, keeping the `eternia-` prefix so cleanup can find them",
+      "Deriving that name from the worktree automatically, so an agent gets isolation without remembering a variable",
+      "The main tree keeping the project name `eternia` exactly as today, so no existing volume, image or running container is orphaned",
+      "Repairing the unanchored keep-regex in scripts/docker_stray.sh",
+      "Making the keep-list compare against Compose project names rather than worktree basenames, so a live worktree's cache is never listed as stray and a dead one always is",
+      "make worktree-clean removing the volumes of the worktree it removes, under whatever name the new scheme gives it",
+      "A regression check that proves isolation by writing a marker in one tree and failing to find it in the other, not by reading docker compose config"
+    ],
+    "out": [
+      "Amending ADR 0013 -- the planner proposes the change in `notes`; the ADR edit is a separate change the owner approves",
+      "Any change to crates/ or web/ source",
+      "Changing `name: eternia` for the main tree, or the deploy/compose.yml instance project",
+      "Removing the stray volumes that already exist -- docker_stray.sh deliberately only lists and prints the command (a name match is not proof of ownership)",
+      "Touching T-060 or T-072",
+      "Making the cargo-registry volume per-worktree if that proves to cost a full dependency re-download; sharing an append-only registry is acceptable where sharing target/ is not"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A worktree's container cannot see a marker file written into /work/target from the main tree's container, nor the reverse: isolation is proven by round trip, not by reading configuration",
+      "verify": "bash scripts/check_worktree_cache_isolation.sh"
+    },
+    {
+      "check": "The main tree's Compose project is still exactly `eternia`, so the existing eternia_target-cache, eternia_cargo-registry and eternia-dev image are not orphaned by the change",
+      "verify": "test \"$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"name\"])')\" = eternia"
+    },
+    {
+      "check": "A worktree's Compose project name differs from the main tree's and still begins with `eternia-`, so cleanup tooling and a human can both find it",
+      "verify": "bash scripts/check_worktree_project_name.sh"
+    },
+    {
+      "check": "The keep-regex in docker_stray.sh is anchored: a project whose name merely begins with a kept name is reported as stray, where today the unanchored regex hides it",
+      "verify": "bash scripts/check_docker_stray_anchoring.sh"
+    },
+    {
+      "check": "docker_stray.sh keeps a live worktree's cache out of the stray list, comparing Compose project names rather than worktree basenames",
+      "verify": "bash scripts/check_docker_stray_live_worktree.sh"
+    },
+    {
+      "check": "docker_stray.sh lists a dead worktree's cache volumes as stray, with no live worktree holding them",
+      "verify": "bash scripts/check_docker_stray_dead_worktree.sh"
+    },
+    {
+      "check": "make worktree-clean removes the cache volumes of the worktree it removes, under the project name the new scheme assigns",
+      "verify": "bash scripts/check_worktree_clean_removes_volumes.sh"
+    },
+    {
+      "check": "Every isolation and stray check above is wired into make check, so a later change cannot silently undo the isolation",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "git worktree add -d /tmp/t073-see HEAD && cd /tmp/t073-see && docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"name\"])'",
+      "expect": "before the work: `eternia`, the same project as the main tree, which is the defect. After: a distinct name beginning `eternia-`"
+    },
+    {
+      "step": "docker compose run --rm dev sh -c 'echo seen > /work/target/.t073-see' in /tmp/t073-see, then docker compose run --rm dev sh -c 'cat /work/target/.t073-see' in the main tree",
+      "expect": "before the work: prints `seen` -- the trees share one target/. After: `No such file or directory`"
+    },
+    {
+      "step": "make docker-stray",
+      "expect": "before the work: `no stray docker images or volumes`, which is false -- eternia-engine-gaps, eternia-entropy-claims, eternia-pr-review and eternia-probe all have volumes and no worktree. After: those four are listed, with the command that removes them"
+    },
+    {
+      "step": "make verify T=T-073",
+      "expect": "before the work: criteria 1, 3, 4, 5, 6 and 7 fail; 2 passes (the main tree is already `eternia`). After: 8 pass, 0 fail"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0003",
+    "0013"
+  ],
+  "estimate_h": 4,
+  "notes": "Run this before T-061, T-063 and T-065, and before any further mutation probe.\n\nThose three tasks each carry mutation criteria, and T-065 carries eighteen criteria over Argon2id hashing. They are precisely the work that the stale-artifact failure mode attacks: a mutation probe whose rebuild did not happen reports the mutant as caught when nothing caught it. The cost of getting that wrong is not a slow rerun, it is a security criterion that passed without proving anything -- the same class of failure as the 160-bits-versus-100 comment this project already paid for. Four hours now protects roughly eighteen hours of criteria that would otherwise be verified on a cache that can lie. It has no dependencies and touches no crate, so it can be done immediately and in the main tree.\n\n**Concurrency:** this task must NOT run beside another writer. It creates and destroys worktrees, Compose projects and volumes, and a concurrent agent's container would be caught by its cleanup. It is also the one task that cannot be made safe by giving it its own worktree, since worktree isolation is the thing it is repairing. Run it alone in the main tree.\n\n**On the fix shape.** The per-worktree project name is the recommended direction and it is proven to work: with COMPOSE_PROJECT_NAME=eternia-t073probe set in a worktree, the marker written from the main tree was absent (`ls: cannot access '/work/target/.t073-probe': No such file or directory`). The compose file's own comment already anticipates this -- 'An agent that wants its own isolated set overrides COMPOSE_PROJECT_NAME, keeping the eternia prefix so a human can find them'. What the defect shows is that leaving it to an agent to remember is not a mechanism. The implementer should make it automatic rather than documented; deriving it in the Makefile from `git rev-parse --show-toplevel` is one way, and the implementer may choose another provided the DoD's round-trip check passes and the main tree stays `eternia`.\n\nThe discarded alternative is a documented forced rebuild (`touch` or `cargo clean`) after every worktree mutation. It was rejected because it is a rule a human must remember at exactly the moment they are busy being wrong about something else, and because its failure is silent in the dangerous direction: forgetting it produces a pass, not a failure. ADR 0013's existing Confirmation section already concedes that the one-writer rule is 'reviewable, not enforceable by command'; adding a second unenforceable rule on top of it is not a fix.\n\nSprawl is not reopened. The 25 images and 85 volumes came from accidental per-directory naming that nothing cleaned up. Here the naming is deliberate and prefixed, criterion 6 proves a dead worktree's volumes are findable, and criterion 7 proves `make worktree-clean` removes them.\n\n**ADR 0013 needs amending, and this task does not do it.** Its Decision Outcome says each agent 'gets its own target/, its own task board and its own temporary files, so no run can be corrupted by another'. The first clause is false as the project stands and was false when written. The amendment should: state that a git worktree isolates the filesystem and the task board but that container build caches are isolated only by the Compose project name; record that a shared target/ cache can make a verification report success for code that would fail if rebuilt, which defeats a mutation probe; and move the per-worktree cache from an agent's discretion into the Confirmation section as something a command checks, now that criterion 1 can check it. That is a real strengthening -- the ADR currently says isolation is unenforceable, and after this task one half of it is enforceable. Raised as Q-036 so the owner decides whether to amend 0013 in place or supersede it.",
+  "log": [
+    {
+      "ts": "2026-10-30T06:59:42Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created after proving directly that worktrees share one build cache. From a worktree created with `git worktree add -d`, `docker compose config` reports project `eternia` -- the same as the main tree -- and a marker written to /work/target from the worktree's container was read back from the main tree's container. Two verifications had already been corrupted by this on 2026-10-30, one of them reproducing a mutated failure against clean source. While proving it, a second defect surfaced: scripts/docker_stray.sh builds its keep-list with `${keep_re%$}`, which unanchors the regex so every `eternia*` name is kept, and compares worktree basenames against Compose project names. Together those made `make docker-stray` report nothing while five stray volume sets existed. Both are in scope, because isolating caches without fixing the cleanup would recreate the sprawl `name: eternia` was added to stop. The ADR 0013 amendment is proposed in notes and raised as Q-036, not written here."
+    },
+    {
+      "ts": "2026-10-30T07:06:16Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    }
+  ]
+}

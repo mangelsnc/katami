@@ -428,7 +428,9 @@ fn activation_never_precedes_the_configured_margin() {
     };
 
     for case in 0..500u32 {
-        let step_count = 1 + (next() % 4) as usize;
+        // Two steps is now the shortest valid pipeline: a pipeline needs at
+        // least one mail step and one SMS step (ADR 0023).
+        let step_count = 2 + (next() % 3) as usize;
         let mut steps = String::new();
         let mut margin = Duration::ZERO;
         let mut first_frequency = Duration::ZERO;
@@ -440,11 +442,16 @@ fn activation_never_precedes_the_configured_margin() {
                 first_frequency = days(frequency);
             }
             margin += days(grace);
+            let provider = if order % 2 == 1 {
+                "primary-mail"
+            } else {
+                "backup-sms"
+            };
             steps.push_str(&format!(
                 r#"
 [[pipeline.notificationPipeline]]
 order = {order}
-provider = "primary-mail"
+provider = "{provider}"
 frequency = "{frequency}d"
 gracePeriod = "{grace}d"
 reminders = ["{reminder}d"]
@@ -461,9 +468,14 @@ language = "en"
 
 [pipeline]
 email = "owner@example.org"
+phoneNumber = "+34600000000"
 
 [[pipeline.mailProviders]]
 id = "primary-mail"
+type = "outbox"
+
+[[pipeline.smsProviders]]
+id = "backup-sms"
 type = "outbox"
 {steps}"#
         ));

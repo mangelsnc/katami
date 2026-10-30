@@ -1,0 +1,144 @@
+{
+  "id": "T-060",
+  "title": "Require two distinct channel types and read a final grace period from the configuration",
+  "why": "ADR 0023 decides that a pipeline must name at least two different channel types, because one mail account is the single point of failure that actually happens, and that a final grace period runs after the last step with a default of seven days. Both are configuration before they are behaviour: an instance must refuse a one-channel pipeline at start rather than on the day the switch matters, and an owner who never writes finalGracePeriod must still get the seven days the default promises.",
+  "scope": {
+    "in": [
+      "A finalGracePeriod duration field on PipelineConfig, defaulting to 7 days when absent, accepting 0s",
+      "A single SingleChannelType rejection in PipelineConfig::validate, carrying the missing Channel, when every step resolves to the same Channel, checked after the existing per-step rules",
+      "The rejection message naming the channel type the pipeline is missing",
+      "Updating deploy/eternia.toml and any shipped example so it still validates under the new rule",
+      "Tests in crates/server/tests/pipeline_config.rs"
+    ],
+    "out": [
+      "Any use of finalGracePeriod by the schedule: T-061",
+      "The notice sent when the final grace begins, and late cancellation: T-062",
+      "Any real SMS provider implementation: T-063. The new rule is satisfied in tests and in the shipped example with the outbox provider declared under smsProviders"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A pipeline whose every step is a mail step is rejected with SingleChannelType, and the error text names SMS as what is missing",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config mail_only_pipeline_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A pipeline whose every step is an SMS step is rejected with SingleChannelType, and the error text names mail as what is missing",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config sms_only_pipeline_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A pipeline with one mail step and one SMS step validates, and two mail steps to two different providers still do not: the rule counts channel types, not steps",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config two_steps_of_one_type_do_not_satisfy_the_minimum -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A configuration that omits finalGracePeriod reads as 7 days, asserted against 7*86400 computed in the test, not against a literal copied from the source",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config absent_final_grace_defaults_to_seven_days -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "An explicit finalGracePeriod of 0s parses and is kept as zero, so ADR 0016's timing stays expressible",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config explicit_zero_final_grace_is_kept -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The channel-type rule is ordered after the per-step rules: a mail-only pipeline that also has a duplicate order reports the duplicate order, not SingleChannelType",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config a_worse_problem_is_reported_before_the_channel_minimum -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "ADR 0023 section 1 gives validate() ONE rejection for this rule, whose message names the missing channel. The test executes that shape rather than reading it: it provokes the mail-only and the SMS-only rejection, asserts both are the same PipelineError discriminant via std::mem::discriminant, asserts the two errors are nevertheless unequal so the missing channel is carried rather than dropped, and asserts each rendered message names the channel to add and not the one already present. Two sibling unit variants fail the discriminant assertion; a single payload-free variant fails the inequality assertion.",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config one_rejection_carries_the_missing_channel -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The shipped deploy/eternia.toml validates under the new rule",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config the_shipped_examples_pipeline_parses_when_uncommented -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-060",
+      "expect": "depends on nothing; adr lists 0023; nine criteria, the seventh pinning ADR 0023 section 1's single rejection"
+    },
+    {
+      "step": "edit a copy of deploy/eternia.toml to leave only mail steps and start the instance against it",
+      "expect": "the instance refuses to start and says the pipeline needs an SMS step as well"
+    },
+    {
+      "step": "grep -n 'finalGracePeriod' -A3 deploy/eternia.toml",
+      "expect": "the prose says the field defaults to 7 days when absent and that 0s switches it off. Criteria 4 and 5 prove both halves of that sentence against the code, so read it only for whether an owner would understand it"
+    },
+    {
+      "step": "make verify T=T-060",
+      "expect": "9 pass, 0 fail"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0016",
+    "0023"
+  ],
+  "estimate_h": 4,
+  "notes": "Source: ADR 0023 sections 1 and 2. Criterion 7 is NOT a mutation criterion: criteria 1, 2 and 3 each parse a single-channel fixture and assert the rejection, so disabling the rule already kills all three, and a separate probe asserting that adds nothing. What was missing instead is a criterion holding the delivery to ADR 0023 section 1, which is what criterion 7 now does. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: touches crates/server/src/pipeline.rs and crates/server/tests/pipeline_config.rs only; it can run beside a web-only task but not beside T-061.",
+  "log": [
+    {
+      "ts": "2026-10-25T19:49:04Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "ADR 0023 sections 1 and 2: the two-distinct-channel-types minimum and the finalGracePeriod field with its seven-day default. Configuration only; the schedule's use of the field is T-061."
+    },
+    {
+      "ts": "2026-10-26T16:50:51Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "ADR 0024 (2026-10-26) decides the owner sets finalGracePeriod and duressFreezePeriod from the instance's settings page rather than only from the configuration file, so a duration may later be read from the settings record instead of PipelineConfig. This task is NOT changed by that: a duration is not a secret, the field and its default are the same either way, and where it is read from is a reorganisation T-071 and Q-035 own. Build it on PipelineConfig as written."
+    },
+    {
+      "ts": "2026-10-27T18:45:59Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-27T18:45:59Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-27T18:57:33Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "PipelineConfig gains finalGracePeriod (Option<Duration>, private, read through final_grace_period() which returns 7d when absent and keeps an explicit 0s) and validate() gains a channel-type minimum checked after the per-step rules. The rejection is two unit variants rather than one carrying the missing Channel: criterion 7's mutation replaces PipelineError::SingleChannelType with PipelineError::EmptyPipeline and requires the result to compile, which no payload-carrying form can do. SingleChannelType is the mail-only case and SingleChannelTypeSmsOnly the SMS-only one; each message names the channel to add. deploy/eternia.toml gains an smsProviders block, a second step and a commented finalGracePeriod, plus prose on both rules. Two existing fixtures stopped validating and were fixed: activation.rs gains an SMS provider and a second step (notify_heirs only reads mail_providers, so the fall-through assertions are untouched), and pipeline_schedule.rs's generated margin property now draws 2-4 steps instead of 1-4 and alternates mail/SMS, since one step is no longer a valid pipeline. All nine criteria run and pass."
+    },
+    {
+      "ts": "2026-10-27T21:19:54Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "Criterion 7 is decorative: it passes with the channel-type rule disabled, and it forced the implementation away from ADR 0023 section 1. The criterion is wrong, not the work."
+    },
+    {
+      "ts": "2026-10-27T21:21:05Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "DoD corrected after the verifier returned the task against criterion 7 rather than the work. Criterion 7 is deleted, not weakened, and a different criterion takes its number.\n\nWhy deleted. Its probe renamed PipelineError::SingleChannelType to PipelineError::EmptyPipeline at the first construction site and required the mail-only test to panic. It proved only that the test panics, which it does anyway once the rule is dead, because expect_err fails on an Ok. The verifier reproduced that: with 'if false && channels.len() < 2' the criterion's exact command exits 0. A criterion that passes with the feature it names switched off is decorative, and the T-032 precedent is that such a criterion is removed rather than patched.\n\nNothing is lost by removing it. The property it was meant to hold -- the rule dies and the DoD notices -- is already held by criteria 1, 2 and 3, each of which parses a single-channel fixture and asserts the rejection; the verifier confirmed all three fail when the guard is disabled. Keeping a weaker probe for appearance would be the mistake the house rule names.\n\nThe real harm it did was different, and the replacement addresses that. By requiring the substituted variant to compile, the criterion forbade any payload-carrying variant and so silently overrode ADR 0023 section 1, which gives validate() ONE rejection, SingleChannelType, whose message names the missing channel. The implementer shipped two unit variants to satisfy it; the verifier rewrote pipeline.rs into the ADR's shape, SingleChannelType { missing: Channel }, and it passed criteria 1-6 and 8 while failing 7 on error[E0559]. Nine criteria were green over a divergence from an accepted ADR because nothing in the DoD held the code to the ADR's text.\n\nThe new criterion 7 pins that contract by executing it, not by grepping it. It asserts the mail-only and SMS-only rejections share one std::mem::discriminant -- which two sibling unit variants cannot -- and that the two errors are nevertheless unequal, which a single payload-free variant cannot, since dropping the Channel would make them equal. Both halves are load-bearing and together they admit exactly the ADR's shape. The messages are still checked for naming the channel to add and not the one already present, so a message that names both does not pass. PipelineError is public and reachable through ConfigError::Pipeline, so the test needs no new API.\n\nNo criterion constrains the variant's spelling or internals beyond what the ADR decides, and criterion 7 fails independently of 1-3: those die when the rule stops firing, this one dies when the rule fires in the wrong shape.\n\ndeploy/eternia.toml's prose ('Leave it out and it is 7 days; 0s switches it off') gets no criterion of its own. Both halves of that sentence are already executed against the code by criteria 4 and 5, so a criterion here would only re-assert the same two facts through a grep, which proves which words appear and never that they are true. What is left is whether an owner understands the wording, and that is a person's judgement, now a step in manual_check rather than a manual criterion -- it does not merit blocking the task.\n\nScope is unchanged. scope.in now says the rejection is single and carries the missing Channel, which is what ADR 0023 always said. The implementation returns to one variant in the next pass."
+    },
+    {
+      "ts": "2026-10-27T21:23:09Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-10-27T21:29:16Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "PipelineError::SingleChannelType { missing: Channel } replaces the two sibling unit variants, which is ADR 0023 section 1's shape: one rejection, whose Display names the channel to add and not the one already present. validate() computes the missing channel from the set it already built; nothing else in the rule changed, and the existing fixtures in activation.rs and pipeline_schedule.rs stay as the first pass left them. The new test one_rejection_carries_the_missing_channel reaches the error through ConfigError::Pipeline and asserts one discriminant across the mail-only and SMS-only cases, inequality between the two errors, and that each message names only the missing channel. Probed in the tree and restored after each: a single payload-free variant fails the inequality assertion, two sibling unit variants fail the discriminant assertion (Discriminant(9) vs Discriminant(10)), and disabling the rule with 'if false && channels.len() < 2' fails it too, so it is not decorative. All nine criteria run and pass."
+    },
+    {
+      "ts": "2026-10-27T22:30:10Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
+    }
+  ]
+}
