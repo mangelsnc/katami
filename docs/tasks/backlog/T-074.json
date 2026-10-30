@@ -1,0 +1,85 @@
+{
+  "id": "T-074",
+  "title": "Prove the switch's stored state survives a restart whole, field by field",
+  "why": "StoredState is the only thing that carries the switch across a restart, and two of its fields cross that boundary with nothing proving they arrive. Replacing `final_grace_since_epoch_secs: state.final_grace_since.map(|at| at.as_secs())` with `None` in from_switch -- making the instance forget a running final grace on every persist -- leaves the entire eternia-server suite green: 8, 6, 9, 12, 18, 21 and 5 tests pass, zero failures. The same holds for the reverse direction in to_switch, and for reminders_sent in both directions. The other six fields are covered: dropping active_step, step_since, grace_since, last_attempt, delivered_in_cycle, activated or token each fails at least one existing test.\n\nForgetting the final grace instant postpones activation, never advances it, so it is not the early-fire failure T-061 guards against. It is the opposite one, and for a dead man's switch that is worse in a quieter way: the runner persists on every tick, so an instance that restarts -- a reboot, an update, a container restart -- resets the final grace each time and the switch may never fire for an owner who genuinely died. Nobody would notice, because nothing fails. Losing reminders_sent re-sends every reminder of the active step after each restart, which trains the owner to ignore the messages the pipeline depends on.\n\nThe gap is structural, not a missed assertion: there is no StoredState round-trip test anywhere in crates/server/tests/. A per-field assertion would only move the hole to the next field added, so what this task buys is a test that holds the whole struct and cannot compile when a field is added without being carried.",
+  "scope": {
+    "in": [
+      "One round-trip test in crates/server/tests/check_in.rs: drive a Switch to a state where every field of StoredState holds a value distinguishable from its default, reopen from the same data directory, and compare the whole struct",
+      "The comparison written as a single assert_eq! over StoredState, and the expected value written as a struct literal naming every field with no `..` rest pattern, so a field added to StoredState breaks the build of this test",
+      "The final grace instant and reminders_sent each additionally pinned by their own named test, so the two known gaps fail for their own reason rather than inside a whole-struct diff",
+      "A doc comment on the round-trip test saying that the struct literal is deliberate and must not be turned into a `..` rest pattern"
+    ],
+    "out": [
+      "Changing StoredState, its serde representation, or anything in src/check_in.rs: this task adds tests only",
+      "The on-disk format's forward compatibility -- reading a state file written by an older version is not in question here",
+      "What the final grace is for and when it begins: T-061 settled that",
+      "Reporting the final grace to the owner, through providers (T-062) or on the dashboard (T-064)",
+      "Recovering from an unreadable state file: T-058"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A Switch driven into a cycle that has reached the owner, run past the last step so the final grace is running, and reopened from the same data directory, comes back with a StoredState equal field for field to the one it had before the reopen",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in the_stored_state_survives_a_reopen_whole -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The whole-struct test fails when the final grace instant is dropped on the way to disk, which is the mutation the current suite does not notice",
+      "verify": "b=$(mktemp) && cp crates/server/src/check_in.rs \"$b\" && python3 -c \"p='crates/server/src/check_in.rs';s=open(p).read();old='final_grace_since_epoch_secs: state.final_grace_since.map(|at| at.as_secs()),';assert old in s,'mutation did not apply: check_in.rs no longer carries that field';m=s.replace(old,'final_grace_since_epoch_secs: None,',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test check_in the_stored_state_survives_a_reopen_whole -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/check_in.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
+    },
+    {
+      "check": "A running final grace is still running after a reopen, pinned to the instant it began rather than to whether it is merely Some",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in a_running_final_grace_keeps_its_instant_across_a_reopen -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "That test fails when the final grace instant is dropped on the way back from disk, so the gap is closed in both directions and not only on persist",
+      "verify": "b=$(mktemp) && cp crates/server/src/check_in.rs \"$b\" && python3 -c \"p='crates/server/src/check_in.rs';s=open(p).read();old='final_grace_since: self.final_grace_since_epoch_secs.map(Duration::from_secs),';assert old in s,'mutation did not apply: check_in.rs no longer carries that field';m=s.replace(old,'final_grace_since: None,',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test check_in a_running_final_grace_keeps_its_instant_across_a_reopen -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/check_in.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
+    },
+    {
+      "check": "Reminders already sent in the active step are still recorded after a reopen, so a restart does not re-send them",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in reminders_already_sent_are_not_re_sent_after_a_reopen -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "That test fails when the sent reminders are dropped on the way to disk",
+      "verify": "b=$(mktemp) && cp crates/server/src/check_in.rs \"$b\" && python3 -c \"p='crates/server/src/check_in.rs';s=open(p).read();old='reminders_sent_secs: state.reminders_sent.iter().map(Duration::as_secs).collect(),';assert old in s,'mutation did not apply: check_in.rs no longer carries that field';m=s.replace(old,'reminders_sent_secs: Vec::new(),',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test check_in reminders_already_sent_are_not_re_sent_after_a_reopen -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/check_in.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
+    },
+    {
+      "check": "The round-trip test holds the whole struct, not a chosen subset: adding a field to StoredState without touching the test stops the test crate compiling, with the compiler naming the missing field at the test's struct literal. This is what stops the next field added from crossing the restart boundary unproved",
+      "verify": "b=$(mktemp) && cp crates/server/src/check_in.rs \"$b\" && python3 -c \"p='crates/server/src/check_in.rs';s=open(p).read();old='pub activated: bool,';assert old in s,'mutation did not apply: StoredState no longer declares activated';m=s.replace(old,'pub activated: bool,\\n    #[serde(default)]\\n    pub probe_field_added_by_the_dod: bool,',1);assert m!=s,'mutation did not apply';old2='activated: state.activated,';assert old2 in s;m=m.replace(old2,'activated: state.activated,\\n            probe_field_added_by_the_dod: false,',1);open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test check_in --no-run 2>&1); rc=$?; cp \"$b\" crates/server/src/check_in.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'probe_field_added_by_the_dod' && printf '%s' \"$out\" | grep -q 'tests/check_in.rs'; }"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "depends_on": [
+    "T-061"
+  ],
+  "adr": [
+    "0016",
+    "0023"
+  ],
+  "estimate_h": 3,
+  "manual_check": [
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-server --test check_in",
+      "expect": "the check-in suite passes, now including the three new round-trip tests"
+    },
+    {
+      "step": "make verify T=T-074",
+      "expect": "8 pass, 0 fail"
+    },
+    {
+      "step": "make check",
+      "expect": "exit 0"
+    }
+  ],
+  "notes": "The gap was found after T-061 passed verification: its scope.in explicitly includes final_grace_since being 'carried through StoredState', and no criterion or test proved it. Reproduced in an isolated worktree by mutating from_switch and running the whole eternia-server suite: all green.\n\nField-by-field probe of StoredState, each mutation applied alone in a scratch worktree on 2026-10-30, running the full eternia-server suite:\n\n  active_step -> 0                 activation: 3 failures\n  step_since -> 0                  activation: 1 failure\n  grace_since -> None              check_in: 2 failures\n  last_attempt -> None             check_in: 1 failure\n  reminders_sent -> Vec::new()     NO FAILURE (persist and load both)\n  delivered_in_cycle -> false      activation: 3 failures\n  final_grace_since -> None        NO FAILURE (persist and load both)\n  activated -> false               activation: 2 failures\n  token -> regenerated             check_in: 2 failures\n\nSo two fields of nine are unproved across the restart boundary, and both are covered here. That claim is about these nine mutations and nothing wider: it does not say the other seven are well covered, only that dropping each one is noticed by some existing test.\n\nWhy this is its own task rather than criteria added to T-062 or T-064: both of those own new behaviour that consumes the state -- the notice through every provider, the dashboard panel -- and both carry further dependencies (T-034, T-037) that would hold this open for weeks while the gap sits in main. This is a test-only task against code already merged, it leaves the repo green, and it can run concurrently with any task that does not write crates/server/, in its own worktree per ADR 0013.\n\nCriterion 7 is the one that outlives the two known gaps. It is checked by adding a field to StoredState and requiring the test crate to stop compiling, which is what a struct literal with no rest pattern buys; an assertion listing fields by name would pass unchanged when the tenth field arrives.",
+  "log": [
+    {
+      "ts": "2026-10-30T09:16:53Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "StoredState crosses the restart boundary with no round-trip test; final_grace_since and reminders_sent can each be dropped in either direction with the whole eternia-server suite still green"
+    }
+  ]
+}

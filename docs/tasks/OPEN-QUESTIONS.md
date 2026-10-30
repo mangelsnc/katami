@@ -67,6 +67,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-034 | Accept ADR 0024 (nothing comparable is stored in clear, and the owner sets it from the interface)? | T-065, T-069, T-070, T-071; corrects 0023 clause 7.3, amends 0015 | **answered 2026-10-27**: accepted |
 | Q-035 | Does the settings area replace hand-edited configuration entirely, and does it extend to the provider credentials? | T-070, T-071, David's settings pages, the install guide | **answered 2026-10-27**: (b), the credentials included |
 | Q-036 | Does ADR 0013 get amended in place, or superseded, now that its worktree remedy is proven not to isolate the build cache? | ADR 0013's text; nothing in T-073, which is executable as written | **open** |
+| Q-037 | Five unstarted tasks carry the single-rename mutation probe that made T-061 unsatisfiable. Fix them now, or when each is readied? | nothing today; T-056, T-067, T-069, T-070, T-071 when they start | **open** |
 
 ## ADRs awaiting acceptance
 
@@ -938,4 +939,63 @@ Recommendations below are the planner's. They are not decisions.
   full and deliberately does not write it.
 * **Blocks:** nothing. T-073 is executable exactly as written whichever option
   is chosen -- it changes no ADR.
+* **Status:** **open**
+
+### Q-037 Five more tasks carry the mutation probe that made T-061 unsatisfiable
+
+* **Question:** T-061 was blocked because its criterion 11 renamed the first
+  textual occurrence of an identifier (`final_grace_since`) in a Rust file and
+  then required the test to fail *with its own assertion, not a compile error*.
+  The first occurrence of a field name is necessarily its declaration, so Rust
+  severs every remaining use and the probe always dies on a compile error.
+  No shape of the code satisfies it. Fixed in T-061 on 2026-10-30, and in
+  T-066, which carried the identical probe on `duress_since`.
+  A scan of every task found **five more** with the same pattern and the same
+  "not with a compile error" wording, all against Rust or Python files that do
+  not exist yet:
+  * **T-056** criterion 2 — `MODULE_STRINGS` in `scripts/test_tasks.py`
+  * **T-067** criterion 14 — `duress` in `crates/server/src/check_in.rs`
+  * **T-069** criterion 7 — `allows_attempt` in `crates/server/src/check_in_routes.rs`
+  * **T-070** criterion 7 — `stored_password_hash` in `crates/server/src/router.rs`
+  * **T-071** criteria 8 and 9 — `is_set` and `validate` in `crates/server/src/settings_routes.rs`
+
+  Each fails whenever the first occurrence of its identifier is a declaration.
+  For T-056 the target is Python, where renaming a binding is not a compile
+  error, so that one may survive — but it would then rename only the
+  definition and leave the uses raising `NameError` at runtime, which is a
+  crash rather than the assertion its `check` demands, and its `check` already
+  says "by assertion rather than by crashing". T-067's `duress` is the worst
+  of the set: it is a bare substring that could first appear in a comment, an
+  import or a field name, and the task cannot know which.
+* **Why it is asked rather than decided:** the fix for each is the same in
+  kind as T-061's — key the mutation on *behaviour* (zero a span, force a
+  branch, drop a guard) rather than on an identifier's spelling. But the code
+  these five probe **does not exist yet**, so writing the replacement means
+  choosing an expression in code nobody has written. T-061 could be fixed
+  confidently because its implementation was already committed and the probe
+  could be run against it. Doing the same for five unwritten files is
+  guesswork, and a probe that names an expression the implementer then spells
+  differently fails at the `assert m != s` guard — loudly, which is correct,
+  but it blocks the task on its first run.
+* **Options:** (a) rewrite all five now, keying each on the behaviour its
+  `check` describes, and accept that the named expressions are specified by
+  the task rather than observed — with the explicit rule, as T-065's notes
+  already carry, that an implementer who spells it differently blocks the task
+  rather than repointing the probe · (b) leave them and fix each as part of
+  readying that task, when the surrounding code is decided · (c) fix them now
+  but only to the extent of replacing the single-rename with a
+  behaviour-keyed mutation where the task already pins the expression, and
+  flag the rest.
+  **Recommended: (b).** None of the five is in `ready`; none blocks anything
+  today. The planner readies each one anyway, and at that moment the
+  dependency's code exists and the probe can be written against something
+  real and *run* before hand-over — which is the step that would have caught
+  T-061's defect before it cost an implementation cycle. (a) spends the
+  guesswork now and still has to be re-checked at ready time. What makes (b)
+  safe rather than negligent is the note added to each of the five tasks in
+  this change, so the defect cannot be forgotten.
+* **Recorded in:** this entry, and a `notes` line on each of T-056, T-067,
+  T-069, T-070 and T-071 naming the criterion and the defect.
+* **Blocks:** nothing now. It blocks T-056, T-067, T-069, T-070 and T-071 at
+  the moment each is readied, and the note on each says so.
 * **Status:** **open**
