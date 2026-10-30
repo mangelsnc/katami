@@ -105,6 +105,25 @@ make board
   scratch instead of reading the test that specifies it. Put the numbers in
   the prompt and say *do not re-derive this*.
 
+* **Justify a criterion with the narrowest true claim, not the strongest one
+  that argues for it.** A planner's note on T-061 kept criterion 11 by calling
+  it "the only guard" sensitive to the final grace period. It was not:
+  criteria 1, 2, 3, 6, 8 and 9 all fail under the same mutation. The narrow
+  claim was true and sufficient — nothing else proved that the *generated
+  500-case property* exercises the final grace — and keeping the criterion was
+  right. Overstating the reason is its own cost: the next reader who checks
+  the claim finds it false and has no way to tell which part of the argument
+  survives. State what you verified and stop there.
+
+* **A field listed in `scope.in` needs a criterion of its own.** T-061's scope
+  said `final_grace_since` was "carried through `StoredState`", and the code
+  carried it, but no criterion or test proved the carry. Replacing it with
+  `None` on persist — an instance that forgets a running final grace at every
+  restart, so the switch may never fire for an owner who died — left the whole
+  `eternia-server` suite green. Persistence boundaries are where this hides:
+  a field crosses them silently, and the failure it causes is a thing that
+  never happens rather than a thing that goes wrong. T-074 closes it.
+
 * **Correcting a false premise must not remove a true drawback.** When you
   rewrite a justification, check that the inconvenient admissions survive. A
   cleanup that quietly drops a real limitation is worse than the error it
