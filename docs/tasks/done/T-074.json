@@ -98,6 +98,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "Added three tests to crates/server/tests/check_in.rs. the_stored_state_survives_a_reopen_whole drives a cycle past activation and compares the whole StoredState in one assert_eq! against a struct literal naming all nine fields, with no .. rest pattern. a_running_final_grace_keeps_its_instant_across_a_reopen and reminders_already_sent_are_not_re_sent_after_a_reopen pin the two known gaps separately. A dedicated fixture gives the last step a reminder so reminders_sent is non-default at the instant the round trip is measured. All eight DoD criteria verified against the final source; make check exits 0. src/check_in.rs unchanged."
+    },
+    {
+      "ts": "2026-11-03T12:11:50Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": "All eight criteria PASS, none manual. Mutation probes run in a scratch worktree with its own Compose project; every probe recompiled, so no probe passed on a stale artifact. Finding: losing final_grace_since_epoch_secs stalls the schedule outright rather than merely postponing activation. Instrumented trace shows 9 wakes unmutated (days 105..128) against day 121 repeated for 992 wakes mutated, because next_due re-derives the same instant tick cannot pass. The 1000-wake bound is a hang-guard, not the load-bearing assertion: under a serde-only mutation (skip_serializing) each test fails at its own named assertion instead. The non-vacuity guard bites (mutating delivered_in_cycle fails the first assert_ne!). Criterion 7 yields exactly one E0063 at the struct literal. DoD identical to the planner's version; scope.out respected, src/check_in.rs byte-identical to main."
     }
   ]
 }
