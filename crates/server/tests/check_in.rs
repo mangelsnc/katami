@@ -11,7 +11,7 @@ use std::time::Duration;
 use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
 use axum::response::Response;
-use eternia_server::check_in::{CheckInToken, ProviderSet, Switch};
+use eternia_server::check_in::{CheckInToken, ProviderSet, StoredState, Switch};
 use eternia_server::config::Config;
 use eternia_server::pipeline::{Delivery, Message, PipelineConfig};
 use eternia_server::router::Instance;
@@ -794,5 +794,257 @@ async fn the_check_in_path_reads_no_character_of_the_stored_token() {
         before + 1,
         "serialising handed out the characters without moving the counter, so it is a \
          door the two assertions above do not watch"
+    );
+}
+
+/// A pipeline whose every step carries a reminder, so a cycle driven to its
+/// end leaves `reminders_sent` non-empty on the step that is still active.
+/// The shared fixture's last step has no reminders, which would let that
+/// field be its default at the instant the round trip is measured.
+fn round_trip_config_text(data_directory: &std::path::Path) -> String {
+    format!(
+        r#"
+ownerUsername = "{USERNAME}"
+ownerPassword = "{PASSWORD}"
+dataDirectory = "{}"
+publicBaseUrl = "{BASE_URL}"
+language = "en"
+
+[pipeline]
+email = "owner@example.org"
+phoneNumber = "+34600000000"
+
+[[pipeline.mailProviders]]
+id = "primary-mail"
+type = "outbox"
+
+[[pipeline.smsProviders]]
+id = "backup-sms"
+type = "outbox"
+
+[[pipeline.notificationPipeline]]
+order = 1
+provider = "primary-mail"
+frequency = "5d"
+gracePeriod = "10d"
+reminders = ["2d"]
+
+[[pipeline.notificationPipeline]]
+order = 2
+provider = "backup-sms"
+frequency = "2d"
+gracePeriod = "6d"
+reminders = ["1d"]
+"#,
+        data_directory.display()
+    )
+}
+
+fn round_trip_switch(directory: &std::path::Path, started: Duration) -> Switch {
+    let pipeline = Config::parse(&round_trip_config_text(directory))
+        .expect("the round-trip fixture configuration is complete")
+        .pipeline
+        .clone()
+        .expect("the round-trip fixture declares a pipeline");
+    Switch::open(pipeline, directory, started).expect("the switch state directory opens")
+}
+
+/// Runs the switch the way the runner does — waking at each due instant
+/// rather than resolving a whole span in one call — up to and including
+/// `until`, and answers every send as accepted.
+///
+/// The wake count is bounded because a switch that loses a field on every
+/// persist can stop making progress: `next_due` keeps naming an instant that
+/// `tick` no longer moves past, and an unbounded loop would hang instead of
+/// failing. The bound is far above the fixture's dozen wakes, so reaching it
+/// means the schedule stalled.
+fn run_until(switch: &Switch, started: Duration, until: Duration) {
+    const MAX_WAKES: usize = 1_000;
+
+    let recorder = Recorder::default();
+    let mut now = started;
+    for wake in 0..=MAX_WAKES {
+        assert!(
+            wake < MAX_WAKES,
+            "the schedule made no progress: {MAX_WAKES} wakes between day {} and day {} without \
+             reaching the end, which means a tick stopped advancing the state it persists",
+            started.as_secs() / DAY,
+            until.as_secs() / DAY
+        );
+        let Some(delta) = switch.next_due(now) else {
+            break;
+        };
+        let due = now + delta;
+        if due > until {
+            break;
+        }
+        now = due;
+        switch.tick(&recorder, BASE_URL, now);
+    }
+}
+
+const STARTED: Duration = Duration::from_secs(100 * DAY);
+/// The fixture's first step hands over on day 115 and the second runs out on
+/// day 121, which opens the final grace; the default final grace is seven
+/// days, so activation is due on day 128.
+const FINAL_GRACE_BEGINS: Duration = Duration::from_secs(121 * DAY);
+const AFTER_ACTIVATION: Duration = Duration::from_secs(128 * DAY);
+
+/// Every field of `StoredState` crosses a restart, not only the ones some
+/// other test happens to read.
+///
+/// The expected value is a struct literal naming all nine fields, and it must
+/// stay that way: **do not replace the named fields with a `..` rest
+/// pattern**, and do not compare field by field. A field added to
+/// `StoredState` then fails this test crate's build with E0063 until it is
+/// carried through the round trip deliberately, which is the only thing that
+/// stops the next field from crossing the restart boundary unproved.
+#[tokio::test]
+async fn the_stored_state_survives_a_reopen_whole() {
+    let directory = tempfile::tempdir().expect("a temporary data directory");
+
+    let first = round_trip_switch(directory.path(), STARTED);
+    run_until(&first, STARTED, AFTER_ACTIVATION);
+    let before = first.state();
+
+    // Each field differs from the value a fresh cycle would hold, so a field
+    // lost on the way to disk or back changes the comparison below.
+    let untouched = tempfile::tempdir().expect("a second temporary data directory");
+    let fresh = round_trip_switch(untouched.path(), STARTED).state();
+    assert_ne!(
+        before.active_step, fresh.active_step,
+        "the driven state must differ from a fresh one in active_step"
+    );
+    assert_ne!(
+        before.step_since_epoch_secs, fresh.step_since_epoch_secs,
+        "the driven state must differ from a fresh one in step_since"
+    );
+    assert_ne!(
+        before.grace_since_epoch_secs, fresh.grace_since_epoch_secs,
+        "the driven state must differ from a fresh one in grace_since"
+    );
+    assert_ne!(
+        before.last_attempt_epoch_secs, fresh.last_attempt_epoch_secs,
+        "the driven state must differ from a fresh one in last_attempt"
+    );
+    assert_ne!(
+        before.reminders_sent_secs, fresh.reminders_sent_secs,
+        "the driven state must differ from a fresh one in reminders_sent"
+    );
+    assert_ne!(
+        before.delivered_in_cycle, fresh.delivered_in_cycle,
+        "the driven state must differ from a fresh one in delivered_in_cycle"
+    );
+    assert_ne!(
+        before.final_grace_since_epoch_secs, fresh.final_grace_since_epoch_secs,
+        "the driven state must differ from a fresh one in final_grace_since"
+    );
+    assert_ne!(
+        before.activated, fresh.activated,
+        "the driven state must differ from a fresh one in activated"
+    );
+    assert_ne!(
+        before.token, fresh.token,
+        "two switches must not share a token"
+    );
+
+    drop(first);
+    let resumed = round_trip_switch(directory.path(), AFTER_ACTIVATION + days(1));
+
+    assert_eq!(
+        resumed.state(),
+        StoredState {
+            active_step: 1,
+            step_since_epoch_secs: 115 * DAY,
+            grace_since_epoch_secs: Some(115 * DAY),
+            last_attempt_epoch_secs: Some(121 * DAY),
+            reminders_sent_secs: vec![DAY],
+            delivered_in_cycle: true,
+            final_grace_since_epoch_secs: Some(121 * DAY),
+            activated: true,
+            token: before.token.clone(),
+        },
+        "a field of the switch's state did not survive the reopen"
+    );
+}
+
+/// The final grace is the last margin the owner has, and it is counted from
+/// the instant it began. An instance that forgets that instant on a restart
+/// restarts the margin, so a switch belonging to an owner who has genuinely
+/// died may never fire — and nothing fails while that happens.
+#[tokio::test]
+async fn a_running_final_grace_keeps_its_instant_across_a_reopen() {
+    let directory = tempfile::tempdir().expect("a temporary data directory");
+
+    let first = round_trip_switch(directory.path(), STARTED);
+    run_until(&first, STARTED, FINAL_GRACE_BEGINS);
+    let state = first.state();
+    assert_eq!(
+        state.final_grace_since_epoch_secs,
+        Some(121 * DAY),
+        "the fixture reached the final grace, so there is an instant to lose"
+    );
+    assert!(
+        !state.activated,
+        "the final grace is still running, not already spent"
+    );
+    drop(first);
+
+    let resumed = round_trip_switch(directory.path(), FINAL_GRACE_BEGINS + days(1));
+    assert_eq!(
+        resumed.state().final_grace_since_epoch_secs,
+        Some(121 * DAY),
+        "the reopen lost the instant the final grace began, so the margin restarts \
+         on every restart and activation is postponed indefinitely"
+    );
+
+    // Pinned to the instant rather than to being merely `Some`: activation is
+    // due one final grace period after day 121 and at no later day.
+    let recorder = Recorder::default();
+    let events = resumed.tick(&recorder, BASE_URL, Duration::from_secs(128 * DAY));
+    assert!(
+        events.iter().any(
+            |event| matches!(event, Event::Activate { at } if *at == Duration::from_secs(128 * DAY))
+        ),
+        "activation was not due on day 128 after the reopen: {events:?}"
+    );
+}
+
+/// Reminders already sent are not sent again after a restart. A dead man's
+/// switch that re-sends its notices on every reboot teaches the owner to
+/// ignore exactly the messages activation depends on them reading.
+#[tokio::test]
+async fn reminders_already_sent_are_not_re_sent_after_a_reopen() {
+    let directory = tempfile::tempdir().expect("a temporary data directory");
+    let reminder_sent = Duration::from_secs(113 * DAY);
+
+    let first = round_trip_switch(directory.path(), STARTED);
+    run_until(&first, STARTED, reminder_sent);
+    assert_eq!(
+        first.state().reminders_sent_secs,
+        vec![2 * DAY],
+        "the fixture sent the first step's reminder, so there is one to re-send"
+    );
+    drop(first);
+
+    let resumed = round_trip_switch(directory.path(), reminder_sent);
+    assert_eq!(
+        resumed.state().reminders_sent_secs,
+        vec![2 * DAY],
+        "the reopen forgot which reminders had gone out"
+    );
+
+    let replay = Recorder::default();
+    let events = resumed.tick(&replay, BASE_URL, reminder_sent);
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Event::SendReminder { .. })),
+        "a reminder already sent fired again after the reopen: {events:?}"
+    );
+    assert!(
+        replay.sent().is_empty(),
+        "the reopen re-sent {} message(s) that had already gone out",
+        replay.sent().len()
     );
 }
