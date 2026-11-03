@@ -165,6 +165,20 @@ The same image runs natively on Linux and under Docker Desktop on Windows and
 macOS. The risk that a jury reads rule 2 as asking for native binaries is
 ADR 0019's and is not reopened here (Q-021).
 
+> **Amended 2026-11-03 by
+> [ADR 0025](0025-native-binaries-as-the-primary-distribution.md).** Q-021 was
+> settled by the organisers, who answered that it is preferable that Docker not
+> be necessary. Native binaries per platform become the primary distribution
+> path; **this ADR's `make`-driven container install is not withdrawn and
+> remains supported**, and everything above about pinning, locking and proof by
+> rebuilding still governs the image. What changes is that the image is no
+> longer the only artefact rule 2 is answered with, so "one artefact to verify"
+> stops being an argument this ADR can lean on. Note also that option B below
+> was rejected partly because a macOS build host was not allowed; ADR 0025
+> amends ADR 0003 to permit an ephemeral public CI runner, so that particular
+> objection no longer holds -- the signing-certificate and
+> three-artefacts objections do.
+
 ### Consequences
 
 * Good, because the owner runs exactly the artefact the project verifies, so

@@ -17,7 +17,9 @@ Everything you write is in **English** (ADR 0010).
 
 1. Read `docs/adr/README.md` and the relevant `accepted` ADRs. A task that
    contradicts an accepted ADR is your mistake, not the implementer's.
-2. Read the plan at `~/.claude/plans/` to know which step is due.
+2. The plan is the ADRs plus the board: there is no plan file outside the
+   repository (Q-022, 2026-11-03). Read `docs/adr/` and `make board` to know
+   which step is due.
 3. Check the board: `make board`. Do not duplicate existing tasks.
 4. Read `docs/tasks/OPEN-QUESTIONS.md`. An `answered` entry whose decision has
    not yet landed in its ADR or task is work for you; an `open` one may block

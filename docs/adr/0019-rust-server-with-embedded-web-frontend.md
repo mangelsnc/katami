@@ -57,6 +57,19 @@ Chosen option: **A**.
 
 ### How rule 2 is met
 
+> **Superseded in part on 2026-11-03 by
+> [ADR 0025](0025-native-binaries-as-the-primary-distribution.md).** This
+> section, and the owner's decision of 2026-10-19 recorded below it, answered
+> rule 2 with the container alone. The contest organisers were asked how they
+> read rule 2 and answered that **it is preferable that Docker not be
+> necessary**, so native binaries are now the primary distribution path and the
+> container is a supported second one. The *Reproducible* and *Verifiable*
+> bullets below still hold for the image; the *Cross-platform* bullet and the
+> "Native binaries are not part of this decision" paragraph no longer describe
+> the project's answer to rule 2. Everything else in this ADR -- one Rust
+> binary, the frontend embedded, `crates/server` as the only crate with network
+> dependencies -- stands unchanged, and ADR 0025 does not supersede it.
+
 * **Cross-platform** by the container: the same image runs on Linux natively
   and on Windows and macOS through Docker Desktop. The browser side is any
   current browser on any system, including the heirs' phones.
@@ -69,14 +82,22 @@ Chosen option: **A**.
   `make verify-repro` target builds twice from clean state and fails if the two
   binaries differ.
 
-**Native binaries are not part of this decision.** A Linux binary is the image's
+**Native binaries are not part of this decision** -- withdrawn 2026-11-03 by
+ADR 0025, which makes them the primary path. The paragraph is kept because its
+technical account is still accurate and is what ADR 0025 had to solve. A Linux
+binary is the image's
 payload and comes for free. A Windows binary can likely be cross-compiled in the
 container. A macOS binary cannot be built in a Linux container without Apple's
 SDK, whose licence does not permit that, so it would need a macOS build host,
 which ADR 0003 does not allow. If native binaries become necessary, that is a
 new decision.
 
-> **Owner's decision (2026-10-19).** The container is the entry's answer to
+> **Owner's decision (2026-10-19) -- superseded 2026-11-03 by ADR 0025.** The
+> owner did ask the organisers, and their answer (Docker preferably not
+> necessary) reversed this. It is left in place because the record shows what
+> was decided and why it changed, not only the latest state.
+>
+> The container is the entry's answer to
 > rule 2, and the organisers will not be asked how they read it. The risk is
 > accepted as stated below rather than resolved.
 >
@@ -111,7 +132,9 @@ non-technical owner is documentation work, tracked as a task.
   lockfile has to stay reproducible.
 * Bad, because "runs on Windows and macOS" means "runs under Docker Desktop".
   A jury may read rule 2 as asking for native binaries. That risk is stated
-  here rather than discovered at judging.
+  here rather than discovered at judging. **It materialised**: the organisers
+  answered on 2026-11-03 that Docker preferably should not be necessary, and
+  ADR 0025 is the response.
 * Bad, because embedding the frontend means every frontend change rebuilds the
   binary. Development uses Vite's dev server against the API to avoid that.
 

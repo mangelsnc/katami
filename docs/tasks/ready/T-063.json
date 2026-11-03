@@ -68,13 +68,25 @@
     "0023"
   ],
   "estimate_h": 5,
-  "notes": "Source: ADR 0023 section 1 Consequences and Q-014. THE TASK IS DELIBERATELY VENDOR-LESS: Q-014's SMS half is open, so no vendor is named here and the task cannot move to ready until the owner answers it. When they do, the planner fills in the vendor and the settings keys; the criteria as written hold for any vendor behind an HTTP API. If the owner picks a vendor whose interface is not HTTP, criterion 5's network check needs rewording and the planner does it, not the implementer. Criterion 5 deliberately runs the whole file rather than one test, which is the one place in this DoD that is allowed, because the property is about the suite and not about a case. Concurrency: touches crates/server/src/pipeline.rs and README.md; it must not run beside T-060.",
+  "notes": "Source: ADR 0023 section 1 Consequences and Q-014. VENDOR, decided by the owner on 2026-11-03 (Q-014's SMS half, now answered): seven.io. It is behind an HTTP API, so every criterion as written holds unchanged and criterion 5's network check needs no rewording. The implementer confirms the current endpoint, auth header and field names against seven.io's own documentation before writing the client rather than trusting any value quoted second-hand: as of 2026-11-03 the published getting-started guide shows a POST to https://gateway.seven.io/api/sms with the key in an X-Api-Key header and fields to, text and from, and the docs also show an Authorization: Basic variant, so the two disagree and the live documentation decides. The provider settings are the API key and the sender identity; the planner deliberately does not pin their config key names here, because ADR 0016 models provider settings as a declared set and T-060 fixed their shape -- follow T-060's existing provider, do not invent a second convention. Nothing in this task may reach the vendor: criterion 5 runs the suite with the network disabled and that is the guard. Criterion 5 deliberately runs the whole file rather than one test, which is the one place in this DoD that is allowed, because the property is about the suite and not about a case. Concurrency: touches crates/server/src/pipeline.rs and README.md; it must not run beside T-060.",
   "log": [
     {
       "ts": "2026-10-25T19:51:01Z",
       "agent": "planner",
       "action": "created",
       "note": "ADR 0023 makes an SMS step mandatory, so a provider that delivers is now on the critical path for 10 Feb 2027. Written without a vendor because Q-014's SMS half is open; it stays in backlog until the owner answers."
+    },
+    {
+      "ts": "2026-11-03T11:29:34Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-014's SMS half answered by the owner on 2026-11-03: seven.io. The task is no longer vendor-less; its notes name the vendor, point the implementer at the live seven.io documentation for the endpoint, auth header and field names (the published examples disagree on the auth header), and keep criterion 5's no-network guard as the rule that nothing in this task talks to the vendor. T-060 is done, so the dependency is clear."
+    },
+    {
+      "ts": "2026-11-03T11:30:08Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
     }
   ]
 }

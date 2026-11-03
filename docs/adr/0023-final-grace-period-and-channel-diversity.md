@@ -962,9 +962,16 @@ shares already entered.
 
 ### Open questions
 
-* **Q-014** — which SMS provider. Decided today that SMS *is* a channel; which
-  implementation is not decided, and clause 1 now makes it necessary rather than
-  optional.
+* **Q-014** — which SMS provider. **Answered 2026-11-03: seven.io.** Clause 1
+  makes an SMS step necessary rather than optional, so until this landed the
+  two-channel-type minimum could only be met by the outbox provider, which
+  delivers nothing. With mail (Resend and generic SMTP, decided 2026-10-25) and
+  seven.io for SMS, an instance can satisfy clause 1 with providers that
+  actually deliver. T-063 implements it and is now unblocked. What the vendor
+  learns is the same accounting the mail providers carry: seven.io sees the
+  owner's phone number and the timing of every check-in, and therefore learns
+  when the switch is approaching activation. T-063 criterion 6 requires
+  `README.md` to say so.
 * **Q-030** — accept this ADR.
 * **Q-031** — a duress signal: **answered 2026-10-26**, and the answer is
   clause 7. A third-party contact channel is needed to deliver its alert, and

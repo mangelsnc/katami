@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-10-23
 deciders: [mangel]
 consulted: []
@@ -129,3 +129,5 @@ the reference example of what manual is for.
 * ADR 0012 — the claim boundary whose enforcement T-048 automates.
 * ADR 0020 — mutation testing of the engine: the same reasoning, that a check
   which cannot fail proves nothing.
+
+**Accepted by the owner on 2026-11-03** (Q-026), as written.

@@ -57,8 +57,9 @@ coordination costs more than it saves.
 
 ### Consequences
 
-* Good, because each agent gets its own `target/`, its own task board and its
-  own temporary files, so no run can be corrupted by another.
+* Good, because each agent gets its own task board and its own temporary files.
+  **It does not get its own `target/` by default** -- see the amendment below,
+  which corrects what this bullet originally claimed.
 * Good, because a failure inside a worktree is attributable: there is only one
   writer who could have caused it.
 * Good, because the orchestrator merges deliberately, one task at a time,
@@ -71,10 +72,44 @@ coordination costs more than it saves.
   can both move the same task. The orchestrator assigns one task per worktree
   and never the same task twice.
 
+### Amendment, 2026-11-03: a worktree does not isolate the build cache
+
+This ADR originally stated that a worktree gives each agent "its own `target/`,
+its own task board and its own temporary files, so no run can be corrupted by
+another". **The first clause was false, and was false when it was written.**
+
+`docker-compose.yml` pins `name: eternia`, so every worktree resolves to the
+same Compose project and mounts the same `eternia_target-cache` volume at
+`/work/target`. Proven on 2026-10-30 by writing a marker into `/work/target`
+from a worktree's container and reading it back from the main tree's container.
+
+**What a git worktree actually isolates:** the filesystem checkout and the task
+board. **What it does not isolate:** the container build cache, which is
+isolated only by the Compose project name.
+
+**Why that matters more than it sounds.** A shared `target/` can make a
+verification report success for code that would fail if rebuilt. That is
+precisely how a mutation probe stops proving anything while still printing a
+pass, and CLAUDE.md's rule "mutate in a scratch worktree, never a shared one"
+rested on the false clause.
+
+**What changes.** The per-worktree cache moves out of an agent's discretion and
+into the Confirmation section as something a command checks. That *strengthens*
+this ADR: it says below that its rule is "reviewable, not enforceable by
+command", and after T-073 one half of it is enforceable. The decision itself --
+one writer per tree -- is unchanged and still right, which is why this is an
+amendment and ADR 0013 stays `accepted` rather than being superseded (the
+owner's decision on Q-036, 2026-11-03; ADR 0024 set the precedent by correcting
+ADR 0023's clause 7.3 in the same way).
+
+T-073 implements the per-worktree cache and the stray-cleanup fix.
+
 ### Confirmation
 
-Reviewable, not enforceable by command: nothing can detect from inside a single
-run that a second agent is writing elsewhere. What is enforceable is the
+Partly enforceable since the amendment above: **that a worktree has its own
+build cache is checked by a command** (T-073). What remains reviewable only is
+the rest -- nothing can detect from inside a single run that a second agent is
+writing elsewhere. What is enforceable is the
 harness's fixture isolation — its fixtures must not touch the live task tree
 (T-012) — so that a shared tree fails loudly rather than intermittently.
 
