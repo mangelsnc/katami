@@ -19,19 +19,17 @@ says otherwise.
 The owner's "Dead man switch" card describes a check-in loop: the owner's own
 email and phone, a set of mail and SMS providers, and an ordered notification
 pipeline whose steps each name a provider, a frequency, a grace period and a
-list of reminders. The owner has since described how it works (2026-10-18,
-verbatim):
+list of reminders. How it works was fixed on 2026-10-18:
 
-> "It sends a link to the user periodically. The user has to click that link
-> during the grace period to verify he is still alive. If the link is not
-> clicked in the grace period, goes to the next notification provider, just in
-> case the user has lost access to the first system. Only when all options have
-> failed, we send the email to the heirs."
->
-> "It is send periodically using the configured frequency configured."
->
-> "We have not decided the SMS/mail providers, we will add multiple options in
-> the future."
+* The instance **sends the owner a link periodically**, at the configured
+  frequency. Clicking it during the grace period is what proves the owner is
+  alive.
+* If the link is not clicked within the grace period, the pipeline **falls
+  through to the next notification provider**, in case the owner has lost
+  access to the first one.
+* **Only when every step has failed** does the instance email the heirs.
+* **No mail or SMS provider is chosen.** Several are to be supported, and
+  which ones is left to a later decision.
 
 ADR 0005 put the timer in signed renewals checked by each custodian's own
 client, precisely because an offline core could not run a clock. Under ADR 0018

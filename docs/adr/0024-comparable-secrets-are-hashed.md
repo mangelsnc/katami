@@ -25,24 +25,18 @@ reads the file already holds the instance, and hashing a PIN beside a replayable
 credential "would buy nothing and would read as a protection the design does not
 have".
 
-**The owner rejected that reasoning on 2026-10-26**, translated as ADR 0022
-translates theirs:
-
-> "Not encrypting the PIN or the password does not convince me — why do you not
-> use strong hashes like Argon2id? There is no need to store anything in clear."
-
-They are right, and this ADR records why the earlier reasoning was wrong rather
-than quietly replacing it, because the distinction it missed is one that will be
-got wrong again.
+**That reasoning was rejected on 2026-10-26.** Leaving the PIN or the password
+unencrypted is not acceptable when strong password hashes such as Argon2id
+exist: **nothing of the kind is stored in clear**. That is correct, and this
+ADR records why the earlier reasoning was wrong rather than quietly replacing
+it, because the distinction it missed is one that will be got wrong again.
 
 The first draft of this ADR then proposed a `make` target to produce the hash.
-**The owner rejected that too**, on the same day:
+**That was rejected too**, the same day: the hash is set from an **interface**,
+not from a command, because the product has to be friendly to users of every
+level.
 
-> "I do not want a command, I want an interface — all of that has to be
-> configurable through the interface. Remember it has to be friendly for users
-> of every level."
-
-Also right, and for a reason that outranks convenience: ease of use is the
+Also correct, and for a reason that outranks convenience: ease of use is the
 second-heaviest judging criterion, and an owner who needs a shell command to set
 a duress PIN is precisely the owner contest rule 3 is about.
 
@@ -195,16 +189,17 @@ is worth more than keeping them out of a form costs.
 
 What stays in the configuration file is `dataDirectory`, `publicBaseUrl` and
 `language` — three fields, every one a property of **where the instance runs**
-rather than of what the owner wants it to do. The owner asked for a platform
-that is "100% configurable, simply", which read literally would put these in
-the interface too; they settled on leaving them out after one failure was put
-to them. A page that can change `dataDirectory` can leave the instance reading
-state from somewhere its state is not, and recovering from that needs the
-login, which needs the state. The install guide must be honest that a first run
-still touches a file, and that the distance from "100%" is those three lines.
+rather than of the aim the settings area is held to. That aim is a platform
+fully configurable from the interface, which read literally would put these
+three in it too; they are deliberately left out, because of one failure mode.
+A page that can change `dataDirectory` can leave the instance reading state
+from somewhere its state is not, and recovering from that needs the login,
+which needs the state. The install guide must be honest that a first run still
+touches a file, and that the distance from "fully configurable" is those three
+lines.
 
-The owner said "all of that has to be configurable through the interface", and
-the wider reading is taken deliberately: a frequency or a grace period an owner
+Everything an owner's plan consists of is configurable from the interface, and
+the wider reading of that is taken deliberately: a frequency or a grace period an owner
 cannot change without editing TOML is the same usability failure as a PIN they
 cannot change. **One reason not to take it even wider is stated and kept:
 provider credentials.** They are replayable secrets, they are per-provider, and
@@ -289,7 +284,7 @@ says to set it from the settings page.
 
 ### 4. `ownerPassword` moves too, and this is why it is its own ADR
 
-The owner's words cover "the PIN or the password", so both were asked for. But
+The decision covers the PIN and the password alike, so both move. But
 the password is not ADR 0023's to decide: it follows from ADR 0015's
 `### The instance login`, and the cleartext reading was never in an ADR at all —
 it was stated in `crates/server/src/config.rs`'s module documentation, which is
@@ -447,7 +442,7 @@ Each of these is a test that fails if the property does not hold, not a review:
 ### S1. The PINs only, leaving `ownerPassword` in clear
 
 * Good, because it is the smaller change and touches no accepted ADR.
-* Bad, because the owner asked for both, in one sentence.
+* Bad, because the decision covers both, as one rule.
 * Bad, because it leaves the file containing exactly one typeable credential,
   and it is the one that opens the dashboard.
 

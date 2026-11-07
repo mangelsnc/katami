@@ -15,15 +15,13 @@ Supersedes [ADR 0007](0007-offline-core-no-trusted-operator.md) and
 
 ADR 0007 made Eternia an offline-capable desktop core with no trusted operator,
 and ADR 0008 added an optional companion that could only move sealed blobs. The
-owner has since decided the product differently. In his words (2026-10-18):
+product was decided differently on 2026-10-18:
 
-> "We are not going to have an app. All is going to be a web app. The ADR that
-> talks about offline system is now deprecated."
->
-> "The app is self hosted by each owner."
->
-> "No real accounts. The owner needs to use the user and password configured to
-> access the vault website."
+* **There is no desktop application.** Everything is a web application, and
+  the ADR describing an offline system is deprecated.
+* **Each owner self-hosts the application.**
+* **There are no accounts.** The owner reaches the vault website with the one
+  user and password set in the configuration.
 
 This ADR records what that decision replaces, what it costs, and which earlier
 properties still hold. The direction is the owner's and is not reopened here.
@@ -31,7 +29,7 @@ What this ADR adds is the accounting.
 
 ## Decision Drivers
 
-* The owner's decision above, which is authoritative on product direction
+* The product direction fixed above, which is authoritative
 * Contest criterion 1 (privacy impact) still carries the most weight, so what
   is lost has to be stated precisely and not blurred
 * Contest rule 3: a non-technical person has to be able to install and use it

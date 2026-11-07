@@ -105,11 +105,7 @@ the reference example of what manual is for.
 
 ## Amendment, 2026-11-07: no criterion asserts over documentation prose
 
-The owner gave a standing rule on 2026-11-07, wider than any one task:
-
-> *"me molesta en general que haya tests testeando la documentacion. Eso ya lo
-> revisaremos a fondo en un pase final antes de entregar. La documentacion esta
-> viva durante el desarrollo, actualizala siempre."*
+A standing rule, decided on 2026-11-07 and wider than any one task.
 
 **No DoD criterion may assert over documentation prose.** Not a grep, not a
 test that opens a `.md` file or a doc comment and inspects its words, not a
@@ -148,14 +144,14 @@ One thorough human documentation pass happens before submission, ahead of
 an artefact is prose, the exact sentences should be pinned as literals so any
 change fails and a human decides. That lesson was reached honestly — three
 rounds of T-048 showed that no command can decide whether a negation governs a
-claim in ordinary English. **It is now narrower than the owner wants.** The
-owner does not want a better test over prose; they want no test. The lesson is
+claim in ordinary English. **The standing rule below is narrower still.** The
+the project does not want a better test over prose; it wants no test. The lesson is
 amended to say that prose is not verified by command at all, and that where a
 document must be judged, the judgement is manual and the owner's. What survives
 of it is its finding, which is this ADR's own reason: a command cannot decide
 what a sentence means.
 
-**Standing rule given by the owner on 2026-11-07. Recorded as Q-040.**
+**Standing rule, decided 2026-11-07. Recorded as Q-040.**
 
 ## Pros and Cons of the Options
 
@@ -186,4 +182,4 @@ what a sentence means.
 * ADR 0020 — mutation testing of the engine: the same reasoning, that a check
   which cannot fail proves nothing.
 
-**Accepted by the owner on 2026-11-03** (Q-026), as written.
+**Accepted 2026-11-03** (Q-026), as written.

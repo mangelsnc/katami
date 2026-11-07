@@ -57,33 +57,25 @@ before this ADR are excluded, since they cannot be edited.
 User-facing documentation may be *additionally* translated into Spanish later,
 as a separate file — never by replacing the English original.
 
-## Amendment, 2026-11-07: a verbatim quotation of someone's words is exempt
+## Amendment, 2026-11-07: no quotation of anyone's words is recorded
 
-A decision record that paraphrases what the owner said is worth less than one
-that quotes them, and the owner speaks Spanish. On 2026-11-07, asked whether
-such quotations were an exception to this ADR or a defect in the check, the
-owner chose to teach the check: *"Permitir citas textuales."*
+No verbatim quotation of a conversation belongs in this repository: not in an
+ADR, not in a question entry, not in documentation. What is recorded of a
+decision is **what was decided and why**, written in neutral English as a
+property of the system. Who said it, and in what words, is not recorded.
 
-**Scope of the exception.** Inside a Markdown blockquote, the span between the
-double quotes of a quotation is exempt from this ADR. Everything else stays
-obliged to be English — including **unquoted** Spanish prose inside a
-blockquote, and quoted Spanish outside one. The exemption is deliberately not
-"a blockquote line": a whole document indented as a blockquote would then be
-invisible to the check, which would turn an exception into a hole.
+This closes the question of whether Spanish quotations were an exception to
+this ADR or a defect in the check: there are no quotations, so there is
+nothing to exempt. An earlier amendment of the same date had taught
+`scripts/check_language.py` to skip quoted speech; it was withdrawn, because
+an exemption nothing exercises rots.
 
-The quotation may wrap over several lines, because real quotations do. It may
-not escape its blockquote: an unterminated quote stops exempting at the end of
-the blockquote rather than silencing the rest of the file.
+The reasoning behind a decision still gets written down, at length where it
+earns it. The obligation this amendment adds is one of **form**, not of
+substance: say what the system does and why, not who was asked.
 
-This is the same shape as the Spanish user documentation already listed in
-`scripts/check_language.py`: narrow, written down, and recorded here rather
-than left as a line of code nobody can trace to a decision.
+### Confirmation
 
-### Confirmation of the amendment
-
-`scripts/check_language.py` implements it in `strip_quoted_speech`. The rule
-was checked on the day it was written by planting Spanish in each shape it must
-still reject — ordinary prose, a blockquote with no quotation marks, a whole
-paragraph blockquoted, a quotation outside a blockquote, and prose following a
-closed quotation on the same blockquote line — and confirming the check failed
-on every one of them, and passed only on the real case.
+`make check-language` is strict: it carries no quoted-speech exemption, and
+Spanish inside a Markdown blockquote fails it exactly as Spanish in ordinary
+prose does.

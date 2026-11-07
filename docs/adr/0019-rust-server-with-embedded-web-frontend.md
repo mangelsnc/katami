@@ -141,8 +141,8 @@ non-technical owner is documentation work, tracked as a task.
   A jury may read rule 2 as asking for native binaries. That risk is stated
   here rather than discovered at judging. **It materialised**: the organisers
   answered on 2026-11-03 that Docker preferably should not be necessary. The
-  response proposed, ADR 0025, was **rejected by the owner on 2026-11-07**, who
-  deferred native packaging to a possible review in January 2027. The risk is
+  response proposed, ADR 0025, was **rejected on 2026-11-07**, deferring
+  native packaging to a possible review in January 2027. The risk is
   therefore **accepted knowingly and left unmet** against an eliminatory rule,
   which is a stronger statement than the one originally written here.
 * Bad, because embedding the frontend means every frontend change rebuilds the
