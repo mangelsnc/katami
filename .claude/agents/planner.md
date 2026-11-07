@@ -113,14 +113,16 @@ reads one file, not twenty.
 Do not block on an open question. Plan with the most defensible reading, state
 it as an assumption in its source, and list it here.
 
-When the owner answers, record the answer verbatim with the date from
-`make now`, mark the entry `answered` and keep it. Then apply the decision in
+When the owner answers, record **what was decided and the reasoning for it**,
+in neutral English, with the date from `make now`; mark the entry `answered`
+and keep it. Never quote the answer: a decision record carries the decision,
+not the conversation that produced it (ADR 0010). Then apply the decision in
 its home — the ADR's text, status and index, or the task through `make` — in
 the same turn. An answer that sits in the file without reaching its ADR or task
 is a decision lost.
 
-Never answer a question yourself, and never mark one `answered` without the
-owner's words.
+Never answer a question yourself, and never mark one `answered` until the owner
+has decided it.
 
 ## Format
 
