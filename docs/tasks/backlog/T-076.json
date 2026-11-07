@@ -1,0 +1,97 @@
+{
+  "id": "T-076",
+  "title": "Check the SMS client against the live seven.io sandbox, in a target the no-network guard does not cover",
+  "why": "T-063's whole suite runs with the network disabled and criterion 5 makes that permanent, so every assertion in it is against a stub the project wrote from its own reading of the vendor's documentation. A stub confirms the client talks to what we BELIEVE the API is; it cannot catch the case where that belief is wrong -- a renamed form field, a different auth header, a success code that is a number rather than the string '100'. Those are exactly the faults that would surface as silence on the day the switch has to reach the owner, which is this product's worst failure mode. The owner holds a seven.io sandbox API key, which exercises the real endpoint, the real authentication and the real response format at no cost. This task spends that key on the one question the stub cannot answer: is the client's picture of the vendor's API correct? It deliberately does NOT claim to prove delivery -- see the warning in notes, and Q-042.",
+  "scope": {
+    "in": [
+      "A separate integration target, crates/server/tests/sevenio_live.rs, that is NOT crates/server/tests/pipeline_config.rs, so T-063's criterion 5 keeps running the whole of that file with the network disabled and is untouched",
+      "Every test in the new target reading the key from the environment variable ETERNIA_SEVENIO_SANDBOX_KEY at run time, and skipping itself with a printed reason when it is unset, so the suite is green on a machine that has no key",
+      "A send against the real SEVEN_IO_ENDPOINT with the sandbox key, asserting the client reports Delivery::Accepted -- which proves the endpoint, the X-Api-Key header, the to/text form fields and the success-code parsing all agree with the live vendor",
+      "A send with a deliberately invalid key against the same real endpoint, asserting it reports Delivery::Failed and that the failure string contains neither the sandbox key nor the invalid key",
+      "A make target that runs this target and nothing else, passing the environment variable through to the container, since docker compose run does not forward the host environment by default",
+      "Recording in README.md that this target exists, that it needs a key, and that a sandbox key delivers no message. This is part of the work and is written and kept current, but NO DoD criterion verifies it: ADR 0021's amendment of 2026-11-07 forbids a criterion asserting over documentation prose"
+    ],
+    "out": [
+      "Proving a text message arrives on a phone: a seven.io sandbox key sends no real message, so no key the owner holds today can show this. Q-042 asks whether a live key is spent on it",
+      "Adding this target to make check, or to any command CI runs unattended: it reaches the network and needs a secret, and both disqualify it from the default suite",
+      "Putting the key in the repository, in this task file, in deploy/eternia.toml or in any committed .env: it is read from the environment only",
+      "Changing anything in crates/server/tests/pipeline_config.rs or in T-063's criterion 5",
+      "Changing SevenIoProvider itself: this task tests what T-063 built and does not redesign it",
+      "A second SMS provider, and SMS to heirs at activation (ADR 0016 keeps activation mail-only)"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A send with the sandbox key against the real seven.io endpoint is reported as Delivery::Accepted, proving the live endpoint, auth header, form field names and success-code parsing agree with the client",
+      "verify": "docker compose run --rm -e ETERNIA_SEVENIO_SANDBOX_KEY dev cargo test -p eternia-server --test sevenio_live the_sandbox_accepts_a_send -- --exact --nocapture 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A send with an invalid key against the same real endpoint is reported as Delivery::Failed, so the client distinguishes a refusal from an acceptance on the live API and does not read every 200 as success",
+      "verify": "docker compose run --rm -e ETERNIA_SEVENIO_SANDBOX_KEY dev cargo test -p eternia-server --test sevenio_live an_invalid_key_is_refused_by_the_live_endpoint -- --exact --nocapture 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Neither the sandbox key nor the invalid key appears anywhere in the failure string the refused send produces, asserted against the exact key values the test used",
+      "verify": "docker compose run --rm -e ETERNIA_SEVENIO_SANDBOX_KEY dev cargo test -p eternia-server --test sevenio_live no_key_reaches_the_failure_string -- --exact --nocapture 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "With the key unset every test in the target skips rather than fails, so a machine with no key still runs a green suite",
+      "verify": "docker compose run --rm -e ETERNIA_SEVENIO_SANDBOX_KEY= dev cargo test -p eternia-server --test sevenio_live 2>&1 | grep -qE 'test result: ok\\. [0-9]+ passed'"
+    },
+    {
+      "check": "The live target really reaches the network and is not quietly passing against something local: with the key set but the network disabled, the accepting test fails rather than reporting ok",
+      "verify": "out=$(docker compose run --rm --network none -e ETERNIA_SEVENIO_SANDBOX_KEY=probe-key-not-a-real-credential dev cargo test -p eternia-server --test sevenio_live the_sandbox_accepts_a_send -- --exact --nocapture 2>&1); echo \"$out\" | grep -q 'test result: FAILED'"
+    },
+    {
+      "check": "T-063's no-network guard still holds over the file it guards: crates/server/tests/pipeline_config.rs still passes in full with the network disabled, and the new tests are not in it",
+      "verify": "docker compose run --rm --network none dev cargo test -p eternia-server --test pipeline_config 2>&1 | grep -qE 'test result: ok\\. [0-9]+ passed' && ! grep -q 'ETERNIA_SEVENIO_SANDBOX_KEY' crates/server/tests/pipeline_config.rs"
+    },
+    {
+      "check": "No key or credential value is committed: the sandbox key does not appear in any tracked file, and the new target reads it only from the environment",
+      "verify": "! git grep -nI -e ETERNIA_SEVENIO_SANDBOX_KEY -- ':!docs/tasks' ':!README.md' ':!Makefile' | grep -v 'std::env::var' | grep -q ."
+    },
+    {
+      "check": "Reading the success code as merely present, rather than requiring it to equal the accepted code, makes the refusal test fail with its own assertion and not with a compile error",
+      "verify": "b=$(mktemp) && cp crates/server/src/pipeline.rs \"$b\" && python3 -c \"p='crates/server/src/pipeline.rs';s=open(p).read();t='Some(code) if code == SEVEN_IO_ACCEPTED => Delivery::Accepted,';assert t in s,'mutation did not apply: the accepted-code arm is not in crates/server/src/pipeline.rs as written';m=s.replace(t,'Some(_code) => Delivery::Accepted,',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm -e ETERNIA_SEVENIO_SANDBOX_KEY dev cargo test -p eternia-server --test sevenio_live an_invalid_key_is_refused_by_the_live_endpoint -- --exact --nocapture 2>&1); }; cp \"$b\" crates/server/src/pipeline.rs; echo \"$out\" | grep -q 'test result: FAILED'"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green, and make check still does not reach the network",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "export ETERNIA_SEVENIO_SANDBOX_KEY=<the owner's sandbox key>, then make test-sevenio-live",
+      "expect": "after the work: the tests pass and print the gateway's own answer, including the success code 100 for the accepted send. No text message arrives on any phone -- a sandbox key sends none, and that is correct behaviour, not a failure"
+    },
+    {
+      "step": "unset ETERNIA_SEVENIO_SANDBOX_KEY, then make test-sevenio-live",
+      "expect": "after the work: the target still reports ok, printing a line per test saying it was skipped because no key is set"
+    },
+    {
+      "step": "make check",
+      "expect": "green, and it never asks for the key: the live target is deliberately outside it"
+    },
+    {
+      "step": "make verify T=T-076",
+      "expect": "before the work: 1-5, 7 and 8 fail because crates/server/tests/sevenio_live.rs does not exist; 6 and 9 pass. After, with the key exported: 9 pass, 0 fail"
+    }
+  ],
+  "depends_on": [
+    "T-063"
+  ],
+  "adr": [
+    "0016",
+    "0021",
+    "0023"
+  ],
+  "estimate_h": 3,
+  "notes": "Source: the owner on 2026-11-07, who holds a seven.io sandbox API key and asked for a task that exercises real delivery. Created after T-063's implementation was far enough along to pin the surface this task tests.\n\nWHY THIS COULD BE WRITTEN NOW. The planner twice declined to create it, on two grounds: it would enter the board blocked on the owner having an account, and its shape depended on what T-063 actually built. The first ground is gone -- the owner has the key. The second is gone far enough: T-063 is in progress and its public surface is settled and readable, so the task can name the exact items it tests rather than gesturing at them. Those names are SevenIoProvider, SevenIoProvider::new(&ProviderSettings), SEVEN_IO_ENDPOINT, the settings keys SEVEN_IO_API_KEY (\"apiKey\") and SEVEN_IO_FROM (\"from\"), Delivery::Accepted and Delivery::Failed, all in crates/server/src/pipeline.rs as of 2026-11-07. depends_on is T-063 so this cannot start until that lands; if T-063 is verified with any of those names changed, correct this task before readying it rather than letting criterion 8's mutation guard block it on its first run.\n\nTHE SANDBOX DOES NOT DELIVER, AND THIS TASK DOES NOT CLAIM IT DOES. The owner's framing was proving that an SMS leaves the building. It must be said plainly that the key they hold cannot prove that: seven.io's own help page (help.seven.io/en/account/use-test-environment-aka-sandbox, read 2026-11-07) states that requests made with a sandbox API key do not send real messages and do not use any paid products. So no phone rings, and no criterion here asserts that one does. What the key DOES buy is the thing the stub structurally cannot: the live endpoint, the live auth header, the live form field names and the live response format, checked against the vendor rather than against our own reading of its documentation -- and that reading was already known to be ambiguous, since T-063's notes record that seven.io's published examples disagree on whether the auth header is X-Api-Key or Authorization: Basic. A stub built from the wrong half of that disagreement passes every test in T-063 and fails in production. This task is what catches that. Whether a LIVE key is ever spent to make a real phone ring is Q-042, and it is the owner's call because it costs money and sends a real message.\n\nNO MANUAL CRITERION, DELIBERATELY. ADR 0014 reserves manual criteria for human judgement. The obvious candidate here was \"did an SMS arrive on the owner's phone?\", and it is NOT written, because with a sandbox key the honest answer is always no and a criterion whose expected outcome is \"nothing happened\" judges nothing. Every property this task does assert -- accepted, refused, no key in the string, skips without a key, genuinely reaches the network -- is decidable by command, so under ADR 0014 none of them may be manual. If Q-042 is answered by buying a live send, that task carries the manual criterion, phrased as the owner confirming a message arrived on their own phone. Keeping it out of this one means T-076 can close without waiting on the owner.\n\nCRITERION 5 IS THE ANTI-DECORATION GUARD. Criteria 1-3 pass trivially if the tests silently skip, which is exactly what criterion 4 asks them to do without a key. So criterion 5 sets a key and removes the network, and requires the accepting test to FAIL. A target that passes with the network gone is not reaching seven.io, and that is the failure mode this whole task exists to rule out. Do not weaken it into a grep for a skip message.\n\nCRITERION 6 PROTECTS T-063. It re-runs pipeline_config.rs with --network none and additionally requires the new environment variable not to appear in that file, so the live tests cannot be smuggled into the suite T-063's criterion 5 guards. T-063's criterion 5 is not touched, reworded or weakened by this task.\n\nTHE KEY IS A SECRET AND STAYS OUT OF THE REPOSITORY. It is read at run time from ETERNIA_SEVENIO_SANDBOX_KEY and nowhere else. docker compose run does not forward the host environment, hence the -e flag in every criterion and the make target in scope.in. Criterion 7 checks no tracked file outside the task board, the README and the Makefile mentions the variable except as a std::env::var read; it cannot prove a key value is absent, because the key's value is unknown to the task and must stay unknown -- which is the point. Its command was tested against a scratch repository on the day it was written, in both directions: it fails when a hardcoded 'ETERNIA_SEVENIO_SANDBOX_KEY=abc123' is present and passes when only a std::env::var read is. The first form written used 'grep -qv ... ; test $? -ne 0' and PASSED IN BOTH DIRECTIONS -- $? read the whole preceding chain, and grep -qv returns 0 whenever any single line fails to match, so one legitimate env::var line masked any number of hardcoded ones. It was a decorative criterion and was replaced before the task was committed. Do not reintroduce a 'grep -v' whose success depends on some line not matching; the working shape negates the whole pipeline and ends in 'grep -q .'.\n\nConcurrency: adds crates/server/tests/sevenio_live.rs and a Makefile target, and touches README.md. It does not write crates/server/src/pipeline.rs (criterion 8 mutates and restores it, so it must not run beside anything that writes that file). It must not run beside T-063.",
+  "log": [
+    {
+      "ts": "2026-11-07T10:42:29Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "The owner holds a seven.io sandbox API key as of 2026-11-07 and asked for a task that proves an SMS leaves the building. Written now rather than deferred: the account dependency is gone and T-063's public surface is settled enough to name. Scoped honestly -- the vendor documents that a sandbox key sends no real message, so this task proves the client's picture of the live API is correct, which the stub in T-063 structurally cannot, and does not claim to prove delivery. Whether a live key is spent to make a phone ring is raised as Q-042. No manual criterion: with a sandbox key every assertable property is decidable by command, and ADR 0014 reserves manual for judgement."
+    }
+  ]
+}

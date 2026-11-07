@@ -1,22 +1,25 @@
 {
   "id": "T-071",
   "title": "Serve the owner's settings: one endpoint that sets a credential, one that reads back only whether it is set",
-  "why": "The owner refused a command for this on 2026-10-26: everything has to be configurable from the interface, because it must be friendly for users of every level -- and ease of use is the second-heaviest judging criterion. ADR 0024 clause 2 decides what that means on the server: the owner posts a plaintext over their existing session, the instance hashes it and persists the hash, and the plaintext exists only for that request. Reading the settings back must therefore report whether a PIN is set and never its value, because the instance does not have the value. Two rules of ADR 0023 reach into the shape of this API: a settings page may name the duress PIN plainly, since its reader is the owner deciding what to configure, and changing a duress PIN must not be distinguishable from changing any other setting by anything the network sees -- which is why one endpoint takes both and not one each.",
+  "why": "The owner refused a command for this on 2026-10-26: everything has to be configurable from the interface, because it must be friendly for users of every level -- and ease of use is the second-heaviest judging criterion. ADR 0024 clause 2 decides what that means on the server: the owner posts a plaintext over their existing session, the instance hashes it and persists the hash, and the plaintext exists only for that request. Reading the settings back must therefore report whether a PIN is set and never its value, because the instance does not have the value. Two rules of ADR 0023 reach into the shape of this API: a settings page may name the duress PIN plainly, since its reader is the owner deciding what to configure, and changing a duress PIN must not be distinguishable from changing any other setting by anything the network sees -- which is why one endpoint takes both and not one each. Q-035, answered 2026-10-27 with option (b), extends this to the PROVIDER CREDENTIALS as well: the owner's whole plan is in the interface, credentials included. Without them an owner could have every PIN and period on a page and still be hand-editing a seven.io API key into deploy/eternia.toml, which is the exact failure the owner's instruction was about. The credentials are NOT handled like the rest: they are replayable, so they are stored in clear and never hashed, and ADR 0024 is explicit that they are in the interface for usability and gain nothing at rest.",
   "scope": {
     "in": [
-      "GET and PUT under the owner's session for: the login password, the check-in PIN, the duress PIN, the duress contact and its channel, finalGracePeriod, duressFreezePeriod",
+      "GET and PUT under the owner's session for the COMPARABLE secrets and plain settings: the login password, the check-in PIN, the duress PIN, the duress contact and its channel, finalGracePeriod, duressFreezePeriod",
+      "GET and PUT under the owner's session for the PROVIDER CREDENTIALS -- the mail provider's key or SMTP password, and the SMS provider's apiKey and from -- per Q-035, answered 2026-10-27 with option (b). These are handled DIFFERENTLY from everything above and the difference is the point: they are REPLAYABLE, so they are stored in clear whatever page sets them (ADR 0024, 'the distinction the earlier reasoning missed'), they are never hashed, and the instance must keep the original to present it to the vendor. They go through the interface for usability, not for storage, and nothing here claims they gain anything at rest",
+      "Writing a changed credential into the existing ProviderSettings shape (crates/server/src/pipeline.rs) so it reaches the provider the pipeline already builds, rather than inventing a second place credentials live",
       "One endpoint covering both PINs, so a proxy log cannot say which was changed",
-      "The GET reporting, for each credential, only whether it is set",
+      "The GET reporting, for each COMPARABLE credential, only whether it is set -- and for each PROVIDER credential, only whether it is set as well, never the value, even though the instance does hold that value. A credential the server could echo back and chooses not to is a different claim from one it cannot echo back, and the GET must not become a credential-exfiltration endpoint for anyone who obtains a session",
       "Hashing on receipt through T-065's type, and zeroizing the plaintext when the handler returns",
       "Rejecting a settings change that would leave an invalid configuration, with T-065's four rejections, before anything is written",
       "Tests in crates/server/tests/settings.rs"
     ],
     "out": [
       "The pages themselves: David's, per docs/notes/for-david-web-decisions.md",
-      "Whether the provider credentials and the deployment settings also move to the interface: Q-035",
-      "Editing the check-in pipeline's steps from the interface: it is in ADR 0024's scope and needs its own task once Q-035 is answered",
+      "The DEPLOYMENT settings -- dataDirectory, publicBaseUrl, language: Q-035 answered 2026-10-27 settled on option (b) and deliberately left these three in the configuration file, because a page that can change dataDirectory can leave the instance reading state from somewhere its state is not, and recovering needs the login, which needs the state",
+      "Editing the check-in pipeline's STEPS and their order from the interface: it is in ADR 0024's scope and Q-035 confirmed it, but it is a separate surface from setting a credential and needs its own task. This task sets the credentials of providers that already exist; it does not add, remove or reorder steps",
       "The first-start bootstrap of ownerPassword: T-070",
-      "Rate limiting: T-069 owns the bound on hash work"
+      "Rate limiting: T-069 owns the bound on hash work",
+      "Validating a credential by sending a live test message: ADR 0024 names this as the reason credentials are in the interface, but it reaches the network and needs its own task. T-076 is the nearest relative and tests the SMS client against the vendor's sandbox"
     ]
   },
   "dod": [
@@ -25,7 +28,7 @@
       "verify": "docker compose run --rm dev cargo test -p eternia-server --test settings a_pin_set_through_the_endpoint_verifies_afterwards -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
-      "check": "The plaintext posted appears nowhere afterwards: not in the settings file on disk, not in the state file, not in the instance's log output, checked against the exact string the test posted",
+      "check": "A posted PIN or PASSWORD plaintext appears nowhere afterwards: not in the settings file on disk, not in the state file, not in the instance's log output, checked against the exact string the test posted. This covers the COMPARABLE secrets only -- a provider credential is deliberately kept in clear (criterion 8), and the property that still holds for it is criterion 9a",
       "verify": "docker compose run --rm dev cargo test -p eternia-server --test settings the_posted_plaintext_survives_nowhere -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
@@ -47,6 +50,18 @@
     {
       "check": "Setting a duress PIN that verifies against the stored check-in PIN is refused through the endpoint, so ADR 0023's EqualPins rule is enforced where the plaintext is rather than being unenforceable against salted hashes",
       "verify": "docker compose run --rm dev cargo test -p eternia-server --test settings the_endpoint_refuses_a_duress_pin_equal_to_the_check_in_pin -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A provider credential set through the endpoint is stored in clear and reaches the provider the pipeline builds: a send after the change carries the new credential, proving the replayable path is intact and was not hashed like a PIN",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test settings a_provider_credential_set_through_the_endpoint_reaches_the_provider -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The GET never returns a provider credential's value even though the instance holds it: the rendered JSON reports only whether each provider credential is set, asserted against the exact credential string the test stored",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test settings a_provider_credential_is_never_read_back_as_a_value -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A posted provider credential never reaches the instance's log output, even though it IS written to the settings file in clear: the exact credential string the test posted appears in the stored settings and in no log line",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test settings a_provider_credential_is_stored_but_never_logged -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Echoing the submitted value back in the PUT response makes the read-back test fail with its own assertion naming the value, not with a compile error",
@@ -71,12 +86,12 @@
       "expect": "after the work: each credential reported as set or not set; no PIN value and no hash anywhere in the response"
     },
     {
-      "step": "grep the data directory for the PIN you just set",
-      "expect": "after the work: no match anywhere, including the settings file, because only a salted hash of it was stored"
+      "step": "PUT a provider credential (the SMS apiKey) through the settings endpoint, then GET the settings back",
+      "expect": "after the work: the GET says the SMS apiKey is set and never shows its value -- while grepping the data directory DOES find the credential in clear, because it is replayable and the instance has to present it to the vendor"
     },
     {
       "step": "make verify T=T-071",
-      "expect": "before the work: 1-9 fail because crates/server/src/settings_routes.rs does not exist; 10 passes. After: 10 pass, 0 fail"
+      "expect": "before the work: 1-12 fail because crates/server/src/settings_routes.rs does not exist; 13 passes. After: 13 pass, 0 fail"
     }
   ],
   "depends_on": [
@@ -89,14 +104,20 @@
     "0023",
     "0024"
   ],
-  "estimate_h": 6,
-  "notes": "Source: ADR 0024 clause 2, including its 'What the settings page must not do'. Do not move to ready until Q-034 is answered; read Q-035 before deciding how many settings the endpoints cover, and do not widen them past this task's scope.in on your own. This is the SERVER half only. The pages are David's -- the owner's split of 2026-10-24 is that the engine and the server are this side's work and the web portals are his -- and what he needs to know about these endpoints is in docs/notes/for-david-web-decisions.md. Criterion 4 exists because ADR 0024 decides one endpoint takes both PINs: separate endpoints would let a reverse proxy's access log say which PIN the owner changed, which is the same disclosure clause 7.2 spends the whole mechanism avoiding. Do not split them for tidiness. Criterion 3 asserts the hash does not leak either, not only the plaintext: a stored hash in a response body is an offline guessing target handed to anyone who sees the response. The names settings_routes.rs, is_set and validate are specified by criteria 8 and 9's mutations; if the implementation names them differently the task is blocked rather than the criteria adjusted. Concurrency: adds crates/server/src/settings_routes.rs and crates/server/tests/settings.rs, and touches crates/server/src/router.rs and crates/server/src/lib.rs. It conflicts with T-069 and T-070 on router.rs; run it after both. Q-037 (2026-10-30): criterion 8 and 9 carries the single-rename mutation probe that made T-061's criterion 11 unsatisfiable -- it renames the first textual occurrence of 'is_set' and 'validate' in crates/server/src/settings_routes.rs and then requires the test to fail with its own assertion and not a compile error. The first occurrence of an identifier is normally its declaration, so renaming only it severs every use and the probe dies on a compile error, which is the outcome the criterion excludes. DO NOT READY THIS TASK until that criterion is rewritten to key on behaviour rather than on a name, and the replacement is run against real code first. See T-061's fix for the shape of the correction.",
+  "estimate_h": 8,
+  "notes": "Source: ADR 0024 clause 2, including its 'What the settings page must not do'. Do not move to ready until Q-034 is answered; read Q-035 before deciding how many settings the endpoints cover, and do not widen them past this task's scope.in on your own. This is the SERVER half only. The pages are David's -- the owner's split of 2026-10-24 is that the engine and the server are this side's work and the web portals are his -- and what he needs to know about these endpoints is in docs/notes/for-david-web-decisions.md. Criterion 4 exists because ADR 0024 decides one endpoint takes both PINs: separate endpoints would let a reverse proxy's access log say which PIN the owner changed, which is the same disclosure clause 7.2 spends the whole mechanism avoiding. Do not split them for tidiness. Criterion 3 asserts the hash does not leak either, not only the plaintext: a stored hash in a response body is an offline guessing target handed to anyone who sees the response. The names settings_routes.rs, is_set and validate are specified by criteria 8 and 9's mutations; if the implementation names them differently the task is blocked rather than the criteria adjusted. Concurrency: adds crates/server/src/settings_routes.rs and crates/server/tests/settings.rs, and touches crates/server/src/router.rs and crates/server/src/lib.rs. It conflicts with T-069 and T-070 on router.rs; run it after both. Q-037 (2026-10-30): criterion 8 and 9 carries the single-rename mutation probe that made T-061's criterion 11 unsatisfiable -- it renames the first textual occurrence of 'is_set' and 'validate' in crates/server/src/settings_routes.rs and then requires the test to fail with its own assertion and not a compile error. The first occurrence of an identifier is normally its declaration, so renaming only it severs every use and the probe dies on a compile error, which is the outcome the criterion excludes. DO NOT READY THIS TASK until that criterion is rewritten to key on behaviour rather than on a name, and the replacement is run against real code first. See T-061's fix for the shape of the correction.\n\nQ-035 APPLIED, 2026-11-07. This task was written on 2026-10-26, ONE DAY BEFORE Q-035 was answered, and its scope.out deferred the provider credentials to that question. The answer -- option (b), 2026-10-27, 'the owner's whole plan in the interface, the provider credentials included' -- never came back to this file, so an accepted decision sat recorded and unimplemented for eleven days. Found and fixed 2026-11-07. What changed: scope.in now carries the provider credentials and the write into ProviderSettings; scope.out keeps only the DEPLOYMENT settings (dataDirectory, publicBaseUrl, language), which Q-035 deliberately left in the file, and still defers pipeline STEP editing and live credential validation to their own tasks. Three criteria were added (8, 9, 9a in reading order) and criterion 2 was narrowed, because it demanded the posted plaintext survive NOWHERE and a provider credential must survive -- as written it contradicted the new scope. THE ASYMMETRY IS THE THING TO GET RIGHT: a PIN is hashed and the server cannot echo it; a credential is stored in clear and the server CHOOSES not to echo it. Do not implement them through one uniform path that hashes everything, and do not implement them through one uniform path that stores everything in clear. T-070 was checked for the same disconnect and does NOT have it: it is about hashing the login password and the first-start bootstrap, and Q-035 does not touch which settings it covers.\n\nTHE TWO DO-NOT-READY BLOCKS ABOVE STILL STAND, and this amendment adds nothing to them and removes nothing. Q-037's unsatisfiable single-rename mutation probe is now criteria 10 and 11 after the insertions (it was 8 and 9); the probes themselves are untouched, and the criterion numbers in the Q-037 paragraph above refer to the pre-2026-11-07 numbering. Q-034 is still unanswered. Estimate raised from 6 h to 8 h for the added surface, which puts it at the top of one working session: if the implementer finds it does not fit, split the provider credentials into their own task rather than cutting a criterion.",
   "log": [
     {
       "ts": "2026-10-26T16:50:00Z",
       "agent": "planner",
       "action": "created",
       "note": "Source: ADR 0024 clause 2, written 2026-10-26 after the owner rejected a make target for setting a PIN: 'I do not want a command, I want an interface -- all of that has to be configurable through the interface. Remember it has to be friendly for users of every level.' This is the server half; the pages are David's."
+    },
+    {
+      "ts": "2026-11-07T10:42:29Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-035's answer landed in this task, eleven days late. The task was written 2026-10-26 and deferred the provider credentials to Q-035 in scope.out; Q-035 was answered 2026-10-27 with option (b), credentials included, and nothing came back here. As it stood, T-071 could have been implemented in full and the owner would still have been hand-editing the seven.io API key into deploy/eternia.toml. Scope.in now covers the provider credentials, scope.out keeps only the deployment settings Q-035 deliberately left in the file, and three criteria were added for the new surface. Criterion 2 was narrowed to the comparable secrets because it demanded the posted plaintext survive nowhere, which a replayable credential cannot do. The credentials are deliberately NOT treated like the PINs: stored in clear, never hashed, never echoed back, never logged. Estimate 6h -> 8h. Both do-not-ready blocks (Q-037's mutation probe, now criteria 10 and 11; Q-034 unanswered) are untouched and this task is not readied."
     }
   ]
 }

@@ -72,6 +72,8 @@ Recommendations below are the planner's. They are not decisions.
 | Q-039 | What comes out of February to pay for native packaging? | nothing | **closed 2026-11-07: moot** — nothing comes out, because the native packaging work does not enter it (Q-038 rejected) |
 | Q-040 | May a DoD criterion assert over documentation prose? | T-063, T-036; ADR 0021; `docs/tasks/README.md`; every future DoD | **answered 2026-11-07: no**, none may. The documentation obligation stays; one human pass before submission |
 | Q-041 | Two further criteria read prose: does Q-040 reach them? | T-070 (rustdoc comment), T-029 (UI copy); neither may be readied until this is settled | open |
+| Q-042 | A seven.io sandbox key delivers no message. Is a live key spent to prove a text actually arrives on a phone? | T-076 proves the client against the live API but cannot prove delivery; nothing is blocked | open |
+| Q-043 | Two different questions are both numbered `Q-040`. Which one keeps the id? | every citation of "Q-040"; nothing is blocked | open |
 | Q-040 | No time estimates anywhere: does `estimate_h` come out of the task harness too? | `scripts/tasks.py`, `docs/tasks/SCHEMA.md`, 74 task files, `.claude/agents/planner.md` | **partly answered 2026-11-07**: no estimates in prose, done. Whether the `estimate_h` field is removed is **open** — a harness change the owner has not asked for |
 
 ## ADRs awaiting acceptance
@@ -1038,6 +1040,24 @@ Recommendations below are the planner's. They are not decisions.
 * **Blocks:** nothing. It decides how many settings endpoints T-070 and T-071
   cover and how many pages David builds; both grow by the provider credentials.
 * **Status:** **closed 2026-10-27** -- (b)
+* **Applied to T-071 on 2026-11-07, eleven days late.** This answer was
+  recorded here and in ADR 0024 and **never reached the task that implements
+  it**. `docs/tasks/backlog/T-071.json` was written on 2026-10-26, the day
+  before the answer, and its `scope.out` deferred the provider credentials to
+  this question; `scope.in` listed only the PINs, the password, the duress
+  contact and the two periods. As it stood, T-071 could have been implemented
+  in full and the owner would still have been hand-editing the seven.io API
+  key into `deploy/eternia.toml` — the exact failure the owner's instruction
+  was about. Now fixed: `scope.in` carries the provider credentials, `scope.out`
+  keeps only the deployment settings this answer deliberately left in the file,
+  and three criteria cover the new surface. **The credentials are not treated
+  like the hashed secrets**: they are replayable, so they are stored in clear,
+  never hashed, never echoed back by the GET and never logged, and the task
+  says so rather than implying a uniform treatment. **T-070 was checked for the
+  same disconnect and does not have it** — it covers hashing the login password
+  and the first-start bootstrap, which this answer does not touch. Pipeline
+  *step* editing and validating a credential by sending a live test message
+  remain deferred to their own tasks.
 
 ### Q-036 Does ADR 0013 get amended in place, or superseded?
 
@@ -1367,4 +1387,64 @@ Recommendations below are the planner's. They are not decisions.
   on these two without them would be the planner answering its own question.
 * **Blocks:** readying T-070 and T-029. Both carry a do-not-ready note in their
   own `notes` pointing here.
+* **Status:** open
+
+### Q-042 A sandbox key proves the API, not delivery: is a live key spent on the phone?
+
+* **Question:** The owner holds a **seven.io sandbox API key**. T-076 spends it
+  on the question T-063's stub structurally cannot answer — whether the live
+  endpoint, the `X-Api-Key` header, the `to`/`text` form fields and the
+  success-code parsing really match what the client sends. It deliberately does
+  **not** claim to prove delivery, because seven.io's own help page states that
+  *"requests made with a sandbox API key don't send real messages and don't use
+  any paid products"* (read 2026-11-07). **No phone rings on a sandbox key.**
+  So: is a **live** key ever used, once, to confirm that a text message
+  actually arrives on the owner's phone?
+* **Why it is asked rather than decided:** it costs money and sends a real
+  message to a real number, and both are the owner's to authorise. It is also
+  the only way to close the gap, and this product's worst failure mode is
+  silence — a switch that never reaches its owner fails exactly like one that
+  was never configured.
+* **Options:** (a) leave it at the sandbox; the API is proven, delivery is
+  taken on the vendor's word · (b) one live send before 10 Feb 2027, as a task
+  with a `manual` criterion the owner closes by confirming the message arrived
+  on their phone · (c) a live send wired into the install flow, so every owner
+  proves their own delivery once at setup.
+  **Recommended: (b) for the entry, and (c) noted as the better product.**
+  (b) is cheap, bounded and the only thing that can honestly be claimed as
+  end-to-end delivery. (c) is what a non-technical owner actually needs — ADR
+  0024 already names "a page can validate them by sending a test message" as
+  the reason credentials are in the interface — but it is a larger surface and
+  needs its own task either way.
+* **Recorded in:** this entry; `docs/tasks/backlog/T-076.json` (`scope.out`
+  and the notes paragraph on the sandbox).
+* **Blocks:** nothing. T-076 is fully executable on the sandbox key.
+* **Status:** open
+
+### Q-043 Two different questions are both numbered Q-040
+
+* **Question:** The index table carries **two rows numbered `Q-040`**: the
+  prose rule ("May a DoD criterion assert over documentation prose?", answered
+  2026-11-07: no) and the harness question ("No time estimates anywhere: does
+  `estimate_h` come out of the task harness too?", partly answered the same
+  day). The detailed section below is the second one. The first is cited by id
+  in `docs/adr/0021`, in `docs/tasks/README.md` and in the notes and logs of
+  T-063, T-070 and T-076, so "Q-040" already means the prose rule almost
+  everywhere it appears.
+* **Why it is asked rather than decided:** renumbering touches an id the owner
+  reads and that is cited across ADRs, tasks and append-only task logs, and the
+  rule at the top of this file is the owner's. The planner will not silently
+  renumber a decision already referenced by id.
+* **Options:** (a) keep `Q-040` for the prose rule, which every existing
+  citation already means, and renumber the **estimates** question to the next
+  free id, fixing its section heading and the references in `scripts/tasks.py`
+  work · (b) the reverse · (c) leave both and let readers disambiguate.
+  **Recommended: (a).** It changes the id that is cited nowhere outside this
+  file and leaves every existing citation correct. (c) is rejected: an
+  open-questions file whose ids are ambiguous cannot be cited, which is the
+  only thing it is for.
+* **Recorded in:** this entry only; the duplicate rows are left exactly as
+  they are until the owner chooses.
+* **Blocks:** nothing, but every future citation of "Q-040" is ambiguous until
+  it is settled.
 * **Status:** open
