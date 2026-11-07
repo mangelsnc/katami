@@ -79,16 +79,8 @@ pub async fn accept_check_in(
 /// The owner's dashboard check-in. It needs no token because the session is
 /// the proof, and it needs the session because nothing else is.
 pub async fn owner_check_in(State(instance): State<Arc<Instance>>, headers: HeaderMap) -> Response {
-    let authorised =
-        session_token(&headers).is_some_and(|token| instance.sessions().is_open(&token));
-    if !authorised {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(Status {
-                message: "no session",
-            }),
-        )
-            .into_response();
+    if !has_session(&instance, &headers) {
+        return no_session();
     }
     let Some(switch) = instance.switch() else {
         return (StatusCode::NOT_FOUND, Json(NO_SWITCH)).into_response();
@@ -103,6 +95,32 @@ pub async fn owner_check_in(State(instance): State<Arc<Instance>>, headers: Head
         )
             .into_response(),
     }
+}
+
+/// The switch's state for the owner's dashboard. When the next notice goes
+/// out says when the owner is expected to answer, so only the owner reads it.
+pub async fn owner_switch(State(instance): State<Arc<Instance>>, headers: HeaderMap) -> Response {
+    if !has_session(&instance, &headers) {
+        return no_session();
+    }
+    let Some(switch) = instance.switch() else {
+        return (StatusCode::NOT_FOUND, Json(NO_SWITCH)).into_response();
+    };
+    (StatusCode::OK, Json(switch.overview())).into_response()
+}
+
+fn has_session(instance: &Instance, headers: &HeaderMap) -> bool {
+    session_token(headers).is_some_and(|token| instance.sessions().is_open(&token))
+}
+
+fn no_session() -> Response {
+    (
+        StatusCode::UNAUTHORIZED,
+        Json(Status {
+            message: "no session",
+        }),
+    )
+        .into_response()
 }
 
 fn checked_in() -> Response {

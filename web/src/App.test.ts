@@ -15,6 +15,8 @@ vi.mock('./api', () => ({
   logout: () => logout(),
   login: vi.fn(),
   createVault: vi.fn(),
+  readSwitchState: vi.fn(async () => null),
+  ownerCheckIn: vi.fn(),
 }))
 
 async function mountApp(locale: Locale = 'en') {

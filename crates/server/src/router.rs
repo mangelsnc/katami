@@ -17,7 +17,7 @@ use subtle::ConstantTimeEq;
 
 use crate::assets::serve_embedded;
 use crate::check_in::Switch;
-use crate::check_in_routes::{accept_check_in, inspect_check_in, owner_check_in};
+use crate::check_in_routes::{accept_check_in, inspect_check_in, owner_check_in, owner_switch};
 use crate::config::Config;
 use crate::session::{Sessions, COOKIE_NAME};
 use crate::throttle::{Clock, SystemClock, Throttle};
@@ -119,6 +119,7 @@ pub fn router(instance: Arc<Instance>) -> Router {
         .route("/api/owner/session", get(owner_session))
         .route("/api/owner/vaults", get(list_vaults).post(create_vault))
         .route("/api/owner/check-in", post(owner_check_in))
+        .route("/api/owner/switch", get(owner_switch))
         // A GET here reports the token's state and changes nothing; the
         // cycle moves only on the POST (ADR 0016).
         .route(

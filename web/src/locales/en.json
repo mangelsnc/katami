@@ -81,5 +81,39 @@
     "spent": "This link no longer works. It was already used, or a newer one has replaced it. Check your inbox for the most recent message, or sign in to your instance.",
     "failed": "The check-in could not be recorded. Try again, and if it keeps failing, sign in to your instance.",
     "unchecked": "Eternia could not check whether this link still works. You can still press the button below; if that does not work, sign in to your instance."
+  },
+  "switch": {
+    "title": "Your check-ins",
+    "absent": "No check-in pipeline is configured, so Eternia will never notify your heirs. Add one to your instance's configuration file and restart the instance.",
+    "unreadable": "Eternia could not read the state of your check-ins. Reload the page to try again.",
+    "status": {
+      "onTrack": "On track",
+      "attention": "Needs attention",
+      "notified": "Heirs notified"
+    },
+    "activated": {
+      "what": "You did not check in in time, so Eternia has notified your heirs and their unlock pages are open.",
+      "checkIn": "Checking in now closes the unlock pages again, as long as no vault has been opened yet. It cannot take back the message your heirs have already received."
+    },
+    "undelivered": {
+      "title": "Eternia cannot reach you through {providers}.",
+      "consequence": "A whole grace period went by without {providers} delivering a single message to you. If none of your providers gets a message through, Eternia will not notify your heirs, even if you have stopped checking in: it starts asking you again from the beginning instead.",
+      "fix": "To fix it, correct that provider in your instance's configuration file and restart the instance. This warning goes away once a message through it is delivered."
+    },
+    "finalGrace": "You have not answered any of Eternia's messages. Your heirs will be notified on {date} unless you check in before then.",
+    "lastCheckIn": "Last check-in",
+    "never": "None yet",
+    "nextSend": "Next message to you",
+    "nothingMore": "None: Eternia sends you nothing more",
+    "activeStep": "Asking you through",
+    "channel": {
+      "mail": "{provider}, by email",
+      "sms": "{provider}, by text message",
+      "unknown": "{provider}"
+    },
+    "checkIn": "Check in now",
+    "checkInHelp": "Checking in tells Eternia you are still here, and the countdown starts again.",
+    "checkedIn": "Your check-in is recorded.",
+    "checkInFailed": "The check-in could not be recorded. Try again."
   }
 }

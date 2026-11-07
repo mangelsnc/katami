@@ -8,6 +8,7 @@ import VaultList from './components/VaultList.vue'
 import CreateVault from './components/CreateVault.vue'
 import VaultSecrets from './components/VaultSecrets.vue'
 import CheckInPage from './components/CheckInPage.vue'
+import SwitchPanel from './components/SwitchPanel.vue'
 import { hasSession, listVaults, logout, type CreatedVault, type Vault } from './api'
 
 const { t, locale } = useI18n()
@@ -102,6 +103,7 @@ onUnmounted(() => {
         :vaults="vaults"
         @create="screen = 'create'"
       />
+      <SwitchPanel v-if="screen === 'vaults'" />
       <CreateVault
         v-else-if="screen === 'create'"
         @created="onCreated"

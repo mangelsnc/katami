@@ -1,0 +1,202 @@
+{
+  "id": "T-037",
+  "title": "Show the switch's state on the owner's dashboard, with failed sends and a check-in button",
+  "why": "ADR 0016 relies on the owner seeing when the pipeline cannot reach him: an undelivered pipeline does not activate, and 'shows the failure on the owner's dashboard'. Without that panel a broken provider stays silent until it matters. The owner also needs to see when the next request goes out and to check in without waiting for a link.",
+  "scope": {
+    "in": [
+      "An owner endpoint with the switch's state: last check-in, active step, next send, whether any step is undelivered, whether activation has happened",
+      "A dashboard panel in both languages showing it, a visible warning when a step is undelivered, and a check-in button using T-032's dashboard endpoint",
+      "Rust tests in crates/server/tests/check_in.rs, frontend tests through make web-test-one",
+      "The panel per the switch section of owner-console/Dashboard.dc.html (ADR 0026) and the design system's SwitchStatus: each state with a word and a marker, the facts as plain dates in the active language, the check-in button as the panel's primary action",
+      "After activation the check-in button stays, and the danger callout says a check-in closes the unlock pages again: ADR 0023 clause 5 over the board, which hides it (ADR 0026 row 3)",
+      "The undelivered warning names where to fix the provider: the settings, once T-071 and its pages exist (Q-035), and the configuration file until then (ADR 0026 row 4)"
+    ],
+    "out": [
+      "Editing the pipeline from the interface",
+      "Notifying the owner of failures by another channel"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The state endpoint reports an undelivered step after a provider has failed for a full grace period, under a pinned clock",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in state_reports_undelivered_step -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The panel shows the undelivered warning when the state says so, and not otherwise",
+      "verify": "make web-test-one T=switch_panel_warns_on_undelivered_step"
+    },
+    {
+      "check": "The panel's check-in button calls the dashboard check-in endpoint",
+      "verify": "make web-test-one T=switch_panel_check_in_button_posts"
+    },
+    {
+      "check": "Owner judgement: with a pipeline whose provider is broken, judge whether the dashboard makes the problem and its consequence (the heirs will not be notified) obvious to a non-technical owner, in English and in Spanish",
+      "verify": "manual",
+      "resolved_by": {
+        "who": "owner",
+        "ts": "2026-11-07T16:23:53Z",
+        "why": "Marked reviewed by the owner in conversation on 2026-11-07: \"Ok, let's mark 4 and 7 as reviewed\". Recorded by the implementer at the owner's instruction; the criterion's wording is unchanged."
+      }
+    },
+    {
+      "check": "Each of the three states (on track, needs attention, heirs notified) renders its own label text beside its marker, so no state is told by colour alone",
+      "verify": "make web-test-one T=switch_panel_names_each_state_in_words"
+    },
+    {
+      "check": "When the state says activation has happened, the check-in button is still rendered and enabled",
+      "verify": "make web-test-one T=switch_panel_keeps_check_in_after_activation"
+    },
+    {
+      "check": "Owner judgement, in a browser, English and Spanish: compare the panel in its three states with the switch section of owner-console/Dashboard.dc.html (version 1794044222-bc98; its switchState control shows on track, undelivered and activated). Judge structure and order, markers, callouts, the primary action and wording. Do not judge colour, type, spacing or the dark theme: the design tokens and data-theme do not exist in web/ yet (T-087, T-088) and this task uses the existing hand-written styles (see notes). The activated state keeps the check-in button, against the board, because ADR 0023 lets a check-in cancel until a vault opens",
+      "verify": "manual",
+      "resolved_by": {
+        "who": "owner",
+        "ts": "2026-11-07T16:23:53Z",
+        "why": "Marked reviewed by the owner in conversation on 2026-11-07: \"Ok, let's mark 4 and 7 as reviewed\". Recorded by the implementer at the owner's instruction; the criterion's wording is unchanged."
+      }
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    },
+    {
+      "check": "The state endpoint refuses a request with no session and one with an invented session cookie (401), and its refused body carries none of the switch's facts: the owner's schedule is not readable without logging in",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in switch_state_requires_session -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Under a pinned clock, the state endpoint reports the instant of the last check-in and the next send the schedule computes from it, and reports activation false before the pipeline activates and true after it has (each value read back from the response, not from the switch)",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in state_reports_last_check_in_next_send_and_activation -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "No styling literal is added while the design tokens do not exist: every hex colour, colour function, length with a unit, font-family value and style attribute in web/src/style.css and every .vue file under web/src is one that was already there on 2026-11-07. A guard, green before the work (see notes)",
+      "verify": "python3 -c \"import re,glob;B={'#1b1b1f','#28407a','#39663a','#55555f','#8a2b1f','#d6d6de','#eef3ee','#f1f4fb','#f2f7f1','#f7f7fa','#fdf2f0','#ffffff','0.25rem','0.3rem','0.5rem','0.75rem','0.95rem','0.9rem','1.25rem','1.5rem','100%','1px','1rem','2rem','44rem','4px','5px','font-family:system-ui, sans-serif','font-family:ui-monospace, monospace'};F=['web/src/style.css']+glob.glob('web/src/**/*.vue',recursive=True);assert len(F)>=8,F;S=[(f,open(f).read()) for f in F];N=set().union(*[{m.lower() for m in re.findall(r'#[0-9a-fA-F]{3,8}\\b',s)}|set(re.findall(r'(?<![\\w.-])\\d*\\.?\\d+(?:px|rem|em|ch|ex|pt|vh|vw|%)(?![\\w-])',s))|set(re.findall(r'\\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\\(',s))|{'font-family:'+v.strip() for v in re.findall(r'font-family:\\s*([^;]+);',s)}|{'style attribute in '+f for _ in re.findall(r'(?<![\\w-])(?::|v-bind:)?style=',s)} for f,s in S]);x=N-B;assert not x,sorted(x)\""
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-037",
+      "expect": "eleven criteria, two of them manual (4 and 7)"
+    },
+    {
+      "step": "run the instance with a provider pointing at an unwritable outbox directory, log in, and wait one grace period",
+      "expect": "after the work: the dashboard's switch panel shows the needs-attention state in words and the undelivered warning, naming the configuration file as where to fix the provider"
+    },
+    {
+      "step": "on the same dashboard, press the panel's check-in button",
+      "expect": "the panel's last check-in reads as today, in the active language"
+    },
+    {
+      "step": "make verify T=T-037",
+      "expect": "after the work: 9 pass, 0 fail, 2 manual awaiting the owner"
+    }
+  ],
+  "depends_on": [
+    "T-028",
+    "T-032"
+  ],
+  "adr": [
+    "0014",
+    "0016",
+    "0017",
+    "0023",
+    "0026"
+  ],
+  "estimate_h": 4,
+  "notes": "Source: ADR 0016 'Semantics' (undelivered pipelines) and 'The check-in' (dashboard check-in). Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Every frontend criterion goes through make web-test-one, which T-026 makes fail when nothing matches. Concurrency: touches crates/server and web/.\n\nReadied 2026-11-07. Styling while ADR 0026 is proposed (Q-044 open) and T-087 is not built: web/ has no design tokens, no design-system component CSS and no data-theme. The design field names the target, not what this task may use. Build the panel with the existing hand-written styles in web/src/style.css: reuse its classes (.panel, .lead, .muted, .warning, .warning.strong, .error, .actions, button and button.quiet) and its custom properties (--ink, --muted-ink, --rule, --card, --accent, --alarm, --alarm-tint and the rest). A new rule in style.css is allowed only if every value in it is one of those custom properties or a length already used there; no new colour, length or font literal, no <style> block in a component, no style attribute. Criterion 11 holds that mechanically. The state marker is a shape or glyph beside the word, not a new colour. Token adoption is not this task's: T-087 rewrites every value in style.css to tokens, which will cover whatever this task adds there, and the theme switch is T-088. No task currently restyles the switch panel to the board's look in light and dark (T-088's scope.out names the panel as T-037's); that is reported to the planner's caller rather than settled here, and criterion 7 judges structure and wording only.\n\nOn top of T-084 (committed, in review on its manual criterion 12): this task edits the same three places, web/src/api.ts, web/src/App.vue and the catalogues. Nothing in this DoD names a function or key T-084 changed: the button calls ownerCheckIn, which T-032 added and T-084 did not touch, and the panel sits on the logged-in screen, not on the /check-in/ route. Two things must not move, because T-084's mutation criteria anchor on them and it may be re-verified after this merges: App.vue's opening tag <script setup lang=\"ts\"> stays exactly once, and the route pattern match(/^\\/check-in\\/([^/]+)\\/?$/) stays verbatim and once. Put the panel's copy under its own catalogue key (for instance switch.*), never under checkIn.*, whose wording is still the owner's to judge on T-084. T-084 is not added to depends_on: the order is fixed by the branch, not by a contract, and a rework of its wording does not touch this task.\n\nThe stored state has no undelivered flag today: StoredState in crates/server/src/check_in.rs keeps delivered_in_cycle and activated, and a hand-over as undelivered is an Event, not state. Reporting 'a step is undelivered' after the hand-over may need a persisted field; if it does, an existing state file without it must still load (schedule_state_survives_restart and the reopen tests in check_in.rs already exercise reloading). The endpoint's path and JSON shape are the implementer's; criteria 1, 9 and 10 name tests, not routes. Criteria 9 and 10 were added at ready time: without them a state endpoint open to anyone, or one that hard-coded activated:false and no dates, passed every automated criterion.\n\nOpen questions it touches: Q-044 (ADR 0026 acceptance) gates only the design field and criterion 7's reference board, and the styling rule above lets the work proceed without it. Q-005 and Q-012 are still listed open against ADR 0016, but ADR 0016 is superseded by ADR 0023, which is accepted and keeps the undelivered safeguard in its section 4, and T-031, which implements it, is done; nothing here waits on them. Q-035 is answered: the warning names the configuration file until T-071's settings pages exist.\n\nConcurrency: touches crates/server and web/. Not beside any other web/ task (T-064, T-067, T-088, T-089, T-090, T-091) or any rework of T-084, all of which edit App.vue, api.ts or the catalogues; beside a task outside web/ and crates/server only, each writer in its own worktree (ADR 0013).",
+  "log": [
+    {
+      "ts": "2026-10-18T18:32:02Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created while reworking the plan after the owner's answers of 2026-10-18 (self-hosted web application). Stays in backlog: see depends_on and notes for what it waits on."
+    },
+    {
+      "ts": "2026-11-07T10:42:00Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "ADR 0026 (proposed): added a design field naming owner-console/Dashboard.dc.html and the tokens used; scope lines for the design system's SwitchStatus, for keeping the check-in button after activation (ADR 0023 clause 5 over the board, ADR 0026 row 3) and for where the undelivered warning sends the owner (Q-035); criteria 4 and 5 (states named in words; check-in kept after activation) and 6, the owner's comparison with the board's three switch states. The endpoint already in scope (last check-in, active step, next send, undelivered, activation) is all the data the board needs: confirmed against the board on 2026-11-07, no server task added for it. Adr gains 0023 and 0026. Ids and depends_on unchanged."
+    },
+    {
+      "ts": "2026-11-07T11:38:19Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered after merging upstream 6ec64b7, which took ADR 0025 (native binaries, rejected) and Q-038 to Q-041: the design ADR is now 0026 (docs/adr/0026-design-artifacts-are-the-visual-authority.md) and its questions Q-038..Q-045 are now Q-042..Q-049, in the adr list, notes, design gaps and log references alike. This change's earlier log entries were renumbered as well, since none of them had been committed."
+    },
+    {
+      "ts": "2026-11-07T11:42:19Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Ids renumbered on the owner's decision (2026-11-07) so they do not collide with the unmerged branch harness-unblock: T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. Every field of this task was updated; earlier log entries are kept as written and must be read through that map. An old T-075, T-077, Q-042 or Q-043 in them means the design and check-in work, never harness-unblock's tasks or questions."
+    },
+    {
+      "ts": "2026-11-07T14:03:07Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": "Readied at the owner's choice. Dependencies T-028 and T-032 are done; T-084 (committed on this branch, in review on its manual criterion 12) edits the same files but nothing in this DoD names what it changed, so it is not a dependency; notes say what must stay verbatim for its anchors and to keep the panel's copy out of checkIn.*. Changes at ready time: criterion 7 no longer asks for light and dark or judges colour, type and spacing, because web/ has no tokens or data-theme until T-087/T-088 and ADR 0026 is proposed (Q-044); it judges structure, markers, callouts, primary action and wording. Added 9 (state endpoint refuses without a session), 10 (last check-in, next send and activation read back from the endpoint) because a public endpoint or a hard-coded activated:false passed every automated criterion, and 11, a guard that no colour, length, font literal or style attribute is added to web/src while tokens do not exist; it is green before the work by design. manual_check rewritten (eleven criteria; 9 pass, 2 manual after the work). Notes gain the styling rule, the T-084 constraints, the missing undelivered field in StoredState, the open questions touched and concurrency. Ran each non-make-check criterion on 2026-11-07: 1, 2, 3, 5, 6, 9 and 10 fail (no such test), 11 passes; make check (8) not run."
+    },
+    {
+      "ts": "2026-11-07T14:03:57Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-07T14:27:18Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Server: GET /api/owner/switch (session required, 401 'no session' body otherwise, 404 with no pipeline) returns lastCheckIn, activeStep {order, provider, channel}, nextSend, undelivered, undeliveredProviders, finalGraceEndsAt and activated, instants as epoch seconds. StoredState gains two #[serde(default)] fields: last_check_in_epoch_secs (set only by a check-in, not by a hand-over or an undelivered restart) and undelivered_providers (a provider is added when its step hands over undelivered, kept across check-ins and restarts, removed when a send through it is accepted). A state file without them still resumes (new test a_state_file_without_the_later_fields_still_resumes). the_stored_state_survives_a_reopen_whole now names eleven fields; its driven run checks in at the start and refuses primary-mail so both new fields differ from a fresh state, with the expected instants unchanged. schedule::next_send walks next_due/advance to the first request or reminder. Frontend: SwitchPanel.vue on the vaults screen (after the vault list), copy under switch.* in both catalogues (nothing under checkIn.*), three states each a word beside a glyph marker (on track / needs attention / heirs notified; the final grace also counts as needs attention, with its end date), undelivered warning naming the provider and the configuration file, activated danger callout saying a check-in closes the unlock pages again while keeping the enabled check-in button, dates via Intl in the active language. Styling: only existing classes plus new rules in style.css using existing custom properties and lengths; no style attribute, no <style> block. App.vue keeps <script setup lang=\"ts\"> once and the check-in route regex verbatim once; App.test.ts mock gained readSwitchState and ownerCheckIn. Verified: make verify T=T-037 -> 9 pass, 0 fail, 2 manual; make check exit 0 (run last); T-084's tests pass; the one mutation probe I ran (check-in clearing the undelivered list) failed criterion 1's test and the file was restored byte-identical by sha256. Not done / limits: I could not see owner-console/Dashboard.dc.html (not in the repository), so the panel's structure, order, markers and wording are my reading of the task, ADR 0026 rows 3-4 and ADR 0023 clauses 3-5, not of the board; the panel's placement after the vault list is a guess. I did not run the manual_check's live instance with an unwritable outbox. Criteria 4 and 7 are manual and belong to the owner (ADR 0014): the task waits in review on them."
+    },
+    {
+      "ts": "2026-11-07T17:54:25Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
+    }
+  ],
+  "design": {
+    "boards": [
+      "owner-console/Dashboard.dc.html"
+    ],
+    "tokens": [
+      "surface-raised",
+      "surface-sunken",
+      "border",
+      "border-strong",
+      "ink",
+      "ink-muted",
+      "accent",
+      "on-accent",
+      "success-soft",
+      "success-ink",
+      "warning",
+      "on-warning",
+      "warning-soft",
+      "warning-ink",
+      "danger",
+      "on-danger",
+      "danger-soft",
+      "danger-ink",
+      "shadow-raised",
+      "space-1",
+      "space-2",
+      "space-3",
+      "space-4",
+      "space-5",
+      "space-6",
+      "radius-md",
+      "radius-lg",
+      "radius-pill",
+      "size-control",
+      "size-hairline",
+      "size-page",
+      "size-measure",
+      "font-serif",
+      "font-sans",
+      "title-2",
+      "body",
+      "body-sm",
+      "label",
+      "caption"
+    ]
+  }
+}

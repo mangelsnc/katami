@@ -103,3 +103,26 @@ export async function confirmCheckIn(token: string): Promise<void> {
 export async function ownerCheckIn(): Promise<void> {
   await send('/api/owner/check-in', { method: 'POST' })
 }
+
+// Instants are seconds since the Unix epoch, as the instance stores them.
+export type SwitchState = {
+  lastCheckIn: number | null
+  activeStep: { order: number; provider: string; channel: 'mail' | 'sms' | null } | null
+  nextSend: number | null
+  undelivered: boolean
+  undeliveredProviders: string[]
+  finalGraceEndsAt: number | null
+  activated: boolean
+}
+
+// null when the instance has no check-in pipeline configured.
+export async function readSwitchState(): Promise<SwitchState | null> {
+  try {
+    return (await send('/api/owner/switch')) as SwitchState
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      return null
+    }
+    throw error
+  }
+}

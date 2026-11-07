@@ -81,5 +81,39 @@
     "spent": "Este enlace ya no funciona. O se ha usado, o lo ha sustituido uno más reciente. Busca el mensaje más reciente en tu correo, o entra en tu instancia.",
     "failed": "No se ha podido registrar la confirmación. Inténtalo de nuevo y, si sigue fallando, entra en tu instancia.",
     "unchecked": "Eternia no ha podido comprobar si este enlace sigue funcionando. Aun así puedes pulsar el botón de abajo; si no funciona, entra en tu instancia."
+  },
+  "switch": {
+    "title": "Tus confirmaciones",
+    "absent": "No hay configurada ninguna secuencia de confirmación, así que Eternia nunca avisará a tus herederos. Añade una al archivo de configuración de tu instancia y reiníciala.",
+    "unreadable": "Eternia no ha podido leer el estado de tus confirmaciones. Recarga la página para intentarlo de nuevo.",
+    "status": {
+      "onTrack": "Al día",
+      "attention": "Requiere atención",
+      "notified": "Herederos avisados"
+    },
+    "activated": {
+      "what": "No confirmaste a tiempo, así que Eternia ha avisado a tus herederos y las páginas desde las que pueden abrir tus cajas fuertes están disponibles.",
+      "checkIn": "Si confirmas ahora, esas páginas vuelven a cerrarse, siempre que todavía no se haya abierto ninguna caja fuerte. Confirmar no deshace el mensaje que tus herederos ya han recibido."
+    },
+    "undelivered": {
+      "title": "Eternia no consigue llegar a ti a través de {providers}.",
+      "consequence": "Ha pasado un periodo de gracia completo sin que {providers} te entregue un solo mensaje. Si ninguno de tus proveedores consigue hacerte llegar un mensaje, Eternia no avisará a tus herederos aunque hayas dejado de confirmar: en su lugar, vuelve a preguntarte desde el principio.",
+      "fix": "Para arreglarlo, corrige ese proveedor en el archivo de configuración de tu instancia y reiníciala. Este aviso desaparece en cuanto se entregue un mensaje a través de él."
+    },
+    "finalGrace": "No has respondido a ninguno de los mensajes de Eternia. Tus herederos recibirán el aviso el {date} salvo que confirmes antes.",
+    "lastCheckIn": "Última confirmación",
+    "never": "Ninguna todavía",
+    "nextSend": "Próximo mensaje para ti",
+    "nothingMore": "Ninguno: Eternia ya no te envía nada más",
+    "activeStep": "Te pregunta a través de",
+    "channel": {
+      "mail": "{provider}, por correo electrónico",
+      "sms": "{provider}, por SMS",
+      "unknown": "{provider}"
+    },
+    "checkIn": "Confirmar ahora",
+    "checkInHelp": "Confirmar le dice a Eternia que sigues aquí, y la cuenta atrás vuelve a empezar.",
+    "checkedIn": "Tu confirmación queda registrada.",
+    "checkInFailed": "No se ha podido registrar la confirmación. Inténtalo de nuevo."
   }
 }

@@ -219,3 +219,37 @@ pre.value {
   margin: 0;
   user-select: all;
 }
+
+/* The switch's state is told by a word beside a glyph, never by colour
+   alone. */
+.status {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.status .marker {
+  display: inline-block;
+  min-width: 1.5rem;
+  text-align: center;
+  border: 1px solid var(--ink);
+  border-radius: 0.25rem;
+}
+
+dl.facts {
+  display: grid;
+  grid-template-columns: max-content auto;
+  gap: 0.25rem 1rem;
+}
+
+dl.facts dt {
+  color: var(--muted-ink);
+}
+
+dl.facts dd {
+  margin: 0;
+}
+
+.panel + .panel {
+  margin-top: 1rem;
+}
