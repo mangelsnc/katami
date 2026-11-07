@@ -1,12 +1,38 @@
 ---
-status: proposed
+status: rejected
 date: 2026-11-03
+decided: 2026-11-07
 deciders: [mangel]
 consulted: [cryptograFREE organisers]
 informed: []
 ---
 
 # Native binaries are the primary distribution path, and Docker stays a supported option
+
+> **Rejected by the owner on 2026-11-07.** Their words: *"Q-38/Q-39 y ADR-025
+> quedan descartados, si es necesario ya lo replantearemos en Enero."* Native
+> packaging is deferred; it may be revisited in **January 2027**. Earlier the
+> same day the owner set the working rule it rests on: *"El empaquetado nativo
+> lo vamos a dejar como tarea final, de momento tiramos todavia con docker
+> hasta el final."*
+>
+> **Docker remains the working and the shipping path.** [ADR 0019](0019-rust-server-with-embedded-web-frontend.md)
+> and [ADR 0022](0022-docker-as-the-install-path.md) revert to being the
+> operative answer to contest rule 2, and the amendment notes this ADR placed
+> in [ADR 0003](0003-everything-in-containers.md), 0019 and 0022 are withdrawn
+> there. Nothing in those three is amended by this document any more.
+>
+> **The organisers' stated preference of 2026-11-03 -- that it is preferable
+> Docker not be necessary -- therefore stands unmet.** That is now a known and
+> accepted risk against eliminatory rule 2, carried deliberately, not an open
+> question.
+>
+> The document is kept in place with its reasoning intact: the record shows
+> what was decided and why, not only the latest state. Everything below this
+> banner is the proposal as it stood on 2026-11-03, except that its invented
+> time estimates have been removed (the owner on 2026-11-07: *"Puedes dejar de
+> hacer estimaciones de tiempo, no son necesarias."*). Read it as the case for
+> native packaging, to be re-argued in January if it is re-opened.
 
 Amends [ADR 0003](0003-everything-in-containers.md) (`### Consequences`, and the
 rule that nothing is built outside a container),
@@ -137,15 +163,15 @@ Compiling three binaries is the small part.
   warning on first run -- signing needs paid certificates, which is its own
   decision nobody has taken.
 
-**Estimate: 3-4 weeks.** That is the planner's estimate at the ~8-12 h/week
-budget, stated as it is rather than padded or shrunk. February's list was
-already full before this decision, so this is not additive capacity: something
-has to come out.
+**This is substantial work, and February's list was already full before this
+decision.** It is not additive capacity: something would have to come out. No
+figure is put on it -- an invented estimate presented beside verified facts
+reads as data and is not.
 
 ### What should come out is the owner's call, not this ADR's
 
 The planner suggested to the owner on 2026-11-03 that the **duress-PIN block
-(T-065 to T-068, roughly 23 h)** is the candidate to cut, on the grounds that no
+(T-065 to T-068)** is the candidate to cut, on the grounds that no
 jury reaches a duress feature if the installation fails first. **That is a
 suggestion, not a decision.** The duress design is the owner's own, taken on
 2026-10-26 (Q-031) and written into ADR 0023 and ADR 0024, and withdrawing it
@@ -165,8 +191,8 @@ choice of what to cut belongs to the owner and is recorded as open (Q-039).
 * Good, because the macOS build is defined by a file in a public repository and
   runs on a runner anyone can read the definition of, so it is more verifiable
   than any machine the owner owns.
-* **Bad, because it costs 3-4 weeks that February does not have**, so something
-  already planned will not be built. That is the decision's real price.
+* **Bad, because it costs work February does not have room for**, so something
+  already planned would not be built. That is the decision's real price.
 * **Bad, because it weakens the reproducibility claim before it strengthens
   it.** One container image with pinned inputs was a tidy criterion-5 story.
   Three artefacts across three toolchains, one of them on a host the project
@@ -201,11 +227,19 @@ created (see below). What a later task must make checkable:
 
 ### Why no implementation tasks yet
 
-This ADR is `proposed`. Two things must land before the packaging work can be
-planned:
+**Settled on 2026-11-07: none will be created.** The ADR is `rejected` and
+native packaging is deferred, so nothing below is pending work. Q-038 was
+closed as rejected and Q-039 as moot -- nothing comes out of February, because
+the native packaging work does not enter it. Q-028 was closed on the same day
+for an unrelated reason (reachability is the owner's own deployment problem),
+so it gates nothing here either. The paragraph is kept as written because it
+records what a revival in January would have to settle first.
+
+As written on 2026-11-03, this ADR was `proposed` and two things had to land
+before the packaging work could be planned:
 
 1. **The owner accepts this ADR** (Q-038), including the amendments to 0003,
-   0019 and 0022 and the 3-4 week cost.
+   0019 and 0022 and the cost in February's budget.
 2. **Q-028 is answered.** How the instance gets a public HTTPS address decides
    whether the server terminates TLS itself, which decides what the installer
    installs and what the service unit runs. Planning the packaging before that
@@ -262,5 +296,15 @@ here, because the decision record shows what was decided and why it changed, not
 only the latest state.
 
 Related: ADR 0003, ADR 0019, ADR 0022, ADR 0023 (the duress block named as a cut
-candidate), ADR 0024. Open questions: Q-021 (closed here), Q-028 (blocks the
-packaging work), Q-038 (acceptance of this ADR), Q-039 (what February loses).
+candidate), ADR 0024.
+
+**Question states after this ADR's rejection on 2026-11-07:** Q-021 is closed,
+but **not by this ADR any more** -- its substance returns to ADR 0019 and
+ADR 0022, which are once again the operative answer to rule 2, now carrying the
+organisers' preference as an accepted unmet risk. Q-038 is closed as
+**rejected**. Q-039 is closed as **moot**. Q-028 is closed on its own terms
+(the owner deploys as their technical skill allows; the project supports and
+documents no specific HTTPS path) and no longer blocks anything here.
+
+The duress block (T-065 to T-068) named above as a cut candidate is **not**
+cut: with native packaging deferred there is nothing to pay for.

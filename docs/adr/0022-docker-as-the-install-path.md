@@ -165,19 +165,23 @@ The same image runs natively on Linux and under Docker Desktop on Windows and
 macOS. The risk that a jury reads rule 2 as asking for native binaries is
 ADR 0019's and is not reopened here (Q-021).
 
-> **Amended 2026-11-03 by
-> [ADR 0025](0025-native-binaries-as-the-primary-distribution.md).** Q-021 was
-> settled by the organisers, who answered that it is preferable that Docker not
-> be necessary. Native binaries per platform become the primary distribution
-> path; **this ADR's `make`-driven container install is not withdrawn and
-> remains supported**, and everything above about pinning, locking and proof by
-> rebuilding still governs the image. What changes is that the image is no
-> longer the only artefact rule 2 is answered with, so "one artefact to verify"
-> stops being an argument this ADR can lean on. Note also that option B below
-> was rejected partly because a macOS build host was not allowed; ADR 0025
-> amends ADR 0003 to permit an ephemeral public CI runner, so that particular
-> objection no longer holds -- the signing-certificate and
-> three-artefacts objections do.
+> **Amendment of 2026-11-03 withdrawn on 2026-11-07.** The amendment recorded
+> here said that
+> [ADR 0025](0025-native-binaries-as-the-primary-distribution.md) made native
+> binaries the primary distribution path, leaving this ADR's container install
+> as a supported second one. **The owner rejected ADR 0025 on 2026-11-07** and
+> deferred native packaging to a possible review in January 2027, so the
+> amendment is void: **the image is once again the only artefact rule 2 is
+> answered with**, and "one artefact to verify" is an argument this ADR may
+> lean on again. Option B below is likewise rejected on its original grounds --
+> ADR 0003 permits no build host outside a container, since the exception
+> ADR 0025 proposed there was withdrawn with it.
+>
+> **What does not revert is the fact the organisers supplied.** Asked on
+> 2026-11-03 how they read rule 2, they answered that it is preferable that
+> Docker not be necessary. This ADR requires Docker, so that preference is
+> **unmet, knowingly, as an accepted risk against an eliminatory rule**, and
+> not an open question. Q-021 is closed on those terms.
 
 ### Consequences
 

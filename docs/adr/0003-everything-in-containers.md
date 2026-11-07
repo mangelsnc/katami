@@ -42,35 +42,32 @@ without trusting anybody's machine.
   Mitigated with persistent volumes for the registry and the `target`
   directory.
 * Bad, because the final build for macOS and Windows cannot be done entirely
-  inside Linux containers (signing, system webview). Settled by
-  [ADR 0025](0025-native-binaries-as-the-primary-distribution.md): a macOS
-  binary is built on an ephemeral GitHub Actions runner.
+  inside Linux containers (signing, system webview). Unresolved. The route
+  proposed on 2026-11-03 -- a macOS binary on an ephemeral GitHub Actions
+  runner -- was
+  [ADR 0025](0025-native-binaries-as-the-primary-distribution.md), which the
+  owner **rejected on 2026-11-07**, deferring native packaging. It stays
+  unresolved, and this ADR's rule is unamended: nothing is built outside a
+  container.
 
-### Amendment, 2026-11-03: an ephemeral public CI runner is permitted
+### Withdrawn amendment, 2026-11-03 to 2026-11-07: the CI-runner exception
 
-[ADR 0025](0025-native-binaries-as-the-primary-distribution.md) makes native
-binaries the primary distribution path, and a macOS binary cannot be built in a
-Linux container: Apple's SDK licence does not permit it. This ADR as written
-left no room for that, so it is amended rather than worked around.
+An amendment permitting a build on an **ephemeral CI runner whose definition is
+a file in this repository and whose logs are public** was added here on
+2026-11-03, as a consequence of
+[ADR 0025](0025-native-binaries-as-the-primary-distribution.md) making native
+binaries the primary distribution path.
 
-**What is permitted:** a build on an **ephemeral CI runner whose definition is
-a file in this repository and whose logs are public** -- today a GitHub Actions
-`macos-*` runner. The runner is created for the build and destroyed after it.
+**The owner rejected ADR 0025 on 2026-11-07 and the amendment is withdrawn with
+it.** This ADR stands exactly as it did before: everything is built in
+containers and nothing is installed on the developer's machine. There is no
+CI-runner exception, because there is no macOS build to make one for -- Docker
+remains the working and the shipping path.
 
-**What is still forbidden, and is this ADR's actual purpose:** installing a
-toolchain on the developer's own machine. The owner's Mac is not a permitted
-build host. The distinction is not a technicality -- a private build host also
-destroys criterion 5's property, since nobody but its owner could repeat the
-build, which is exactly why ADR 0025 rejected that option.
-
-Linux and Windows are unaffected: both are built in the pinned container this
-ADR already defines.
-
-**What the amendment costs:** the macOS runner's image, SDK and linker are
-pinned only as far as GitHub pins them, so for that platform the build
-environment is not under this project's control. ADR 0025 records that the
-reproducibility claim is therefore stated per platform at the strength actually
-shown.
+The note is kept rather than deleted so that a reader who finds the amendment
+referenced elsewhere can see that it was withdrawn and why. If native packaging
+is re-opened in January 2027, this exception is one of the things that has to
+be decided again.
 
 ### Confirmation
 

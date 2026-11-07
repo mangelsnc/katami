@@ -68,6 +68,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Two findings from the T-027 verifier that belong with the install guide.\n\nNothing enforces changing the default login. deploy/eternia.toml ships ownerPassword = 'change-this-before-you-expose-the-instance', and the verifier agreed that is an instruction rather than a shipped credential - but an owner who ignores both the comment and the password text gets a running instance on 0.0.0.0:8080 with a publicly known login. A startup refusal on that sentinel value would be cheap and belongs with the guide that tells the owner to change it.\n\nTwo tags name the same artefact: make image builds eternia:local, while deploy/compose.yml runs eternia-instance:local built by make install. Both correct per their own scope, but a trap for whoever documents the path."
+    },
+    {
+      "ts": "2026-11-07T10:15:46Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-028 answered 2026-11-07: the project supports and documents NO specific HTTPS path. The owner deploys as their own technical skill allows (their words: it is irrelevant where the owner runs it, and down to their technical experience); in practice certbot/Let's Encrypt, or a bought certificate. This UNBLOCKS the guide's HTTPS section, which was waiting on Q-028 -- it is written as 'you must arrange this', not as a supported procedure. PLANNER RECOMMENDATION, offered to the owner on 2026-11-07 and neither accepted nor rejected by them, so it is a recommendation and not a decision: the HTTPS section should state plainly that a public address with a valid certificate is REQUIRED and WHY -- the check-in link is opened from the owner's phone away from home, and the heirs' unlock page must be reachable from the heirs' own homes, without which there is no inheritance at all. It may name certbot/Let's Encrypt as the common case while making clear the project does not support or document it. Reason it belongs HERE rather than in a new task: criterion 2 already requires an HTTPS section and scope.in already names it, so this is the content of existing scope, not an addition; and criterion 3 asks the owner to judge whether a non-technical owner could follow the guide alone, a judgement only worth taking against a guide honest about what it does not do for them. If the owner rejects the recommendation, the HTTPS section stays but drops the 'required, and why' framing; no criterion changes either way."
     }
   ]
 }

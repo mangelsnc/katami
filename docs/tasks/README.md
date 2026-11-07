@@ -250,3 +250,27 @@ make board
   does *not* provide something, the README and the rustdoc must say so, not
   just the ADR. T-004 was returned because the README still promised a fix
   that had already shipped as something else.
+
+* **A stub that shadows a binary on `PATH` must dispatch to the real one by
+  absolute path, captured before `PATH` is changed.** Take it first --
+  `real=$(command -v docker)` -- and then `exec "$real" "$@"`. Calling
+  `command docker` from inside the stub does **not** escape it: `command` only
+  bypasses shell *functions*, so the `PATH` lookup finds the stub again and it
+  re-enters itself. Writing the criterion for T-075 on 2026-11-03 forkbombed
+  the owner's machine this way. Note what did not save it: the work was in a
+  worktree, and **a worktree isolates files, not the host's process space**, so
+  no rule about where to mutate prevents this one. The guard is in how the stub
+  is written.
+
+* **A check that silently stops meaning what it says is worse than one that
+  fails loudly.** `scripts/check_worktree_cache_isolation.sh` does
+  `cd "$root"`, where `$root` is the tree the script lives in, then creates a
+  further worktree beneath it. Run from the main tree it proves what its name
+  claims; **run from a worktree it exits 0 while proving worktree-vs-worktree
+  isolation**, and its success line still says "worktree and main tree have
+  separate /work/target". Found while surveying for T-075.
+  `check_worktree_project_name.sh` has the same `cd`, but it asserts the main
+  tree's Compose project is exactly `eternia`, so from a worktree it **fails**
+  -- and that loud failure got attention within minutes, while the quiet one
+  had been passing for days. When a check's meaning depends on where it is run,
+  make it assert where it is running.

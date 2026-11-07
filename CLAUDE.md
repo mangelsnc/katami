@@ -268,22 +268,26 @@ Standing decisions, in short:
 - **0018** (supersedes 0007 and 0008) A self-hosted web application operated
   only by its owner; states what is lost and what holds
 - **0019** (supersedes 0002) A Rust server embedding the frontend, shipped as
-  one reproducible container image. Its `How rule 2 is met` section is
-  superseded in part by 0025
+  one reproducible container image. Its `How rule 2 is met` section is the
+  operative answer to rule 2 again since 0025 was rejected
 - **0020** Mutation testing is required of the cryptographic engine, on its own
   cadence
 - **0021** When a criterion is manual: a person's understanding or a document's
   omissions, never a claim about the code
 - **0022** Docker is the install path, and the owner is technical by
-  self-selection (amended by 0025: no longer the only path)
+  self-selection. The only path: 0025's amendment was withdrawn when it was
+  rejected
 - **0023** (supersedes 0016) A final grace period, two distinct channel types,
   late cancellation, and a duress signal
 - **0024** Nothing comparable is stored in clear, and the owner sets it from
   the interface (corrects 0023 clause 7.3, amends 0015)
-- **0025** (`proposed`, amends 0003, 0019 and 0022) Native binaries per
-  platform are the primary distribution path and Docker stays supported; the
-  macOS binary is built on an ephemeral GitHub Actions runner. The organisers
-  said on 2026-11-03 that it is preferable Docker not be necessary
+- **0025** (`rejected` 2026-11-07) Native binaries per platform as the primary
+  distribution path. The owner rejected it and deferred native packaging,
+  possibly revisiting it in January 2027; its amendments to 0003, 0019 and 0022
+  are withdrawn. **Docker remains the working and shipping path**, so the
+  organisers' preference of 2026-11-03 -- that Docker preferably not be
+  necessary -- is knowingly unmet: an accepted risk against eliminatory rule 2,
+  not an open question
 
 ## Commands
 

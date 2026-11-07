@@ -51,14 +51,14 @@ Recommendations below are the planner's. They are not decisions.
 | Q-018 | T-019 and T-020: what did "Aceptadas" mean, now that both are already retired? | nothing on the board; publication coherence | **open**: owner's intent being confirmed; neither task touched |
 | Q-019 | Make the repository public? | Making the repository public | **answered 2026-11-03: no**, stays private |
 | Q-020 | Hosting for a non-technical owner: accepted risk or a decision? | T-036; contest rule 3 | **answered 2026-10-24**: Docker, three commands through `make`; ADR 0022, T-052 |
-| Q-021 | "Windows and macOS through Docker Desktop": accepted risk for rule 2? | replaced by Q-038, Q-039 | **closed 2026-11-03**: the organisers prefer Docker not be necessary; ADR 0025 is the response |
+| Q-021 | "Windows and macOS through Docker Desktop": accepted risk for rule 2? | nothing | **closed 2026-11-03**, restated 2026-11-07: the organisers prefer Docker not be necessary, ADR 0025 was rejected, so the preference is **knowingly unmet** — an accepted risk against rule 2 |
 | Q-022 | The plan file named in CLAUDE.md does not exist: drop or restore? | Planner step 2 | **answered 2026-11-03**: dropped; `.claude/agents/planner.md` updated |
 | Q-023 | How is a task retired? No transition exists | Q-016, Q-017 | **closed 2026-10-23**: `make retire T=... N="reason"`, a terminal state needing a stated reason |
 | Q-024 | Three pre-ADR 0014 manual criteria on done tasks: close or leave? | nothing | **answered 2026-11-03**: leave them |
 | Q-025 | Accept ADR 0020 (mutation testing required of the engine, on its own cadence)? | T-041, T-042, T-043 | **closed 2026-10-24**: accepted. T-041 and T-043 unblocked |
 | Q-026 | Accept ADR 0021 (when a criterion is manual: people and omissions, not claims about the code)? | nothing (both named blockers were already resolved) | **answered 2026-11-03**: accepted |
 | Q-027 | Accept ADR 0022 (Docker is the install path, the owner is technical by self-selection)? | T-052; T-036; amends 0019 | **closed 2026-10-24**: accepted. T-052 readied |
-| Q-028 | Reachability: how does the instance get a public HTTPS address? | T-036; contest rule 3; the heirs' and check-in links | open |
+| Q-028 | Reachability: how does the instance get a public HTTPS address? | nothing now | **answered 2026-11-07**: no path is supported or documented; the owner deploys as their own technical skill allows |
 | Q-029 | Should ADR 0020 rule 3's sensitive-path list be a governed artefact (an ADR) rather than a tested list in a script? | T-043 criterion 15; any future engine file | **answered 2026-10-25**: (a), the tested list, plus a note in ADR 0020 |
 | Q-030 | Accept ADR 0023 (final grace period, two distinct channel types, late cancellation; supersedes 0016)? | T-060 to T-064; supersession of 0016 | **answered 2026-10-26**: accepted. 0023 is `accepted`, 0016 `superseded by 0023`; clause 7.3 then corrected by 0024 |
 | Q-031 | A duress signal: a second token that confirms life while freezing or silently activating? | T-065 to T-068; ADR 0023 clause 7 | **answered 2026-10-26**: a PIN that both freezes and alerts a third party; the freeze expires |
@@ -68,8 +68,9 @@ Recommendations below are the planner's. They are not decisions.
 | Q-035 | Does the settings area replace hand-edited configuration entirely, and does it extend to the provider credentials? | T-070, T-071, David's settings pages, the install guide | **answered 2026-10-27**: (b), the credentials included |
 | Q-036 | Does ADR 0013 get amended in place, or superseded, now that its worktree remedy is proven not to isolate the build cache? | nothing | **answered 2026-11-03**: amended in place, still `accepted` |
 | Q-037 | Five unstarted tasks carry the single-rename mutation probe that made T-061 unsatisfiable. Fix them now, or when each is readied? | T-056, T-067, T-069, T-070, T-071 at the moment each is readied | **answered 2026-11-03**: fix each at ready time; all five carry the do-not-ready note |
-| Q-038 | Accept ADR 0025 (native binaries primary, Docker supported; macOS on a GitHub Actions runner)? | every native packaging task; none created yet | **open** |
-| Q-039 | What comes out of February to pay for native packaging (3-4 weeks)? | starting the native packaging work | **open** |
+| Q-038 | Accept ADR 0025 (native binaries primary, Docker supported; macOS on a GitHub Actions runner)? | nothing | **answered 2026-11-07: rejected**; native packaging deferred, may be revisited in January 2027 |
+| Q-039 | What comes out of February to pay for native packaging? | nothing | **closed 2026-11-07: moot** — nothing comes out, because the native packaging work does not enter it (Q-038 rejected) |
+| Q-040 | No time estimates anywhere: does `estimate_h` come out of the task harness too? | `scripts/tasks.py`, `docs/tasks/SCHEMA.md`, 74 task files, `.claude/agents/planner.md` | **partly answered 2026-11-07**: no estimates in prose, done. Whether the `estimate_h` field is removed is **open** — a harness change the owner has not asked for |
 
 ## ADRs awaiting acceptance
 
@@ -647,9 +648,51 @@ Recommendations below are the planner's. They are not decisions.
 * **Recorded in:** `docs/adr/0022-docker-as-the-install-path.md`,
   `### What this decision does not solve: reachability`; ADR 0018
   `### Consequences`.
-* **Blocks:** T-036 in full (the HTTPS section); contest rule 3's harder half.
-  It does **not** block T-052: the three commands work on `localhost`.
-* **Status:** open
+* **Blocks:** nothing now. It blocked T-036's HTTPS section until 2026-11-07.
+* **Answered 2026-11-07: none of them. The project supports and documents no
+  specific HTTPS path.** The owner's words:
+
+  > *"nos da igual donde lo corra el propietario, si partimos de la base que
+  > usamos docker, esto es irrelevante y queda a la experiencia tecnica del
+  > propietario complicarse mas o menos para desplegarlo."*
+
+  And, when the consequences below were put to them:
+
+  > *"El HTTPS se resolvera el 90% de los casos con certbot y letsencrypt, el
+  > otro 10% puede que use certificados comprados. Olvidate ya de eso."*
+
+  So reachability is the **owner's own deployment problem**, not the project's.
+  In practice: certbot with Let's Encrypt, or a bought certificate. The planner's
+  recommendation -- pick exactly one path and document it end to end -- was not
+  taken.
+
+* **Consequences, accepted rather than open.** These were put to the owner
+  before they confirmed, and they confirmed anyway, so they are recorded here
+  as accepted costs and not as outstanding risks:
+  * The **check-in link must be reachable from the owner's phone away from
+    home**, or the dead man's switch cannot be answered from anywhere but the
+    owner's own network.
+  * **The heirs' unlock page must be reachable from the heirs' own homes.**
+    Without a public address there is no inheritance at all, which is the
+    product's purpose. This is the heavier of the two.
+  * **Eliminatory rule 3 (for non-technical people) and the ease-of-use
+    criterion are both touched.** The entry now assumes an owner who can deploy
+    a public HTTPS service themselves. That is consistent with ADR 0022's
+    "technical by self-selection", and it moves the bar higher than ADR 0022
+    set it: that ADR made the owner run three `make` commands, this makes them
+    obtain a domain and a certificate unaided.
+* **Planner's recommendation, neither accepted nor rejected by the owner, so
+  recorded as a recommendation and not a decision:** T-036's install guide
+  should state plainly that **a public address with a valid certificate is
+  required, and why** -- the check-in link and the heirs' unlock link are
+  opened from elsewhere -- even though the project picks no path, naming
+  certbot/Let's Encrypt as the common case without supporting it. The reason is
+  narrow: T-036's manual criterion asks whether an owner can follow the guide
+  alone, and that judgement is only worth taking if the guide is honest about
+  what it does not do for them. The planner has folded this into T-036's
+  existing scope rather than creating a task; see the note in
+  `docs/tasks/backlog/T-036.json`.
+* **Status:** **answered 2026-11-07**
 
 ### Q-029 ADR 0020 rule 3: is the sensitive-path list a governed artefact?
 
@@ -1138,11 +1181,35 @@ Recommendations below are the planner's. They are not decisions.
 * **Recorded in:** `docs/adr/0025-native-binaries-as-the-primary-distribution.md`
   (status `proposed`); index row in `docs/adr/README.md`; amendment notes in
   ADR 0003, ADR 0019 and ADR 0022.
-* **Blocks:** every implementation task for native packaging. **None has been
-  created**, deliberately: the ADR is `proposed`, and Q-028 must be answered
-  first because it decides whether the server terminates TLS itself, which
-  decides what the installer installs and what the service unit runs.
-* **Status:** **open**
+* **Blocks:** nothing. No implementation task for native packaging was ever
+  created, so the rejection cancels no work in flight.
+* **Answered 2026-11-07: rejected.** The owner's words:
+
+  > *"Q-38/Q-39 y ADR-025 quedan descartados, si es necesario ya lo
+  > replantearemos en Enero."*
+
+  Native packaging is **deferred**, and may be **revisited in January 2027**.
+  Earlier the same day the owner set the working rule it rests on:
+
+  > *"El empaquetado nativo lo vamos a dejar como tarea final, de momento
+  > tiramos todavia con docker hasta el final."*
+
+* **What the rejection costs, recorded explicitly because it is a risk the
+  project now carries on purpose:** the organisers said on 2026-11-03 that it
+  is **preferable that Docker not be necessary**, and Docker remains necessary.
+  That preference is **knowingly unmet**. It is an **accepted risk against
+  eliminatory rule 2**, not an open question, and it is not re-asked here --
+  the owner decided it with the organisers' answer in front of them.
+* **Where it landed:** ADR 0025 is `rejected` and kept in place with its
+  reasoning intact, with its invented time estimates removed (Q-040); its
+  amendments to
+  `docs/adr/0003-everything-in-containers.md`,
+  `docs/adr/0019-rust-server-with-embedded-web-frontend.md` and
+  `docs/adr/0022-docker-as-the-install-path.md` are **withdrawn in those
+  files**, so no `accepted` ADR cites a `rejected` one as its authority.
+  **ADR 0019 and ADR 0022 are the operative answer to rule 2 again.**
+  `docs/adr/README.md` and `CLAUDE.md` updated.
+* **Status:** **answered 2026-11-07: rejected**
 
 ### Q-039 What comes out of February to pay for native packaging
 
@@ -1166,6 +1233,51 @@ Recommendations below are the planner's. They are not decisions.
   container-only answer (Q-038).
 * **Recorded in:** this entry; ADR 0025,
   `### What should come out is the owner's call, not this ADR's`.
-* **Blocks:** starting the native packaging work. It does not block planning
-  it, which Q-028 and Q-038 block.
-* **Status:** **open**
+* **Blocks:** nothing.
+* **Closed 2026-11-07: moot.** The owner took the last option -- *"Q-38/Q-39 y
+  ADR-025 quedan descartados, si es necesario ya lo replantearemos en Enero."*
+  **Nothing comes out of February, because the native packaging work does not
+  enter it.** The duress block (T-065 to T-068), named here as the planner's
+  cut candidate, is **not cut**: there is nothing to pay for. If native
+  packaging is re-opened in January 2027 this question comes back with it, as a
+  new id.
+* **Status:** **closed 2026-11-07: moot**
+
+### Q-040 No time estimates: does the `estimate_h` field come out as well?
+
+* **The answered part.** The owner on 2026-11-07:
+
+  > *"Puedes dejar de hacer estimaciones de tiempo, no son necesarias."*
+
+  No agent writes time estimates in prose any more. They were **invented rather
+  than measured**, and presented beside verified facts as though they were
+  data -- ADR 0025 carried "3-4 weeks" in four places and "roughly 23 h" for
+  the duress block, none of it derived from anything. Those are **removed from
+  ADR 0025's text on 2026-11-07**, even though that ADR is now `rejected`,
+  because the text stays in the record and will be re-read if native packaging
+  is re-opened in January 2027.
+
+* **The open part, and why it is asked rather than assumed.** The estimate also
+  lives in the **task harness**, which is a different thing from prose and was
+  not covered by the owner's words. It was **deliberately left untouched** in
+  the 2026-11-07 change: it is a harness decision of its own.
+  * `estimate_h` is an **optional** field in `docs/tasks/SCHEMA.md`
+    ("Estimated hours. The real budget is ~8-12 h/week"), and it is present in
+    **all 74 task files**, including `done` and `retired` ones.
+  * `scripts/tasks.py:243` prints it on every board line as `~Nh`. Nothing else
+    in the harness reads it: it is **not validated, not required, and no
+    transition or check depends on it**.
+  * `.claude/agents/planner.md` uses hours for **sizing**, not for estimating a
+    schedule: "if you estimate more than ~8 h, split it". That is a rule about
+    cutting a task down, and removing the field does not remove the rule.
+* **Options:** (a) leave it, and simply stop quoting estimates at the owner ·
+  (b) stop `make board` printing it, keep the field and the history · (c)
+  remove it from the schema, the board and all 74 task files. **Recommended:
+  (b).** It removes the thing the owner objected to -- a made-up number shown
+  as data on every line of the board -- for a one-line change, and keeps the
+  append-only record of what past tasks claimed. (c) rewrites 74 files
+  including terminal ones, which contradicts the project's habit of not
+  rewriting history, for no gain the owner asked for.
+* **Blocks:** nothing. The board works either way.
+* **Status:** **partly answered 2026-11-07** (prose: no estimates). The harness
+  question is **open**.

@@ -19,7 +19,7 @@ Statuses: `proposed` · `accepted` · `rejected` · `deprecated` · `superseded 
 |---|---|---|
 | [0001](0001-mit-license.md) | MIT license for the whole project | accepted |
 | [0002](0002-tauri-rust.md) | Tauri + Rust as the client stack | superseded by 0019 |
-| [0003](0003-everything-in-containers.md) | All development in containers (amended by 0025: an ephemeral public CI runner is permitted) | accepted |
+| [0003](0003-everything-in-containers.md) | All development in containers | accepted |
 | [0004](0004-audited-primitives-only.md) | Never write our own cryptography | accepted |
 | [0005](0005-two-activation-mechanisms.md) | Two recovery activation mechanisms | superseded by 0016 |
 | [0006](0006-tasks-as-versioned-json.md) | Tasks as versioned JSON in the repository | accepted |
@@ -41,4 +41,4 @@ Statuses: `proposed` · `accepted` · `rejected` · `deprecated` · `superseded 
 | [0022](0022-docker-as-the-install-path.md) | Docker is the install path, and the owner is technical by self-selection (answers Q-020, amends 0019) | accepted |
 | [0023](0023-final-grace-period-and-channel-diversity.md) | A final grace period, two distinct channel types, late cancellation, and a duress signal (supersedes 0016; clause 7.3 corrected by 0024) | accepted |
 | [0024](0024-comparable-secrets-are-hashed.md) | Nothing comparable is stored in clear, and the owner sets it from the interface (corrects 0023 clause 7.3, amends 0015) | accepted |
-| [0025](0025-native-binaries-as-the-primary-distribution.md) | Native binaries are the primary distribution path, Docker stays supported (amends 0003, 0019, 0022) | proposed |
+| [0025](0025-native-binaries-as-the-primary-distribution.md) | Native binaries as the primary distribution path (rejected 2026-11-07; native packaging deferred, may be revisited in January 2027; its amendments to 0003, 0019 and 0022 are withdrawn) | rejected |
