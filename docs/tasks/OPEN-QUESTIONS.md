@@ -75,7 +75,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-053 | No time estimates anywhere: does `estimate_h` come out of the task harness too? | `scripts/tasks.py`, `docs/tasks/SCHEMA.md`, 74 task files, `.claude/agents/planner.md` | **partly answered 2026-11-07**: no estimates in prose, done. Whether the `estimate_h` field is removed is **open** — a harness change nobody has asked for |
 | Q-040 | May a DoD criterion assert over documentation prose? | T-063, T-036; ADR 0021; `docs/tasks/README.md`; every future DoD | **answered 2026-11-07: no**, none may. The documentation obligation stays; one human pass before submission |
 | Q-041 | Two further criteria read prose: does Q-040 reach them? | T-070 (rustdoc comment), T-029 (UI copy); neither may be readied until this is settled | open |
-| Q-044 | Accept ADR 0026 (the design artifacts are the visual authority; the design system's tokens are the only source of styling)? | T-086, T-087, T-088, T-089, T-091; the `design` field on T-029, T-034, T-037, T-064, T-067, T-068, T-071 | **open** |
+| Q-044 | Accept ADR 0026 (the design artifacts are the visual authority; the design system's tokens are the only source of styling)? | T-086, T-087, T-088, T-089, T-091; the `design` field on T-029, T-034, T-037, T-064, T-067, T-068, T-071 | **answered 2026-11-07**: ADR 0026 accepted; option (b), `pins.json` alone holds the pins, no ADR cross-check, the question-id check stays |
 | Q-045 | Fonts: vendor from the upstream releases with their licences, use the artifact's files, or stay on system fonts? | T-092 | **partly answered 2026-11-07**: (a), upstream and unmodified. **Which upstream repositories and releases is still open** |
 | Q-046 | Publish the brand book and the two canvases in the repository (irrevocably), or keep them in the owner's account? | Nothing; ADR 0026 section 3 defaults to not copying them | **answered 2026-11-07**: the brand book and component pages only, later, after the owner re-reads them; nothing committed now |
 | Q-047 | The vault artboards treat documents as write-only with clear titles; ADR 0015 seals titles and lets the owner read. Which holds? | T-029's screens; the document count on T-088's vault rows | **answered 2026-11-07**: ADR 0015 holds |
@@ -1376,6 +1376,19 @@ Recommendations below are the planner's. They are not decisions.
     declares equals the current token, and every class and property the heir
     canvas uses exists in the current files. The drift does not matter for
     tokens; the current version is the pin.
+  * **Whether the validator may read two `.md` files** (added 2026-11-07,
+    before readying T-086). ADR 0026 section 9 has every `make validate-tasks`
+    check that each pinned version id in `docs/design/pins.json` appears in
+    ADR 0026's own text, and T-086 also checks that a design gap cites a
+    `### Q-NNN` heading that exists in this file. Neither asserts over what the
+    prose *says* -- they match identifiers so the registry cannot drift from
+    the ADR's pin table -- but both open a document, which Q-040's letter
+    covers. (a) keep both, read as identifier checks outside Q-040;
+    (b) drop the ADR cross-check, so `pins.json` alone holds the pins and
+    ADR 0026 section 9 and its Confirmation are amended, keep the question-id
+    check; (c) drop both. **Recommended: (a)** -- a pin that exists in two
+    places with nothing tying them together is how they drift; but this is
+    yours to rule under Q-040, so T-086 waits on it.
 * **Options:** accept · amend first (say what) · reject.
   **Recommended: accept.**
 * **Recorded in:** ADR 0026.
@@ -1383,7 +1396,19 @@ Recommendations below are the planner's. They are not decisions.
   this is answered). T-090 does not wait on it.
 * **Deferred (2026-11-07):** the owner said it will be handled in a separate
   PR. Not answered; ADR 0026 stays `proposed`.
-* **Status:** **open**
+* **Answer (2026-11-07T20:40:03Z, as relayed from the owner's chat by the
+  orchestrating session):** "Accept the adr" -- ADR 0026 accepted as written.
+* **Applied in:** ADR 0026 `status: accepted`; its row in
+  `docs/adr/README.md`; T-086 log entry 2026-11-07.
+* **Answer on the `.md`-reading checks (2026-11-07T20:43:22Z, as relayed from
+  the owner's chat by the orchestrating session):** "B" -- option (b): drop the
+  ADR cross-check, so `docs/design/pins.json` alone holds the pins; amend
+  ADR 0026 section 9 and its Confirmation; keep the question-id check.
+* **Applied in:** ADR 0026 sections 1 and 9 (new amendment subsection) and its
+  Confirmation; its row in `docs/adr/README.md`; T-086 (registry check removed
+  from scope.in and the DoD, moved to scope.out; moved to `ready`), log entries
+  2026-11-07; stale notes refreshed on T-087, T-088, T-089 and T-091.
+* **Status:** answered
 
 ### Q-045 Fonts: where do the font files come from?
 

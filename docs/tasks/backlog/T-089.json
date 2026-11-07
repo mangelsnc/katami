@@ -143,7 +143,7 @@
     ]
   },
   "estimate_h": 5,
-  "notes": "Source: ADR 0026 (proposed; Q-044), owner-console artboards CreateVault and Secrets, design system pages ThresholdPicker, HeirRow, OneTimeSecrets, SecretValue, Callout. Do not ready before Q-044 is answered. The per-secret ticks are an implementation choice of T-028 beyond its DoD, whose criterion 5 requires only an explicit confirmation; this task follows the board's single checkbox, which the owner chose under Q-051 (2026-11-07). Criterion 8 appends a block rather than anchoring in code, so it holds whatever shape the component takes. Depends on T-088 because both edit App.vue and share the header. Concurrency: web/ only; not beside any other web/ task.",
+  "notes": "Source: ADR 0026 (accepted 2026-11-07; Q-044 answered), owner-console artboards CreateVault and Secrets, design system pages ThresholdPicker, HeirRow, OneTimeSecrets, SecretValue, Callout. The per-secret ticks are an implementation choice of T-028 beyond its DoD, whose criterion 5 requires only an explicit confirmation; this task follows the board's single checkbox, which the owner chose under Q-051 (2026-11-07). Criterion 8 appends a block rather than anchoring in code, so it holds whatever shape the component takes. Depends on T-088 because both edit App.vue and share the header. Concurrency: web/ only; not beside any other web/ task.",
   "log": [
     {
       "ts": "2026-11-07T10:40:10Z",
@@ -168,6 +168,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Renumbered from T-080 to T-089 on the owner's decision (2026-11-07): the unmerged branch harness-unblock already uses T-075, T-077, Q-042 and Q-043 for other work. Nothing of this task had been committed, so this is a rename, not a supersession; the id, file name and every field were updated. Earlier log entries are kept as written and still carry the old ids: read them through the map T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. An old T-075, T-077, Q-042 or Q-043 in those entries means this design and check-in work, never harness-unblock's tasks or questions."
+    },
+    {
+      "ts": "2026-11-07T20:47:58Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-044 fully answered 2026-11-07 (ADR 0026 accepted; option b, pins.json alone holds the pins). Notes no longer call ADR 0026 proposed or say to wait on Q-044. Not readied: it still waits on its depends_on, and any other do-not-ready condition in its notes stands."
     }
   ]
 }

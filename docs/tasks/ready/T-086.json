@@ -8,7 +8,6 @@
       "An empty 'files' object in pins.json, which T-087 fills with the SHA-256 of each file it copies",
       "A validator rule in scripts/tasks.py: a task in backlog, ready, in-progress, review or blocked whose 'adr' list contains \"0017\" must carry a 'design' object, unless its id is in a named set of tasks that predate the rule (T-084 only, with the reason in a comment)",
       "The 'design' object: 'boards' (a list of 'key/board' strings, each registered), 'tokens' (each registered, required non-empty when 'boards' is non-empty), optional 'gaps' (a list of objects with 'what' and 'question', the question an id whose '### Q-NNN' heading exists in docs/tasks/OPEN-QUESTIONS.md), or instead of 'boards' a non-empty 'no_board' string giving the reason a task under ADR 0017 implements no artboard",
-      "A registry check run by every validation: each artifact's version id in pins.json appears in docs/adr/0026-design-artifacts-are-the-visual-authority.md, so the registry and the ADR's pin table cannot drift apart. Exposed as a function taking the two paths, so the harness tests it on temporary files",
       "Harness tests in scripts/test_tasks.py, on fixture trees, with the labels named in the DoD",
       "docs/tasks/SCHEMA.md: the 'design' field in the field table, with one example"
     ],
@@ -16,8 +15,9 @@
       "Copying any design system file into web/: T-087",
       "Checking token names against web/src/design/tokens.css: T-087",
       "Requiring 'design' on done or retired tasks: closed work is not re-opened by a new field",
-      "Editing T-084 (blocked, outside this planner's change): it is grandfathered by id, and its restyle is T-090",
-      "Adding 'design' to other tasks: the planner already did, for every open task under ADR 0017 except T-084"
+      "Editing T-084 (in review, built before this rule): it is grandfathered by id, and its restyle is T-091",
+      "Adding 'design' to other tasks: the planner already did, for every open task under ADR 0017 except T-084",
+      "Comparing pins.json with the text of ADR 0026, or reading any ADR from the validator: the owner chose on Q-044 (option b, 2026-11-07) that pins.json alone holds the pins. The only document the rule reads besides pins.json is OPEN-QUESTIONS.md, and only for '### Q-NNN' heading ids"
     ]
   },
   "dod": [
@@ -50,16 +50,12 @@
       "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   a well-formed design and the exempt tasks raise nothing'"
     },
     {
-      "check": "The registry check rejects a pins.json whose version id is absent from ADR 0026, and accepts the live pair",
-      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   a registry version missing from ADR 0026 blocks'"
+      "check": "On the live tree, unregistering owner-console/CreateVault.dc.html from pins.json makes make validate-tasks fail on T-089 with 'unknown artboard': the rule reads the real registry and the real tasks, not only fixtures",
+      "verify": "test -f docs/design/pins.json && b=$(mktemp) && cp docs/design/pins.json \"$b\" && { if python3 -c \"import json;p='docs/design/pins.json';s=open(p).read();d=json.loads(s);bs=d['artifacts']['owner-console']['boards'];assert 'CreateVault.dc.html' in bs,'mutation did not apply: CreateVault.dc.html is not a registered board';bs.remove('CreateVault.dc.html');m=json.dumps(d,indent=2);assert m!=s,'mutation did not apply';open(p,'w').write(m)\"; then out=$(make validate-tasks 2>&1); rc=$?; else out='mutation did not apply'; rc=0; fi; cp \"$b\" docs/design/pins.json; rm -f \"$b\"; test $rc -ne 0 && echo \"$out\" | grep 'T-089' | grep -q 'unknown artboard'; }"
     },
     {
-      "check": "On the live tree, unregistering owner-console/Vault.dc.html from pins.json makes make validate-tasks fail on T-029 with 'unknown artboard': the rule reads the real registry and the real tasks, not only fixtures",
-      "verify": "test -f docs/design/pins.json && b=$(mktemp) && cp docs/design/pins.json \"$b\" && { if python3 -c \"import json;p='docs/design/pins.json';s=open(p).read();d=json.loads(s);bs=d['artifacts']['owner-console']['boards'];assert 'Vault.dc.html' in bs,'mutation did not apply: Vault.dc.html is not a registered board';bs.remove('Vault.dc.html');m=json.dumps(d,indent=2);assert m!=s,'mutation did not apply';open(p,'w').write(m)\"; then out=$(make validate-tasks 2>&1); rc=$?; else out='mutation did not apply'; rc=0; fi; cp \"$b\" docs/design/pins.json; rm -f \"$b\"; test $rc -ne 0 && echo \"$out\" | grep 'T-029' | grep -q 'unknown artboard'; }"
-    },
-    {
-      "check": "On a copy of the live tree, deleting T-037's 'design' field makes validation fail on T-037 with \"has no 'design'\"",
-      "verify": "t=$(mktemp -d) && cp -r docs/tasks/. \"$t\" && python3 -c \"import json,sys;p=sys.argv[1]+'/backlog/T-037.json';d=json.load(open(p));assert 'design' in d,'mutation did not apply: T-037 has no design field';del d['design'];open(p,'w').write(json.dumps(d,indent=2))\" \"$t\" && { out=$(python3 scripts/tasks.py validate \"$t\" 2>&1); rc=$?; rm -rf \"$t\"; test $rc -ne 0 && echo \"$out\" | grep 'T-037' | grep -q \"has no 'design'\"; }"
+      "check": "On a copy of the live tree, deleting T-088's 'design' field makes validation fail on T-088 with \"has no 'design'\"",
+      "verify": "t=$(mktemp -d) && cp -r docs/tasks/. \"$t\" && python3 -c \"import json,sys,glob;fs=[f for s in ('backlog','ready','in-progress','review','blocked') for f in glob.glob(sys.argv[1]+'/'+s+'/T-088.json')];assert len(fs)==1,'mutation did not apply: T-088 is not an open task';p=fs[0];d=json.load(open(p));assert 'design' in d,'mutation did not apply: T-088 has no design field';del d['design'];open(p,'w').write(json.dumps(d,indent=2))\" \"$t\" && { out=$(python3 scripts/tasks.py validate \"$t\" 2>&1); rc=$?; rm -rf \"$t\"; test $rc -ne 0 && echo \"$out\" | grep 'T-088' | grep -q \"has no 'design'\"; }"
     },
     {
       "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
@@ -73,7 +69,7 @@
     },
     {
       "step": "python3 scripts/test_tasks.py | grep -i design",
-      "expect": "after the work: seven OK lines about the design field and the registry, no FAIL"
+      "expect": "after the work: six OK lines about the design field, no FAIL"
     },
     {
       "step": "make validate-tasks",
@@ -86,7 +82,7 @@
     "0026"
   ],
   "estimate_h": 3,
-  "notes": "Source: ADR 0026 sections 1 and 9 (proposed; see Q-044). Do not move to ready until Q-044 accepts ADR 0026, or the owner says to proceed. Data the implementer copies rather than re-derives, measured 2026-11-07 from the orchestrator's export of the three artifacts: owner-console boards [\"Main.dc.html\", \"Dashboard.dc.html\", \"CreateVault.dc.html\", \"Secrets.dc.html\", \"Vault.dc.html\", \"AddDocument.dc.html\", \"DestroyDialog.dc.html\", \"CheckIn.dc.html\"]; heir-pages boards [\"Main.dc.html\", \"Unlock-failed.dc.html\", \"Unlock-download.dc.html\", \"Unlock-es-phone.dc.html\"]; tokens [\"surface\", \"surface-raised\", \"surface-sunken\", \"border\", \"border-strong\", \"ink\", \"ink-muted\", \"accent\", \"accent-hover\", \"on-accent\", \"accent-soft\", \"accent-ink\", \"focus\", \"danger\", \"on-danger\", \"danger-soft\", \"danger-ink\", \"warning\", \"on-warning\", \"warning-soft\", \"warning-ink\", \"success-soft\", \"success-ink\", \"shadow-raised\", \"shadow-dialog\", \"space-1\", \"space-2\", \"space-3\", \"space-4\", \"space-5\", \"space-6\", \"space-7\", \"space-8\", \"radius-sm\", \"radius-md\", \"radius-lg\", \"radius-pill\", \"size-control\", \"size-control-sm\", \"size-hairline\", \"size-focus\", \"size-measure\", \"size-page\", \"size-page-narrow\", \"font-serif\", \"font-sans\", \"font-mono\", \"display\", \"title-1\", \"title-2\", \"title-3\", \"body\", \"body-sm\", \"label\", \"caption\", \"secret\", \"secret-sm\"] (23 colours, 2 shadows, 8 spacing steps, 4 radii, 7 sizes, 3 font families, 10 type styles; the set equals every custom property and every type class in the pinned tokens.css). Addresses: design-system https://claude.ai/artifact/Y8KjMijXWpeozie3AH3dKo (also referenced as https://claude.ai/code/artifact/fc110c3c-f97e-4fd1-8a35-98d9e2943942), owner-console https://claude.ai/code/artifact/5c34aa34-fba6-4b19-b69c-e58e28bfc63e, heir-pages https://claude.ai/code/artifact/94e7bde9-bf84-4b20-b390-3873466fe1d6. The open tasks under ADR 0017 that carry 'design' as of today: T-029, T-034, T-037, T-064, T-067, T-068 (boards and gaps), T-071 (no_board); T-084 is the one exemption. Criterion 9 mutates live data whose format this task defines, so its anchor ('Vault.dc.html' in owner-console.boards, and T-029 naming owner-console/Vault.dc.html) was checked against the planner's T-029 edit on 2026-11-07; it asserts the mutation applied and always restores the file. Criterion 10 works on a copy and never touches docs/tasks. Harness labels are matched as 'OK   <label>', which only a passing check prints. Concurrency: touches scripts/ and docs/ only; it can run beside T-089 (crates/server only) with each writer in its own worktree (ADR 0013), not beside T-087, which edits the same registry.",
+  "notes": "Source: ADR 0026 sections 1 and 9 (accepted 2026-11-07; section 9 amended the same day on Q-044 option b: pins.json alone holds the pins, and the validator never reads the ADR). Data the implementer copies rather than re-derives, measured 2026-11-07 from the orchestrator's export of the three artifacts: owner-console boards [\"Main.dc.html\", \"Dashboard.dc.html\", \"CreateVault.dc.html\", \"Secrets.dc.html\", \"Vault.dc.html\", \"AddDocument.dc.html\", \"DestroyDialog.dc.html\", \"CheckIn.dc.html\"]; heir-pages boards [\"Main.dc.html\", \"Unlock-failed.dc.html\", \"Unlock-download.dc.html\", \"Unlock-es-phone.dc.html\"]; tokens [\"surface\", \"surface-raised\", \"surface-sunken\", \"border\", \"border-strong\", \"ink\", \"ink-muted\", \"accent\", \"accent-hover\", \"on-accent\", \"accent-soft\", \"accent-ink\", \"focus\", \"danger\", \"on-danger\", \"danger-soft\", \"danger-ink\", \"warning\", \"on-warning\", \"warning-soft\", \"warning-ink\", \"success-soft\", \"success-ink\", \"shadow-raised\", \"shadow-dialog\", \"space-1\", \"space-2\", \"space-3\", \"space-4\", \"space-5\", \"space-6\", \"space-7\", \"space-8\", \"radius-sm\", \"radius-md\", \"radius-lg\", \"radius-pill\", \"size-control\", \"size-control-sm\", \"size-hairline\", \"size-focus\", \"size-measure\", \"size-page\", \"size-page-narrow\", \"font-serif\", \"font-sans\", \"font-mono\", \"display\", \"title-1\", \"title-2\", \"title-3\", \"body\", \"body-sm\", \"label\", \"caption\", \"secret\", \"secret-sm\"] (23 colours, 2 shadows, 8 spacing steps, 4 radii, 7 sizes, 3 font families, 10 type styles; the set equals every custom property and every type class in the pinned tokens.css). Addresses: design-system https://claude.ai/artifact/Y8KjMijXWpeozie3AH3dKo (also referenced as https://claude.ai/code/artifact/fc110c3c-f97e-4fd1-8a35-98d9e2943942), owner-console https://claude.ai/code/artifact/5c34aa34-fba6-4b19-b69c-e58e28bfc63e, heir-pages https://claude.ai/code/artifact/94e7bde9-bf84-4b20-b390-3873466fe1d6. The open tasks under ADR 0017 that carry 'design', checked 2026-11-07T18:54Z: T-029, T-034, T-064, T-067, T-068, T-088, T-089, T-091 (boards, some with gaps), T-071, T-087, T-092 (no_board); T-084 (review) is the one exemption. T-037 is done and carries one, which the rule ignores. Criterion 8 mutates live data whose format this task defines; its anchor ('CreateVault.dc.html' in owner-console.boards, and T-089 naming owner-console/CreateVault.dc.html) was checked against T-089 on 2026-11-07. T-089 and T-088 (criterion 9) depend on this task through T-087, so both are still open whenever this task is verified. Criterion 8 asserts the mutation applied and always restores the file; criterion 9 works on a copy, finds T-088 in whichever open state it is, and never touches docs/tasks. Harness labels are matched as 'OK   <label>', which only a passing check prints. Concurrency: touches scripts/ and docs/ only; it can run beside T-090 (crates/server only) with each writer in its own worktree (ADR 0013), not beside T-087, which edits the same registry.",
   "log": [
     {
       "ts": "2026-11-07T10:35:53Z",
@@ -105,6 +101,36 @@
       "agent": "planner",
       "action": "note",
       "note": "Renumbered from T-077 to T-086 on the owner's decision (2026-11-07): the unmerged branch harness-unblock already uses T-075, T-077, Q-042 and Q-043 for other work. Nothing of this task had been committed, so this is a rename, not a supersession; the id, file name and every field were updated. Earlier log entries are kept as written and still carry the old ids: read them through the map T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. An old T-075, T-077, Q-042 or Q-043 in those entries means this design and check-in work, never harness-unblock's tasks or questions."
+    },
+    {
+      "ts": "2026-11-07T18:58:45Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Re-checked before readying, on the owner's wish to start it. Stale after T-037 closed (done tasks are exempt from the rule, and backlog/T-037.json no longer exists, so criterion 10 could never pass): criterion 10 now deletes T-088's design, found in whichever open state it is; criterion 9 now unregisters owner-console/CreateVault.dc.html and expects T-089 to fail, because T-029 could close first while T-088 and T-089 depend on this task through T-087 and so stay open. scope.out: T-084 is in review, not blocked, and its restyle is T-091, not T-090; the concurrency note named T-089 where it meant T-090 (crates/server). The notes' list of tasks carrying 'design' is refreshed. Left in backlog: Q-044 is still open (ADR 0026 proposed; the owner deferred it to a separate PR), and the question the 11:38 entry left for the owner, whether the validator may read ADR 0026 and OPEN-QUESTIONS.md under Q-040, is now its own point in Q-044. A relayed wish to start is not the owner's answer to either."
+    },
+    {
+      "ts": "2026-11-07T20:40:26Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "ADR 0026 accepted by the owner on 2026-11-07 ('Accept the adr', Q-044). The task still stays in backlog: Q-044's separate point on whether the validator may read docs/adr/0026 and OPEN-QUESTIONS.md (options a/b/c) is unanswered."
+    },
+    {
+      "ts": "2026-11-07T20:44:41Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-044 answered by the owner ('B', 2026-11-07): pins.json alone holds the pins. The registry check against ADR 0026's text is removed: its scope.in line is gone, a scope.out line forbids the validator from reading any ADR, and criterion 8 (harness label 'a registry version missing from ADR 0026 blocks') is dropped, so the former criteria 9, 10 and 11 are now 8, 9 and 10. The question-id check on design gaps (criterion 5) stays. The manual check now expects six OK lines. Notes no longer say ADR 0026 is proposed or that the task waits on Q-044."
+    },
+    {
+      "ts": "2026-11-07T20:55:13Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-07T20:55:13Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Readied 2026-11-07: ADR 0026 accepted and Q-044 fully answered, no depends_on. make verify before work: 0 pass, 10 fail, none decorative. Criterion 10 (make check) was also red before work for an environmental reason, not this task's: check-isolation's live-worktree stray check fails because a leftover image eternia-t037v-dev with no live worktree is reported by scripts/docker_stray.sh; removing that image (docker rmi eternia-t037v-dev) clears it."
     }
   ]
 }

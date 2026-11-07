@@ -143,7 +143,7 @@
     ]
   },
   "estimate_h": 5,
-  "notes": "Source: ADR 0026 (proposed; Q-044), owner-console artboards Main and Dashboard, design system pages AppHeader, LanguageSwitch, VaultList, Callout, Field, Button. Do not ready before Q-044 is answered. Q-047 is answered (2026-11-07): no document count on the vault rows. Depends on T-084 because both edit App.vue and the language switcher its tests drive; T-084 is blocked on T-085 with its work uncommitted in the main tree, so starting this before it lands would put two writers on the same files. Every frontend criterion goes through make web-test-one, which fails when no test matches. Criterion 8's mutation appends a <style> block to App.vue, so it needs no anchor in code not yet written; checked 2026-11-07 that App.vue has no <style> block today. The Open button is drawn by the board but has nowhere to go until T-029; showing a button that does nothing is worse than the board's omission, so it waits. Copy: Main.dc.html's 'configuration file' lines are true today and are followed (ADR 0026 row 5); T-070 revises them. Concurrency: web/ only; not beside any other web/ task.",
+  "notes": "Source: ADR 0026 (accepted 2026-11-07; Q-044 answered), owner-console artboards Main and Dashboard, design system pages AppHeader, LanguageSwitch, VaultList, Callout, Field, Button. Q-047 is answered (2026-11-07): no document count on the vault rows. Depends on T-084 because both edit App.vue and the language switcher its tests drive; T-084 is blocked on T-085 with its work uncommitted in the main tree, so starting this before it lands would put two writers on the same files. Every frontend criterion goes through make web-test-one, which fails when no test matches. Criterion 8's mutation appends a <style> block to App.vue, so it needs no anchor in code not yet written; checked 2026-11-07 that App.vue has no <style> block today. The Open button is drawn by the board but has nowhere to go until T-029; showing a button that does nothing is worse than the board's omission, so it waits. Copy: Main.dc.html's 'configuration file' lines are true today and are followed (ADR 0026 row 5); T-070 revises them. Concurrency: web/ only; not beside any other web/ task.",
   "log": [
     {
       "ts": "2026-11-07T10:40:10Z",
@@ -168,6 +168,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Renumbered from T-079 to T-088 on the owner's decision (2026-11-07): the unmerged branch harness-unblock already uses T-075, T-077, Q-042 and Q-043 for other work. Nothing of this task had been committed, so this is a rename, not a supersession; the id, file name and every field were updated. Earlier log entries are kept as written and still carry the old ids: read them through the map T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. An old T-075, T-077, Q-042 or Q-043 in those entries means this design and check-in work, never harness-unblock's tasks or questions."
+    },
+    {
+      "ts": "2026-11-07T20:47:58Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-044 fully answered 2026-11-07 (ADR 0026 accepted; option b, pins.json alone holds the pins). Notes no longer call ADR 0026 proposed or say to wait on Q-044. Not readied: it still waits on its depends_on, and any other do-not-ready condition in its notes stands."
     }
   ]
 }

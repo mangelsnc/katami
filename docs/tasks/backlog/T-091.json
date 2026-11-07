@@ -128,7 +128,7 @@
     ]
   },
   "estimate_h": 4,
-  "notes": "Source: ADR 0026 (proposed; Q-044) and owner-console/CheckIn.dc.html, design system page CheckIn. Placed after T-084 rather than folded into T-088 because T-084's work is uncommitted in the main tree and blocked on T-085; restyling the same component before it is verified would move the code its mutations anchor on ('<script setup lang=\"ts\">', which this task must keep verbatim so T-084's criteria 3 and 4 still apply). Criterion 7 is a regression guard over T-084's suite and the check-in API tests: every one of their names starts with check_in_ (checked 2026-11-07 in web/src/check-in-page.test.ts and web/src/check-in-api.test.ts), and run-one-test.sh fails if any matched test fails. Criterion 6 checks product copy, which is the property itself: ADR 0026 says the board's English wording wins on this page. Concurrency: web/ only; not beside any other web/ task, nor beside T-067, which adds its field to this page.",
+  "notes": "Source: ADR 0026 (accepted 2026-11-07; Q-044 answered) and owner-console/CheckIn.dc.html, design system page CheckIn. Placed after T-084 rather than folded into T-088 because T-084's work is uncommitted in the main tree and blocked on T-085; restyling the same component before it is verified would move the code its mutations anchor on ('<script setup lang=\"ts\">', which this task must keep verbatim so T-084's criteria 3 and 4 still apply). Criterion 7 is a regression guard over T-084's suite and the check-in API tests: every one of their names starts with check_in_ (checked 2026-11-07 in web/src/check-in-page.test.ts and web/src/check-in-api.test.ts), and run-one-test.sh fails if any matched test fails. Criterion 6 checks product copy, which is the property itself: ADR 0026 says the board's English wording wins on this page. Concurrency: web/ only; not beside any other web/ task, nor beside T-067, which adds its field to this page.",
   "log": [
     {
       "ts": "2026-11-07T10:40:10Z",
@@ -153,6 +153,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Renumbered from T-082 to T-091 on the owner's decision (2026-11-07): the unmerged branch harness-unblock already uses T-075, T-077, Q-042 and Q-043 for other work. Nothing of this task had been committed, so this is a rename, not a supersession; the id, file name and every field were updated. Earlier log entries are kept as written and still carry the old ids: read them through the map T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. An old T-075, T-077, Q-042 or Q-043 in those entries means this design and check-in work, never harness-unblock's tasks or questions."
+    },
+    {
+      "ts": "2026-11-07T20:47:58Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-044 fully answered 2026-11-07 (ADR 0026 accepted; option b, pins.json alone holds the pins). Notes no longer call ADR 0026 proposed or say to wait on Q-044. Not readied: it still waits on its depends_on, and any other do-not-ready condition in its notes stands."
     }
   ]
 }

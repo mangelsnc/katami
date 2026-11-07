@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-07
 deciders: [mangel]
 consulted: []
@@ -90,8 +90,10 @@ The artboards, by key, as each canvas's own index lists them:
 
 The pins, the artboard names and the token names are recorded as data in
 `docs/design/pins.json`, which the task validator reads (see Confirmation).
-Moving a pin is one change that updates this table and that file together, and
-says in its message what changed between the versions. The artifacts are in
+**That file alone holds the pins** (amended 2026-11-07, see section 9): the
+table above records the versions this ADR was accepted with, and nothing checks
+it against the file. Moving a pin is a change to `pins.json` that says in its
+message what changed between the versions. The artifacts are in
 the owner's account and not public, so the pin records **which** version is
 meant; it does not make the version available to a reader of the repository.
 
@@ -249,6 +251,26 @@ A task under ADR 0017 with no screen says so in the same field. Judging the
 result against the artboard is a manual criterion that names the board and
 what to compare; the owner closes it (ADR 0014).
 
+The validator checks the field against two sources only: the boards and tokens
+registered in `docs/design/pins.json`, and, for a gap, that its question id has
+a `### Q-NNN` heading in `docs/tasks/OPEN-QUESTIONS.md`. It does not read this
+ADR, and the pinned version ids need not appear in its text.
+
+#### Amendment, 2026-11-07: the registry is not cross-checked against this ADR
+
+As accepted, this ADR had `make validate-tasks` also reject a registry whose
+version ids are not the ones in the pin table of section 1, so the table and
+`pins.json` could not drift apart. That check matched identifiers, not what
+the prose says, but it made the validator open this ADR, and Q-040's standing
+rule is that checks do not test the documentation. Asked under
+Q-044, the owner chose to drop it ("B", 2026-11-07): `pins.json` alone holds
+the pins, and the question-id check on gaps stays, since it matches an
+identifier and not what a question says. The cost is accepted knowingly: the
+table in section 1 can fall behind the file, and when it does the file is
+right. The decision itself -- the artifacts pinned by version, tokens copied
+verbatim, enforced by command -- is unchanged, which is why this is an
+amendment and the ADR stays `accepted`.
+
 ### Where the artifacts disagree with an accepted ADR or with the code
 
 | # | Board | What it shows | What holds today | Resolution |
@@ -301,8 +323,8 @@ what to compare; the owner closes it (ADR 0014).
   it in `docs/design/pins.json` (T-087).
 * `make validate-tasks` rejects an open task under ADR 0017 without a `design`
   field, a `design` that names an artboard or a token the registry does not
-  list, or a gap that cites no existing open question; and it rejects a
-  registry whose version ids are not the ones in this ADR's pin table (T-086).
+  list, or a gap that cites no existing open question (T-086). It does not
+  compare the registry with this ADR (section 9, amended 2026-11-07).
 * T-054's served-asset test keeps failing on any request to another origin.
 * Each screen task ends with a manual criterion naming its artboards and what
   to compare; the owner closes it.
