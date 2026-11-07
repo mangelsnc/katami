@@ -1,0 +1,158 @@
+{
+  "id": "T-091",
+  "title": "Bring the check-in page in line with its artboard, and say when the next request goes out",
+  "why": "T-084 builds the check-in page's behaviour (read on load, post only on the button) with the copy it had. The CheckIn artboard draws it differently: one question in display type, one button, a success callout naming the next request date, and a used link that offers the login. ADR 0026 puts this page on the owner theme although it is reachable without login. Doing it after T-084 keeps the property T-084 proves from being rewritten while it is still unverified.",
+  "scope": {
+    "in": [
+      "api.ts: confirmCheckIn and ownerCheckIn return the next_request_at T-090 adds, and check-in-api tests for it",
+      "The page per owner-console/CheckIn.dc.html: wordmark and language switch at the top, a display heading, one sentence, one primary button; after confirming, a success Callout naming the next request date in the active language and the instance's local time; a spent link as a warning Callout and a Log in primary link to /",
+      "The owner theme on the check-in route (owner-light or owner-dark by colour scheme)",
+      "The English checkIn strings taking the board's wording, Spanish to the design system's rules; the spent wording is the board's, not the component page's (ADR 0026 row 8)",
+      "T-084's tests kept green and unchanged in what they assert"
+    ],
+    "out": [
+      "The last check-in date on the page, which the board draws: the owner decided it is not shown (Q-048, 2026-11-07)",
+      "The check-in code field: T-067, which no artboard draws (Q-049)",
+      "Any server change beyond T-090",
+      "Any request on load other than the one read T-084 pins"
+    ]
+  },
+  "dod": [
+    {
+      "check": "confirmCheckIn returns the next_request_at the server answers, and ownerCheckIn likewise",
+      "verify": "make web-test-one T=confirming_a_check_in_returns_the_next_request_date"
+    },
+    {
+      "check": "After a successful press, a success callout with role=status names the returned date formatted for the active language, and the button is gone",
+      "verify": "make web-test-one T=check_in_page_names_the_next_request_after_confirming"
+    },
+    {
+      "check": "The live page has one heading and exactly one button, and that button is primary",
+      "verify": "make web-test-one T=check_in_page_asks_one_question_with_one_button"
+    },
+    {
+      "check": "On the check-in route data-theme is owner-light, or owner-dark when the colour scheme query matches dark",
+      "verify": "make web-test-one T=check_in_page_uses_the_owner_theme"
+    },
+    {
+      "check": "A spent link shows a warning callout and a link to / labelled with the login text, and still no confirm button",
+      "verify": "make web-test-one T=check_in_page_offers_the_login_for_a_spent_link"
+    },
+    {
+      "check": "The English catalogue carries the board's wording for the question, the button, the confirmation heading and the spent heading",
+      "verify": "python3 -c \"import json;v=set();[v.add(x) for x in json.load(open('web/src/locales/en.json'))['checkIn'].values() if isinstance(x,str)];need={'Are you still there?',\\\"I'm here, check me in\\\",'Thank you. You are checked in.','This link has already been used'};assert need<=v,sorted(need-v)\""
+    },
+    {
+      "check": "Every check-in test, T-084's included, still passes",
+      "verify": "make web-test-one T=check_in_"
+    },
+    {
+      "check": "Owner judgement, in a browser, light and dark, English and Spanish: compare the three states of the page (waiting, confirmed, used link) with the three states of owner-console/CheckIn.dc.html (version 1794044222-bc98). Judge layout, which action is primary, the callouts and the wording; and judge whether the confirmed state, with its date, reads as finished. The waiting state shows no last check-in, unlike the board: that is the owner's Q-048 decision and not a defect",
+      "verify": "manual"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make run with the outbox provider and open the newest check-in link",
+      "expect": "after the work: 'Are you still there?' in large serif type and one green button"
+    },
+    {
+      "step": "press the button, then reload",
+      "expect": "after the work: a confirmation naming a date one frequency ahead; after the reload, 'This link has already been used' with a Log in button"
+    },
+    {
+      "step": "make verify T=T-091",
+      "expect": "after the work: 8 pass, 0 fail, 1 manual awaiting the owner"
+    }
+  ],
+  "depends_on": [
+    "T-084",
+    "T-087",
+    "T-088",
+    "T-090"
+  ],
+  "adr": [
+    "0014",
+    "0017",
+    "0023",
+    "0026"
+  ],
+  "design": {
+    "boards": [
+      "owner-console/CheckIn.dc.html"
+    ],
+    "tokens": [
+      "surface",
+      "surface-raised",
+      "ink",
+      "ink-muted",
+      "accent",
+      "accent-hover",
+      "on-accent",
+      "focus",
+      "warning",
+      "on-warning",
+      "warning-soft",
+      "warning-ink",
+      "success-soft",
+      "success-ink",
+      "space-4",
+      "space-5",
+      "space-6",
+      "space-7",
+      "space-8",
+      "radius-md",
+      "radius-lg",
+      "radius-pill",
+      "size-control",
+      "size-page-narrow",
+      "font-serif",
+      "font-sans",
+      "display",
+      "body",
+      "caption"
+    ],
+    "gaps": [
+      {
+        "what": "The board shows the last check-in on an unauthenticated page. The owner decided it is not shown (Q-048, 2026-11-07): the waiting state says only that pressing the button checks the owner in. The GET the page reads carries no date (T-090 criterion 5), so there is nothing to show",
+        "question": "Q-048"
+      },
+      {
+        "what": "The check-in code field (T-067) is not drawn. The owner decided (Q-049, 2026-11-07) that undrawn states are built now in the design system's vocabulary (Field) and judged through the task's manual criterion, and redrawn later only if the owner dislikes them",
+        "question": "Q-049"
+      }
+    ]
+  },
+  "estimate_h": 4,
+  "notes": "Source: ADR 0026 (proposed; Q-044) and owner-console/CheckIn.dc.html, design system page CheckIn. Placed after T-084 rather than folded into T-088 because T-084's work is uncommitted in the main tree and blocked on T-085; restyling the same component before it is verified would move the code its mutations anchor on ('<script setup lang=\"ts\">', which this task must keep verbatim so T-084's criteria 3 and 4 still apply). Criterion 7 is a regression guard over T-084's suite and the check-in API tests: every one of their names starts with check_in_ (checked 2026-11-07 in web/src/check-in-page.test.ts and web/src/check-in-api.test.ts), and run-one-test.sh fails if any matched test fails. Criterion 6 checks product copy, which is the property itself: ADR 0026 says the board's English wording wins on this page. Concurrency: web/ only; not beside any other web/ task, nor beside T-067, which adds its field to this page.",
+  "log": [
+    {
+      "ts": "2026-11-07T10:40:10Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from ADR 0026 (proposed). The check-in restyle comes after T-075 instead of inside the owner-screen tasks, so T-075's verified behaviour is restyled rather than rebuilt. Stays in backlog until Q-042 is answered and its dependencies are done."
+    },
+    {
+      "ts": "2026-11-07T11:05:07Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-046 answered 2026-11-07 (no last check-in on the page) and Q-047 answered (build undrawn states in the design system's vocabulary, redraw later if disliked). scope.out, both design.gaps and manual criterion 8 updated; commands unchanged."
+    },
+    {
+      "ts": "2026-11-07T11:38:23Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered after merging upstream 6ec64b7, which took ADR 0025 (native binaries, rejected) and Q-038 to Q-041: the design ADR is now 0026 (docs/adr/0026-design-artifacts-are-the-visual-authority.md) and its questions Q-038..Q-045 are now Q-042..Q-049, in the adr list, notes, design gaps and log references alike. This change's earlier log entries were renumbered as well, since none of them had been committed. Criterion 6 asserts that the English catalogue carries the board's wording. That is UI copy, which is exactly what upstream's open Q-041 asks about (does the no-prose rule reach the interface). Left standing; do not ready this task until upstream Q-041 is answered, and drop or rewrite criterion 6 to its answer."
+    },
+    {
+      "ts": "2026-11-07T11:42:18Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered from T-082 to T-091 on the owner's decision (2026-11-07): the unmerged branch harness-unblock already uses T-075, T-077, Q-042 and Q-043 for other work. Nothing of this task had been committed, so this is a rename, not a supersession; the id, file name and every field were updated. Earlier log entries are kept as written and still carry the old ids: read them through the map T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. An old T-075, T-077, Q-042 or Q-043 in those entries means this design and check-in work, never harness-unblock's tasks or questions."
+    }
+  ]
+}

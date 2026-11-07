@@ -1,0 +1,103 @@
+{
+  "id": "T-092",
+  "title": "Vendor the design system's three font families from their upstream releases, with their licences",
+  "why": "The design system chose Atkinson Hyperlegible Next for everything read, Atkinson Hyperlegible Mono so a hand-copied share never confuses 0 with O, and Source Serif 4 for headings, all self-hosted. The artifact's own font files are of unknown provenance and their licence was not verified; Source Serif's licence is reported to reserve the name 'Source', so a converted file under that name could breach it, and anything committed is published irrevocably (ADR 0001). The owner chose (Q-045, 2026-11-07) to take each family unmodified from its upstream release, with its licence text, a SHA-256 pin and a command that re-downloads and compares; the system fonts stay in place until this task lands.",
+  "scope": {
+    "in": [
+      "The four font files at web/src/design/fonts/ under the names tokens.css expects (SourceSerif4-Variable.woff2, AtkinsonHyperlegibleNext-Variable.woff2, AtkinsonHyperlegibleNext-Italic-Variable.woff2, AtkinsonHyperlegibleMono-Variable.woff2), each taken unmodified from an upstream release the owner has confirmed (Q-045, still open on which repositories and releases); renaming the file is not modifying the font",
+      "Each family's licence text beside its files, as published upstream",
+      "docs/design/pins.json 'fonts': per file, its SHA-256, its upstream release URL and its licence path",
+      "web/src/design/tokens.css restored to the full pinned export, @font-face rules included",
+      "make check-font-provenance: downloads each recorded URL and compares its SHA-256 with the vendored file. It needs the network, so it is not part of make check"
+    ],
+    "out": [
+      "The artifact's own font files",
+      "Subsetting or converting any font",
+      "Any font from a remote origin at runtime (ADR 0017, ADR 0026 section 6)"
+    ]
+  },
+  "dod": [
+    {
+      "check": "web/src/design/tokens.css is byte for byte the pinned export, @font-face rules included",
+      "verify": "python3 -c \"import hashlib;h=hashlib.sha256(open('web/src/design/tokens.css','rb').read()).hexdigest();assert h=='b230a5622b9e8fa30218a0e8f6eb4def4ee377a0d4d3095d134526b138a76c35',h\""
+    },
+    {
+      "check": "Each of the four font files exists, its SHA-256 equals the value in pins.json, its recorded source is a release of one of the upstream projects. AWAITING OWNER CONFIRMATION: the allowed repository prefixes are the planner's reading, not yet confirmed under Q-045, and are rewritten to the owner's confirmed repositories before this task is readied, and its recorded licence file exists beside it",
+      "verify": "python3 -c \"import json,hashlib,os;f=json.load(open('docs/design/pins.json'))['fonts'];names={'SourceSerif4-Variable.woff2','AtkinsonHyperlegibleNext-Variable.woff2','AtkinsonHyperlegibleNext-Italic-Variable.woff2','AtkinsonHyperlegibleMono-Variable.woff2'};assert {os.path.basename(p) for p in f}==names,sorted(f);ok=('https://github.com/adobe-fonts/source-serif/','https://github.com/googlefonts/atkinson-hyperlegible-next/','https://github.com/googlefonts/atkinson-hyperlegible-next-mono/','https://github.com/googlefonts/atkinson-hyperlegible-mono/');bad=[p for p,e in f.items() if hashlib.sha256(open(p,'rb').read()).hexdigest()!=e['sha256'] or not e['source'].startswith(ok) or not os.path.isfile(e['licence'])];assert not bad,bad\""
+    },
+    {
+      "check": "Each vendored file is byte-identical to what its recorded upstream URL serves",
+      "verify": "make check-font-provenance"
+    },
+    {
+      "check": "The built frontend serves every font from its own origin and violates nothing in the content security policy",
+      "verify": "make web-build && docker compose run --rm dev cargo test -p eternia-server --test assets every_embedded_asset_is_served_at_its_own_route -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Owner judgement: the upstream releases recorded in pins.json are the ones you accept for publication under their licences, and each licence file is the one that release ships",
+      "verify": "manual"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "python3 -c \"import json;[print(k,v['source']) for k,v in json.load(open('docs/design/pins.json'))['fonts'].items()]\"",
+      "expect": "after the work: four lines, each a github.com release URL of adobe-fonts or googlefonts"
+    },
+    {
+      "step": "make run, open the login page and inspect the page's fonts in the browser's developer tools",
+      "expect": "after the work: Source Serif 4 on the wordmark and headings, Atkinson Hyperlegible Next on the body, all loaded from the instance's own address"
+    },
+    {
+      "step": "make show T=T-092",
+      "expect": "today: in backlog, waiting on the owner's confirmation of the upstream repositories and releases (Q-045)"
+    }
+  ],
+  "depends_on": [
+    "T-087"
+  ],
+  "adr": [
+    "0001",
+    "0017",
+    "0026"
+  ],
+  "design": {
+    "no_board": "Fonts for every screen; no artboard of its own",
+    "tokens": [
+      "font-serif",
+      "font-sans",
+      "font-mono"
+    ]
+  },
+  "estimate_h": 2,
+  "notes": "Source: ADR 0026 section 5. Q-045 answered 2026-11-07: option (a), each family unmodified from its upstream release, with its licence text beside it, a SHA-256 pin, and a command that re-downloads and compares; that is the shape this task already had. Still open under Q-045: the owner has NOT confirmed the exact upstream repositories or releases. Do not ready this task until they are confirmed, and rewrite criterion 2's allowed prefixes to them first. The prefixes in criterion 2 today are the planner's best reading on 2026-11-07 (adobe-fonts/source-serif; googlefonts/atkinson-hyperlegible-next; the Mono family's repository name was not confirmed, so two candidates are allowed). Criterion 3 needs the network and is deliberately outside make check. Concurrency: web/src/design/, docs/design/ and the Makefile; not beside T-087.",
+  "log": [
+    {
+      "ts": "2026-11-07T10:40:10Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from ADR 0026 section 5. Waits on Q-043 (font provenance and licences) before it can be readied."
+    },
+    {
+      "ts": "2026-11-07T11:05:05Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-043 answered 2026-11-07 by the owner: option (a), each family unmodified from its upstream release with its licence text, SHA-256 pins and a command that re-downloads and compares. The owner did not confirm the exact upstream repositories or releases, so that part of Q-043 stays open: why, scope.in, notes and the manual check rewritten to (a); criterion 2 now says its allowed prefixes await that confirmation and are rewritten before the task is readied."
+    },
+    {
+      "ts": "2026-11-07T11:38:22Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered after merging upstream 6ec64b7, which took ADR 0025 (native binaries, rejected) and Q-038 to Q-041: the design ADR is now 0026 (docs/adr/0026-design-artifacts-are-the-visual-authority.md) and its questions Q-038..Q-045 are now Q-042..Q-049, in the adr list, notes, design gaps and log references alike. This change's earlier log entries were renumbered as well, since none of them had been committed."
+    },
+    {
+      "ts": "2026-11-07T11:42:18Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered from T-083 to T-092 on the owner's decision (2026-11-07): the unmerged branch harness-unblock already uses T-075, T-077, Q-042 and Q-043 for other work. Nothing of this task had been committed, so this is a rename, not a supersession; the id, file name and every field were updated. Earlier log entries are kept as written and still carry the old ids: read them through the map T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. An old T-075, T-077, Q-042 or Q-043 in those entries means this design and check-in work, never harness-unblock's tasks or questions."
+    }
+  ]
+}

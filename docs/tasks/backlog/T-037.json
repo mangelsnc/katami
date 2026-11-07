@@ -6,7 +6,10 @@
     "in": [
       "An owner endpoint with the switch's state: last check-in, active step, next send, whether any step is undelivered, whether activation has happened",
       "A dashboard panel in both languages showing it, a visible warning when a step is undelivered, and a check-in button using T-032's dashboard endpoint",
-      "Rust tests in crates/server/tests/check_in.rs, frontend tests through make web-test-one"
+      "Rust tests in crates/server/tests/check_in.rs, frontend tests through make web-test-one",
+      "The panel per the switch section of owner-console/Dashboard.dc.html (ADR 0026) and the design system's SwitchStatus: each state with a word and a marker, the facts as plain dates in the active language, the check-in button as the panel's primary action",
+      "After activation the check-in button stays, and the danger callout says a check-in closes the unlock pages again: ADR 0023 clause 5 over the board, which hides it (ADR 0026 row 3)",
+      "The undelivered warning names where to fix the provider: the settings, once T-071 and its pages exist (Q-035), and the configuration file until then (ADR 0026 row 4)"
     ],
     "out": [
       "Editing the pipeline from the interface",
@@ -31,6 +34,18 @@
       "verify": "manual"
     },
     {
+      "check": "Each of the three states (on track, needs attention, heirs notified) renders its own label text beside its marker, so no state is told by colour alone",
+      "verify": "make web-test-one T=switch_panel_names_each_state_in_words"
+    },
+    {
+      "check": "When the state says activation has happened, the check-in button is still rendered and enabled",
+      "verify": "make web-test-one T=switch_panel_keeps_check_in_after_activation"
+    },
+    {
+      "check": "Owner judgement, in a browser, light and dark, English and Spanish: compare the panel in its three states with the switch section of owner-console/Dashboard.dc.html (version 1794044222-bc98; its switchState control shows on track, undelivered and activated). Judge layout, markers, callouts and wording. The activated state keeps the check-in button, against the board, because ADR 0023 lets a check-in cancel until a vault opens",
+      "verify": "manual"
+    },
+    {
       "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
       "verify": "make check"
     }
@@ -46,7 +61,7 @@
     },
     {
       "step": "make verify T=T-037",
-      "expect": "after the work: 4 pass, 0 fail, 1 manual awaiting the owner"
+      "expect": "after the work: 6 pass, 0 fail, 2 manual awaiting the owner"
     }
   ],
   "depends_on": [
@@ -56,7 +71,9 @@
   "adr": [
     "0014",
     "0016",
-    "0017"
+    "0017",
+    "0023",
+    "0026"
   ],
   "estimate_h": 4,
   "notes": "Source: ADR 0016 'Semantics' (undelivered pipelines) and 'The check-in' (dashboard check-in). Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Every frontend criterion goes through make web-test-one, which T-026 makes fail when nothing matches. Concurrency: touches crates/server and web/.",
@@ -66,6 +83,70 @@
       "agent": "planner",
       "action": "created",
       "note": "Created while reworking the plan after the owner's answers of 2026-10-18 (self-hosted web application). Stays in backlog: see depends_on and notes for what it waits on."
+    },
+    {
+      "ts": "2026-11-07T10:42:00Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "ADR 0026 (proposed): added a design field naming owner-console/Dashboard.dc.html and the tokens used; scope lines for the design system's SwitchStatus, for keeping the check-in button after activation (ADR 0023 clause 5 over the board, ADR 0026 row 3) and for where the undelivered warning sends the owner (Q-035); criteria 4 and 5 (states named in words; check-in kept after activation) and 6, the owner's comparison with the board's three switch states. The endpoint already in scope (last check-in, active step, next send, undelivered, activation) is all the data the board needs: confirmed against the board on 2026-11-07, no server task added for it. Adr gains 0023 and 0026. Ids and depends_on unchanged."
+    },
+    {
+      "ts": "2026-11-07T11:38:19Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered after merging upstream 6ec64b7, which took ADR 0025 (native binaries, rejected) and Q-038 to Q-041: the design ADR is now 0026 (docs/adr/0026-design-artifacts-are-the-visual-authority.md) and its questions Q-038..Q-045 are now Q-042..Q-049, in the adr list, notes, design gaps and log references alike. This change's earlier log entries were renumbered as well, since none of them had been committed."
+    },
+    {
+      "ts": "2026-11-07T11:42:19Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Ids renumbered on the owner's decision (2026-11-07) so they do not collide with the unmerged branch harness-unblock: T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. Every field of this task was updated; earlier log entries are kept as written and must be read through that map. An old T-075, T-077, Q-042 or Q-043 in them means the design and check-in work, never harness-unblock's tasks or questions."
     }
-  ]
+  ],
+  "design": {
+    "boards": [
+      "owner-console/Dashboard.dc.html"
+    ],
+    "tokens": [
+      "surface-raised",
+      "surface-sunken",
+      "border",
+      "border-strong",
+      "ink",
+      "ink-muted",
+      "accent",
+      "on-accent",
+      "success-soft",
+      "success-ink",
+      "warning",
+      "on-warning",
+      "warning-soft",
+      "warning-ink",
+      "danger",
+      "on-danger",
+      "danger-soft",
+      "danger-ink",
+      "shadow-raised",
+      "space-1",
+      "space-2",
+      "space-3",
+      "space-4",
+      "space-5",
+      "space-6",
+      "radius-md",
+      "radius-lg",
+      "radius-pill",
+      "size-control",
+      "size-hairline",
+      "size-page",
+      "size-measure",
+      "font-serif",
+      "font-sans",
+      "title-2",
+      "body",
+      "body-sm",
+      "label",
+      "caption"
+    ]
+  }
 }

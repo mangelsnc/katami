@@ -28,7 +28,7 @@ informed: []
 > what was decided and why, not only the latest state. Everything below this
 > banner is the proposal as it stood on 2026-11-03, except that its invented
 > time estimates have been removed: time estimates are no longer part of the
-> project's planning (Q-044). Read it as the case for native packaging, to be
+> project's planning (Q-053). Read it as the case for native packaging, to be
 > re-argued in January if it is re-opened.
 
 Amends [ADR 0003](0003-everything-in-containers.md) (`### Consequences`, and the

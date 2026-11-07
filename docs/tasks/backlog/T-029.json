@@ -8,12 +8,14 @@
       "The unwrapped data key is held in memory for the session only and dropped on logout or after inactivity",
       "Screens: vault password prompt, document list, add-document form (title, textarea), document view, delete document, destroy dialog asking for the destruction key and stating both limits",
       "Every string in both catalogues",
-      "Rust tests in crates/server/tests/documents.rs, frontend tests through make web-test-one"
+      "Rust tests in crates/server/tests/documents.rs, frontend tests through make web-test-one",
+      "Screens following owner-console/Vault.dc.html, AddDocument.dc.html and DestroyDialog.dc.html (ADR 0026) wherever ADR 0015 allows, built from the design system's Field, Button, Callout and DestroyDialog; the password prompt and the document view, which no board draws, in the same vocabulary"
     ],
     "out": [
       "Recovering a lost vault password or destruction key",
       "Editing documents in place, non-text files",
-      "Unlock: T-034"
+      "Unlock: T-034",
+      "Showing document titles, dates or counts without the vault password, or deleting without it, as the boards draw: ADR 0015 forbids it and the owner confirmed it holds (Q-047, 2026-11-07; ADR 0026 rows 1 and 2)"
     ]
   },
   "dod": [
@@ -46,6 +48,18 @@
       "verify": "manual"
     },
     {
+      "check": "The destroy dialog puts focus on the destruction key input when it opens, the input is mono with autocomplete and spellcheck off, the keep action comes before the danger action, and Escape closes it without a request",
+      "verify": "make web-test-one T=destroy_dialog_focuses_the_key_and_escape_keeps_the_vault"
+    },
+    {
+      "check": "Owner judgement, in a browser, light and dark, English and Spanish: compare the document list, the add-document form and the destroy dialog with owner-console/Vault.dc.html, AddDocument.dc.html and DestroyDialog.dc.html (version 1794044222-bc98). Judge layout, which action is primary, the callouts and the wording. Where the boards contradict ADR 0015 (ADR 0026 row 1: a password prompt before any document, titles not shown before it, reading allowed), the screen follows ADR 0015, as the owner confirmed under Q-047, and that is not a defect",
+      "verify": "manual"
+    },
+    {
+      "check": "Without the vault opened in this session, listing its documents and deleting one are both refused with the same response as a wrong password, and after the vault is opened the document is still there",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents listing_or_deleting_needs_the_open_vault -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
       "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
       "verify": "make check"
     }
@@ -61,7 +75,7 @@
     },
     {
       "step": "make verify T=T-029",
-      "expect": "after the work: 7 pass, 0 fail, 1 manual awaiting the owner"
+      "expect": "after the work: 9 pass, 0 fail, 2 manual awaiting the owner"
     }
   ],
   "depends_on": [
@@ -71,7 +85,8 @@
   "adr": [
     "0014",
     "0015",
-    "0017"
+    "0017",
+    "0026"
   ],
   "estimate_h": 7,
   "notes": "Source: owner card 'Vault' (add document as textarea, list and delete documents, destroy with the destruction key) and the owner's answer 'If the destruction key is lost, the vault can not be destroyed'. Manual criterion 7 is the owner's (ADR 0014). Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Every frontend criterion goes through make web-test-one, which T-026 makes fail when nothing matches. Concurrency: touches crates/server and web/.\n\nQ-040 SURVEY, 2026-11-07. Criterion 6 asserts that the destroy dialog states that a lost destruction key cannot be recovered and that backups of the data directory are not reached. It is a frontend test over UI copy, not over a project document. Under Q-040 the boundary is genuinely unclear: the rule names documentation, and UI wording is what contest rule 3 is judged on, so a test that the warning is present is closer to a behaviour check than to a documentation check. It is left standing and flagged for the owner. DO NOT READY THIS TASK until they say whether Q-040 reaches UI copy. Criterion 7, the manual usability judgement, is unaffected either way.",
@@ -93,6 +108,88 @@
       "agent": "planner",
       "action": "note",
       "note": "Flagged while applying the owner's standing rule of 2026-11-07 (Q-040, ADR 0021 amendment) that no DoD criterion asserts over documentation prose. This task carries a criterion that reads prose; the owner ruled only on T-063's and T-036's, so nothing here is changed. See the Q-040 SURVEY paragraph in notes for what the next planner must settle before readying it."
+    },
+    {
+      "ts": "2026-11-07T10:41:59Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "ADR 0026 (proposed): added a design field naming owner-console/Vault.dc.html, AddDocument.dc.html and DestroyDialog.dc.html and the tokens used; a scope line for each board and a scope.out line keeping ADR 0015 where the boards contradict it (Q-045); criterion 7, the destroy dialog's focus, key input and Escape per the design system's DestroyDialog page; criterion 8, the owner's visual comparison with the three boards. Adr gains 0026. Ids and depends_on unchanged. Start it after T-078 so its styles meet make check-design-tokens."
+    },
+    {
+      "ts": "2026-11-07T11:05:06Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-045 answered 2026-11-07 by the owner: ADR 0015 holds. design.gaps now states how Vault, AddDocument and DestroyDialog are read (password prompt first, titles only in the opened vault, delete needs the open vault, the owner can read, count only inside the opened vault); scope.out and manual criterion 9 cite the answer. Added criterion 10 (listing_or_deleting_needs_the_open_vault), because the boards draw delete without the password and no criterion refused it; make check moves to 11."
+    },
+    {
+      "ts": "2026-11-07T11:38:22Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered after merging upstream 6ec64b7, which took ADR 0025 (native binaries, rejected) and Q-038 to Q-041: the design ADR is now 0026 (docs/adr/0026-design-artifacts-are-the-visual-authority.md) and its questions Q-038..Q-045 are now Q-042..Q-049, in the adr list, notes, design gaps and log references alike. This change's earlier log entries were renumbered as well, since none of them had been committed. Merge with upstream: kept upstream's Q-040 SURVEY paragraph in notes and its 10:30:40 log entry, and our scope lines, criteria 8-10, design field and adr 0026. Upstream's Q-040 and Q-041 (prose rule, and whether it reaches UI copy) are upstream's own ids and were not renumbered; our former Q-041 (vault documents) is Q-045. Criterion numbering is unchanged: upstream's survey names criteria 6 and 7, which are still 6 and 7. Do not ready while upstream Q-041 is open."
+    },
+    {
+      "ts": "2026-11-07T11:42:18Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Ids renumbered on the owner's decision (2026-11-07) so they do not collide with the unmerged branch harness-unblock: T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. Every field of this task was updated; earlier log entries are kept as written and must be read through that map. An old T-075, T-077, Q-042 or Q-043 in them means the design and check-in work, never harness-unblock's tasks or questions."
     }
-  ]
+  ],
+  "design": {
+    "boards": [
+      "owner-console/Vault.dc.html",
+      "owner-console/AddDocument.dc.html",
+      "owner-console/DestroyDialog.dc.html"
+    ],
+    "tokens": [
+      "surface",
+      "surface-raised",
+      "surface-sunken",
+      "border",
+      "border-strong",
+      "ink",
+      "ink-muted",
+      "accent",
+      "on-accent",
+      "accent-soft",
+      "accent-ink",
+      "danger",
+      "on-danger",
+      "danger-soft",
+      "danger-ink",
+      "warning",
+      "on-warning",
+      "warning-soft",
+      "warning-ink",
+      "shadow-raised",
+      "shadow-dialog",
+      "space-2",
+      "space-3",
+      "space-4",
+      "space-5",
+      "space-6",
+      "space-7",
+      "radius-sm",
+      "radius-md",
+      "radius-lg",
+      "size-control",
+      "size-control-sm",
+      "size-hairline",
+      "size-page",
+      "font-serif",
+      "font-sans",
+      "font-mono",
+      "title-1",
+      "title-2",
+      "body",
+      "body-sm",
+      "label",
+      "secret"
+    ],
+    "gaps": [
+      {
+        "what": "Q-047 answered 2026-11-07: ADR 0015 holds. The boards are read that way: Vault.dc.html's document list is the view after the vault password prompt, never before it; titles and seal dates appear only once the vault is open; deleting a document needs the open vault; the owner can read a document, so the board's 'nobody can read it here, not even you' is not used; a document count appears only inside the opened vault, including a DestroyDialog reached from it. AddDocument.dc.html's per-document password field is not needed while the vault is open. The password prompt and the document view are not drawn and are built in the design system's vocabulary (Field, Button, Callout)",
+        "question": "Q-047"
+      }
+    ]
+  }
 }

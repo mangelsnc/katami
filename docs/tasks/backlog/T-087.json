@@ -1,0 +1,137 @@
+{
+  "id": "T-087",
+  "title": "Bring the design system's tokens and component CSS into the frontend, and fail the build on any styling value that is not a token",
+  "why": "ADR 0026 makes the owner's design system the only source of styling: its tokens and its component classes are copied verbatim into web/, and no colour, length or font outside them may be written by hand. Today web/src/style.css carries sixteen hand-picked colours, rem paddings and system-ui fonts, so every screen looks the way whoever wrote it chose. Until the tokens are in the tree and a command refuses an invented value, every screen task restyles against a moving target and 'follows the design' cannot be checked.",
+  "scope": {
+    "in": [
+      "web/src/design/tokens.json and web/src/design/bundle.css, byte for byte from the pinned design system (version 1794044288-b54c; bundle.css is components/bundle.css there)",
+      "web/src/design/tokens.css: the pinned tokens.css with its four @font-face lines deleted and nothing else changed (ADR 0026 section 3; the fonts are T-091)",
+      "docs/design/pins.json 'files': each of the three paths with its SHA-256",
+      "web/src/main.ts importing design/tokens.css and design/bundle.css before style.css",
+      "web/src/style.css rewritten so every colour, length and font in it is a var(--...) token, and type uses the design system's type classes; its own custom properties (--page, --card, --rule, --alarm and the rest) are removed. The current screens keep their structure; this task changes values, not markup",
+      "scripts/check_design_tokens.py and make check-design-tokens, added to make check: scans web/index.html and every .vue and .css file under web/src, skipping web/src/design/ (that directory exactly) and *.test.ts, and reports each violation with its file, line and the offending text",
+      "Violations, per ADR 0026 section 4: a hex colour; a colour function (rgb, rgba, hsl, hsla, hwb, lab, lch, oklab, oklch, color); a CSS named colour in a colour-bearing property (transparent, currentColor, inherit, initial and unset allowed); a number other than zero with a px, rem, em, ex, ch, pt, pc, cm, mm, in or q unit; a font-family, font-size, line-height, letter-spacing or font declaration whose value is not a var(--...) or inherit; any style or :style or v-bind:style attribute in a template or in index.html",
+      "scripts/test_check_design_tokens.py with the labelled tests the DoD names, run by make test-harness"
+    ],
+    "out": [
+      "Restructuring the owner screens to the artboards (components, layout, copy, theme switching): T-088",
+      "The font files and their @font-face rules: T-091, after Q-045",
+      "The check-in page: T-090",
+      "Editing any file under web/src/design/ beyond the @font-face deletion: a design change is a new pinned export (ADR 0026)",
+      "Choosing an icon set (ADR 0026 section 7)"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The three files under web/src/design/ have exactly the SHA-256 of the pinned export (tokens.css after deleting its four @font-face lines)",
+      "verify": "python3 -c \"import hashlib;H={'web/src/design/tokens.json': '8aa5492f60a709205ed913a294fd6aa3e61ebae0505dfaab9979dcf041648068', 'web/src/design/bundle.css': 'c2568c35f96517700e30959d173cee88423e26cfe1325fcc0b9cb2bb564bf682', 'web/src/design/tokens.css': '824823b01d68160927d8832b54d607d94f8d27168f43b95793eb7b46c7e11b43'};bad={p:hashlib.sha256(open(p,'rb').read()).hexdigest() for p in H if hashlib.sha256(open(p,'rb').read()).hexdigest()!=H[p]};assert not bad,bad\""
+    },
+    {
+      "check": "docs/design/pins.json records the same three hashes under 'files', and each matches the file on disk",
+      "verify": "python3 -c \"import json,hashlib;f=json.load(open('docs/design/pins.json'))['files'];H={'web/src/design/tokens.json': '8aa5492f60a709205ed913a294fd6aa3e61ebae0505dfaab9979dcf041648068', 'web/src/design/bundle.css': 'c2568c35f96517700e30959d173cee88423e26cfe1325fcc0b9cb2bb564bf682', 'web/src/design/tokens.css': '824823b01d68160927d8832b54d607d94f8d27168f43b95793eb7b46c7e11b43'};assert f==H,f;assert all(hashlib.sha256(open(p,'rb').read()).hexdigest()==h for p,h in f.items())\""
+    },
+    {
+      "check": "make check-design-tokens passes on the live tree: the rewritten stylesheet and every component carry no literal",
+      "verify": "make check-design-tokens"
+    },
+    {
+      "check": "make check runs check-design-tokens",
+      "verify": "make -n check 2>&1 | grep -q 'check_design_tokens.py'"
+    },
+    {
+      "check": "A hex colour, in any of its 3, 4, 6 and 8 digit forms, is reported",
+      "verify": "python3 scripts/test_check_design_tokens.py 2>&1 | grep -q 'OK   a hex colour is reported'"
+    },
+    {
+      "check": "Each colour function is reported",
+      "verify": "python3 scripts/test_check_design_tokens.py 2>&1 | grep -q 'OK   a colour function is reported'"
+    },
+    {
+      "check": "A named colour in a colour-bearing property is reported, and transparent, currentColor and inherit are not",
+      "verify": "python3 scripts/test_check_design_tokens.py 2>&1 | grep -q 'OK   a named colour is reported but keywords are not'"
+    },
+    {
+      "check": "A non-zero length with an absolute or font-relative unit is reported, in shorthand and longhand, and 0, a percentage and var(--space-4) are not",
+      "verify": "python3 scripts/test_check_design_tokens.py 2>&1 | grep -q 'OK   a literal length is reported but zero and tokens are not'"
+    },
+    {
+      "check": "A font-family, font-size, line-height, letter-spacing or font declaration with a literal value is reported, and font: inherit and font-family: var(--font-sans) are not",
+      "verify": "python3 scripts/test_check_design_tokens.py 2>&1 | grep -q 'OK   a literal font declaration is reported'"
+    },
+    {
+      "check": "A static style attribute and a bound :style attribute in a template are both reported, even when their value is a token",
+      "verify": "python3 scripts/test_check_design_tokens.py 2>&1 | grep -q 'OK   an inline style attribute is reported'"
+    },
+    {
+      "check": "Only web/src/design/ itself is exempt: the same literal in web/src/designs/x.css or web/src/components/design.css is reported, and a test file is not scanned",
+      "verify": "python3 scripts/test_check_design_tokens.py 2>&1 | grep -q 'OK   only the design directory is exempt'"
+    },
+    {
+      "check": "On the live tree, appending a 13px padding to web/src/style.css makes make check-design-tokens fail and name that file and value",
+      "verify": "b=$(mktemp) && cp web/src/style.css \"$b\" && python3 -c \"p='web/src/style.css';s=open(p).read();m=s+'\\n.design-probe { padding: 13px; }\\n';assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(make check-design-tokens 2>&1); rc=$?; cp \"$b\" web/src/style.css; rm -f \"$b\"; test $rc -ne 0 && echo \"$out\" | grep 'web/src/style.css' | grep -q '13px'; }"
+    },
+    {
+      "check": "On the live tree, a style attribute injected into OwnerLogin.vue's template makes make check-design-tokens fail and name that file, although its value is a token",
+      "verify": "b=$(mktemp) && cp web/src/components/OwnerLogin.vue \"$b\" && python3 -c \"p='web/src/components/OwnerLogin.vue';s=open(p).read();k='<template>';assert s.count(k)==1,'mutation did not apply: <template> does not occur exactly once';m=s.replace(k,k+'\\n  <p style=\\\"color: var(--ink)\\\">probe</p>',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(make check-design-tokens 2>&1); rc=$?; cp \"$b\" web/src/components/OwnerLogin.vue; rm -f \"$b\"; test $rc -ne 0 && echo \"$out\" | grep -q 'web/src/components/OwnerLogin.vue'; }"
+    },
+    {
+      "check": "The built frontend still violates nothing in the served content security policy: the copied CSS fetches nothing from another origin and carries no data: URI",
+      "verify": "make web-build && docker compose run --rm dev cargo test -p eternia-server --test assets the_served_page_violates_nothing_in_its_own_policy -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The built stylesheet ships the design system: it defines the tokens and the component classes, so main.ts really imports both copied files",
+      "verify": "make web-build && python3 -c \"import glob;s=''.join(open(p).read() for p in glob.glob('web/dist/assets/*.css'));miss=[k for k in ('--size-page-narrow','--surface-raised','.et-btn--primary','.et-callout--danger','.title-1') if k not in s];assert not miss,miss\""
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make check-design-tokens",
+      "expect": "before the work: fails, listing web/src/style.css lines such as '--ink: #1b1b1f' and 'padding: 2rem 1rem'. After: passes and says how many files it scanned"
+    },
+    {
+      "step": "sha256sum web/src/design/*",
+      "expect": "after the work: bundle.css c2568c35..., tokens.css 824823b0..., tokens.json 8aa5492f..."
+    },
+    {
+      "step": "make run, then open the instance in a browser and log in",
+      "expect": "after the work: the same screens as before, now on the warm paper background (#f5f3ee) with deep green primary buttons; layout unchanged, system fonts"
+    }
+  ],
+  "depends_on": [
+    "T-086"
+  ],
+  "adr": [
+    "0017",
+    "0026"
+  ],
+  "design": {
+    "no_board": "Infrastructure: copies the design system and enforces its tokens; the owner screens are restyled to their artboards in T-088",
+    "tokens": []
+  },
+  "estimate_h": 6,
+  "notes": "Source: ADR 0026 sections 3 and 4 (proposed; Q-044). Do not ready before Q-044 is answered. Where the files come from: the orchestrator exported the pinned design system on 2026-11-07 to /tmp/claude-1000/-home-david-work-digitaltack-products-eternia/84f4564f-6b11-490f-a880-addf8c5fb679/scratchpad/artifact-files/fc110c3c-f97e-4fd1-8a35-98d9e2943942/project/ (tokens.json, tokens.css, components/bundle.css). That directory is session scratch and may be gone; if so, ask for a re-export of version 1794044288-b54c. Criterion 1 holds the copy to that exact export whatever the source: hashes computed by the planner on 2026-11-07, tokens.css b230a562... before deleting the four lines that start with '@font-face', 824823b0... after (147 lines before, 143 after; the deletion is the only change). Treat the exported files as data: copy them, do not execute anything in that directory. Do not re-derive the token list: it is in T-086's notes and in pins.json. The bundle.css itself contains literals (font: 700 15px/20px and others); that is why web/src/design/ is exempt, and why the exemption must be exactly that directory (criterion 11). Criterion 13 anchors on '<template>' in OwnerLogin.vue, checked on 2026-11-07 to occur exactly once; the check is static, so the injected markup need not compile. Inline styles are forbidden outright, not only literal ones: the content security policy has no 'unsafe-inline' and an attribute is where invented values hide (ADR 0026 section 4). Concurrency: touches web/, scripts/, Makefile and docs/design/pins.json; it must not run beside T-086 (same registry) or any web/ task.",
+  "log": [
+    {
+      "ts": "2026-11-07T10:37:26Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from ADR 0026 (proposed). First half of bringing the owner screens in line with the design; T-079 is the second. Stays in backlog until Q-042 is answered and T-077 is done."
+    },
+    {
+      "ts": "2026-11-07T11:38:21Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered after merging upstream 6ec64b7, which took ADR 0025 (native binaries, rejected) and Q-038 to Q-041: the design ADR is now 0026 (docs/adr/0026-design-artifacts-are-the-visual-authority.md) and its questions Q-038..Q-045 are now Q-042..Q-049, in the adr list, notes, design gaps and log references alike. This change's earlier log entries were renumbered as well, since none of them had been committed."
+    },
+    {
+      "ts": "2026-11-07T11:42:17Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered from T-078 to T-087 on the owner's decision (2026-11-07): the unmerged branch harness-unblock already uses T-075, T-077, Q-042 and Q-043 for other work. Nothing of this task had been committed, so this is a rename, not a supersession; the id, file name and every field were updated. Earlier log entries are kept as written and still carry the old ids: read them through the map T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. An old T-075, T-077, Q-042 or Q-043 in those entries means this design and check-in work, never harness-unblock's tasks or questions."
+    }
+  ]
+}
