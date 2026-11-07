@@ -124,6 +124,21 @@ test-one: ## Run one specific test (T=name)
 	@test -n "$(T)" || { echo "usage: make test-one T=test_name"; exit 2; }
 	$(DEV) cargo test $(T) -- --nocapture
 
+# Compose v5 removed `--network` from `docker compose run`, so a no-network run
+# goes through `docker run` directly against the image Compose builds. The
+# toolchain components rustfmt and clippy are in the image (docker/Dockerfile.dev)
+# precisely so this works: without them rustup would try to fetch them and the
+# run would die at toolchain sync before any test started.
+.PHONY: test-offline
+test-offline: ## Run one test target with no network at all (A=cargo args)
+	@test -n "$(A)" || { echo "usage: make test-offline A='-p eternia-server --test pipeline_config'"; exit 2; }
+	@$(DC) build -q dev >/dev/null
+	@proj=$$(bash scripts/compose_project.sh .); \
+	docker run --rm --network none --entrypoint cargo \
+		-v "$$PWD":/work -v "$$proj"_cargo-registry:/cargo \
+		-v "$$proj"_target-cache:/work/target -w /work \
+		"$$proj"-dev:latest test $(A)
+
 .PHONY: lint
 lint: ## Clippy with warnings as errors
 	$(DEV) cargo clippy --all-targets -- -D warnings

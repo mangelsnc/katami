@@ -20,6 +20,48 @@ SPANISH = re.compile(
     re.IGNORECASE,
 )
 
+# Scoped, deliberate exception to ADR 0010, recorded in that ADR's amendment of
+# 2026-11-07: a verbatim quotation of someone's words, inside a Markdown
+# blockquote, is skipped. A decision record that paraphrases what the owner
+# said is worth less than one that quotes them.
+#
+# The rule is NOT "a blockquote line". A whole document indented as a
+# blockquote would then be invisible to this check. What is skipped is only the
+# span between the double quotes of a quotation that OPENS on a blockquote
+# line; Spanish outside those quotes -- including unquoted Spanish prose inside
+# a blockquote -- is still reported. The span may run over several lines,
+# because real quotations wrap, so the open/closed state carries between lines
+# and is reset at the start of every file.
+BLOCKQUOTE = re.compile(r"^\s{0,3}>")
+
+
+def strip_quoted_speech(lines):
+    """Blank out quoted spans opened on a blockquote line, keeping line numbers."""
+    out = []
+    in_quote = False
+    for line in lines:
+        is_bq = bool(BLOCKQUOTE.match(line))
+        kept = []
+        for part in re.split(r'(")', line):
+            if part == '"':
+                # A quotation may only OPEN on a blockquote line; it may close
+                # anywhere, so a wrapped quotation keeps its exemption without
+                # letting an ordinary paragraph claim one.
+                if in_quote:
+                    in_quote = False
+                elif is_bq:
+                    in_quote = True
+                continue
+            if not in_quote:
+                kept.append(part)
+        # An unterminated quotation does not run past its blockquote: a stray
+        # double quote would otherwise silence the rest of the file.
+        if in_quote and not is_bq:
+            in_quote = False
+        out.append("".join(kept))
+    return out
+
+
 SKIP_SUFFIXES = {".lock", ".json"}
 # This file is skipped because its Spanish word list is data, not prose.
 SKIP_NAMES = {"LICENSE", "check_language.py"}
@@ -63,9 +105,10 @@ def main() -> int:
         except (UnicodeDecodeError, FileNotFoundError):
             continue
 
+        scanned = strip_quoted_speech(lines) if path.suffix == ".md" else lines
         hits = [
-            (n, line.strip()[:90])
-            for n, line in enumerate(lines, 1)
+            (n, lines[n - 1].strip()[:90])
+            for n, line in enumerate(scanned, 1)
             if SPANISH.search(line)
         ]
         if hits:

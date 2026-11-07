@@ -73,6 +73,8 @@ Recommendations below are the planner's. They are not decisions.
 | Q-040 | May a DoD criterion assert over documentation prose? | T-063, T-036; ADR 0021; `docs/tasks/README.md`; every future DoD | **answered 2026-11-07: no**, none may. The documentation obligation stays; one human pass before submission |
 | Q-041 | Two further criteria read prose: does Q-040 reach them? | T-070 (rustdoc comment), T-029 (UI copy); neither may be readied until this is settled | open |
 | Q-040 | No time estimates anywhere: does `estimate_h` come out of the task harness too? | `scripts/tasks.py`, `docs/tasks/SCHEMA.md`, 74 task files, `.claude/agents/planner.md` | **partly answered 2026-11-07**: no estimates in prose, done. Whether the `estimate_h` field is removed is **open** — a harness change the owner has not asked for |
+| Q-042 | Spanish quotes of the owner in ADRs: an exception to ADR 0010, or teach the check? | `make check` on main, therefore every task's last criterion | **answered 2026-11-07**: teach the check -- *"Permitir citas textuales"*. Applied in ADR 0010's amendment and `scripts/check_language.py` |
+| Q-043 | How is a no-network test expressed, now Compose v5 removed `--network`? | T-063 criterion 5, and any later no-network guard | **answered 2026-11-07**: preinstall `rustfmt` and `clippy` in `docker/Dockerfile.dev` and use `docker run --network none`. Applied as `make test-offline` |
 
 ## ADRs awaiting acceptance
 
@@ -1368,3 +1370,48 @@ Recommendations below are the planner's. They are not decisions.
 * **Blocks:** readying T-070 and T-029. Both carry a do-not-ready note in their
   own `notes` pointing here.
 * **Status:** open
+
+### Q-042 The owner's Spanish quotations in ADRs: an exception to ADR 0010, or a defect in the check?
+
+* **Where it is recorded:** `docs/adr/0010-english-as-project-language.md`,
+  section `## Amendment, 2026-11-07`, and `scripts/check_language.py`.
+* **The question:** commit `d4c96ca` added the owner's own words, quoted
+  verbatim in Spanish inside Markdown blockquotes, to ADRs 0021 and 0025. A
+  decision record that paraphrases the owner is worth less than one that
+  quotes them, but `make check-language` rejected the six lines, so `make
+  check` was red on clean `main` and **no task could close**.
+* **The options put to the owner:** (a) list the two ADRs as skipped files,
+  the way the Spanish user documentation is; (b) teach the check to skip
+  quoted speech; (c) translate the quotations and lose the verbatim record.
+* **Answer, 2026-11-07:** *"Permitir citas textuales."* Option (b).
+* **How it was applied:** `strip_quoted_speech` in `scripts/check_language.py`
+  exempts only the span between the double quotes of a quotation that opens on
+  a blockquote line, not the blockquote itself -- a whole document indented as
+  a blockquote stays visible to the check. Recorded as a scoped exception in
+  ADR 0010's amendment of the same date, the same shape as the Spanish user
+  documentation exception.
+* **Blocks:** nothing any more. It unblocked `make check` for every task.
+* **Status:** **answered 2026-11-07, applied**
+
+### Q-043 How is a no-network test expressed, now Compose removed the flag?
+
+* **Where it is recorded:** the `T-063` log and notes, and `docker/Dockerfile.dev`.
+* **The question:** T-063 criterion 5 runs the server test file with the
+  network disabled, which is the guard that nothing in that task reaches the
+  SMS vendor. Its command cannot run: this machine has Compose v5.6.1, which
+  removed `--network` from `docker compose run`. Independently, the components
+  `rustfmt` and `clippy` pinned by `rust-toolchain.toml` are absent from the
+  dev image, so a network-less container dies at toolchain sync before any test
+  starts -- the criterion could never have passed on a clean image.
+* **The options put to the owner:** (a) preinstall the components in
+  `docker/Dockerfile.dev` and use `docker run --network none`; (b) a Compose
+  service declaring `network_mode: none`; (c) drop the guard.
+* **Answer, 2026-11-07:** option (a), the owner having been told it also ends
+  a standing drag -- every container run re-downloading those components.
+* **How it was applied:** `RUN rustup component add rustfmt clippy` in
+  `docker/Dockerfile.dev`, and a `make test-offline` target wrapping `docker
+  run --rm --network none`, which resolves the Compose project through
+  `scripts/compose_project.sh` so it works from any worktree. T-063's criterion
+  5 keeps its property word for word and only changes its command.
+* **Blocks:** nothing any more. T-063 returned to `review`.
+* **Status:** **answered 2026-11-07, applied**

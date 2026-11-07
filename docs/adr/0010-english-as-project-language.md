@@ -56,3 +56,34 @@ before this ADR are excluded, since they cannot be edited.
 
 User-facing documentation may be *additionally* translated into Spanish later,
 as a separate file — never by replacing the English original.
+
+## Amendment, 2026-11-07: a verbatim quotation of someone's words is exempt
+
+A decision record that paraphrases what the owner said is worth less than one
+that quotes them, and the owner speaks Spanish. On 2026-11-07, asked whether
+such quotations were an exception to this ADR or a defect in the check, the
+owner chose to teach the check: *"Permitir citas textuales."*
+
+**Scope of the exception.** Inside a Markdown blockquote, the span between the
+double quotes of a quotation is exempt from this ADR. Everything else stays
+obliged to be English — including **unquoted** Spanish prose inside a
+blockquote, and quoted Spanish outside one. The exemption is deliberately not
+"a blockquote line": a whole document indented as a blockquote would then be
+invisible to the check, which would turn an exception into a hole.
+
+The quotation may wrap over several lines, because real quotations do. It may
+not escape its blockquote: an unterminated quote stops exempting at the end of
+the blockquote rather than silencing the rest of the file.
+
+This is the same shape as the Spanish user documentation already listed in
+`scripts/check_language.py`: narrow, written down, and recorded here rather
+than left as a line of code nobody can trace to a decision.
+
+### Confirmation of the amendment
+
+`scripts/check_language.py` implements it in `strip_quoted_speech`. The rule
+was checked on the day it was written by planting Spanish in each shape it must
+still reject — ordinary prose, a blockquote with no quotation marks, a whole
+paragraph blockquoted, a quotation outside a blockquote, and prose following a
+closed quotation on the same blockquote line — and confirming the check failed
+on every one of them, and passed only on the real case.

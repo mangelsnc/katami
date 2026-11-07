@@ -9,6 +9,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
+# The components pinned by rust-toolchain.toml. Without them in the image every
+# container run re-downloads them from static.rust-lang.org, and a run with no
+# network dies at toolchain sync before any test starts -- which is what a
+# no-network test guard needs to survive.
+RUN rustup component add rustfmt clippy
+
 WORKDIR /work
 
 # Registry cache across invocations (mounted as a volume from compose).
