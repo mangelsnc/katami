@@ -74,7 +74,7 @@
     "0017"
   ],
   "estimate_h": 7,
-  "notes": "Source: owner card 'Vault' (add document as textarea, list and delete documents, destroy with the destruction key) and the owner's answer 'If the destruction key is lost, the vault can not be destroyed'. Manual criterion 7 is the owner's (ADR 0014). Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Every frontend criterion goes through make web-test-one, which T-026 makes fail when nothing matches. Concurrency: touches crates/server and web/.",
+  "notes": "Source: owner card 'Vault' (add document as textarea, list and delete documents, destroy with the destruction key) and the owner's answer 'If the destruction key is lost, the vault can not be destroyed'. Manual criterion 7 is the owner's (ADR 0014). Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Every frontend criterion goes through make web-test-one, which T-026 makes fail when nothing matches. Concurrency: touches crates/server and web/.\n\nQ-040 SURVEY, 2026-11-07. Criterion 6 asserts that the destroy dialog states that a lost destruction key cannot be recovered and that backups of the data directory are not reached. It is a frontend test over UI copy, not over a project document. Under Q-040 the boundary is genuinely unclear: the rule names documentation, and UI wording is what contest rule 3 is judged on, so a test that the warning is present is closer to a behaviour check than to a documentation check. It is left standing and flagged for the owner. DO NOT READY THIS TASK until they say whether Q-040 reaches UI copy. Criterion 7, the manual usability judgement, is unaffected either way.",
   "log": [
     {
       "ts": "2026-10-18T17:17:50Z",
@@ -87,6 +87,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Rewritten by the planner after the owner's answers of 2026-10-18 (web application self-hosted by each owner, no desktop app, no accounts, heirs keep shares, unlock by download). Proposed ADRs 0015-0019 record the model. Old content (unlock screen in the desktop client) moves to T-034 in web form. The id now carries the vault and document screens."
+    },
+    {
+      "ts": "2026-11-07T10:30:40Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Flagged while applying the owner's standing rule of 2026-11-07 (Q-040, ADR 0021 amendment) that no DoD criterion asserts over documentation prose. This task carries a criterion that reads prose; the owner ruled only on T-063's and T-036's, so nothing here is changed. See the Q-040 SURVEY paragraph in notes for what the next planner must settle before readying it."
     }
   ]
 }

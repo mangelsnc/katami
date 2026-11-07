@@ -70,6 +70,8 @@ Recommendations below are the planner's. They are not decisions.
 | Q-037 | Five unstarted tasks carry the single-rename mutation probe that made T-061 unsatisfiable. Fix them now, or when each is readied? | T-056, T-067, T-069, T-070, T-071 at the moment each is readied | **answered 2026-11-03**: fix each at ready time; all five carry the do-not-ready note |
 | Q-038 | Accept ADR 0025 (native binaries primary, Docker supported; macOS on a GitHub Actions runner)? | nothing | **answered 2026-11-07: rejected**; native packaging deferred, may be revisited in January 2027 |
 | Q-039 | What comes out of February to pay for native packaging? | nothing | **closed 2026-11-07: moot** — nothing comes out, because the native packaging work does not enter it (Q-038 rejected) |
+| Q-040 | May a DoD criterion assert over documentation prose? | T-063, T-036; ADR 0021; `docs/tasks/README.md`; every future DoD | **answered 2026-11-07: no**, none may. The documentation obligation stays; one human pass before submission |
+| Q-041 | Two further criteria read prose: does Q-040 reach them? | T-070 (rustdoc comment), T-029 (UI copy); neither may be readied until this is settled | open |
 | Q-040 | No time estimates anywhere: does `estimate_h` come out of the task harness too? | `scripts/tasks.py`, `docs/tasks/SCHEMA.md`, 74 task files, `.claude/agents/planner.md` | **partly answered 2026-11-07**: no estimates in prose, done. Whether the `estimate_h` field is removed is **open** — a harness change the owner has not asked for |
 
 ## ADRs awaiting acceptance
@@ -285,8 +287,22 @@ Recommendations below are the planner's. They are not decisions.
 * **What seven.io costs, on the same terms recorded for the mail providers:**
   it sees the owner's phone number and the timing of every check-in, so it
   learns when the switch is approaching activation and, for the duress alert
-  (ADR 0023 clause 7.5), that a third party was contacted. T-063 criterion 6
-  requires `README.md` to state it.
+  (ADR 0023 clause 7.5), that a third party was contacted. `README.md` states
+  it. **Correction, 2026-11-07:** this entry previously said "T-063 criterion 6
+  requires `README.md` to state it". That criterion no longer exists — it was
+  removed under Q-040, the owner's standing rule that no DoD criterion asserts
+  over documentation prose ("El criterio del README va fuera, no me
+  interesa"). The README paragraph itself is still written, and is still in
+  T-063's `scope.in`; what is gone is the command that checked it.
+* **seven.io has a sandbox environment, noted by the owner on 2026-11-07,**
+  usable in their words "to test in another phase". It is **not** for T-063:
+  that task's criterion 5 runs the whole server suite with the network
+  disabled, and that guard is unchanged. A live sandbox send belongs to a
+  later end-to-end delivery task. **No such task exists yet, deliberately:**
+  it cannot run until the owner creates the seven.io account and supplies an
+  API key, so it would enter the board already blocked on them, and the shape
+  of what it would test depends on what T-063 actually builds. It is recorded
+  here and in T-063's notes so whoever plans that phase finds it.
 * **Status:** **answered** (mail 2026-10-25, SMS 2026-11-03)
 
 ## Tasks waiting on the owner
@@ -1281,3 +1297,74 @@ Recommendations below are the planner's. They are not decisions.
 * **Blocks:** nothing. The board works either way.
 * **Status:** **partly answered 2026-11-07** (prose: no estimates). The harness
   question is **open**.
+
+### Q-040 May a DoD criterion assert over documentation prose?
+
+* **Question:** May a task's Definition of Done carry a criterion whose command
+  reads a document — a `.md` file, a README paragraph, a doc comment — and
+  asserts over its words?
+* **Answered 2026-11-07, as a standing rule, in the owner's words:**
+
+  > *"me molesta en general que haya tests testeando la documentacion. Eso ya lo
+  > revisaremos a fondo en un pase final antes de entregar. La documentacion
+  > esta viva durante el desarrollo, actualizala siempre."*
+
+  And on T-063's instance specifically: *"El criterio del README va fuera, no me
+  interesa."* And on keeping the document: *"Actualizalo."*
+* **What it means:** **no DoD criterion may assert over documentation prose** —
+  no grep, no test that opens a document and inspects its words, no pinned
+  literal sentence. The **documentation obligation stays**: documents are live
+  during development and updated continuously as part of the work that changes
+  what they describe, so a documentation duty belongs in a task's `scope.in`
+  and never in its `dod`. One thorough human documentation pass happens before
+  submission, ahead of 10 Feb 2027.
+* **Why, recorded because the rule outlives the conversation:** a test over
+  prose can only show that certain words appear, never that what they say is
+  true. This project already paid for that — a comment claimed 160 bits of
+  entropy while the code produced 100, and a verifier read the line, said it
+  had derived the figure, and passed it. A check pinning that sentence as a
+  literal would have passed too, certifying a false claim as *present* rather
+  than as *right*.
+* **What it does not touch:** a *person* who reads prose. Where a document must
+  be judged, the judgement is manual and the owner's (ADR 0014, ADR 0021).
+  T-036's criterion asking the owner to follow `docs/install.md` on a clean
+  machine is untouched and is the reference example.
+* **Recorded in:** ADR 0021, `## Amendment, 2026-11-07: no criterion asserts
+  over documentation prose` (which also withdraws that ADR's own row making a
+  required caveat in a doc comment automated); `docs/tasks/README.md`, which
+  carried the superseded lesson about pinning literal sentences and now records
+  that prose is not verified by command at all.
+* **Applied in:** T-063 (criterion removed, README obligation kept in
+  `scope.in`), T-036 (criterion removed, manual criterion kept).
+* **Status:** **answered 2026-11-07**
+
+### Q-041 Two further criteria read prose: does Q-040 reach them?
+
+* **Question:** Q-040 removed the two criteria the owner named. A survey of
+  every unfinished task found two more that read prose. Does the standing rule
+  reach them, and how?
+* **The two:**
+  1. **T-070 criterion 6** — a test pinning as literals the sentences in
+     `config.rs`'s module documentation that justify storing the owner's
+     password in clear, so their return fails. It reads a rustdoc comment, so
+     Q-040's letter covers it. But what it guards is a security justification
+     ADR 0024 records as **wrong**, so deleting the check without replacing it
+     drops a real guard. **Planner's recommendation: rewrite it to execute the
+     property** — that the login verifies against an Argon2id hash — and move
+     the comment's removal to `scope.in`. That satisfies Q-040 and ADR 0021
+     together: a claim about the code is proved by the code, never by the
+     sentence describing it.
+  2. **T-029 criterion 6** — a frontend test that the destroy dialog states a
+     lost destruction key cannot be recovered and that backups of the data
+     directory are not reached. This is **UI copy, not a project document**,
+     and the boundary is genuinely unclear: contest rule 3 is judged on exactly
+     this wording, so a test that the warning is on screen reads more like a
+     behaviour check than a documentation check. **The planner does not have a
+     recommendation**; it is the owner's call whether Q-040 reaches the
+     interface. T-029's criterion 7, the manual usability judgement, is
+     unaffected either way.
+* **Why they were not changed:** the owner ruled on two named criteria. Acting
+  on these two without them would be the planner answering its own question.
+* **Blocks:** readying T-070 and T-029. Both carry a do-not-ready note in their
+  own `notes` pointing here.
+* **Status:** open
