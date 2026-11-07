@@ -424,11 +424,14 @@ worktree-list: ## List the active worktrees
 # destructive hangs off its success: when `git worktree remove` refuses on
 # uncommitted work, the tree keeps its `.env` and its caches, and this target
 # fails. Deleting the `.env` ahead of the removal would leave a surviving tree
-# resolving to `eternia` again, sharing the main tree's cache.
+# resolving to `eternia` again, sharing the main tree's cache. Files written
+# from a container are root-owned and would make git fail part-way through the
+# removal, so the tree is handed back to the user first.
 .PHONY: worktree-clean
 worktree-clean: ## Remove a worktree and the Docker images and volumes it built (N=name)
 	@test -n "$(N)" || { echo "usage: make worktree-clean N=name"; exit 2; }
 	@project=$$(bash scripts/compose_project.sh "../eternia-$(N)"); \
+	bash scripts/reclaim_worktree.sh "../eternia-$(N)" || exit 1; \
 	git worktree remove "../eternia-$(N)" || { \
 		echo "worktree $(N) was not removed; its .env and caches are untouched" >&2; \
 		exit 1; \
