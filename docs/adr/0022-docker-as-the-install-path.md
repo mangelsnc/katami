@@ -165,6 +165,24 @@ The same image runs natively on Linux and under Docker Desktop on Windows and
 macOS. The risk that a jury reads rule 2 as asking for native binaries is
 ADR 0019's and is not reopened here (Q-021).
 
+> **Amendment of 2026-11-03 withdrawn on 2026-11-07.** The amendment recorded
+> here said that
+> [ADR 0025](0025-native-binaries-as-the-primary-distribution.md) made native
+> binaries the primary distribution path, leaving this ADR's container install
+> as a supported second one. **The owner rejected ADR 0025 on 2026-11-07** and
+> deferred native packaging to a possible review in January 2027, so the
+> amendment is void: **the image is once again the only artefact rule 2 is
+> answered with**, and "one artefact to verify" is an argument this ADR may
+> lean on again. Option B below is likewise rejected on its original grounds --
+> ADR 0003 permits no build host outside a container, since the exception
+> ADR 0025 proposed there was withdrawn with it.
+>
+> **What does not revert is the fact the organisers supplied.** Asked on
+> 2026-11-03 how they read rule 2, they answered that it is preferable that
+> Docker not be necessary. This ADR requires Docker, so that preference is
+> **unmet, knowingly, as an accepted risk against an eliminatory rule**, and
+> not an open question. Q-021 is closed on those terms.
+
 ### Consequences
 
 * Good, because the owner runs exactly the artefact the project verifies, so

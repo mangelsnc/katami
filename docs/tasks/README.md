@@ -207,6 +207,27 @@ make board
   human no longer has to read something, name an **adversarial** mutation it
   must survive, not only a crude one.
 
+* **No criterion asserts over documentation prose** (ADR 0021, amendment of
+  2026-11-07). This lesson used to end differently: it said that where the
+  artefact is prose, pin the exact sentences as literals and fail on any
+  change, so a human decides. **That is withdrawn.** The owner's standing rule
+  of 2026-11-07 is that documentation is not verified by command at all — no
+  grep, no test that opens a `.md` file or a doc comment and inspects its
+  words, no pinned literal. A test over prose can only show that certain words
+  appear, never that what they say is true; pinning the 160-bit comment as a
+  literal would have certified a false claim as *present*, which is not the
+  same as *right*. What survives of the old lesson is its finding, which is now
+  the reason for the rule: a command cannot decide what a sentence means.
+
+  Two things this does **not** remove. The **documentation obligation** stays —
+  docs are live during development and updated continuously as part of the work
+  that changes them, so a documentation duty belongs in a task's `scope.in` and
+  never in its `dod`. And a **person** reading prose stays: where a document
+  must be judged, the judgement is manual and the owner's (ADR 0014). A
+  criterion asking the owner to follow the install guide on a clean machine is
+  exactly what manual is for. One thorough human documentation pass happens
+  before submission, ahead of 10 Feb 2027.
+
 * **Isolate each probe.** The same check first appeared to catch that
   affirmation, but only because the probe had broken a second claim on the
   next line, and the failure named that one instead. A test reporting success
@@ -249,4 +270,30 @@ make board
 * **Documentation is part of the claim boundary.** If a design deliberately
   does *not* provide something, the README and the rustdoc must say so, not
   just the ADR. T-004 was returned because the README still promised a fix
-  that had already shipped as something else.
+  that had already shipped as something else. Since 2026-11-07 that obligation
+  is carried in `scope.in` and checked by a person, never by a DoD criterion:
+  see the prose rule above and ADR 0021's amendment.
+
+* **A stub that shadows a binary on `PATH` must dispatch to the real one by
+  absolute path, captured before `PATH` is changed.** Take it first --
+  `real=$(command -v docker)` -- and then `exec "$real" "$@"`. Calling
+  `command docker` from inside the stub does **not** escape it: `command` only
+  bypasses shell *functions*, so the `PATH` lookup finds the stub again and it
+  re-enters itself. Writing the criterion for T-075 on 2026-11-03 forkbombed
+  the owner's machine this way. Note what did not save it: the work was in a
+  worktree, and **a worktree isolates files, not the host's process space**, so
+  no rule about where to mutate prevents this one. The guard is in how the stub
+  is written.
+
+* **A check that silently stops meaning what it says is worse than one that
+  fails loudly.** `scripts/check_worktree_cache_isolation.sh` does
+  `cd "$root"`, where `$root` is the tree the script lives in, then creates a
+  further worktree beneath it. Run from the main tree it proves what its name
+  claims; **run from a worktree it exits 0 while proving worktree-vs-worktree
+  isolation**, and its success line still says "worktree and main tree have
+  separate /work/target". Found while surveying for T-075.
+  `check_worktree_project_name.sh` has the same `cd`, but it asserts the main
+  tree's Compose project is exactly `eternia`, so from a worktree it **fails**
+  -- and that loud failure got attention within minutes, while the quiet one
+  had been passing for days. When a check's meaning depends on where it is run,
+  make it assert where it is running.

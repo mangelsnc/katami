@@ -57,6 +57,22 @@ Chosen option: **A**.
 
 ### How rule 2 is met
 
+> **Operative again as of 2026-11-07.** On 2026-11-03 this section was marked
+> superseded in part by
+> [ADR 0025](0025-native-binaries-as-the-primary-distribution.md), which made
+> native binaries the primary distribution path. **The owner rejected ADR 0025
+> on 2026-11-07** and deferred native packaging to a possible review in January
+> 2027, so this section and the owner's decision of 2026-10-19 below it are the
+> project's answer to rule 2 once more, unamended.
+>
+> **What changed, and is carried here as a known risk rather than resolved:**
+> the organisers were asked on 2026-11-03 how they read rule 2 and answered
+> that **it is preferable that Docker not be necessary**. The container path
+> does not meet that preference. The risk this section's last `Consequences`
+> bullet records is therefore no longer hypothetical -- it is confirmed and
+> **accepted deliberately**, against an eliminatory rule, because Docker stays
+> the working and shipping path to 10 Feb 2027.
+
 * **Cross-platform** by the container: the same image runs on Linux natively
   and on Windows and macOS through Docker Desktop. The browser side is any
   current browser on any system, including the heirs' phones.
@@ -69,14 +85,26 @@ Chosen option: **A**.
   `make verify-repro` target builds twice from clean state and fails if the two
   binaries differ.
 
-**Native binaries are not part of this decision.** A Linux binary is the image's
+**Native binaries are not part of this decision.** (Withdrawn on 2026-11-03 by
+ADR 0025 and **restored on 2026-11-07** when the owner rejected it. The
+technical account below never stopped being accurate; it is what a revival of
+native packaging would have to solve.) A Linux binary is the image's
 payload and comes for free. A Windows binary can likely be cross-compiled in the
 container. A macOS binary cannot be built in a Linux container without Apple's
 SDK, whose licence does not permit that, so it would need a macOS build host,
 which ADR 0003 does not allow. If native binaries become necessary, that is a
 new decision.
 
-> **Owner's decision (2026-10-19).** The container is the entry's answer to
+> **Owner's decision (2026-10-19) -- stands.** It was marked superseded on
+> 2026-11-03 by ADR 0025 and is **operative again from 2026-11-07**, when the
+> owner rejected that ADR.
+>
+> One half of it did not survive and is corrected here: the organisers **were**
+> asked, on 2026-11-03, and answered that Docker should preferably not be
+> necessary. The other half -- accepting the risk rather than resolving it --
+> is what the owner re-affirmed on 2026-11-07, now knowing the answer.
+>
+> The container is the entry's answer to
 > rule 2, and the organisers will not be asked how they read it. The risk is
 > accepted as stated below rather than resolved.
 >
@@ -111,7 +139,12 @@ non-technical owner is documentation work, tracked as a task.
   lockfile has to stay reproducible.
 * Bad, because "runs on Windows and macOS" means "runs under Docker Desktop".
   A jury may read rule 2 as asking for native binaries. That risk is stated
-  here rather than discovered at judging.
+  here rather than discovered at judging. **It materialised**: the organisers
+  answered on 2026-11-03 that Docker preferably should not be necessary. The
+  response proposed, ADR 0025, was **rejected by the owner on 2026-11-07**, who
+  deferred native packaging to a possible review in January 2027. The risk is
+  therefore **accepted knowingly and left unmet** against an eliminatory rule,
+  which is a stronger statement than the one originally written here.
 * Bad, because embedding the frontend means every frontend change rebuilds the
   binary. Development uses Vite's dev server against the API to avoid that.
 

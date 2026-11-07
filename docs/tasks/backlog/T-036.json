@@ -4,7 +4,7 @@
   "why": "Contest rule 3 is eliminatory: install and use must be simple for non-technical people. ADR 0018 admits the biggest obstacle: the instance must be online, reachable over HTTPS by the owner's mail client and by the heirs, and backed up, or the heirs' shares open nothing. ADR 0019 commits only to one image and one configuration file. A guide that walks an owner from nothing to a reachable, backed-up instance is what turns that into something a non-technical person can do.",
   "scope": {
     "in": [
-      "docs/install.md in English: running the image with deploy/compose.yml, the configuration file with every field explained, reaching it over HTTPS through a reverse proxy, backing up and restoring the data directory, choosing the switch's margin",
+      "docs/install.md in English: running the image with deploy/compose.yml, the configuration file with every field explained, reaching it over HTTPS through a reverse proxy, backing up and restoring the data directory, choosing the switch's margin. The guide is written and kept current as part of the work, but NO DoD criterion asserts over its prose: ADR 0021's amendment of 2026-11-07 forbids that, and the only check on the guide's content is the owner's manual criterion",
       "An example configuration file deploy/eternia.example.toml that the server accepts",
       "A test that loads the example configuration through the real loader"
     ],
@@ -18,10 +18,6 @@
     {
       "check": "The example configuration in the repository loads and validates through the server's real loader",
       "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config example_configuration_loads -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
-    },
-    {
-      "check": "The guide has sections for running, configuring, HTTPS, backup and restore",
-      "verify": "python3 -c \"import re,sys;s=open('docs/install.md').read();h=[l.lower() for l in s.splitlines() if l.startswith('## ')];need=['run','config','https','backup','restore'];miss=[n for n in need if not any(n in x for x in h)];sys.exit(f'missing sections: {miss}') if miss else None\""
     },
     {
       "check": "Owner judgement: follow docs/install.md on a clean machine as far as a running instance reachable at an HTTPS address. Judge whether a non-technical owner could do it without asking anyone, and whether the backup section makes clear that losing the data directory makes every heir's share useless",
@@ -43,7 +39,7 @@
     },
     {
       "step": "make verify T=T-036",
-      "expect": "after the work: 3 pass, 0 fail, 1 manual awaiting the owner"
+      "expect": "after the work: 2 pass, 0 fail, 1 manual awaiting the owner"
     }
   ],
   "depends_on": [
@@ -55,7 +51,7 @@
     "0019"
   ],
   "estimate_h": 4,
-  "notes": "Source: contest rule 3 and ADR 0018 'Consequences'. Criterion 1 adds a test to T-030's file; that is deliberate, the example must stay loadable as the configuration grows. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: touches docs/, deploy/ and one test in crates/server.",
+  "notes": "Source: contest rule 3 and ADR 0018 'Consequences'. Criterion 1 adds a test to T-030's file; that is deliberate, the example must stay loadable as the configuration grows. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: touches docs/, deploy/ and one test in crates/server.\n\nTHE SECTIONS CRITERION IS GONE (2026-11-07). What was criterion 2, a python check that docs/install.md carried headings for running, configuring, HTTPS, backup and restore, was removed under the owner's standing rule of 2026-11-07 (ADR 0021's amendment, Q-040): no DoD criterion asserts over documentation prose. The guide itself is unchanged in scope. Criteria are positional, so what were 4 are now 3: the manual criterion is now 2 and make check is now 3.\n\nWHERE THE HTTPS COVERAGE NOW RESTS, said plainly so nobody later reads it as an oversight: with the sections check gone, NOTHING automated touches the guide's HTTPS content. The entire remaining coverage of HTTPS -- that the section exists at all, that it is honest about the project supporting no specific path (Q-028), and that a non-technical owner could act on it -- rests on the owner's manual criterion, which asks them to follow the guide on a clean machine as far as a running instance reachable at an HTTPS address. That is deliberate and is what ADR 0021 says a manual criterion is for. It also means this task cannot close without the owner, which was already true.",
   "log": [
     {
       "ts": "2026-10-18T18:32:02Z",
@@ -68,6 +64,18 @@
       "agent": "planner",
       "action": "note",
       "note": "Two findings from the T-027 verifier that belong with the install guide.\n\nNothing enforces changing the default login. deploy/eternia.toml ships ownerPassword = 'change-this-before-you-expose-the-instance', and the verifier agreed that is an instruction rather than a shipped credential - but an owner who ignores both the comment and the password text gets a running instance on 0.0.0.0:8080 with a publicly known login. A startup refusal on that sentinel value would be cheap and belongs with the guide that tells the owner to change it.\n\nTwo tags name the same artefact: make image builds eternia:local, while deploy/compose.yml runs eternia-instance:local built by make install. Both correct per their own scope, but a trap for whoever documents the path."
+    },
+    {
+      "ts": "2026-11-07T10:15:46Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-028 answered 2026-11-07: the project supports and documents NO specific HTTPS path. The owner deploys as their own technical skill allows (their words: it is irrelevant where the owner runs it, and down to their technical experience); in practice certbot/Let's Encrypt, or a bought certificate. This UNBLOCKS the guide's HTTPS section, which was waiting on Q-028 -- it is written as 'you must arrange this', not as a supported procedure. PLANNER RECOMMENDATION, offered to the owner on 2026-11-07 and neither accepted nor rejected by them, so it is a recommendation and not a decision: the HTTPS section should state plainly that a public address with a valid certificate is REQUIRED and WHY -- the check-in link is opened from the owner's phone away from home, and the heirs' unlock page must be reachable from the heirs' own homes, without which there is no inheritance at all. It may name certbot/Let's Encrypt as the common case while making clear the project does not support or document it. Reason it belongs HERE rather than in a new task: criterion 2 already requires an HTTPS section and scope.in already names it, so this is the content of existing scope, not an addition; and criterion 3 asks the owner to judge whether a non-technical owner could follow the guide alone, a judgement only worth taking against a guide honest about what it does not do for them. If the owner rejects the recommendation, the HTTPS section stays but drops the 'required, and why' framing; no criterion changes either way."
+    },
+    {
+      "ts": "2026-11-07T10:29:28Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Owner's standing rule of 2026-11-07 applied: no DoD criterion asserts over documentation prose (ADR 0021 amendment, Q-040). Removed the criterion checking that docs/install.md has sections for running, configuring, HTTPS, backup and restore; the owner confirmed its removal. The manual criterion asking the owner to follow the guide on a clean machine is UNTOUCHED -- a test that reads prose is out, a person who reads prose stays. The DoD goes from 4 criteria to 3 and the list is positional, so the manual criterion moved from 3 to 2 and make check from 4 to 3; manual_check step 3 was corrected. Notes now state that with the sections check gone the task's whole HTTPS coverage rests on that manual criterion, so the gap is recorded rather than discovered later. The planner's unruled-on recommendation of earlier today about stating the public-address-and-certificate requirement is left standing as a recommendation."
     }
   ]
 }
