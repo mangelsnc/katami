@@ -89,6 +89,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Owner's standing rule of 2026-11-07 applied: no DoD criterion asserts over documentation prose (ADR 0021 amendment, Q-040). Removed the criterion requiring a test that README.md states what the SMS vendor learns -- the owner: \"El criterio del README va fuera, no me interesa.\" The README obligation itself is KEPT, in scope.in, where it is written and updated as part of the work but verified by nobody's command; the owner confirmed the documentation stays (\"Actualizalo\"). The DoD goes from 7 criteria to 6 and the list is positional, so the make check criterion moved from 7 to 6; manual_check step 3 was corrected to the new numbering. Also recorded in notes: seven.io has a sandbox, for a later phase and NOT for this task -- criterion 5's no-network guard is unchanged -- and any live test waits on the owner creating the account and supplying a key."
+    },
+    {
+      "ts": "2026-11-07T10:34:54Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
     }
   ]
 }

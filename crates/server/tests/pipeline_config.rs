@@ -7,7 +7,7 @@
 use eternia_server::config::{Config, ConfigError};
 use eternia_server::pipeline::{
     Channel, Delivery, Duration, Message, OutboxProvider, PipelineConfig, PipelineError, Provider,
-    ProviderType, OUTBOX_DIRECTORY,
+    ProviderType, SevenIoProvider, OUTBOX_DIRECTORY,
 };
 
 const MAIL_API_KEY: &str = "sk-live-the-owners-mail-credential";
@@ -525,5 +525,262 @@ fn one_rejection_carries_the_missing_channel() {
     assert!(
         mail_text.contains("add a step on mail") && !mail_text.contains("add a step on SMS"),
         "the SMS-only pipeline is told to add mail: {mail_text}"
+    );
+}
+
+// ── The SMS provider against a stubbed gateway ──────────────────────────────
+//
+// Nothing here reaches seven.io. The stub listens on loopback, which is why
+// the whole file passes with outbound network disabled.
+
+const SEVEN_IO_KEY: &str = "sevenio-live-the-owners-api-key";
+const SEVEN_IO_SENDER: &str = "Eternia";
+
+/// What one request to the stub carried.
+struct StubRequest {
+    headers: Vec<(String, String)>,
+    body: String,
+}
+
+impl StubRequest {
+    fn header(&self, name: &str) -> Option<&str> {
+        self.headers
+            .iter()
+            .find(|(key, _)| key.eq_ignore_ascii_case(name))
+            .map(|(_, value)| value.as_str())
+    }
+}
+
+/// A loopback server that answers one request with a canned response and
+/// hands the request it received back to the test.
+struct Stub {
+    address: std::net::SocketAddr,
+    received: std::sync::mpsc::Receiver<StubRequest>,
+}
+
+impl Stub {
+    fn answering(status_line: &'static str, body: &'static str) -> Self {
+        let listener =
+            std::net::TcpListener::bind("127.0.0.1:0").expect("a loopback port is available");
+        let address = listener.local_addr().expect("the socket has an address");
+        let (sender, received) = std::sync::mpsc::channel();
+
+        std::thread::spawn(move || {
+            use std::io::{BufRead, BufReader, Read, Write};
+
+            let (mut stream, _) = listener.accept().expect("the provider connects");
+            let mut reader = BufReader::new(stream.try_clone().expect("the stream clones"));
+
+            let mut request_line = String::new();
+            reader.read_line(&mut request_line).expect("a request line");
+
+            let mut headers = Vec::new();
+            loop {
+                let mut line = String::new();
+                reader.read_line(&mut line).expect("a header line");
+                let line = line.trim_end();
+                if line.is_empty() {
+                    break;
+                }
+                let (name, value) = line.split_once(':').expect("a header is name: value");
+                headers.push((name.trim().to_string(), value.trim().to_string()));
+            }
+
+            let length: usize = headers
+                .iter()
+                .find(|(name, _)| name.eq_ignore_ascii_case("content-length"))
+                .map(|(_, value)| value.parse().expect("a numeric content length"))
+                .unwrap_or(0);
+            let mut raw = vec![0u8; length];
+            reader.read_exact(&mut raw).expect("the whole body arrives");
+
+            let _ = sender.send(StubRequest {
+                headers,
+                body: String::from_utf8(raw).expect("the body is text"),
+            });
+            let _ = write!(
+                stream,
+                "{status_line}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = stream.flush();
+        });
+
+        Self { address, received }
+    }
+
+    fn endpoint(&self) -> String {
+        format!("http://{}/api/sms", self.address)
+    }
+
+    fn request(&self) -> StubRequest {
+        self.received
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .expect("the provider sent a request to the stub")
+    }
+}
+
+fn sms_settings() -> eternia_server::pipeline::ProviderSettings {
+    toml::from_str(&format!(
+        r#"apiKey = "{SEVEN_IO_KEY}"
+from = "{SEVEN_IO_SENDER}""#
+    ))
+    .expect("the settings parse")
+}
+
+const ACCEPTED_BODY: &str = r#"{"success":"100","messages":[{"id":"1","success":true}]}"#;
+
+#[test]
+fn the_sms_provider_reports_an_accepted_send() {
+    let stub = Stub::answering("HTTP/1.1 200 OK", ACCEPTED_BODY);
+    let provider = SevenIoProvider::at(&stub.endpoint(), &sms_settings());
+
+    let delivery = provider.send(&Message {
+        recipient: "+34600000000".to_string(),
+        subject: "Eternia check-in".to_string(),
+        body: "https://eternia.example/check-in/0123456789abcdef".to_string(),
+    });
+
+    assert_eq!(delivery, Delivery::Accepted);
+
+    let request = stub.request();
+    assert_eq!(
+        request.header("X-Api-Key"),
+        Some(SEVEN_IO_KEY),
+        "the API key goes in the header seven.io documents"
+    );
+    assert_eq!(
+        request.body,
+        format!(
+            "to=%2B34600000000&text=https%3A%2F%2Feternia.example%2Fcheck-in%2F0123456789abcdef&from={SEVEN_IO_SENDER}"
+        ),
+        "the request carries the recipient and the body it was given"
+    );
+}
+
+#[test]
+fn an_sms_failure_carries_no_credential() {
+    for (status_line, body) in [
+        ("HTTP/1.1 200 OK", r#"{"success":"900"}"#),
+        ("HTTP/1.1 401 Unauthorized", "unauthorized"),
+        ("HTTP/1.1 500 Internal Server Error", "boom"),
+    ] {
+        let stub = Stub::answering(status_line, body);
+        let provider = SevenIoProvider::at(&stub.endpoint(), &sms_settings());
+
+        let delivery = provider.send(&Message {
+            recipient: "+34600000000".to_string(),
+            subject: "Eternia check-in".to_string(),
+            body: "https://eternia.example/check-in/0123456789abcdef".to_string(),
+        });
+
+        let reason = match delivery {
+            Delivery::Failed(reason) => reason,
+            Delivery::Accepted => panic!("{status_line} with {body} is not an accepted send"),
+        };
+        assert!(
+            !reason.contains(SEVEN_IO_KEY),
+            "the failure carries the API key: {reason}"
+        );
+    }
+
+    // A gateway that is not there at all: the one failure whose string the
+    // provider does not write itself.
+    let unreachable = {
+        let listener =
+            std::net::TcpListener::bind("127.0.0.1:0").expect("a loopback port is available");
+        listener.local_addr().expect("the socket has an address")
+    };
+    let provider = SevenIoProvider::at(&format!("http://{unreachable}/api/sms"), &sms_settings());
+
+    let delivery = provider.send(&Message {
+        recipient: "+34600000000".to_string(),
+        subject: "Eternia check-in".to_string(),
+        body: "https://eternia.example/check-in/0123456789abcdef".to_string(),
+    });
+
+    let reason = match delivery {
+        Delivery::Failed(reason) => reason,
+        Delivery::Accepted => panic!("a closed port is not an accepted send"),
+    };
+    assert!(
+        !reason.contains(SEVEN_IO_KEY),
+        "the transport failure carries the API key: {reason}"
+    );
+}
+
+fn sevenio_config() -> String {
+    card_shaped_config().replace(
+        &format!(
+            r#"id = "backup-sms"
+type = "outbox"
+settings = {{ token = "{SMS_TOKEN}" }}"#
+        ),
+        &format!(
+            r#"id = "backup-sms"
+type = "sevenio"
+settings = {{ apiKey = "{SEVEN_IO_KEY}", from = "{SEVEN_IO_SENDER}" }}"#
+        ),
+    )
+}
+
+#[test]
+fn sms_credentials_are_redacted_in_debug() {
+    let text = sevenio_config();
+    assert!(
+        text.contains(r#"type = "sevenio""#),
+        "the fixture declares the SMS provider"
+    );
+    let config = Config::parse(&text).expect("the configuration is valid");
+
+    let rendered = format!("{config:?}");
+
+    for value in [SEVEN_IO_KEY, SEVEN_IO_SENDER, "apiKey", "from"] {
+        assert!(
+            !rendered.contains(value),
+            "the debug output carries the setting {value}:\n{rendered}"
+        );
+    }
+    assert!(
+        rendered.contains("backup-sms") && rendered.contains("SevenIo"),
+        "the rest of the configuration stays legible:\n{rendered}"
+    );
+}
+
+/// The provider is declared under `smsProviders`, so a pipeline that names it
+/// beside a mail step is two channel types and passes ADR 0023's minimum.
+#[test]
+fn the_sms_provider_satisfies_the_channel_minimum() {
+    let pipeline = pipeline_of(&sevenio_config());
+
+    assert_eq!(pipeline.sms_providers.len(), 1);
+    assert_eq!(
+        pipeline.sms_providers[0].provider_type,
+        ProviderType::SevenIo
+    );
+    assert_eq!(pipeline.channel_of("backup-sms"), Some(Channel::Sms));
+    assert_eq!(pipeline.channel_of("primary-mail"), Some(Channel::Mail));
+    pipeline
+        .validate()
+        .expect("one mail step and one seven.io step are two channel types");
+
+    // Without the mail step the same provider is one channel type, so what
+    // passed above is the provider's own channel and not a weakened rule.
+    let sms_only = sevenio_config()
+        .replace(r#"id = "primary-mail""#, r#"id = "primary-sms""#)
+        .replace("[[pipeline.mailProviders]]", "[[pipeline.smsProviders]]")
+        .replace(
+            r#"provider = "primary-mail""#,
+            r#"provider = "primary-sms""#,
+        );
+    assert!(
+        !sms_only.contains("mailProviders"),
+        "the second fixture is SMS only"
+    );
+    assert_eq!(
+        rejection_of(&sms_only),
+        PipelineError::SingleChannelType {
+            missing: Channel::Mail
+        }
     );
 }

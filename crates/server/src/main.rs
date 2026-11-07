@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use eternia_server::check_in::{ConfiguredProviders, ProviderSet};
-use eternia_server::pipeline::{OutboxProvider, Provider};
+use eternia_server::pipeline::{OutboxProvider, Provider, ProviderType, SevenIoProvider};
 use eternia_server::throttle::{Clock, SystemClock};
 use eternia_server::{router, runner, Config, Instance};
 
@@ -90,8 +90,7 @@ async fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// One provider per declared id. Only the outbox exists, and it delivers
-/// nothing (ADR 0016).
+/// One provider per declared id, built from the type the owner declared.
 fn built_providers(instance: &Instance) -> Arc<dyn ProviderSet> {
     let config = instance.config();
     let pipeline = config
@@ -103,7 +102,10 @@ fn built_providers(instance: &Instance) -> Arc<dyn ProviderSet> {
         .iter()
         .chain(pipeline.sms_providers.iter())
         .map(|declared| {
-            let provider: Arc<dyn Provider> = Arc::new(OutboxProvider::new(&config.data_directory));
+            let provider: Arc<dyn Provider> = match declared.provider_type {
+                ProviderType::Outbox => Arc::new(OutboxProvider::new(&config.data_directory)),
+                ProviderType::SevenIo => Arc::new(SevenIoProvider::new(&declared.settings)),
+            };
             (declared.id.clone(), provider)
         })
         .collect();
