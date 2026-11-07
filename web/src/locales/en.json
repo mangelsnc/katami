@@ -79,6 +79,7 @@
     "confirm": "Yes, I am here",
     "confirmed": "Thank you. Your check-in is recorded and the countdown starts again.",
     "spent": "This link no longer works. It was already used, or a newer one has replaced it. Check your inbox for the most recent message, or sign in to your instance.",
-    "failed": "The check-in could not be recorded. Try again, and if it keeps failing, sign in to your instance."
+    "failed": "The check-in could not be recorded. Try again, and if it keeps failing, sign in to your instance.",
+    "unchecked": "Eternia could not check whether this link still works. You can still press the button below; if that does not work, sign in to your instance."
   }
 }

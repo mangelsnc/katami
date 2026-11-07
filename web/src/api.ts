@@ -26,7 +26,11 @@ export type CreatedVault = {
   shares: HeirShare[]
 }
 
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  constructor(readonly status: number) {
+    super(String(status))
+  }
+}
 
 async function send(path: string, init?: RequestInit): Promise<unknown> {
   const response = await fetch(path, {
@@ -34,7 +38,7 @@ async function send(path: string, init?: RequestInit): Promise<unknown> {
     headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
   })
   if (!response.ok) {
-    throw new ApiError(String(response.status))
+    throw new ApiError(response.status)
   }
   return response.status === 204 ? null : response.json()
 }
@@ -71,7 +75,9 @@ export async function createVault(
   })) as CreatedVault
 }
 
-export type CheckInState = 'live' | 'spent'
+// 'unknown' is any failed read that is not a 410: the server answers 410 for
+// every unusable token, so nothing else proves the link is dead.
+export type CheckInState = 'live' | 'spent' | 'unknown'
 
 // A GET only reads whether the link is still usable. The instance treats it
 // as inert on purpose: mail gateways open links on their own, so opening one
@@ -80,9 +86,13 @@ export async function readCheckIn(token: string): Promise<CheckInState> {
   try {
     await send(`/api/check-in/${encodeURIComponent(token)}`)
     return 'live'
-  } catch {
-    return 'spent'
+  } catch (error) {
+    return isGone(error) ? 'spent' : 'unknown'
   }
+}
+
+export function isGone(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 410
 }
 
 // The confirmation button's target, and the only request that checks in.

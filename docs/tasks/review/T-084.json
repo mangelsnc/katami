@@ -1,0 +1,282 @@
+{
+  "id": "T-084",
+  "title": "Build the check-in confirmation page, which reads on load and posts only when its button is pressed",
+  "why": "T-032 built the server half of the dead man's switch's check-in: GET /api/check-in/{token} is inert and only POST checks in, because mail gateways and link scanners open links on their own. The page the owner lands on from the notice does not exist, so today the link in every check-in message opens the owner's login instead of a button. A page that posted on mount, from a watcher or on a retry would reopen from the browser the hole the server closed: a spam filter would keep the switch disarmed while the owner was dead. T-032 criterion 9 recorded the page as David's (owner, 2026-10-25); this task gives that work its own verifiable contract, written down in docs/notes/for-david-web-decisions.md, section 'The check-in page, and the one rule it must not break'. The first build, reviewed on 2026-11-07, showed the 'link no longer works' copy and hid the button for any failed read, a 500 or a dropped connection included, and sent /check-in/<token>/ to the owner's login with a session probe; the owner asked for both to be fixed inside this task. An owner who meets a false 'dead link' on a passing server error is told to go looking for another message when one press would have checked in.",
+  "scope": {
+    "in": [
+      "A component web/src/components/CheckInPage.vue, written as <script setup lang=\"ts\">, taking the token as a prop",
+      "App.vue rendering it, inside the existing header with the language switcher, when window.location.pathname is /check-in/<token> or /check-in/<token>/ (one trailing slash); the token is that single path segment without the slash, passed as is (api.ts escapes it; see notes for why that is accepted). App.vue keeps its opening tag <script setup lang=\"ts\"> verbatim: criterion 19 anchors on it. Its route pattern stays the literal match(/^\\/check-in\\/([^/]+)\\/?$/), occurring once: criteria 21 to 24 anchor on it",
+      "On that path App.vue sends no owner request at all: no hasSession, no listVaults, no logout button, no login form",
+      "On mount the page calls readCheckIn(token) and nothing else; 'live' renders checkIn.title, lead, why and the confirm button; 'spent' is a render branch showing checkIn.spent and no button, not an error boundary; 'unknown' renders title, lead, why, the notice checkIn.unchecked and the confirm button, and is never re-read automatically",
+      "confirmCheckIn(token) called from the button's click handler only. Success renders checkIn.confirmed and removes the button; a POST answered 410 renders checkIn.spent and removes the button; any other failure renders checkIn.failed and leaves the button, so a retry is another press and never automatic",
+      "The button disabled while its POST is in flight, so a double click is one check-in attempt",
+      "Frontend tests that mount App at /check-in/<token> with fetch stubbed globally, not with ./api mocked, so any request the page or the shell makes is recorded on the wire",
+      "Keys added to both catalogues if a state needs copy that checkIn does not have (the parity test already enforces both)",
+      "web/src/api.ts: readCheckIn resolves 'spent' only when the server answers 410 Gone, which crates/server/src/check_in_routes.rs returns for every unusable token (used, superseded or never issued). Anything else that is not a success resolves to a new state 'unknown' and never throws: a 404 (an instance with no [pipeline], or no route), a 5xx, a rejected fetch. It still sends only a GET. Its signature line `export async function readCheckIn(token: string): Promise<CheckInState> {` stays verbatim: criterion 18 anchors on it. How confirmCheckIn exposes a 410 to the page (a status on ApiError, a return value) is the implementer's choice",
+      "A new key checkIn.unchecked in en.json and es.json. Meaning: Eternia could not check whether this link still works; pressing the button is still possible; if that fails, sign in to the instance. It must not say or imply the link is dead. Exact wording is the owner's, judged in criterion 12",
+      "web/src/check-in-api.test.ts gains one test (criterion 14). Its five existing tests stay as they are: a_spent_link_reads_as_spent_rather_than_throwing still holds, because 410 is exactly the dead-link answer",
+      "New tests in web/src/check-in-page.test.ts for criteria 15, 16, 17 and 20"
+    ],
+    "out": [
+      "The code field for checkInPin and the duress PIN: T-067 adds it to this page, with its own criteria on the copy never mentioning duress",
+      "vue-router or any other new runtime dependency: see notes for why App.vue's own path check is enough",
+      "Any change to crates/server: the GET/POST contract, the SPA fallback and the token are T-032's and are done",
+      "The dashboard's own check-in button for the logged-in owner: T-037",
+      "Changing the existing checkIn copy beyond what a missing state needs; wording is the owner's manual criterion",
+      "The heirs' unlock page and any routing it may need: T-034",
+      "Changing how tokens are encoded or escaped: the server's tokens are lowercase hex, so the single encodeURIComponent in api.ts is a no-op on every real token (see notes)",
+      "Any automatic re-read or retry, of the GET or of the POST: on 'unknown' the page waits for a press like on 'live'",
+      "Other path shapes: /check-in/ with no token, more than one segment, or more than one trailing slash keep falling through to the owner's screens (criteria 20 to 24)",
+      "docs/notes/for-david-web-decisions.md: its check-in section stays as written; this task's scope and notes are the current contract"
+    ]
+  },
+  "dod": [
+    {
+      "check": "On load the check-in route sends exactly one request, GET /api/check-in/a-token, and nothing else: no session probe, no vault list, no POST. The test mounts App at /check-in/a-token with fetch stubbed globally, flushes promises and runs every pending timer before asserting the whole recorded list",
+      "verify": "make web-test-one T=check_in_page_sends_only_a_read_on_load"
+    },
+    {
+      "check": "No POST is sent before the button is pressed, even after every pending timer has run; one press sends exactly one POST to /api/check-in/a-token; and running the timers again afterwards sends nothing more",
+      "verify": "make web-test-one T=check_in_page_posts_only_on_button"
+    },
+    {
+      "check": "A page that posts on mount makes check_in_page_posts_only_on_button fail with its own assertion: an onMounted hook that POSTs straight to the API with fetch is injected after the component's script opening tag, and the test must report one failed test, not a missing or uncompilable one",
+      "verify": "test -f web/src/components/CheckInPage.vue && b=$(mktemp) && cp web/src/components/CheckInPage.vue \"$b\" && { if python3 -c \"p='web/src/components/CheckInPage.vue';s=open(p).read();k='<script setup lang=\\\"ts\\\">';assert s.count(k)==1,'mutation did not apply: <script setup lang=\\\"ts\\\"> does not occur exactly once in web/src/components/CheckInPage.vue';m=s.replace(k,k+\\\"\\nimport { onMounted as mutantMounted } from 'vue'\\nmutantMounted(() => { void fetch(window.location.pathname.replace('/check-in/', '/api/check-in/'), { method: 'POST' }) })\\n\\\",1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\"; then out=$(make web-test-one T=check_in_page_posts_only_on_button 2>&1); else out=\"mutation did not apply\"; fi; cp \"$b\" web/src/components/CheckInPage.vue; rm -f \"$b\"; echo \"$out\" | grep -q \"1 test(s) failed\"; }"
+    },
+    {
+      "check": "A page that posts on a deferred timer makes check_in_page_sends_only_a_read_on_load fail with its own assertion: an onMounted hook that POSTs after 30 seconds is injected, so a test that only flushes promises, and does not run timers, lets it through and fails this criterion",
+      "verify": "test -f web/src/components/CheckInPage.vue && b=$(mktemp) && cp web/src/components/CheckInPage.vue \"$b\" && { if python3 -c \"p='web/src/components/CheckInPage.vue';s=open(p).read();k='<script setup lang=\\\"ts\\\">';assert s.count(k)==1,'mutation did not apply: <script setup lang=\\\"ts\\\"> does not occur exactly once in web/src/components/CheckInPage.vue';m=s.replace(k,k+\\\"\\nimport { onMounted as mutantMounted } from 'vue'\\nmutantMounted(() => { setTimeout(() => { void fetch(window.location.pathname.replace('/check-in/', '/api/check-in/'), { method: 'POST' }) }, 30000) })\\n\\\",1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\"; then out=$(make web-test-one T=check_in_page_sends_only_a_read_on_load 2>&1); else out=\"mutation did not apply\"; fi; cp \"$b\" web/src/components/CheckInPage.vue; rm -f \"$b\"; echo \"$out\" | grep -q \"1 test(s) failed\"; }"
+    },
+    {
+      "check": "A link the server answers with 410 renders checkIn.spent in the active language, no confirm button and not checkIn.failed, and nothing is posted",
+      "verify": "make web-test-one T=check_in_page_renders_spent_for_a_dead_link"
+    },
+    {
+      "check": "After a successful POST the page shows checkIn.confirmed and the confirm button is gone",
+      "verify": "make web-test-one T=check_in_page_shows_confirmed_after_the_press"
+    },
+    {
+      "check": "After a POST that answers 500 the page shows checkIn.failed and keeps the button; after every pending timer has run there is still exactly one POST, and a second press sends the second",
+      "verify": "make web-test-one T=check_in_page_retries_only_on_another_press"
+    },
+    {
+      "check": "While the POST is pending a second click on the button sends no second request",
+      "verify": "make web-test-one T=check_in_page_ignores_a_second_click_in_flight"
+    },
+    {
+      "check": "The check-in route shows none of the owner's screens: no login form, no vault list and no logout button",
+      "verify": "make web-test-one T=check_in_route_shows_no_owner_screens"
+    },
+    {
+      "check": "The language switcher is present on the check-in page and switching to Spanish renders es.checkIn.title and es.checkIn.confirm, compared against the imported catalogues rather than literals",
+      "verify": "make web-test-one T=check_in_page_switches_language"
+    },
+    {
+      "check": "The route is handled without a router: web/package.json's runtime dependencies are still exactly vue and vue-i18n",
+      "verify": "python3 -c \"import json;d=sorted(json.load(open('web/package.json'))['dependencies']);assert d==['vue','vue-i18n'],d\""
+    },
+    {
+      "check": "Owner's judgement, on a running instance in both languages: (a) a person who has never seen Eternia understands from the page alone that opening it did nothing and they must press the button; (b) after pressing, the confirmed message reads as finished, with nothing left to do; (c) the spent message tells them what to do next (newest message, or sign in) without sounding like an error on their side; (d) the Spanish copy reads as natural Spanish, not a translation. Because only a 410 now shows the spent message, (c) also covers checkIn.unchecked, which an instance with no [pipeline] shows at /check-in/anything: it must not tell the owner the link is dead, and pressing the button must read as the obvious next step.",
+      "verify": "manual"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    },
+    {
+      "check": "readCheckIn resolves 'unknown', not 'spent', for a GET answered 404, one answered 500 and a fetch that rejects, without throwing in any of the three, and every request it records is a GET to /api/check-in/a-token",
+      "verify": "make web-test-one T=check_in_read_reports_unknown_unless_the_server_says_gone"
+    },
+    {
+      "check": "When the read answers 500 the page shows en.checkIn.unchecked (asserted non-empty), neither en.checkIn.spent nor en.checkIn.failed, and the confirm button; after every pending timer has run the recorded requests are exactly the one GET, so a failed read neither posts nor retries",
+      "verify": "make web-test-one T=check_in_page_keeps_the_button_when_the_read_fails"
+    },
+    {
+      "check": "When the read answers 200 and the press is answered 410, the page shows en.checkIn.spent, not en.checkIn.failed, and no confirm button; after every pending timer has run there is exactly one POST",
+      "verify": "make web-test-one T=check_in_page_shows_spent_when_the_press_finds_the_link_dead"
+    },
+    {
+      "check": "Mounted at /check-in/a-token/ (the test sets that path itself and asserts window.location.pathname ends in a slash before mounting), App renders the check-in page and no login form, and after every pending timer has run the recorded requests are exactly [GET /api/check-in/a-token]: no session probe and no slash carried into the token",
+      "verify": "make web-test-one T=check_in_route_accepts_a_trailing_slash"
+    },
+    {
+      "check": "A readCheckIn that reports 'spent' for any failed answer, as the first build did, makes check_in_page_keeps_the_button_when_the_read_fails fail with its own assertion: a fetch that returns 'live' on an ok answer and 'spent' otherwise is injected as the first statement of readCheckIn, and the test must report one failed test, not a missing or uncompilable one",
+      "verify": "test -f web/src/api.ts && b=$(mktemp) && cp web/src/api.ts \"$b\" && { if python3 -c \"p='web/src/api.ts';s=open(p).read();k='export async function readCheckIn(token: string): Promise<CheckInState> {';assert s.count(k)==1,'mutation did not apply: the readCheckIn signature does not occur exactly once in web/src/api.ts';m=s.replace(k,k+\\\"\\n  const mutantResponse = await fetch('/api/check-in/' + encodeURIComponent(token)).catch(() => null)\\n  return mutantResponse !== null && mutantResponse.ok ? 'live' : 'spent'\\n\\\",1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\"; then out=$(make web-test-one T=check_in_page_keeps_the_button_when_the_read_fails 2>&1); else out=\"mutation did not apply\"; fi; cp \"$b\" web/src/api.ts; rm -f \"$b\"; echo \"$out\" | grep -q \"1 test(s) failed\"; }"
+    },
+    {
+      "check": "A shell that does not accept the trailing slash makes check_in_route_accepts_a_trailing_slash fail with its own assertion: a statement that rewrites any path ending in '/' to '/' is injected after App.vue's script opening tag, so a test that never really mounted at the slashed path lets it through and fails this criterion; the test must report one failed test",
+      "verify": "test -f web/src/App.vue && b=$(mktemp) && cp web/src/App.vue \"$b\" && { if python3 -c \"p='web/src/App.vue';s=open(p).read();k='<script setup lang=\\\"ts\\\">';assert s.count(k)==1,'mutation did not apply: <script setup lang=\\\"ts\\\"> does not occur exactly once in web/src/App.vue';m=s.replace(k,k+\\\"\\nif (window.location.pathname.endsWith('/')) { window.history.replaceState(null, '', '/') }\\n\\\",1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\"; then out=$(make web-test-one T=check_in_route_accepts_a_trailing_slash 2>&1); else out=\"mutation did not apply\"; fi; cp \"$b\" web/src/App.vue; rm -f \"$b\"; echo \"$out\" | grep -q \"1 test(s) failed\"; }"
+    },
+    {
+      "check": "Any other path shape falls through to the owner's screens: mounted in turn at /check-in/ (no token), /check-in/a-token/extra (an extra segment) and /check-in/a-token// (two trailing slashes), each set by the test itself with window.location.pathname asserted equal to it before mounting, App shows the owner login form and does not render the check-in page, and after every pending timer has run no recorded request goes to /api/check-in/",
+      "verify": "make web-test-one T=check_in_route_falls_through_for_other_path_shapes"
+    },
+    {
+      "check": "A route that accepts an empty token makes check_in_route_falls_through_for_other_path_shapes fail with its own assertion: App.vue's route pattern match(/^\\/check-in\\/([^/]+)\\/?$/) is rewritten with the token group as ([^/]*), so /check-in/ renders the check-in page with an empty token; the test must report one failed test, not a missing or uncompilable one",
+      "verify": "test -f web/src/App.vue && b=$(mktemp) && cp web/src/App.vue \"$b\" && { if python3 -c \"p='web/src/App.vue';s=open(p).read();k=r'match(/^\\/check-in\\/([^/]+)\\/?$/)';assert s.count(k)==1,'mutation did not apply: the check-in route pattern does not occur exactly once in web/src/App.vue';m=s.replace(k,r'match(/^\\/check-in\\/([^/]*)\\/?$/)',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\"; then out=$(make web-test-one T=check_in_route_falls_through_for_other_path_shapes 2>&1); else out=\"mutation did not apply\"; fi; cp \"$b\" web/src/App.vue; rm -f \"$b\"; echo \"$out\" | grep -q \"1 test(s) failed\"; }"
+    },
+    {
+      "check": "A route with no end anchor makes check_in_route_falls_through_for_other_path_shapes fail with its own assertion: App.vue's route pattern is rewritten to match(/^\\/check-in\\/([^/]+)\\/*/), which accepts any number of trailing slashes and any extra segments; the test must report one failed test",
+      "verify": "test -f web/src/App.vue && b=$(mktemp) && cp web/src/App.vue \"$b\" && { if python3 -c \"p='web/src/App.vue';s=open(p).read();k=r'match(/^\\/check-in\\/([^/]+)\\/?$/)';assert s.count(k)==1,'mutation did not apply: the check-in route pattern does not occur exactly once in web/src/App.vue';m=s.replace(k,r'match(/^\\/check-in\\/([^/]+)\\/*/)',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\"; then out=$(make web-test-one T=check_in_route_falls_through_for_other_path_shapes 2>&1); else out=\"mutation did not apply\"; fi; cp \"$b\" web/src/App.vue; rm -f \"$b\"; echo \"$out\" | grep -q \"1 test(s) failed\"; }"
+    },
+    {
+      "check": "A route that accepts any number of trailing slashes, and nothing else new, makes check_in_route_falls_through_for_other_path_shapes fail with its own assertion: App.vue's route pattern is rewritten to match(/^\\/check-in\\/([^/]+)\\/*$/), which only the /check-in/a-token// case catches; the test must report one failed test",
+      "verify": "test -f web/src/App.vue && b=$(mktemp) && cp web/src/App.vue \"$b\" && { if python3 -c \"p='web/src/App.vue';s=open(p).read();k=r'match(/^\\/check-in\\/([^/]+)\\/?$/)';assert s.count(k)==1,'mutation did not apply: the check-in route pattern does not occur exactly once in web/src/App.vue';m=s.replace(k,r'match(/^\\/check-in\\/([^/]+)\\/*$/)',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\"; then out=$(make web-test-one T=check_in_route_falls_through_for_other_path_shapes 2>&1); else out=\"mutation did not apply\"; fi; cp \"$b\" web/src/App.vue; rm -f \"$b\"; echo \"$out\" | grep -q \"1 test(s) failed\"; }"
+    },
+    {
+      "check": "A route that accepts extra segments, and nothing else new, makes check_in_route_falls_through_for_other_path_shapes fail with its own assertion: App.vue's route pattern is rewritten to match(/^\\/check-in\\/([^/]+)(?:\\/[^/]+)*\\/?$/), which only the /check-in/a-token/extra case catches; the test must report one failed test",
+      "verify": "test -f web/src/App.vue && b=$(mktemp) && cp web/src/App.vue \"$b\" && { if python3 -c \"p='web/src/App.vue';s=open(p).read();k=r'match(/^\\/check-in\\/([^/]+)\\/?$/)';assert s.count(k)==1,'mutation did not apply: the check-in route pattern does not occur exactly once in web/src/App.vue';m=s.replace(k,r'match(/^\\/check-in\\/([^/]+)(?:\\/[^/]+)*\\/?$/)',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\"; then out=$(make web-test-one T=check_in_route_falls_through_for_other_path_shapes 2>&1); else out=\"mutation did not apply\"; fi; cp \"$b\" web/src/App.vue; rm -f \"$b\"; echo \"$out\" | grep -q \"1 test(s) failed\"; }"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-084",
+      "expect": "the task is in review with twenty-four criteria; the log contains the implementer's submitted entry that moved it to review after the rework for criteria 20-24, and criterion 12 is the only manual criterion still open"
+    },
+    {
+      "step": "make web-test-one T=check_in_route_falls_through_for_other_path_shapes",
+      "expect": "'1 test(s) matched \"check_in_route_falls_through_for_other_path_shapes\" and passed'"
+    },
+    {
+      "step": "run the instance with the outbox provider and a pipeline whose first frequency is one minute; open the link written to the outbox with a '/' added at the end, watch the browser's network tab, press the button, reload, then switch to Español",
+      "expect": "one GET to /api/check-in/... on load and nothing else, no login screen; one POST on the press and the confirmed message; after the reload the 'link no longer works' message and no button; the same page in Spanish with the switcher still visible"
+    },
+    {
+      "step": "run an instance with no [pipeline] and open /check-in/anything, then /check-in/ and /check-in/anything/extra",
+      "expect": "at /check-in/anything: the page with its title, explanation, the 'could not check this link' notice and the button, not the 'link no longer works' message; pressing shows the check-in could not be recorded and keeps the button. At /check-in/ and /check-in/anything/extra: the owner's login, not the check-in page"
+    }
+  ],
+  "depends_on": [
+    "T-032"
+  ],
+  "adr": [
+    "0016",
+    "0017",
+    "0023",
+    "0014"
+  ],
+  "estimate_h": 4,
+  "notes": "No router. ADR 0017 fixes the stack as Vue + TypeScript + Vite with vue-i18n and says nothing about routing, and it counts the size of the JavaScript tree against reproducibility (its Consequences). The application today is one shell that switches screens with a ref in App.vue; the check-in page is the first page reachable without login and it has one path with one parameter, decided once at load and never navigated away from. A single pathname check in App.vue covers that without a dependency, and it keeps the decision local: if the heirs' unlock page (T-034) or the settings area later needs real navigation, adding vue-router then is a dependency change judged on its own, not one smuggled in here. Criterion 11 pins that, and the planner verified it passes today (it is a guard, not progress).\n\nWhy the tests stub fetch rather than mock ./api: App.test.ts mocks the api module, which would make a request sent any other way invisible. Criteria 3 and 4 inject a raw fetch, so a test that watches the module instead of the wire lets both mutants through and fails them. Both mutation commands anchor on the literal '<script setup lang=\"ts\">', required by scope.in, assert it occurs exactly once before mutating and that the text changed, always restore the file, and pass only on '1 test(s) failed' from run-one-test.sh, which distinguishes a failing assertion from a test that no longer loads or matches ('no test matched'). The anchor cannot be checked against the component today because the component does not exist; the implementer must keep that opening tag verbatim. Criterion 4's 30-second timer exists so the load test has to run timers (vi.useFakeTimers plus runAllTimers, or equivalent), which is what catches a retry-on-mount.\n\nThe new tests belong in their own file (for instance web/src/check-in-page.test.ts) because they must not inherit App.test.ts's vi.mock('./api'), and each sets the path with history.replaceState before mounting.\n\nT-067 later adds the PIN field to this same page; it now depends on this task. ADR 0023 clause 7.7 keeps the PIN-less button as the default when no checkInPin is configured, so the page built here stays correct after T-067.\n\nConcurrency: touches web/ only. It can run beside a Rust-only task, each writer in its own worktree (ADR 0013); not beside another web/ task such as T-037 or T-064, which edit App.vue.\n\nThe mutation commands start with test -f and restore only inside the block that took the backup: an earlier draft restored unconditionally, and a run before the component existed copied an empty temp file into web/src/components/CheckInPage.vue.\n\nReview gaps, decided by the planner on 2026-11-07 at the owner's request to fix them here. (1) A dead link is a 410 and only a 410: check_in_routes.rs answers 410 for every unusable token on both GET and POST, 404 when no [pipeline] is configured (the assets fallback also answers 404 for an unknown /api path), and 500 when the POST cannot be stored. Every other failure becomes 'unknown', which keeps the confirm button with a notice instead of offering a separate re-read button: the owner came to press, a second button next to the one that checks in would invite pressing the wrong one, and pressing is safe because only a press posts. A POST answered 410 now shows checkIn.spent too, since 'try again' is wrong advice for a link that will never work. Criterion 18 reinjects the first build's catch-all into readCheckIn; it anchors on the signature line, which exists verbatim today and scope.in keeps. (2) One trailing slash is accepted: tokens never contain '/', the server's links never end in one, and the cost of not accepting it was the owner's login plus a session probe on a link opened from an email. Criterion 19 guards against a test that never really mounts at the slashed path, since beforeEach sets the unslashed one. (3) Double escaping is accepted, not fixed: CheckInToken::generate in crates/server/src/check_in_token.rs hex-encodes 32 bytes, so a real token is [0-9a-f]{64}, and encodeURIComponent leaves it unchanged; a pathname with percent sequences is not a token the server issued, gets escaped once more, and is answered 410 like any other unknown token. Nothing reaches a different route: the escaped segment cannot contain '/'.\n\nConcurrency, updated: the rework also edits web/src/api.ts and both catalogues, which T-037 and T-067 edit too; it runs alone among web/ tasks.\n\nSecond review, 2026-11-07: every automated criterion passed, but scope.out's 'other path shapes fall through' had no criterion, and two mutations of App.vue's route pattern survived the whole DoD: ([^/]*) for ([^/]+), which renders the page at /check-in/ with an empty token, and an unanchored \\/* that accepts extra slashes and segments. Criterion 20 holds the fall-through with one test over three paths, asserting the owner login, no check-in page and no request to /api/check-in/. Criteria 21 and 22 are those two mutations; 23 and 24 each accept only one of the two longer shapes, so neither the '//' case nor the extra-segment case can be dropped from the test without a criterion dying. All four anchor on the literal route pattern, which scope.in now keeps verbatim. They were dry-run against a copy of today's App.vue: the pattern occurs once, each replacement applies, the file comes back byte-identical, a non-matching anchor never reaches make, and a missing file creates nothing. The test half could not be run, as the test does not exist yet.",
+  "log": [
+    {
+      "ts": "2026-11-07T09:23:46Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "The web half of T-032's criterion 9, which the owner assigned to David on 2026-10-25; the page did not exist. Contract taken from docs/notes/for-david-web-decisions.md and ADR 0023 clause 7.7 (no PIN configured means the button checks in on its own). The PIN field is left to T-067, which now depends on this task."
+    },
+    {
+      "ts": "2026-11-07T09:27:19Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-07T09:27:43Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Criteria 3 and 4 rewritten before any work started. The first draft restored the component unconditionally after a failed backup, so make verify on the empty tree created an empty CheckInPage.vue (removed). Both now begin with test -f and restore only inside the block that took the backup. Verified on 2026-11-07 that the DoD is not green: 1 pass (criterion 11, a guard), 11 fail, 1 manual."
+    },
+    {
+      "ts": "2026-11-07T09:28:27Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-07T09:44:35Z",
+      "agent": "implementer",
+      "action": "blocked",
+      "note": "Implementation complete; criteria 1-11 pass under make verify (12 is manual). Criterion 13 (make check) fails, not from this change: everything up to check-isolation is green (fmt, clippy, Rust tests, 26 frontend tests incl. 8 new, harness, task schema, language, ADR index, install path), then scripts/check_compose_down_guarded.sh and scripts/check_worktree_clean_removes_volumes.sh fail. Cause: docker-compose-plugin was upgraded 5.6.1 -> 5.7.0 on 2026-11-05 (apt history), and 'docker compose down --volumes' now skips volumes without Compose labels ('Volume ... Skipped Volume was not created by Docker Compose'). The guard probe creates its volume with a bare 'docker volume create'; adding --label com.docker.compose.project=<probe> --label com.docker.compose.volume=target-cache makes the same teardown remove it (checked by hand). The worktree-clean check leaves cargo-registry/npm-cache/target-cache behind, likely the same cause; not investigated further. Fixing scripts/ harness from a web task is not my decision: needs its own task. Files: web/src/components/CheckInPage.vue, web/src/App.vue, web/src/check-in-page.test.ts. Run make web-build before make check (server build script needs web/dist)."
+    },
+    {
+      "ts": "2026-11-07T11:42:16Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered from T-075 to T-084 on the owner's decision (2026-11-07): the unmerged branch harness-unblock already uses T-075, T-077, Q-042 and Q-043 for other work. Nothing of this task had been committed, so this is a rename, not a supersession; the id, file name and every field were updated. Earlier log entries are kept as written and still carry the old ids: read them through the map T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. An old T-075, T-077, Q-042 or Q-043 in those entries means this design and check-in work, never harness-unblock's tasks or questions."
+    },
+    {
+      "ts": "2026-11-07T12:23:41Z",
+      "agent": "planner",
+      "action": "unblocked",
+      "note": "Blockers cleared. (1) Criterion 13 (make check) failed in check-isolation: scripts/check_compose_down_guarded.sh and scripts/check_worktree_clean_removes_volumes.sh broke under Docker Compose 5.7.0, whose down --volumes skips volumes it did not create. Cleared by T-085, now done (verifier passed): fixture volumes are created with Compose's labels through scripts/compose_volume.sh. (2) Reported later by the implementer, not in this log: check-language failed on Spanish quotations in ADRs 0021 and 0025. Cleared by the owner having them translated; make check-language now prints 'No Spanish text outside task logs' and make check-adr-index 'the ADR index agrees with every ADR status' (planner, 2026-11-07). make check itself and criteria 1-11 were not rerun here: the implementer reruns them. Criterion 12 stays the owner's (ADR 0014)."
+    },
+    {
+      "ts": "2026-11-07T12:24:11Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-07T12:29:50Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Re-ran after the unblock, no code changed. Ran make web-install and make web-build (the server build needs web/dist), then make verify T=T-084: 12 pass, 0 fail, 1 manual. Criteria 1-11 pass as written, including the mutation criteria 3 and 4. After the run, CheckInPage.vue, App.vue and check-in-page.test.ts are byte-identical to before (same sha256). Criterion 13, make check in full, is now green, check-isolation included. make docker-stray reports no stray images or volumes and make worktree-list shows only the main tree. Criterion 12 is manual and belongs to the owner (ADR 0014). I have not closed it or changed its wording, so the task waits in review until the owner judges it."
+    },
+    {
+      "ts": "2026-11-07T12:52:40Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "The owner asked to fix the verifier's gaps within this task, not in a new one. Gaps: (1) readCheckIn in web/src/api.ts returns 'spent' for any error, so a 500 or a network failure shows 'This link no longer works' and hides the button; (2) the route regex in App.vue does not match /check-in/<token>/, which falls through to the owner login and fires the session probe; (3) the token taken raw from pathname is escaped again by api.ts, so percent sequences are escaped twice. Recorded by the planner through make fail at the owner's request; no verifier ran in this transition."
+    },
+    {
+      "ts": "2026-11-07T12:52:41Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "DoD amended for the review gaps; criteria 1-13 kept as they were, 12 gains one sentence. (1) Only a 410 is a dead link, on GET and on POST; any other failed read becomes 'unknown', which keeps the confirm button with a new notice checkIn.unchecked in both catalogues; a POST answered 410 shows checkIn.spent. Criteria 14-16 and the mutation criterion 18 hold it. (2) One trailing slash is accepted: criterion 17, with mutation criterion 19 against a test that never mounts at the slashed path. (3) Double escaping accepted, not fixed: tokens are 64 lowercase hex characters (CheckInToken::generate), which encodeURIComponent leaves unchanged; reasoning in notes. scope.in now includes web/src/api.ts, check-in-api.test.ts (one new test, the five existing unchanged) and both locale files, deliberately: the first scope left api.ts implicit and the gaps live there. Criteria 14-19 are appended after make check (13) rather than renumbering it. Both mutation commands were dry-run on scratch copies (2026-11-07): each anchor occurs exactly once in today's file, the injection applies and the file is restored; the test runs were not, as the tests do not exist yet."
+    },
+    {
+      "ts": "2026-11-07T12:53:23Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-07T13:11:29Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Fixed the review gaps. web/src/api.ts: ApiError now carries its HTTP status; CheckInState gains 'unknown'; readCheckIn resolves 'spent' only on 410 and 'unknown' on any other failure (404, 5xx, rejected fetch), still only a GET; the signature line is kept verbatim. New exported isGone(error) lets CheckInPage.vue tell a 410 POST apart: it shows checkIn.spent and removes the button, other POST failures still show checkIn.failed and keep it. 'unknown' renders title, lead, why, the new notice checkIn.unchecked and the button, with no re-read. App.vue's route regex accepts one trailing slash; its opening tag is unchanged. New key checkIn.unchecked in en.json and es.json (wording for the owner to judge in criterion 12). Tests: check-in-api.test.ts gains check_in_read_reports_unknown_unless_the_server_says_gone (the five existing tests untouched); check-in-page.test.ts gains the tests for criteria 15, 16 and 17, and its fetch stub now answers 401 to any non-check-in URL so a shell that falls through to the owner screens fails on an assertion. Each new test was seen failing before the code change; criterion 14 also fails with readCheckIn reverted to always 'spent' (file restored). Ran make web-build, make check (exit 0) and make verify T=T-084: 18 pass, 0 fail, 1 manual, mutation criteria 3, 4, 18 and 19 included. CheckInPage.vue, App.vue and api.ts are byte-identical after the run (sha256). make docker-stray: no stray images or volumes; make worktree-list: main tree only. Not done: criterion 12 is manual and the owner's (ADR 0014); not closed, wording unchanged, so the task waits in review on it."
+    },
+    {
+      "ts": "2026-11-07T13:29:43Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "The owner asked to close the DoD gap the second verification found, inside this task: scope.out says /check-in/ with no token, an extra segment and extra trailing slashes fall through to the owner's screens, but no criterion held it, and two mutations of App.vue's route pattern (([^/]*) for the token group; an unanchored \\/*) survived every criterion. Also a missing period in criterion 12 and a manual_check that expected the task in ready. No verifier failed any criterion: all automated criteria passed and only manual criterion 12 was open. Recorded by the planner through make fail at the owner's request."
+    },
+    {
+      "ts": "2026-11-07T13:29:53Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "DoD amended in place; criteria 1-19 kept, make check stays criterion 13. Added 20: check_in_route_falls_through_for_other_path_shapes, one test over /check-in/, /check-in/a-token/extra and /check-in/a-token//, asserting the owner login, no check-in page and no request to /api/check-in/. Added 21-24, mutation criteria on App.vue's route pattern: 21 the empty token group ([^/]*), 22 the unanchored \\/*, 23 \\/*(only the '//' case catches it), 24 extra segments only (only the '/extra' case catches it), so no path can be dropped from the test. scope.in now keeps the route pattern literal verbatim, since 21-24 anchor on it; scope.out's path-shape line points at 20-24; no file added to scope. Criterion 12: a missing period added after 'not a translation', nothing else changed. manual_check rewritten for a task in review, keeping the trailing-slash, press, reload, Español and no-[pipeline] steps. Dry-run on a scratch copy of today's App.vue (2026-11-07): the anchor occurs once, every replacement applies and is the intended regex, the file is restored byte-identical (sha256), a non-matching anchor never reaches make and a missing file creates nothing. The test half was not run: the test does not exist yet."
+    },
+    {
+      "ts": "2026-11-07T13:30:02Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Correction to the previous note, whose shell expansion dropped a dollar sign: criterion 23's pattern ends in a slash-star followed by the end anchor, exactly as written in criterion 23 itself; the task file is the authority."
+    },
+    {
+      "ts": "2026-11-07T13:30:37Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-07T13:37:43Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Added check_in_route_falls_through_for_other_path_shapes to web/src/check-in-page.test.ts (criterion 20): for /check-in/, /check-in/a-token/extra and /check-in/a-token// in turn, it sets the path, asserts window.location.pathname equals it, mounts App with fetch stubbed globally, runs every pending timer, and asserts the owner login form is present, the check-in page is absent and no recorded request goes to /api/check-in/. No other file changed; App.vue's route pattern is literally unchanged. The test passes on the delivered pattern; by hand, the \\/*mutation made it fail with an assertion on the '//' case, and App.vue was restored byte-identical. Ran make web-install, make web-build, then make verify T=T-084: 23 pass, 0 fail, 1 manual. That covers mutation criteria 3, 4, 18, 19, 21, 22, 23 and 24 and make check in full (criterion 13). App.vue, CheckInPage.vue, api.ts and check-in-page.test.ts match their sha256 from before the run. make docker-stray: no stray images or volumes; make worktree-list: main tree only. Not done: criterion 12 is manual and the owner's (ADR 0014). It is not closed and its wording is unchanged, so the task waits in review on it."
+    },
+    {
+      "ts": "2026-11-07T13:56:12Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "manual_check step 1 reworded, nothing else changed. It expected the log to end with a verifier's report naming criterion 12 as the only one left open, but a verifier writes to the log only through make pass or make fail, and may use neither while manual criterion 12 is open, so the log of a task waiting on 12 ends with the implementer's submission. Step 1 now expects the task in review with twenty-four criteria, the implementer's submission as the last log entry, and criterion 12 as the only manual criterion still open. Reported by the third verifier; steps 2-4, criteria, scope and notes untouched."
+    },
+    {
+      "ts": "2026-11-07T13:56:52Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "manual_check step 1 reworded, nothing else changed. It said the last log entry is the implementer's submission, which planner notes appended after that submission made untrue, and any later note would make untrue again. It now expects the log to contain the implementer's submitted entry that moved the task to review after the rework for criteria 20-24, which stays true however many notes follow. Twenty-four criteria and criterion 12 as the only open manual criterion are unchanged; steps 2-4, criteria, scope and notes untouched."
+    }
+  ]
+}

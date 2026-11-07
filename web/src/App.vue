@@ -7,6 +7,7 @@ import OwnerLogin from './components/OwnerLogin.vue'
 import VaultList from './components/VaultList.vue'
 import CreateVault from './components/CreateVault.vue'
 import VaultSecrets from './components/VaultSecrets.vue'
+import CheckInPage from './components/CheckInPage.vue'
 import { hasSession, listVaults, logout, type CreatedVault, type Vault } from './api'
 
 const { t, locale } = useI18n()
@@ -17,6 +18,10 @@ const current = computed<Locale>({
     locale.value = value
   },
 })
+
+// The check-in link is opened from an email, often without a session, and
+// must not trigger any owner request (ADR 0016).
+const checkInToken = window.location.pathname.match(/^\/check-in\/([^/]+)\/?$/)?.[1] ?? null
 
 type Screen = 'loading' | 'login' | 'vaults' | 'create' | 'secrets'
 const screen = ref<Screen>('loading')
@@ -63,6 +68,9 @@ function guardUnload(event: BeforeUnloadEvent) {
 }
 
 onMounted(async () => {
+  if (checkInToken !== null) {
+    return
+  }
   window.addEventListener('beforeunload', guardUnload)
   screen.value = (await hasSession()) ? 'vaults' : 'login'
   if (screen.value === 'vaults') {
@@ -82,7 +90,9 @@ onUnmounted(() => {
       <LanguageSwitcher v-model="current" :locales="SUPPORTED_LOCALES" />
     </header>
 
-    <p v-if="screen === 'loading'" data-testid="loading">{{ t('app.loading') }}</p>
+    <CheckInPage v-if="checkInToken !== null" :token="checkInToken" />
+
+    <p v-else-if="screen === 'loading'" data-testid="loading">{{ t('app.loading') }}</p>
 
     <OwnerLogin v-else-if="screen === 'login'" @logged-in="onLoggedIn" />
 

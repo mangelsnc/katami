@@ -79,6 +79,7 @@
     "confirm": "Sí, estoy aquí",
     "confirmed": "Gracias. Tu confirmación queda registrada y la cuenta atrás vuelve a empezar.",
     "spent": "Este enlace ya no funciona. O se ha usado, o lo ha sustituido uno más reciente. Busca el mensaje más reciente en tu correo, o entra en tu instancia.",
-    "failed": "No se ha podido registrar la confirmación. Inténtalo de nuevo y, si sigue fallando, entra en tu instancia."
+    "failed": "No se ha podido registrar la confirmación. Inténtalo de nuevo y, si sigue fallando, entra en tu instancia.",
+    "unchecked": "Eternia no ha podido comprobar si este enlace sigue funcionando. Aun así puedes pulsar el botón de abajo; si no funciona, entra en tu instancia."
   }
 }
