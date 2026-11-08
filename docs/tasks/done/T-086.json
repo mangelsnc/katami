@@ -83,6 +83,10 @@
   ],
   "estimate_h": 3,
   "notes": "Source: ADR 0026 sections 1 and 9 (accepted 2026-11-07; section 9 amended the same day on Q-044 option b: pins.json alone holds the pins, and the validator never reads the ADR). Data the implementer copies rather than re-derives, measured 2026-11-07 from the orchestrator's export of the three artifacts: owner-console boards [\"Main.dc.html\", \"Dashboard.dc.html\", \"CreateVault.dc.html\", \"Secrets.dc.html\", \"Vault.dc.html\", \"AddDocument.dc.html\", \"DestroyDialog.dc.html\", \"CheckIn.dc.html\"]; heir-pages boards [\"Main.dc.html\", \"Unlock-failed.dc.html\", \"Unlock-download.dc.html\", \"Unlock-es-phone.dc.html\"]; tokens [\"surface\", \"surface-raised\", \"surface-sunken\", \"border\", \"border-strong\", \"ink\", \"ink-muted\", \"accent\", \"accent-hover\", \"on-accent\", \"accent-soft\", \"accent-ink\", \"focus\", \"danger\", \"on-danger\", \"danger-soft\", \"danger-ink\", \"warning\", \"on-warning\", \"warning-soft\", \"warning-ink\", \"success-soft\", \"success-ink\", \"shadow-raised\", \"shadow-dialog\", \"space-1\", \"space-2\", \"space-3\", \"space-4\", \"space-5\", \"space-6\", \"space-7\", \"space-8\", \"radius-sm\", \"radius-md\", \"radius-lg\", \"radius-pill\", \"size-control\", \"size-control-sm\", \"size-hairline\", \"size-focus\", \"size-measure\", \"size-page\", \"size-page-narrow\", \"font-serif\", \"font-sans\", \"font-mono\", \"display\", \"title-1\", \"title-2\", \"title-3\", \"body\", \"body-sm\", \"label\", \"caption\", \"secret\", \"secret-sm\"] (23 colours, 2 shadows, 8 spacing steps, 4 radii, 7 sizes, 3 font families, 10 type styles; the set equals every custom property and every type class in the pinned tokens.css). Addresses: design-system https://claude.ai/artifact/Y8KjMijXWpeozie3AH3dKo (also referenced as https://claude.ai/code/artifact/fc110c3c-f97e-4fd1-8a35-98d9e2943942), owner-console https://claude.ai/code/artifact/5c34aa34-fba6-4b19-b69c-e58e28bfc63e, heir-pages https://claude.ai/code/artifact/94e7bde9-bf84-4b20-b390-3873466fe1d6. The open tasks under ADR 0017 that carry 'design', checked 2026-11-07T18:54Z: T-029, T-034, T-064, T-067, T-068, T-088, T-089, T-091 (boards, some with gaps), T-071, T-087, T-092 (no_board); T-084 (review) is the one exemption. T-037 is done and carries one, which the rule ignores. Criterion 8 mutates live data whose format this task defines; its anchor ('CreateVault.dc.html' in owner-console.boards, and T-089 naming owner-console/CreateVault.dc.html) was checked against T-089 on 2026-11-07. T-089 and T-088 (criterion 9) depend on this task through T-087, so both are still open whenever this task is verified. Criterion 8 asserts the mutation applied and always restores the file; criterion 9 works on a copy, finds T-088 in whichever open state it is, and never touches docs/tasks. Harness labels are matched as 'OK   <label>', which only a passing check prints. Concurrency: touches scripts/ and docs/ only; it can run beside T-090 (crates/server only) with each writer in its own worktree (ADR 0013), not beside T-087, which edits the same registry.",
+  "design": {
+    "no_board": "Task tooling: the design registry and the validator rule that checks every frontend task's design; it draws no screen",
+    "tokens": []
+  },
   "log": [
     {
       "ts": "2026-11-07T10:35:53Z",
@@ -131,6 +135,24 @@
       "agent": "planner",
       "action": "note",
       "note": "Readied 2026-11-07: ADR 0026 accepted and Q-044 fully answered, no depends_on. make verify before work: 0 pass, 10 fail, none decorative. Criterion 10 (make check) was also red before work for an environmental reason, not this task's: check-isolation's live-worktree stray check fails because a leftover image eternia-t037v-dev with no live worktree is reported by scripts/docker_stray.sh; removing that image (docker rmi eternia-t037v-dev) clears it."
+    },
+    {
+      "ts": "2026-11-07T21:11:39Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-07T21:19:00Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Added docs/design/pins.json (three pins, 8 owner-console and 4 heir-pages boards, the 57 tokens copied from the notes, empty 'files'); a rule in scripts/tasks.py (load_design_registry, open_question_ids, design_problems; PRE_0026_TASKS = {T-084}) that requires 'design' on open tasks under ADR 0017 and checks boards, tokens, gaps and no_board; six harness tests in scripts/test_tasks.py on fixture trees; the field and an example in docs/tasks/SCHEMA.md. One edit outside the code: T-086 itself lists ADR 0017 and had no 'design', so the live tree failed validation once the rule existed. The rule allows only T-084 as an exemption, so I gave T-086 a 'no_board' design (task tooling, no screen) rather than widening the exemption; the planner may want to confirm that. Choices the DoD leaves open: the registry is always the repository's docs/design/pins.json (fixtures use unregistered names), and OPEN-QUESTIONS.md is read from the validated tree, so a copied tree carries its own; a design that has both 'boards' and 'no_board' blocks; a 'design' on a task not under ADR 0017 is still checked if present; done/retired tasks are not checked at all. Mutation probes: disabling each of the eight branches (requirement, board, token, question, tokens-required, reason-required, the T-084 exemption, the open-state limit) turns its harness label to FAIL. make verify: 10 pass, 0 fail; make check green (the stray-image issue the readying note describes did not appear)."
+    },
+    {
+      "ts": "2026-11-07T21:31:00Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }
