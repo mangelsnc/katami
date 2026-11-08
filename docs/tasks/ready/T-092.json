@@ -1,0 +1,121 @@
+{
+  "id": "T-092",
+  "title": "Vendor the design system's three font families from their upstream releases, with their licences",
+  "why": "The design system chose Atkinson Hyperlegible Next for everything read, Atkinson Hyperlegible Mono so a hand-copied share never confuses 0 with O, and Source Serif 4 for headings, all self-hosted. The artifact's own font files are of unknown provenance and their licence was not verified; Source Serif's licence reserves the name 'Source', so a converted file under that name could breach it, and anything committed is published irrevocably (ADR 0001). The owner chose (Q-045, 2026-11-07) to take each family unmodified from upstream, with its licence text, a SHA-256 pin and a command that re-downloads and compares, and confirmed the exact sources and files (Q-045, 2026-11-08): adobe-fonts/source-serif release 4.005R, and the Google Fonts repositories atkinson-hyperlegible-next and atkinson-hyperlegible-next-mono at pinned commits. The system fonts stay in place until this task lands.",
+  "scope": {
+    "in": [
+      "The four font files at web/src/design/fonts/ under the names tokens.css expects, each byte for byte the confirmed upstream file (Q-045, 2026-11-08); renaming is not modifying the font: SourceSerif4-Variable.woff2 = member source-serif-4.005_WOFF2/VAR/SourceSerif4Variable-Roman.ttf.woff2 of the asset source-serif-4.005_WOFF2.zip of release 4.005R of adobe-fonts/source-serif; AtkinsonHyperlegibleNext-Variable.woff2 and AtkinsonHyperlegibleNext-Italic-Variable.woff2 = fonts/webfonts/AtkinsonHyperlegibleNext[wght].woff2 and fonts/webfonts/AtkinsonHyperlegibleNext-Italic[wght].woff2 of googlefonts/atkinson-hyperlegible-next at commit 7925f50f649b3813257faf2f4c0b381011f434f1; AtkinsonHyperlegibleMono-Variable.woff2 = fonts/webfonts/AtkinsonHyperlegibleMono[wght].woff2 of googlefonts/atkinson-hyperlegible-next-mono at commit 154d50362016cc3e873eb21d242cd0772384c8f9",
+      "Three licence texts in web/src/design/fonts/, one per upstream source, byte for byte as published there (Source Serif's LICENSE.md at tag 4.005R; OFL.txt of each Atkinson repository at its pinned commit), under names that say which family each covers; the two Atkinson Next files share one",
+      "docs/design/pins.json 'fonts': keyed by the vendored path; per file 'sha256', 'source' (the download URL: the release asset URL under https://github.com/adobe-fonts/source-serif/releases/download/4.005R/ for Source Serif, a https://raw.githubusercontent.com/googlefonts/<repository>/<commit>/ URL for the Atkinson files), 'licence' (the vendored licence path) and 'licence_source' (the raw.githubusercontent.com URL of the upstream licence at the same tag or commit); the Source Serif entry alone also carries 'archive_sha256' (the zip's SHA-256) and 'member' (the path inside the zip)",
+      "web/src/design/tokens.css restored to the full pinned export, @font-face rules included, and its entry under pins.json 'files' updated to the new hash",
+      "The built frontend ships the three licence texts beside the fonts it serves (the OFL requires its text to travel with every distributed copy, and the image is one); one committed copy of each licence, and how it reaches web/dist is the implementer's choice",
+      "make check-font-provenance [PINS=path, default docs/design/pins.json]: downloads every 'source' (for an entry with 'member': checks 'archive_sha256', then extracts the member) and every 'licence_source', and fails unless each equals its vendored file byte for byte. It runs in the container like every command, needs the network, and is not part of make check"
+    ],
+    "out": [
+      "The artifact's own font files",
+      "Subsetting or converting any font, and the Source Serif italic or the .otf.woff2 variants",
+      "Any font from a remote origin at runtime (ADR 0017, ADR 0026 section 6)",
+      "A page or link in the interface listing the licences"
+    ]
+  },
+  "dod": [
+    {
+      "check": "web/src/design/tokens.css is byte for byte the pinned export, @font-face rules included, and pins.json 'files' records that hash",
+      "verify": "python3 -c \"import hashlib,json;h=hashlib.sha256(open('web/src/design/tokens.css','rb').read()).hexdigest();p=json.load(open('docs/design/pins.json'))['files']['web/src/design/tokens.css'];assert h==p=='b230a5622b9e8fa30218a0e8f6eb4def4ee377a0d4d3095d134526b138a76c35',(h,p)\""
+    },
+    {
+      "check": "The four vendored font files are exactly the owner-confirmed upstream files (Q-045): each one's SHA-256 is the confirmed value and equals its pins.json 'sha256'; each 'source' starts with its own family's confirmed prefix (adobe-fonts/source-serif release 4.005R, or the pinned commit of atkinson-hyperlegible-next or atkinson-hyperlegible-next-mono); the Source Serif entry names the confirmed zip, its SHA-256 and its member, and no other entry has a member",
+      "verify": "python3 -c \"import json,hashlib;f=json.load(open('docs/design/pins.json'))['fonts'];D='web/src/design/fonts/';G='https://raw.githubusercontent.com/googlefonts/';S=D+'SourceSerif4-Variable.woff2';E={S:('940a76eda1388de39d38c8e7a79bf6ea058a387faee0a9f33c8d25c6ba05e1be','https://github.com/adobe-fonts/source-serif/releases/download/4.005R/'),D+'AtkinsonHyperlegibleNext-Variable.woff2':('abde1ad5cf78b9ac575ef90d991f2e9101eb0b3b6668bde9a00e2e1e27d99afd',G+'atkinson-hyperlegible-next/7925f50f649b3813257faf2f4c0b381011f434f1/'),D+'AtkinsonHyperlegibleNext-Italic-Variable.woff2':('34491c5a87f711d314637962f69267d28c7df3ed498082c990cdfbbc02ebf3f2',G+'atkinson-hyperlegible-next/7925f50f649b3813257faf2f4c0b381011f434f1/'),D+'AtkinsonHyperlegibleMono-Variable.woff2':('4cf41c5cacdb2e98311929f3a482e95b2299ca34e6f389e8968a9075e355d58a',G+'atkinson-hyperlegible-next-mono/154d50362016cc3e873eb21d242cd0772384c8f9/')};assert set(f)==set(E),sorted(f);bad=[p for p,(h,u) in E.items() if hashlib.sha256(open(p,'rb').read()).hexdigest()!=h or f[p]['sha256']!=h or not f[p]['source'].startswith(u)];assert not bad,bad;s=f[S];assert s['source'].endswith('/source-serif-4.005_WOFF2.zip') and s['archive_sha256']=='af10e80dcd2296748b04cb9917db9f7ba0ae65101165fd2f0c16b9812d9abd28' and s['member']=='source-serif-4.005_WOFF2/VAR/SourceSerif4Variable-Roman.ttf.woff2',s;extra=[p for p in f if p!=S and ({'member','archive_sha256'}&set(f[p]))];assert not extra,extra\""
+    },
+    {
+      "check": "Each font's recorded licence is a file under web/src/design/fonts/ byte-identical to the licence its upstream source publishes at the pinned tag or commit, and pins.json records that licence's exact upstream URL",
+      "verify": "python3 -c \"import json,hashlib;f=json.load(open('docs/design/pins.json'))['fonts'];D='web/src/design/fonts/';G='https://raw.githubusercontent.com/googlefonts/';ON=('aca6a428580965d2297d1b718042dd427c2a9443ece3b0d02d758e161e0c4030',G+'atkinson-hyperlegible-next/7925f50f649b3813257faf2f4c0b381011f434f1/OFL.txt');L={D+'SourceSerif4-Variable.woff2':('75784a295293a8992f5a8d99210566e0064a012e6dab6731305e3787f15896c7','https://raw.githubusercontent.com/adobe-fonts/source-serif/4.005R/LICENSE.md'),D+'AtkinsonHyperlegibleNext-Variable.woff2':ON,D+'AtkinsonHyperlegibleNext-Italic-Variable.woff2':ON,D+'AtkinsonHyperlegibleMono-Variable.woff2':('1ebb31cf7393164f20d10c1d48406cddb5314feff8465531cf1e4ba37e9dd740',G+'atkinson-hyperlegible-next-mono/154d50362016cc3e873eb21d242cd0772384c8f9/OFL.txt')};assert set(f)==set(L),sorted(f);bad=[p for p,(h,u) in L.items() if not f[p]['licence'].startswith(D) or hashlib.sha256(open(f[p]['licence'],'rb').read()).hexdigest()!=h or f[p]['licence_source']!=u];assert not bad,bad\""
+    },
+    {
+      "check": "Each vendored font and licence is byte-identical to what its recorded upstream URL serves today",
+      "verify": "make check-font-provenance"
+    },
+    {
+      "check": "check-font-provenance honours PINS and really downloads and compares: the unmutated pins passed through PINS pass, and each of three tampered copies fails (the Mono font's source pointed at the Next font, the Source Serif member pointed at the italic, the Next licence_source pointed at the Mono licence)",
+      "verify": "python3 -c \"import json,subprocess,os;d=json.load(open('docs/design/pins.json'));f=d['fonts'];D='web/src/design/fonts/';S,N,M=D+'SourceSerif4-Variable.woff2',D+'AtkinsonHyperlegibleNext-Variable.woff2',D+'AtkinsonHyperlegibleMono-Variable.woff2';P='font-pins-mutant.json';run=lambda m:(open(P,'w').write(json.dumps(m)),subprocess.run(['make','check-font-provenance','PINS='+P]).returncode,os.remove(P))[1];mut=lambda k,a,v:{**d,'fonts':{**f,k:{**f[k],a:v}}};ms=[mut(M,'source',f[N]['source']),mut(S,'member',f[S]['member'].replace('Roman','Italic')),mut(N,'licence_source',f[M]['licence_source'])];assert all(m!=d for m in ms),'a mutation changed nothing';assert run(d)==0,'the unmutated pins, passed through PINS, must pass';r=[run(m) for m in ms];assert all(r),r\""
+    },
+    {
+      "check": "The built frontend carries exactly the four vendored fonts and the three licence texts, and serves every embedded asset at its own route under the content security policy",
+      "verify": "make web-build && python3 -c \"import hashlib,glob,os;h=lambda p:hashlib.sha256(open(p,'rb').read()).hexdigest();w=sorted(h(p) for p in glob.glob('web/dist/**/*.woff2',recursive=True));assert w==sorted(['940a76eda1388de39d38c8e7a79bf6ea058a387faee0a9f33c8d25c6ba05e1be', 'abde1ad5cf78b9ac575ef90d991f2e9101eb0b3b6668bde9a00e2e1e27d99afd', '34491c5a87f711d314637962f69267d28c7df3ed498082c990cdfbbc02ebf3f2', '4cf41c5cacdb2e98311929f3a482e95b2299ca34e6f389e8968a9075e355d58a']),w;a={h(p) for p in glob.glob('web/dist/**/*',recursive=True) if os.path.isfile(p) and not p.endswith('.woff2')};m=[x for x in ['75784a295293a8992f5a8d99210566e0064a012e6dab6731305e3787f15896c7', 'aca6a428580965d2297d1b718042dd427c2a9443ece3b0d02d758e161e0c4030', '1ebb31cf7393164f20d10c1d48406cddb5314feff8465531cf1e4ba37e9dd740'] if x not in a];assert not m,m\" && docker compose run --rm dev cargo test -p eternia-server --test assets every_embedded_asset_is_served_at_its_own_route -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "python3 -c \"import json;[print(k,v['source']) for k,v in json.load(open('docs/design/pins.json'))['fonts'].items()]\"",
+      "expect": "four lines: the Source Serif zip of release 4.005R on github.com/adobe-fonts, and three raw.githubusercontent.com/googlefonts URLs at the two pinned commits"
+    },
+    {
+      "step": "make check-font-provenance",
+      "expect": "every font and licence reported identical to upstream; a non-zero exit names the file that differs"
+    },
+    {
+      "step": "make run, open the login page and inspect the page's fonts in the browser's developer tools",
+      "expect": "Source Serif 4 on the wordmark and headings, Atkinson Hyperlegible Next on the body, all loaded from the instance's own address"
+    }
+  ],
+  "depends_on": [
+    "T-087"
+  ],
+  "adr": [
+    "0001",
+    "0017",
+    "0026"
+  ],
+  "design": {
+    "no_board": "Fonts for every screen; no artboard of its own",
+    "tokens": [
+      "font-serif",
+      "font-sans",
+      "font-mono"
+    ]
+  },
+  "estimate_h": 3,
+  "notes": "Source: ADR 0026 section 5 (amended 2026-11-08). Q-045 is answered: option (a) on 2026-11-07, and on 2026-11-08 the owner confirmed the exact sources and files listed in scope.in, accepted that renaming a file to the design system's name is not modifying the font (bytes and internal font name unchanged), and chose the .ttf.woff2 Roman over the .otf.woff2 one. Every hash in the DoD was re-derived by the planner from a fresh download on 2026-11-08: zip af10e80d..., Source Serif Roman 940a76ed..., Next abde1ad5..., Next Italic 34491c5a..., Mono 4cf41c5c..., LICENSE.md 75784a29..., Next OFL.txt aca6a428..., Mono OFL.txt 1ebb31cf.... The Atkinson file names contain '[wght]'; the recorded URL may percent-encode the brackets (%5B, %5D), which raw.githubusercontent.com serves identically. There is no repository googlefonts/atkinson-hyperlegible-mono; the Mono family lives in atkinson-hyperlegible-next-mono. Criteria 4 and 5 need the network and are deliberately outside make check. Criterion 5 writes font-pins-mutant.json at the repository root (the container sees the root at /work, and /tmp is not shared) and removes it. Criterion 6 includes the licences in the build because the OFL requires its text with every distributed copy and the container image is one; that is the licence's own condition, not a new decision. The manual owner criterion of the earlier version was dropped: the owner's acceptance of these sources is recorded under Q-045, and whether each licence is the one its source ships is now criterion 3, by hash. Concurrency: web/src/design/, docs/design/, the web build configuration and the Makefile; runs alone in the main tree or in its own worktree, not beside another task touching web/.",
+  "log": [
+    {
+      "ts": "2026-11-07T10:40:10Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from ADR 0026 section 5. Waits on Q-043 (font provenance and licences) before it can be readied."
+    },
+    {
+      "ts": "2026-11-07T11:05:05Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-043 answered 2026-11-07 by the owner: option (a), each family unmodified from its upstream release with its licence text, SHA-256 pins and a command that re-downloads and compares. The owner did not confirm the exact upstream repositories or releases, so that part of Q-043 stays open: why, scope.in, notes and the manual check rewritten to (a); criterion 2 now says its allowed prefixes await that confirmation and are rewritten before the task is readied."
+    },
+    {
+      "ts": "2026-11-07T11:38:22Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered after merging upstream 6ec64b7, which took ADR 0025 (native binaries, rejected) and Q-038 to Q-041: the design ADR is now 0026 (docs/adr/0026-design-artifacts-are-the-visual-authority.md) and its questions Q-038..Q-045 are now Q-042..Q-049, in the adr list, notes, design gaps and log references alike. This change's earlier log entries were renumbered as well, since none of them had been committed."
+    },
+    {
+      "ts": "2026-11-07T11:42:18Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered from T-083 to T-092 on the owner's decision (2026-11-07): the unmerged branch harness-unblock already uses T-075, T-077, Q-042 and Q-043 for other work. Nothing of this task had been committed, so this is a rename, not a supersession; the id, file name and every field were updated. Earlier log entries are kept as written and still carry the old ids: read them through the map T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. An old T-075, T-077, Q-042 or Q-043 in those entries means this design and check-in work, never harness-unblock's tasks or questions."
+    },
+    {
+      "ts": "2026-11-08T23:39:18Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-045 fully answered: the owner confirmed (2026-11-08 by make now, 2026-11-09 local, 'Confirm') adobe-fonts/source-serif release 4.005R (zip member SourceSerif4Variable-Roman.ttf.woff2), googlefonts/atkinson-hyperlegible-next at 7925f50f and googlefonts/atkinson-hyperlegible-next-mono at 154d5036, with each licence at that tag or commit. Hashes re-derived from a fresh download. Rewritten: criterion 2 now pins each file's confirmed SHA-256 and its own family's exact prefix, plus the Source Serif zip hash and member, and drops the nonexistent atkinson-hyperlegible-mono prefix; new criterion 3 pins each licence by hash and exact upstream URL; criterion 5 is new and proves check-font-provenance honours PINS and fails on three tampered pins copies; criterion 6 (was 4) now requires the four fonts and three licences in web/dist, since it passed before any work; criterion 1 also checks the tokens.css pin. The manual owner criterion was dropped: the owner's acceptance is recorded under Q-045 and licence identity is criterion 3. Every criterion except make check fails today, and each was probed against a simulated implementation and mutations of it (wrong font bytes, wrong repository, missing member, wrong licence, a target ignoring PINS, skipping the licence, hard-coding the member, not downloading, missing target, a build without licences or without a font)."
+    },
+    {
+      "ts": "2026-11-08T23:39:18Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    }
+  ]
+}

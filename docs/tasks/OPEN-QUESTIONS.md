@@ -76,7 +76,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-040 | May a DoD criterion assert over documentation prose? | T-063, T-036; ADR 0021; `docs/tasks/README.md`; every future DoD | **answered 2026-11-07: no**, none may. The documentation obligation stays; one human pass before submission |
 | Q-041 | Two further criteria read prose: does Q-040 reach them? | T-070 (rustdoc comment), T-029 (UI copy); neither may be readied until this is settled | open |
 | Q-044 | Accept ADR 0026 (the design artifacts are the visual authority; the design system's tokens are the only source of styling)? | T-086, T-087, T-088, T-089, T-091; the `design` field on T-029, T-034, T-037, T-064, T-067, T-068, T-071 | **answered 2026-11-07**: ADR 0026 accepted; option (b), `pins.json` alone holds the pins, no ADR cross-check, the question-id check stays |
-| Q-045 | Fonts: vendor from the upstream releases with their licences, use the artifact's files, or stay on system fonts? | T-092 | **partly answered 2026-11-07**: (a), upstream and unmodified. **Which upstream repositories and releases is still open** |
+| Q-045 | Fonts: vendor from the upstream releases with their licences, use the artifact's files, or stay on system fonts? | T-092 | **answered**: (a), upstream and unmodified (2026-11-07); the exact repositories, releases and files confirmed 2026-11-08 |
 | Q-046 | Publish the brand book and the two canvases in the repository (irrevocably), or keep them in the owner's account? | Nothing; ADR 0026 section 3 defaults to not copying them | **answered 2026-11-07**: the brand book and component pages only, later, after the owner re-reads them; nothing committed now |
 | Q-047 | The vault artboards treat documents as write-only with clear titles; ADR 0015 seals titles and lets the owner read. Which holds? | T-029's screens; the document count on T-088's vault rows | **answered 2026-11-07**: ADR 0015 holds |
 | Q-048 | May the check-in page show the last check-in date to whoever holds the link? | One line on T-091's page; T-090 leaves the read untouched meanwhile | **answered 2026-11-07**: not shown |
@@ -1441,11 +1441,38 @@ Recommendations below are the planner's. They are not decisions.
 * **Applied in:** ADR 0026 section 5 (the pending wording replaced by the
   decision); T-092 (why, scope, notes, manual check; criterion 2 flagged as
   awaiting the confirmation below), log entry 2026-11-07.
-* **Still open:** which upstream repositories and releases. T-092 criterion 2
-  names the planner's reading (`adobe-fonts/source-serif`,
-  `googlefonts/atkinson-hyperlegible-next`, and two candidates for Mono) and is
-  rewritten to the owner's confirmation before T-092 is readied.
-* **Status:** **partly answered**: (a) decided; repositories and releases open
+* **Answer to the part left open (2026-11-08T23:33:43Z by `make now`, 2026-11-09
+  in the owner's local time; as relayed from the owner by the orchestrating
+  session):** "Confirm" -- the font list of the planner's research report, which
+  was:
+  * Source Serif 4 from `adobe-fonts/source-serif` release `4.005R`, asset
+    `source-serif-4.005_WOFF2.zip` (SHA-256
+    `af10e80dcd2296748b04cb9917db9f7ba0ae65101165fd2f0c16b9812d9abd28`),
+    member `source-serif-4.005_WOFF2/VAR/SourceSerif4Variable-Roman.ttf.woff2`
+    (SHA-256 `940a76eda1388de39d38c8e7a79bf6ea058a387faee0a9f33c8d25c6ba05e1be`);
+    licence `LICENSE.md` at tag `4.005R`;
+  * Atkinson Hyperlegible Next and its Italic from
+    `googlefonts/atkinson-hyperlegible-next` at commit
+    `7925f50f649b3813257faf2f4c0b381011f434f1`,
+    `fonts/webfonts/AtkinsonHyperlegibleNext[wght].woff2` and
+    `fonts/webfonts/AtkinsonHyperlegibleNext-Italic[wght].woff2`; licence
+    `OFL.txt` at that commit;
+  * Atkinson Hyperlegible Mono from
+    `googlefonts/atkinson-hyperlegible-next-mono` at commit
+    `154d50362016cc3e873eb21d242cd0772384c8f9`,
+    `fonts/webfonts/AtkinsonHyperlegibleMono[wght].woff2`; licence `OFL.txt`
+    at that commit.
+
+  The owner also accepted that renaming a vendored file to the design
+  system's file name is not modifying the font (bytes and internal font name
+  unchanged), and the choice of the `.ttf.woff2` Roman over the `.otf.woff2`
+  one. Every hash was re-derived from a fresh download on 2026-11-08 before it
+  was written into T-092. There is no repository named
+  `googlefonts/atkinson-hyperlegible-mono`; that candidate is dropped.
+* **Applied in:** ADR 0026 section 5 (dated amendment naming the confirmed
+  repositories); T-092 (criteria 2 to 4 rewritten to the confirmed sources and
+  hashes, scope and notes; moved to `ready`), log entries 2026-11-08.
+* **Status:** answered
 
 ### Q-046 Publish the brand book and the canvases in the repository?
 

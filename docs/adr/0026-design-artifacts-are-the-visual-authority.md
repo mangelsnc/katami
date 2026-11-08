@@ -205,17 +205,28 @@ modified font may not keep a Reserved Font Name; Source Serif's licence is
 reported to reserve the name "Source". A modified file shipped under that name
 would be a licence breach published irrevocably.
 
-So, as the owner decided (Q-045, 2026-11-07; the exact repositories and
-releases are still to be confirmed):
+So, as the owner decided (Q-045, 2026-11-07; repositories and releases
+confirmed 2026-11-08, see the amendment below):
 
 * the artifact's font files are **not** committed;
 * until fonts are vendored, the system fonts in each token's stack are used;
-* fonts are vendored unmodified from the upstream releases (the planner's
-  reading: Adobe's `source-serif` repository and the Google Fonts
-  `atkinson-hyperlegible-next` and `atkinson-hyperlegible-mono` repositories,
-  until the owner confirms them), each beside its licence text, each pinned by
-  SHA-256 in `docs/design/pins.json` with a command that re-downloads and
-  compares, and served from the instance's own origin (T-092).
+* fonts are vendored unmodified from their upstream sources -- Adobe's
+  `adobe-fonts/source-serif` release `4.005R`, and the Google Fonts
+  repositories `googlefonts/atkinson-hyperlegible-next` and
+  `googlefonts/atkinson-hyperlegible-next-mono` at pinned commits -- each
+  beside its licence text, each pinned by SHA-256 in `docs/design/pins.json`
+  with a command that re-downloads and compares, and served from the
+  instance's own origin (T-092). Giving a file the name the design system's
+  `tokens.css` expects is not modifying the font: its bytes and its internal
+  font name are unchanged.
+
+*Amendment, 2026-11-08:* as accepted, this section named the Mono family's
+repository `atkinson-hyperlegible-mono`. No such repository exists; the
+family is published from `googlefonts/atkinson-hyperlegible-next-mono`. The
+owner confirmed that repository, the two pinned commits, the Source Serif
+release and the exact files under Q-045. The decision itself is unchanged,
+which is why this is an amendment and the ADR stays `accepted`. The files,
+URLs and hashes live in `docs/design/pins.json` and T-092, not here.
 
 ### 6. No remote origin, whatever a board loads
 
