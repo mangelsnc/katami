@@ -15,7 +15,10 @@
     "password": "Password",
     "submit": "Log in",
     "refused": "That username and password do not match",
-    "refusedNext": "Check both and try again. After five failed attempts, every login is refused for up to 15 minutes, even with the right password.",
+    "refusedNext": "Check both and try again.",
+    "limits": "After {failures} failed attempts, every login is refused for up to {minutes} minutes, even with the right password.",
+    "throttled": "Logins are paused after too many failed attempts",
+    "throttledNext": "For now even the right password is refused. The pause lifts within {minutes} minutes at most, so try again after that.",
     "forgot": "Forgot it? Open the configuration file on the machine that runs Eternia."
   },
   "vaults": {

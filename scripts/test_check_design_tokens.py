@@ -173,6 +173,85 @@ def test_only_the_design_directory_is_exempt():
     )
 
 
+def test_vue_style_block_literals():
+    component = (
+        "<template>\n  <p>x</p>\n</template>\n<style scoped>\n.a {\n"
+        "  font-family: Georgia, serif;\n  color: navy;\n}\n</style>\n"
+    )
+    rc, out = scan({"web/src/components/A.vue": component})
+    check(
+        "a literal in a .vue style block is reported",
+        rc == 1
+        and reported(out, "web/src/components/A.vue:6:", "font-family: Georgia, serif")
+        and reported(out, "web/src/components/A.vue:7:", "named colour 'navy'"),
+        f"rc={rc}\n{out}",
+    )
+
+
+def test_svg_colour_attributes():
+    planted = {
+        "fill": '<path fill="black" />',
+        "stroke": "<path stroke='red' />",
+        "color": '<g color="navy" />',
+        "stop-color": '<stop stop-color="white" />',
+        "flood-color": '<feFlood flood-color="teal" />',
+        "lighting-color": '<feDiffuseLighting lighting-color="gold" />',
+        "bound": "<circle :stroke=\"'red'\" />",
+        "v-bind": "<circle v-bind:fill=\"danger ? 'maroon' : 'currentColor'\" />",
+    }
+    missed = []
+    for kind, svg in planted.items():
+        rc, out = scan({"web/src/components/A.vue": f"<template>\n  <svg>{svg}</svg>\n</template>\n"})
+        if rc != 1 or not reported(out, "web/src/components/A.vue:2:", "named colour"):
+            missed.append(kind)
+    clean = (
+        '<template>\n  <svg><path fill="currentColor" stroke="none" />'
+        '<circle :fill="tan ? \'currentColor\' : \'none\'" data-color="red" /></svg>\n</template>\n'
+    )
+    rc, out = scan({"web/src/components/A.vue": clean})
+    check(
+        "a named colour in an SVG colour attribute is reported",
+        not missed and rc == 0,
+        f"missed={missed} clean rc={rc}\n{out}",
+    )
+
+
+def test_script_style_and_colour_writes():
+    def component(body: str) -> str:
+        return (
+            "<script setup lang=\"ts\">\nfunction paint(el: HTMLElement) {\n"
+            f"  {body}\n}}\n</script>\n<template>\n  <p>x</p>\n</template>\n"
+        )
+
+    writes = [
+        "el.style.color = 'var(--ink)'",
+        "el.style['margin'] = '0'",
+        "el.style.cssText = ''",
+        "el.style.setProperty('margin', '0')",
+        "el.setAttribute('style', '')",
+        "el.setAttribute('fill', 'black')",
+        'el.setAttribute("stop-color", "white")',
+    ]
+    missed = []
+    for body in writes:
+        rc, out = scan({"web/src/components/A.vue": component(body)})
+        if rc != 1 or not reported(out, "web/src/components/A.vue:3:", ""):
+            missed.append(body)
+    rc, out = scan({"web/src/components/A.vue": component("el.setAttribute('fill', 'black')")})
+    names_colour = reported(out, "web/src/components/A.vue:3:", "black")
+    harmless = [
+        "const id = '#abc'; const style = 'compact'; el.classList.add('et-btn', id, style)",
+        "if (el.style.color === '') el.setAttribute('fill', 'currentColor')",
+        "el.setAttribute('aria-label', 'red')",
+    ]
+    rc_clean, out_clean = scan({"web/src/components/A.vue": component("\n  ".join(harmless))})
+    check(
+        "a script that writes a style or a colour is reported",
+        not missed and names_colour and rc_clean == 0,
+        f"missed={missed}\n{out}\nclean rc={rc_clean}\n{out_clean}",
+    )
+
+
 def test_scripts_and_comments_are_not_styling():
     rc, out = scan(
         {
@@ -192,6 +271,9 @@ if __name__ == "__main__":
     test_font_declarations()
     test_inline_style_attributes()
     test_only_the_design_directory_is_exempt()
+    test_vue_style_block_literals()
+    test_svg_colour_attributes()
+    test_script_style_and_colour_writes()
     test_scripts_and_comments_are_not_styling()
 
     print()

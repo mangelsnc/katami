@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ownerCheckIn, readSwitchState, type SwitchState } from '../api'
 
@@ -12,12 +12,14 @@ const sending = ref(false)
 const checkedIn = ref(false)
 const failed = ref(false)
 
+const titleId = useId()
+
 type Status = 'onTrack' | 'attention' | 'notified'
 
-const MARKERS: Record<Status, string> = {
-  onTrack: '✓',
-  attention: '!',
-  notified: '✉',
+const MODIFIERS: Record<Status, string> = {
+  onTrack: 'et-switch__state--ok',
+  attention: 'et-switch__state--warn',
+  notified: 'et-switch__state--active',
 }
 
 const status = computed<Status>(() => {
@@ -69,89 +71,24 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="panel" data-testid="switch-panel">
-    <h2 class="title-2">{{ t('switch.title') }}</h2>
-
-    <p v-if="reading === 'reading'" data-testid="loading">{{ t('app.loading') }}</p>
-
-    <p v-else-if="reading === 'absent'" class="lead" data-testid="switch-absent">
-      {{ t('switch.absent') }}
-    </p>
-
-    <p v-else-if="reading === 'unreadable'" class="error" data-testid="switch-unreadable">
-      {{ t('switch.unreadable') }}
-    </p>
-
-    <template v-else-if="state">
-      <p class="status" data-testid="switch-status" :data-status="status">
-        <span class="marker" aria-hidden="true" data-testid="switch-marker">{{
-          MARKERS[status]
-        }}</span>
-        <strong data-testid="switch-status-label">{{ t(`switch.status.${status}`) }}</strong>
-      </p>
-
-      <div
-        v-if="state.activated"
-        class="warning strong"
-        role="alert"
-        data-testid="switch-activated"
-      >
-        <p>{{ t('switch.activated.what') }}</p>
-        <p>{{ t('switch.activated.checkIn') }}</p>
-      </div>
-
-      <div
-        v-if="state.undelivered"
-        class="warning"
-        role="alert"
-        data-testid="switch-undelivered"
-      >
-        <p>
-          <strong>{{ t('switch.undelivered.title', { providers }) }}</strong>
-        </p>
-        <p>{{ t('switch.undelivered.consequence', { providers }) }}</p>
-        <p>{{ t('switch.undelivered.fix') }}</p>
-      </div>
-
-      <div
-        v-if="!state.activated && state.finalGraceEndsAt !== null"
-        class="warning strong"
-        role="alert"
-        data-testid="switch-final-grace"
-      >
-        <p>{{ t('switch.finalGrace', { date: date(state.finalGraceEndsAt) }) }}</p>
-      </div>
-
-      <dl class="facts">
-        <dt>{{ t('switch.lastCheckIn') }}</dt>
-        <dd data-testid="switch-last-check-in">
-          {{ state.lastCheckIn === null ? t('switch.never') : date(state.lastCheckIn) }}
-        </dd>
-        <dt>{{ t('switch.nextSend') }}</dt>
-        <dd data-testid="switch-next-send">
-          {{ state.nextSend === null ? t('switch.nothingMore') : date(state.nextSend) }}
-        </dd>
-        <template v-if="state.activeStep && !state.activated">
-          <dt>{{ t('switch.activeStep') }}</dt>
-          <dd data-testid="switch-active-step">
-            {{
-              t(`switch.channel.${state.activeStep.channel ?? 'unknown'}`, {
-                provider: state.activeStep.provider,
-              })
-            }}
-          </dd>
-        </template>
-      </dl>
-
-      <p v-if="checkedIn" role="status" data-testid="switch-checked-in">
-        {{ t('switch.checkedIn') }}
-      </p>
-      <p v-if="failed" class="error" role="alert" data-testid="switch-check-in-failed">
-        {{ t('switch.checkInFailed') }}
-      </p>
-
-      <div class="actions">
+  <div class="card">
+    <section class="et-switch" :aria-labelledby="titleId" data-testid="switch-panel">
+      <div class="et-switch__head">
+        <div class="stack-tight">
+          <h2 :id="titleId" class="title-2">{{ t('switch.title') }}</h2>
+          <div
+            v-if="reading === 'ready' && state"
+            class="et-switch__state"
+            :class="MODIFIERS[status]"
+            data-testid="switch-status"
+            :data-status="status"
+          >
+            <span class="et-switch__dot" aria-hidden="true" data-testid="switch-marker"></span>
+            <span data-testid="switch-status-label">{{ t(`switch.status.${status}`) }}</span>
+          </div>
+        </div>
         <button
+          v-if="reading === 'ready' && state"
           type="button"
           class="et-btn et-btn--secondary"
           data-testid="switch-check-in"
@@ -161,7 +98,99 @@ onMounted(load)
           {{ t('switch.checkIn') }}
         </button>
       </div>
-      <p class="muted body-sm">{{ t('switch.checkInHelp') }}</p>
-    </template>
-  </section>
+
+      <p v-if="reading === 'reading'" data-testid="loading">{{ t('app.loading') }}</p>
+
+      <p v-else-if="reading === 'absent'" class="lead" data-testid="switch-absent">
+        {{ t('switch.absent') }}
+      </p>
+
+      <p v-else-if="reading === 'unreadable'" class="error" data-testid="switch-unreadable">
+        {{ t('switch.unreadable') }}
+      </p>
+
+      <template v-else-if="state">
+        <div
+          v-if="checkedIn"
+          class="et-callout et-callout--success"
+          role="status"
+          data-testid="switch-checked-in"
+        >
+          <span class="et-callout__mark" aria-hidden="true">✓</span>
+          <p class="et-callout__title">{{ t('switch.checkedIn') }}</p>
+        </div>
+
+        <div
+          v-if="failed"
+          class="et-callout et-callout--danger"
+          role="alert"
+          data-testid="switch-check-in-failed"
+        >
+          <span class="et-callout__mark" aria-hidden="true">×</span>
+          <p class="et-callout__title">{{ t('switch.checkInFailed') }}</p>
+        </div>
+
+        <div
+          v-if="state.activated"
+          class="et-callout et-callout--danger"
+          role="alert"
+          data-testid="switch-activated"
+        >
+          <span class="et-callout__mark" aria-hidden="true">!</span>
+          <p class="et-callout__title">{{ t('switch.activated.what') }}</p>
+          <p class="et-callout__body">{{ t('switch.activated.checkIn') }}</p>
+        </div>
+
+        <div
+          v-if="state.undelivered && !state.activated"
+          class="et-callout et-callout--warning"
+          role="status"
+          data-testid="switch-undelivered"
+        >
+          <span class="et-callout__mark" aria-hidden="true">!</span>
+          <p class="et-callout__title">{{ t('switch.undelivered.title', { providers }) }}</p>
+          <p class="et-callout__body">
+            {{ t('switch.undelivered.consequence', { providers }) }}
+            {{ t('switch.undelivered.fix') }}
+          </p>
+        </div>
+
+        <div
+          v-if="!state.activated && state.finalGraceEndsAt !== null"
+          class="warning strong"
+          role="alert"
+          data-testid="switch-final-grace"
+        >
+          <p>{{ t('switch.finalGrace', { date: date(state.finalGraceEndsAt) }) }}</p>
+        </div>
+
+        <dl class="et-facts">
+          <div>
+            <dt>{{ t('switch.lastCheckIn') }}</dt>
+            <dd data-testid="switch-last-check-in">
+              {{ state.lastCheckIn === null ? t('switch.never') : date(state.lastCheckIn) }}
+            </dd>
+          </div>
+          <div v-if="state.activeStep && !state.activated">
+            <dt>{{ t('switch.activeStep') }}</dt>
+            <dd data-testid="switch-active-step">
+              {{
+                t(`switch.channel.${state.activeStep.channel ?? 'unknown'}`, {
+                  provider: state.activeStep.provider,
+                })
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt>{{ t('switch.nextSend') }}</dt>
+            <dd data-testid="switch-next-send">
+              {{ state.nextSend === null ? t('switch.nothingMore') : date(state.nextSend) }}
+            </dd>
+          </div>
+        </dl>
+
+        <p class="muted body-sm">{{ t('switch.checkInHelp') }}</p>
+      </template>
+    </section>
+  </div>
 </template>

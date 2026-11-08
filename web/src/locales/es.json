@@ -15,7 +15,10 @@
     "password": "Contraseña",
     "submit": "Iniciar sesión",
     "refused": "Ese usuario y esa contraseña no coinciden",
-    "refusedNext": "Revisa los dos y vuelve a intentarlo. Tras cinco intentos fallidos, se rechaza cualquier inicio de sesión durante un máximo de 15 minutos, aunque la contraseña sea la correcta.",
+    "refusedNext": "Revisa los dos y vuelve a intentarlo.",
+    "limits": "Tras {failures} intentos fallidos, se rechaza cualquier inicio de sesión durante un máximo de {minutes} minutos, aunque la contraseña sea la correcta.",
+    "throttled": "El inicio de sesión está en pausa tras demasiados intentos fallidos",
+    "throttledNext": "Por ahora se rechaza incluso la contraseña correcta. Vuelve a intentarlo dentro de {minutes} minutos como mucho.",
     "forgot": "¿La has olvidado? Abre el archivo de configuración en la máquina donde se ejecuta Eternia."
   },
   "vaults": {

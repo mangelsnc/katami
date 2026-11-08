@@ -13,15 +13,20 @@ const listVaults = vi.fn(async () => [] as Vault[])
 const login = vi.fn(async (_username: string, _password: string) => undefined)
 const readSwitchState = vi.fn(async () => null as SwitchState | null)
 
-vi.mock('./api', () => ({
-  hasSession: () => hasSession(),
-  listVaults: () => listVaults(),
-  logout: vi.fn(async () => undefined),
-  login: (username: string, password: string) => login(username, password),
-  createVault: vi.fn(),
-  readSwitchState: () => readSwitchState(),
-  ownerCheckIn: vi.fn(),
-}))
+vi.mock('./api', async (importOriginal) => {
+  const { ApiError, loginLimits } = await importOriginal<typeof import('./api')>()
+  return {
+    ApiError,
+    loginLimits,
+    hasSession: () => hasSession(),
+    listVaults: () => listVaults(),
+    logout: vi.fn(async () => undefined),
+    login: (username: string, password: string) => login(username, password),
+    createVault: vi.fn(),
+    readSwitchState: () => readSwitchState(),
+    ownerCheckIn: vi.fn(),
+  }
+})
 
 const VAULTS: Vault[] = [
   { id: 'a1', name: 'Family passwords', threshold: 2, total: 3 },

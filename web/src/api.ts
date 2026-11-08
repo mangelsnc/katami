@@ -26,8 +26,12 @@ export type CreatedVault = {
   shares: HeirShare[]
 }
 
+// body is the refusal's parsed JSON, or undefined when it carried none.
 export class ApiError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    readonly body?: unknown,
+  ) {
     super(String(status))
   }
 }
@@ -38,9 +42,28 @@ async function send(path: string, init?: RequestInit): Promise<unknown> {
     headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
   })
   if (!response.ok) {
-    throw new ApiError(response.status)
+    let body: unknown
+    try {
+      body = await response.json()
+    } catch {
+      body = undefined
+    }
+    throw new ApiError(response.status, body)
   }
   return response.status === 204 ? null : response.json()
+}
+
+// What the instance enforces on failed logins, as a refused login reports it.
+export type LoginLimits = { maxFailures: number; windowSeconds: number }
+
+export function loginLimits(body: unknown): LoginLimits | null {
+  if (typeof body !== 'object' || body === null) {
+    return null
+  }
+  const { maxFailures, windowSeconds } = body as Record<string, unknown>
+  return typeof maxFailures === 'number' && typeof windowSeconds === 'number'
+    ? { maxFailures, windowSeconds }
+    : null
 }
 
 export async function login(username: string, password: string): Promise<void> {

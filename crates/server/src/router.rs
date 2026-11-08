@@ -20,7 +20,7 @@ use crate::check_in::Switch;
 use crate::check_in_routes::{accept_check_in, inspect_check_in, owner_check_in, owner_switch};
 use crate::config::Config;
 use crate::session::{Sessions, COOKIE_NAME};
-use crate::throttle::{Clock, SystemClock, Throttle};
+use crate::throttle::{Clock, SystemClock, Throttle, MAX_FAILURES, WINDOW};
 use crate::unlock_routes::describe_unlock;
 use crate::vaults::{create_vault, list_vaults};
 
@@ -101,15 +101,29 @@ struct Message {
     message: &'static str,
 }
 
-/// One answer for every way a login can fail.
+/// A refused login, carrying the limits the throttle enforces so the page
+/// never states them on its own.
 ///
-/// A wrong username and a wrong password are indistinguishable to the caller,
-/// so the login never tells an attacker which half they already have. The
-/// throttled case shares it too: that an instance is under attack is not
-/// something it should confirm to the attacker.
-const LOGIN_REFUSED: Message = Message {
-    message: "login refused",
-};
+/// A wrong username and a wrong password get the same 401, so the login never
+/// tells an attacker which half they already have. A throttled attempt gets
+/// 429 before any credential is compared, so it says nothing about them
+/// (Q-052).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LoginRefused {
+    message: &'static str,
+    max_failures: u32,
+    window_seconds: u64,
+}
+
+fn login_refused(status: StatusCode, message: &'static str) -> Response {
+    let body = LoginRefused {
+        message,
+        max_failures: MAX_FAILURES,
+        window_seconds: WINDOW.as_secs(),
+    };
+    (status, Json(body)).into_response()
+}
 
 pub fn router(instance: Arc<Instance>) -> Router {
     Router::new()
@@ -143,12 +157,12 @@ async fn login(
     Json(credentials): Json<Credentials>,
 ) -> Response {
     if !instance.throttle.allows_attempt() {
-        return (StatusCode::UNAUTHORIZED, Json(LOGIN_REFUSED)).into_response();
+        return login_refused(StatusCode::TOO_MANY_REQUESTS, "too many failed logins");
     }
 
     if !credentials_match(&instance.config, &credentials) {
         instance.throttle.record_failure();
-        return (StatusCode::UNAUTHORIZED, Json(LOGIN_REFUSED)).into_response();
+        return login_refused(StatusCode::UNAUTHORIZED, "login refused");
     }
 
     instance.throttle.record_success();

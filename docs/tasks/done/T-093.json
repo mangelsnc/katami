@@ -66,7 +66,12 @@
     },
     {
       "check": "Owner judgement, in a browser, light and dark, English and Spanish: compare the panel on track (and, where the owner can produce them, undelivered and activated; the tests above hold their structure) with the switch section of owner-console/Dashboard.dc.html (version 1794044222-bc98). Judge order and grouping (title and state word on the left, Check in now on the right of the head, then callouts, then the facts, then the help line), the state words and their dots, the callout tones, and the wording in both languages. Deviations required elsewhere are not defects: Check in now is secondary, not the board's primary (owner, 2026-11-08: one primary per screen, Create a vault); the activated state keeps Check in now, which the board hides (ADR 0023 clause 5, ADR 0026 row 3); the undelivered callout is role=status as the Callout page says; no steps list (the state endpoint does not report the pipeline's steps); the final grace callout is unchanged (T-064); the design system's button styling and no Google Fonts",
-      "verify": "manual"
+      "verify": "manual",
+      "resolved_by": {
+        "who": "owner",
+        "ts": "2026-11-08T22:02:08Z",
+        "why": "Confirmed by the owner in conversation on 2026-11-08: \"Yes, fix the English copy. Nothing else. Confirm criterion 10\". The confirmation covers the two points the criterion asked them to confirm or reject (the undelivered warning hidden once the switch has activated, and the success callout with a title and no body), neither of which they rejected; at their request the English login.throttledNext copy was reworded in en.json. Relayed by the orchestrating session and recorded by the planner at the owner's instruction; the criterion's wording is unchanged."
+      }
     },
     {
       "check": "A refused login (401, wrong password) carries maxFailures and windowSeconds in its JSON body, and the test drives the throttle with only those reported numbers, never the constants: on a fresh instance maxFailures-1 wrong logins leave a right login admitted (200); on another, maxFailures wrong logins make a right login refused with no Set-Cookie, still refused windowSeconds-1 seconds after the first failure under the pinned clock, and admitted at windowSeconds",
@@ -245,6 +250,30 @@
       "agent": "planner",
       "action": "note",
       "note": "Readied. Q-052 answered (a) by the owner 2026-11-08 (relayed by the orchestrating session): scope.in's 429 item and criteria 12 and 19 stand as written; notes no longer carry the plan for (b). T-089 merged (94a8377); re-read against it: it removed .panel label/h3/input and .panel button.quiet, added .measure, .button-row, .et-onetime h2, and let vitest read design/bundle.css. No criterion depends on a removed rule, the new rules match nothing in the switch panel, the login and switch catalogue sections are unchanged, and every anchor (STYLE_BLOCK, the four throttle.rs strings) is untouched; notes updated. make verify before work (2026-11-08): 4 pass (3, 4, 5, 6), 23 fail, 1 manual. Criterion 28 (make check) now fails for a reason outside this task: make validate-tasks blocks on done/T-089.json criterion 11, manual with no resolved_by. That has to be recorded (owner's words) before this task can pass 28; it does not change this DoD. The three one-time-secrets protections (beforeunload guard, can-leave header, dropping created) are not in this task: the owner has not decided where they go."
+    },
+    {
+      "ts": "2026-11-08T20:10:02Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-08T20:37:09Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "All four parts delivered in the notes' order. make verify T=T-093: 27 pass, 0 fail, 1 manual (criterion 10, the owner's). make check green; make web-build (vue-tsc) green. Mutation probes from the notes all killed: activated given --warn, check-in button moved out of the head, aria-hidden dropped from the dot (criterion 1); undelivered callout made danger/alert (2); v-show on a callout (9); login.refused shown for every refusal (19). The STYLE_BLOCK anchor and the four throttle.rs anchors are unchanged. (4) design_problems reports a non-string board, token or gap question and keeps checking the other entries. (3) check_design_tokens.py reports named colours in fill/stroke/color/stop-color/flood-color/lighting-color, static or bound (in a bound value only quoted literals count, so an identifier such as tan is not a colour), and in <script> blocks any write to an element's style (.style.x =, .style[...] =, .style.setProperty, .style.cssText, setAttribute('style')) and setAttribute of a colour attribute with a named colour. The script scan runs on every markup file, so web/index.html as well as .vue (index.html has no inline script today). (2) router.rs: every refused login carries maxFailures and windowSeconds from throttle::MAX_FAILURES and WINDOW; a throttled attempt answers 429 ('too many failed logins') before any comparison; the comment that justified a single 401 went with it. repeated_failed_logins_are_throttled keeps its name, expects 429, and its loop now counts to MAX_FAILURES instead of a literal 5. api.ts ApiError carries the parsed body; OwnerLogin shows refused + refusedNext (+ limits when reported) on 401 and throttled + throttledNext on 429. A 429 without numbers shows the title only (no criterion covers it). New tests in web/src/owner-login.test.ts, which also asserts that no login string in either catalogue contains a digit. owner-screens.test.ts's api mock now passes the real ApiError and loginLimits through. (1) SwitchPanel rebuilt on et-switch/et-callout/et-facts. The raised box is a wrapping div.card, because criterion 7 forbids any style.css selector matching an et- element, and .card on the section itself would match. Choices for the owner to judge: the facts are reordered to the board's order (last check-in, current step, next send). The success callout uses switch.checkedIn as its title with no body, and no new strings were added. The undelivered callout is no longer shown once the switch has activated: its consequence ('Eternia will not notify your heirs') is false by then, and without this an activated, undelivered state with a check-in outcome would stack three callouts against the Callout page's limit of two. That narrows T-037 criterion 2's 'shown when the state says so' for the activated case only; its regression test is unaffected. style.css lost .actions, .status, .status .marker, dl.facts and .panel + .panel. .panel, .panel h2 and .panel button stay because CheckInPage (T-091) still uses them; .lead, .error and .warning stay because they are still used. Not done: criterion 10 is manual and the owner's. I did not look at the panel in a browser, and manual_check steps 1 and 2 have not been run against a live instance."
+    },
+    {
+      "ts": "2026-11-08T22:02:23Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Owner confirmed manual criterion 10 in conversation on 2026-11-08 (\"Yes, fix the English copy. Nothing else. Confirm criterion 10\"; the confirmation did not reject the hidden undelivered warning once activated nor the title-only success callout; the English login.throttledNext copy was reworded in en.json at their request), relayed by the orchestrating session; recorded as resolved_by on the criterion, wording unchanged. No state change; no further work requested."
+    },
+    {
+      "ts": "2026-11-08T22:02:38Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }

@@ -1,26 +1,40 @@
 <script setup lang="ts">
-import { ref, useId } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { login } from '../api'
+import { ApiError, login, loginLimits, type LoginLimits } from '../api'
 
 const emit = defineEmits<{ 'logged-in': [] }>()
 const { t } = useI18n()
 
 const username = ref('')
 const password = ref('')
-const refused = ref(false)
+type Refusal = { throttled: boolean; limits: LoginLimits | null }
+
+const refusal = ref<Refusal | null>(null)
+const refused = computed(() => refusal.value !== null)
 const busy = ref(false)
 
 const ids = { username: useId(), password: useId(), error: useId() }
 
+const minutes = computed(() =>
+  refusal.value?.limits ? Math.ceil(refusal.value.limits.windowSeconds / 60) : 0,
+)
+
+function refusalOf(error: unknown): Refusal {
+  if (!(error instanceof ApiError)) {
+    return { throttled: false, limits: null }
+  }
+  return { throttled: error.status === 429, limits: loginLimits(error.body) }
+}
+
 async function submit() {
   busy.value = true
-  refused.value = false
+  refusal.value = null
   try {
     await login(username.value, password.value)
     emit('logged-in')
-  } catch {
-    refused.value = true
+  } catch (error) {
+    refusal.value = refusalOf(error)
   } finally {
     busy.value = false
   }
@@ -42,8 +56,21 @@ async function submit() {
       data-testid="login-error"
     >
       <span class="et-callout__mark" aria-hidden="true">×</span>
-      <p class="et-callout__title">{{ t('login.refused') }}</p>
-      <p class="et-callout__body">{{ t('login.refusedNext') }}</p>
+      <template v-if="refusal?.throttled">
+        <p class="et-callout__title">{{ t('login.throttled') }}</p>
+        <p v-if="refusal.limits" class="et-callout__body">
+          {{ t('login.throttledNext', { minutes }) }}
+        </p>
+      </template>
+      <template v-else>
+        <p class="et-callout__title">{{ t('login.refused') }}</p>
+        <p class="et-callout__body">
+          {{ t('login.refusedNext') }}
+          <template v-if="refusal?.limits">
+            {{ t('login.limits', { failures: refusal.limits.maxFailures, minutes }) }}
+          </template>
+        </p>
+      </template>
     </div>
 
     <div class="et-field">

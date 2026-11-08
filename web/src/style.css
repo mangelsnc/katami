@@ -135,13 +135,6 @@ main.column {
   cursor: not-allowed;
 }
 
-.actions {
-  display: flex;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-  margin: var(--space-3) 0;
-}
-
 .error {
   color: var(--danger-ink);
   font-weight: 600;
@@ -156,38 +149,4 @@ main.column {
 
 .warning.strong {
   font-weight: 600;
-}
-
-/* The switch's state is told by a word beside a glyph, never by colour
-   alone. */
-.status {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-
-.status .marker {
-  display: inline-block;
-  min-width: var(--space-5);
-  text-align: center;
-  border: var(--size-hairline) solid var(--ink);
-  border-radius: var(--radius-sm);
-}
-
-dl.facts {
-  display: grid;
-  grid-template-columns: max-content auto;
-  gap: var(--space-1) var(--space-4);
-}
-
-dl.facts dt {
-  color: var(--ink-muted);
-}
-
-dl.facts dd {
-  margin: 0;
-}
-
-.panel + .panel {
-  margin-top: var(--space-4);
 }

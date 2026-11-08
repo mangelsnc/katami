@@ -566,6 +566,54 @@ def test_a_design_with_no_board_and_no_reason_blocks():
     )
 
 
+def test_a_design_board_that_is_not_a_string_blocks():
+    rc, out = validate_design(
+        design={
+            **WELL_FORMED_DESIGN,
+            "boards": [["owner-console/Dashboard.dc.html"], "owner-console/Nowhere.dc.html"],
+        }
+    )
+    check(
+        "a design board that is not a string blocks",
+        rc != 0
+        and "T-980.json: design board 1 must be a string" in out
+        and "unknown artboard 'owner-console/Nowhere.dc.html'" in out,
+        f"rc={rc} out={out.strip()[-300:]}",
+    )
+
+
+def test_a_design_token_that_is_not_a_string_blocks():
+    rc, out = validate_design(
+        design={**WELL_FORMED_DESIGN, "tokens": [["ink"], "colour-brand"]}
+    )
+    check(
+        "a design token that is not a string blocks",
+        rc != 0
+        and "T-980.json: design token 1 must be a string" in out
+        and "unknown token 'colour-brand'" in out,
+        f"rc={rc} out={out.strip()[-300:]}",
+    )
+
+
+def test_a_design_gap_question_that_is_not_a_string_blocks():
+    rc, out = validate_design(
+        design={
+            **WELL_FORMED_DESIGN,
+            "gaps": [
+                {"what": "undrawn", "question": ["Q-076"]},
+                {"what": "undrawn too", "question": "Q-999"},
+            ],
+        }
+    )
+    check(
+        "a design gap question that is not a string blocks",
+        rc != 0
+        and "T-980.json: design gap 1's question must be a string" in out
+        and "gap 2 cites 'Q-999'" in out,
+        f"rc={rc} out={out.strip()[-300:]}",
+    )
+
+
 def test_a_well_formed_design_and_the_exempt_tasks_raise_nothing():
     results = {
         "well-formed": validate_design(design=WELL_FORMED_DESIGN),
@@ -1140,6 +1188,9 @@ if __name__ == "__main__":
     test_a_design_naming_an_unknown_token_blocks()
     test_a_design_gap_citing_no_open_question_blocks()
     test_a_design_with_no_board_and_no_reason_blocks()
+    test_a_design_board_that_is_not_a_string_blocks()
+    test_a_design_token_that_is_not_a_string_blocks()
+    test_a_design_gap_question_that_is_not_a_string_blocks()
     test_a_well_formed_design_and_the_exempt_tasks_raise_nothing()
 
     print("\nDependencies")

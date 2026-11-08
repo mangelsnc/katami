@@ -2,7 +2,9 @@
 """Fails on any styling value outside the design system's tokens (ADR 0026, section 4).
 
 Scans web/index.html and every .vue and .css file under web/src, except
-web/src/design/, the verbatim copy of the pinned design system.
+web/src/design/, the verbatim copy of the pinned design system. In markup,
+<script> blocks are read only for writes to an element's style or colour
+attributes; .ts modules and v-bind() in <style> blocks are not scanned.
 
 Run: python3 scripts/check_design_tokens.py [ROOT]
 """
@@ -26,6 +28,18 @@ LENGTH = re.compile(
 DECLARATION = re.compile(r"(?<![\w-])([a-zA-Z-]+)\s*:\s*([^;{}]*)")
 
 STYLE_ATTRIBUTE = re.compile(r"(?<=[\s<])(?:v-bind:|:)?style\s*=", re.IGNORECASE)
+
+COLOUR_ATTRIBUTES = ("fill", "stroke", "color", "stop-color", "flood-color", "lighting-color")
+COLOUR_ATTRIBUTE = re.compile(
+    r"(?<=[\s<])(v-bind:|:)?(" + "|".join(COLOUR_ATTRIBUTES) + r")\s*=\s*(\"[^\"]*\"|'[^']*')",
+    re.IGNORECASE,
+)
+
+STYLE_WRITE = re.compile(
+    r"\.style(?:\.[A-Za-z_$][\w$]*|\s*\[[^\]]*\])?\s*\+?=(?!=)|\.style\.setProperty\s*\("
+)
+SET_ATTRIBUTE = re.compile(r"\.setAttribute\s*\(\s*(['\"`])([\w:-]+)\1\s*,([^)\n]*)")
+STRING_LITERAL = re.compile(r"'[^'\n]*'|\"[^\"\n]*\"|`[^`]*`")
 
 FONT_PROPERTIES = {"font", "font-family", "font-size", "line-height", "letter-spacing"}
 TOKEN_OR_INHERIT = re.compile(r"^(?:var\(--[\w-]+\)|inherit)(?:\s*!important)?$")
@@ -78,6 +92,16 @@ def blank(text: str) -> str:
     return re.sub(r"[^\n]", " ", text)
 
 
+def named_colours(value: str) -> list:
+    words = re.findall(r"(?<![\w-])[a-zA-Z]+(?![\w-])", VAR_REFERENCE.sub("", value))
+    return [word for word in words if word.lower() in NAMED_COLOURS]
+
+
+def string_literals(expression: str) -> str:
+    """Only the quoted parts of a script expression: an identifier is not a colour."""
+    return " ".join(m.group(0)[1:-1] for m in STRING_LITERAL.finditer(expression))
+
+
 def is_colour_property(prop: str) -> bool:
     return (
         prop in COLOUR_PROPERTIES
@@ -99,14 +123,25 @@ def css_regions(text: str, markup: bool) -> list:
 
 def violations(text: str, markup: bool) -> list:
     text = CSS_COMMENT.sub(lambda m: blank(m.group(0)), text)
-    if markup:
-        text = HTML_COMMENT.sub(lambda m: blank(m.group(0)), text)
-        text = SCRIPT_BLOCK.sub(lambda m: m.group(1) + blank(m.group(2)) + m.group(3), text)
-
     found = []
 
     def report(offset: int, offending: str, reason: str):
         found.append((line_of(text, offset), offending.strip(), reason))
+
+    if markup:
+        text = HTML_COMMENT.sub(lambda m: blank(m.group(0)), text)
+        for block in SCRIPT_BLOCK.finditer(text):
+            start, end = block.span(2)
+            for m in STYLE_WRITE.finditer(text, start, end):
+                report(m.start(), m.group(0), "script writes an inline style")
+            for m in SET_ATTRIBUTE.finditer(text, start, end):
+                name = m.group(2).lower()
+                if name == "style":
+                    report(m.start(), m.group(0), "script writes an inline style")
+                elif name in COLOUR_ATTRIBUTES:
+                    for word in named_colours(string_literals(m.group(3))):
+                        report(m.start(), m.group(0), f"named colour '{word}'")
+        text = SCRIPT_BLOCK.sub(lambda m: m.group(1) + blank(m.group(2)) + m.group(3), text)
 
     for m in HEX.finditer(text):
         report(m.start(), m.group(0), "hex colour")
@@ -120,6 +155,12 @@ def violations(text: str, markup: bool) -> list:
         for m in STYLE_ATTRIBUTE.finditer(text):
             end = text.find(">", m.end())
             report(m.start(), text[m.start() : end if end != -1 else m.end()], "inline style")
+        for m in COLOUR_ATTRIBUTE.finditer(text):
+            value = m.group(3)[1:-1]
+            if m.group(1):
+                value = string_literals(value)
+            for word in named_colours(value):
+                report(m.start(), m.group(0), f"named colour '{word}'")
 
     for start, end in css_regions(text, markup):
         for m in DECLARATION.finditer(text, start, end):
@@ -128,9 +169,8 @@ def violations(text: str, markup: bool) -> list:
             if prop in FONT_PROPERTIES and not TOKEN_OR_INHERIT.match(value):
                 report(offset, f"{prop}: {value}", "font declaration not a token")
             if is_colour_property(prop):
-                for word in re.findall(r"(?<![\w-])[a-zA-Z]+(?![\w-])", VAR_REFERENCE.sub("", value)):
-                    if word.lower() in NAMED_COLOURS:
-                        report(offset, f"{prop}: {value}", f"named colour '{word}'")
+                for word in named_colours(value):
+                    report(offset, f"{prop}: {value}", f"named colour '{word}'")
 
     return sorted(found)
 

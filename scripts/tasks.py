@@ -532,8 +532,10 @@ def design_problems(design, boards: set, tokens: set, questions: set) -> list:
         problems.append("design has both 'boards' and 'no_board'; it is one or the other")
     if not named and not has_reason:
         problems.append("design names no artboard and gives no 'no_board' reason")
-    for board in named:
-        if board not in boards:
+    for i, board in enumerate(named, 1):
+        if not isinstance(board, str):
+            problems.append(f"design board {i} must be a string 'key/board' name")
+        elif board not in boards:
             problems.append(
                 f"design names unknown artboard '{board}', not registered in "
                 "docs/design/pins.json"
@@ -547,8 +549,10 @@ def design_problems(design, boards: set, tokens: set, questions: set) -> list:
         used = []
     if named and not used:
         problems.append("design names artboards but no tokens")
-    for token in used:
-        if token not in tokens:
+    for i, token in enumerate(used, 1):
+        if not isinstance(token, str):
+            problems.append(f"design token {i} must be a string token name")
+        elif token not in tokens:
             problems.append(
                 f"design names unknown token '{token}', not registered in "
                 "docs/design/pins.json"
@@ -563,7 +567,9 @@ def design_problems(design, boards: set, tokens: set, questions: set) -> list:
             problems.append(f"design gap {i} has no 'what'")
             continue
         question = gap.get("question") or ""
-        if question not in questions:
+        if not isinstance(question, str):
+            problems.append(f"design gap {i}'s question must be a string 'Q-NNN'")
+        elif question not in questions:
             problems.append(
                 f"design gap {i} cites '{question}', which has no '### {question or 'Q-NNN'}' "
                 "heading in OPEN-QUESTIONS.md"
