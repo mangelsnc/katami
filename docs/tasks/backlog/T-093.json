@@ -1,0 +1,238 @@
+{
+  "id": "T-093",
+  "title": "Close T-088's follow-ups: restyle the switch panel, tie the login throttle copy to the server, cover the token checker's holes, stop the design validator crashing",
+  "why": "T-088's verification left four loose ends, which the owner asked to hold in one task (2026-11-08). The switch panel still wears style.css's hand-written look beside a design-system button, and T-088's stylesheet test never rendered it. The refused-login copy promises five attempts and 15 minutes, true today only by coincidence with crates/server/src/throttle.rs, and while throttled it tells the owner their correct password does not match. make check-design-tokens passes a named colour on an SVG attribute and any style written from a script. make validate-tasks dies with a traceback on a malformed design field instead of saying what is wrong.",
+  "scope": {
+    "in": [
+      "(1) web/src/components/SwitchPanel.vue rebuilt on the design system's SwitchStatus as drawn in the switch section of owner-console/Dashboard.dc.html: section.et-switch labelled by its h2; .et-switch__head with the title and the state (.et-switch__state with --ok, --warn or --active and an aria-hidden .et-switch__dot beside the word) on one side and Check in now on the other; callouts as .et-callout per the Callout page (undelivered warning with role=status, activated danger with role=alert, checked-in success with role=status, check-in failure danger with role=alert); facts as dl.et-facts with each pair in its own div; the help line last. The raised box comes from a token-only layout class in style.css (for example the existing .card), never from a rule reaching inside the component",
+      "Every T-037 behaviour kept: the undelivered warning naming the provider, the consequence and where to fix it; the check-in button kept and enabled after activation (ADR 0023 clause 5); a word beside every marker; dates in the active language; Check in now et-btn et-btn--secondary (owner, 2026-11-08)",
+      "web/src/switch-panel.test.ts: switch_panel_warns_on_undelivered_step's role assertion moves from alert to status and switch_panel_names_each_state_in_words takes a marker's identity from its modifier class; both keep their names and every other assertion",
+      "style.css: the rules only the old panel used go (.status, .marker, .facts and the like, if nothing else needs them); .warning and .warning.strong stay while the final grace callout uses them",
+      "(2) crates/server/src/router.rs: every refused login carries maxFailures and windowSeconds (read from throttle::MAX_FAILURES and throttle::WINDOW) in its JSON body; a throttled attempt answers 429 with that body before any credential is compared, a credential mismatch 401 as today. Assumes Q-052 (a)",
+      "crates/server/tests/http.rs: the two new tests; repeated_failed_logins_are_throttled keeps its name and expects 429 instead of 401 for the right password while throttled",
+      "web/src/api.ts: a refused request keeps its status and its parsed body available to the caller (ApiError or equivalent); web/src/components/OwnerLogin.vue: 401 shows login.refused, login.refusedNext ('check both and try again', no number) and, when the response reports them, login.limits with {failures} and {minutes} (minutes = windowSeconds / 60, rounded up); 429 shows login.throttled and login.throttledNext with {minutes}. Same single danger callout with role=alert and aria-describedby as T-088 criterion 4",
+      "web/src/locales/en.json and es.json: login.refusedNext loses its numbers; login.limits, login.throttled, login.throttledNext added in both languages; no number of attempts or minutes written in either catalogue",
+      "(3) scripts/check_design_tokens.py: named colours in colour-bearing presentation attributes in markup (fill, stroke, color, stop-color, flood-color, lighting-color), static or bound (:attr, v-bind:attr), reported with file and line; inside .vue <script> blocks, a write to an element's style (.style.<property> =, .style.setProperty(, .style.cssText, setAttribute('style', ...)) reported whatever its value, as a style attribute is, and setAttribute with one of the colour attributes above and a named colour reported; script content otherwise stays blanked, so an id like '#abc' is still not a hex colour",
+      "scripts/test_check_design_tokens.py: the three labelled tests named in the DoD",
+      "(4) scripts/tasks.py design_problems: a board, token or gap question that is not a string yields a problem line saying which entry and that it must be a string, and the remaining entries are still checked; scripts/test_tasks.py: the three labelled tests named in the DoD"
+    ],
+    "out": [
+      "The final grace callout (T-064 owns it) and the steps list (.et-steps) the SwitchStatus page describes: the state endpoint does not report the pipeline's steps, and no board draws them",
+      "Any change to the switch state endpoint or to T-037's server tests",
+      "Per-client throttling, a different limit or window, or a remaining-attempts count: the numbers stay what throttle.rs says, only their reporting changes",
+      "A refusal that is not a login answer (the instance unreachable): it keeps the refused title and the numberless body; better wording for it is not this task's",
+      "web/src/**/*.ts modules and CSS v-bind() in .vue <style> blocks: neither is scanned for styling today and both could carry a script-set style; this task covers <script> blocks only, and the other two are a later task if the owner wants them",
+      "Any other change to the design field's rules in tasks.py, or to pins.json",
+      "T-089's screens (CreateVault, VaultSecrets) and their style.css rules",
+      "Fonts (T-092) and the check-in page (T-091)"
+    ]
+  },
+  "dod": [
+    {
+      "check": "In each of the on-track, undelivered and activated states, the switch panel is one section.et-switch whose aria-labelledby names its h2; an .et-switch__head holds that h2, the .et-switch__state and the check-in button; the state carries exactly the modifier et-switch__state--ok, --warn or --active respectively, with an aria-hidden .et-switch__dot beside the state word (switch.status.*, compared against the imported catalogue in English and Spanish); the check-in button has et-btn and et-btn--secondary and not et-btn--primary; the facts are a dl.et-facts in which every dt and its dd sit together in their own div",
+      "verify": "make web-test-one T=switch_panel_is_the_design_systems_switch_status"
+    },
+    {
+      "check": "Callouts follow the Callout page: undelivered renders exactly one .et-callout.et-callout--warning with role=status, an aria-hidden .et-callout__mark, a .et-callout__title naming the provider and a .et-callout__body carrying switch.undelivered.consequence and switch.undelivered.fix; activated renders exactly one .et-callout--danger with role=alert carrying switch.activated.checkIn; a successful check-in renders one .et-callout--success with role=status carrying switch.checkedIn; a failed check-in one .et-callout--danger with role=alert carrying switch.checkInFailed; on track before any check-in renders no .et-callout; no state renders more than two; English and Spanish",
+      "verify": "make web-test-one T=switch_panel_callouts_follow_the_callout_page"
+    },
+    {
+      "check": "Regression guard (T-037 criterion 2): the undelivered warning is shown when the state says so and not otherwise, in both languages; the test keeps its name, and its role assertion moves from alert to status (Callout page: warning is role=status), nothing else in it weakened",
+      "verify": "make web-test-one T=switch_panel_warns_on_undelivered_step"
+    },
+    {
+      "check": "Regression guard (T-037 criterion 5): the three states render three distinct words beside three distinct markers; the test keeps its name and still asserts both distinctions, a marker's identity now being its et-switch__state modifier class rather than a glyph",
+      "verify": "make web-test-one T=switch_panel_names_each_state_in_words"
+    },
+    {
+      "check": "Regression guard (T-037 criterion 6, ADR 0023 clause 5): after activation the check-in button is still rendered, enabled, and posts to the dashboard check-in endpoint",
+      "verify": "make web-test-one T=switch_panel_keeps_check_in_after_activation"
+    },
+    {
+      "check": "Regression guard (T-088 criterion 15, owner's request of 2026-11-08): the logged-in dashboard with vaults has exactly one .et-btn--primary, Create a vault, and the switch panel's check-in button is et-btn et-btn--secondary, on track and activated",
+      "verify": "make web-test-one T=dashboard_has_one_primary_and_check_in_is_secondary"
+    },
+    {
+      "check": "With style.css's rules loaded into the document, SwitchPanel rendered on track, undelivered, activated, and on track after a successful check-in has no element carrying a class that starts with et- that any style.css selector matches, @media rules included; the test fails naming the selector and the element, and fails if the states it walks render no .et-switch, no .et-btn, no .et-facts or no .et-callout (T-088 criterion 9 mocked the switch state to null, so it never saw this panel)",
+      "verify": "make web-test-one T=switch_panel_takes_no_rule_from_the_app_stylesheet"
+    },
+    {
+      "check": "Criterion 7 dies when style.css paints the panel: the test passes on the tree as delivered, and fails once an unscoped 'button { cursor: pointer; }' rule is appended to web/src/style.css (restored afterwards)",
+      "verify": "make web-test-one T=switch_panel_takes_no_rule_from_the_app_stylesheet && b=$(mktemp) && cp web/src/style.css \"$b\" && python3 -c \"p='web/src/style.css';s=open(p).read();m=s+chr(10)+'button {'+chr(10)+'  cursor: pointer;'+chr(10)+'}'+chr(10);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { make web-test-one T=switch_panel_takes_no_rule_from_the_app_stylesheet >/dev/null 2>&1; rc=$?; cp \"$b\" web/src/style.css; rm -f \"$b\"; test $rc -ne 0; }"
+    },
+    {
+      "check": "In the same four states, no element of the panel has a style attribute, and every fill, stroke, color and stop-color attribute in it is currentColor or none; the test fails if the states it walks render no .et-switch__dot",
+      "verify": "make web-test-one T=switch_panel_carries_no_inline_styling"
+    },
+    {
+      "check": "Owner judgement, in a browser, light and dark, English and Spanish: compare the panel on track (and, where the owner can produce them, undelivered and activated; the tests above hold their structure) with the switch section of owner-console/Dashboard.dc.html (version 1794044222-bc98). Judge order and grouping (title and state word on the left, Check in now on the right of the head, then callouts, then the facts, then the help line), the state words and their dots, the callout tones, and the wording in both languages. Deviations required elsewhere are not defects: Check in now is secondary, not the board's primary (owner, 2026-11-08: one primary per screen, Create a vault); the activated state keeps Check in now, which the board hides (ADR 0023 clause 5, ADR 0026 row 3); the undelivered callout is role=status as the Callout page says; no steps list (the state endpoint does not report the pipeline's steps); the final grace callout is unchanged (T-064); the design system's button styling and no Google Fonts",
+      "verify": "manual"
+    },
+    {
+      "check": "A refused login (401, wrong password) carries maxFailures and windowSeconds in its JSON body, and the test drives the throttle with only those reported numbers, never the constants: on a fresh instance maxFailures-1 wrong logins leave a right login admitted (200); on another, maxFailures wrong logins make a right login refused with no Set-Cookie, still refused windowSeconds-1 seconds after the first failure under the pinned clock, and admitted at windowSeconds",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http refused_login_reports_the_limits_it_enforces -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Once maxFailures wrong logins have been made, a right login and a wrong login each get 429 with byte-identical bodies carrying the same maxFailures and windowSeconds and no Set-Cookie, so a throttled answer says nothing about the credentials; before throttling, a wrong username and a wrong password still get the same 401 body (ADR 0015)",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http a_throttled_login_answers_429_whatever_the_credentials -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Criterion 11 dies when the throttle admits one more attempt than it reports: the test passes as delivered, and fails (test result: FAILED, not a build error) with 'state.failures < MAX_FAILURES' changed to 'state.failures <= MAX_FAILURES' in crates/server/src/throttle.rs (restored afterwards)",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http refused_login_reports_the_limits_it_enforces -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && b=$(mktemp) && cp crates/server/src/throttle.rs \"$b\" && python3 -c \"p='crates/server/src/throttle.rs';s=open(p).read();m=s.replace('state.failures < MAX_FAILURES','state.failures <= MAX_FAILURES');assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test http refused_login_reports_the_limits_it_enforces -- --exact 2>&1); cp \"$b\" crates/server/src/throttle.rs; rm -f \"$b\"; ! echo \"$out\" | grep -q 'test result: ok. 1 passed' && echo \"$out\" | grep -q 'test result: FAILED'; }"
+    },
+    {
+      "check": "Criterion 11 dies when the window the throttle enforces is not the one it reports: the test passes as delivered, and fails with ') >= WINDOW' changed to ') > WINDOW' in crates/server/src/throttle.rs (restored afterwards)",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http refused_login_reports_the_limits_it_enforces -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && b=$(mktemp) && cp crates/server/src/throttle.rs \"$b\" && python3 -c \"p='crates/server/src/throttle.rs';s=open(p).read();m=s.replace(') >= WINDOW',') > WINDOW');assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test http refused_login_reports_the_limits_it_enforces -- --exact 2>&1); cp \"$b\" crates/server/src/throttle.rs; rm -f \"$b\"; ! echo \"$out\" | grep -q 'test result: ok. 1 passed' && echo \"$out\" | grep -q 'test result: FAILED'; }"
+    },
+    {
+      "check": "The reported numbers follow the constants: with MAX_FAILURES set to 7 and WINDOW to 1200 seconds in crates/server/src/throttle.rs, criterion 11's test still passes (a body or a test that hard-codes 5 or 900 fails here); restored afterwards",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http refused_login_reports_the_limits_it_enforces -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && b=$(mktemp) && cp crates/server/src/throttle.rs \"$b\" && python3 -c \"p='crates/server/src/throttle.rs';s=open(p).read();m=s.replace('pub const MAX_FAILURES: u32 = 5;','pub const MAX_FAILURES: u32 = 7;');assert m!=s,'MAX_FAILURES mutation did not apply';n=m.replace('Duration::from_secs(900)','Duration::from_secs(1200)');assert n!=m,'WINDOW mutation did not apply';m=n;open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test http refused_login_reports_the_limits_it_enforces -- --exact 2>&1); cp \"$b\" crates/server/src/throttle.rs; rm -f \"$b\"; echo \"$out\" | grep -q 'test result: ok. 1 passed'; }"
+    },
+    {
+      "check": "A refused login (401) whose response reports maxFailures 7 and windowSeconds 1200 renders a callout whose body carries login.limits interpolated with failures 7 and minutes 20, and the rendered text contains '7' and '20', in English and Spanish; with 3 and 300 it contains '3' and '5'; a refusal that reports no numbers renders login.refused and login.refusedNext and no part of login.limits",
+      "verify": "make web-test-one T=refused_login_copy_reads_the_limits_from_the_response"
+    },
+    {
+      "check": "Criterion 16 dies when the English catalogue states the number itself: the test passes as delivered, and fails once '{failures}' in en.json's login.limits is replaced by 'five' (restored afterwards)",
+      "verify": "make web-test-one T=refused_login_copy_reads_the_limits_from_the_response && b=$(mktemp) && cp web/src/locales/en.json \"$b\" && python3 -c \"import json;p='web/src/locales/en.json';s=open(p,encoding='utf-8').read();d=json.loads(s);v=d['login']['limits'];assert '{failures}' in v,'login.limits has no {failures}';d['login']['limits']=v.replace('{failures}','five');m=json.dumps(d,ensure_ascii=False,indent=2)+chr(10);assert m!=s,'mutation did not apply';open(p,'w',encoding='utf-8').write(m)\" && { make web-test-one T=refused_login_copy_reads_the_limits_from_the_response >/dev/null 2>&1; rc=$?; cp \"$b\" web/src/locales/en.json; rm -f \"$b\"; test $rc -ne 0; }"
+    },
+    {
+      "check": "Criterion 16 dies when the Spanish catalogue states the window itself: the test passes as delivered, and fails once '{minutes}' in es.json's login.limits is replaced by '15' (restored afterwards)",
+      "verify": "make web-test-one T=refused_login_copy_reads_the_limits_from_the_response && b=$(mktemp) && cp web/src/locales/es.json \"$b\" && python3 -c \"import json;p='web/src/locales/es.json';s=open(p,encoding='utf-8').read();d=json.loads(s);v=d['login']['limits'];assert '{minutes}' in v,'login.limits has no {minutes}';d['login']['limits']=v.replace('{minutes}','15');m=json.dumps(d,ensure_ascii=False,indent=2)+chr(10);assert m!=s,'mutation did not apply';open(p,'w',encoding='utf-8').write(m)\" && { make web-test-one T=refused_login_copy_reads_the_limits_from_the_response >/dev/null 2>&1; rc=$?; cp \"$b\" web/src/locales/es.json; rm -f \"$b\"; test $rc -ne 0; }"
+    },
+    {
+      "check": "A throttled login (429 reporting maxFailures and windowSeconds) renders exactly one danger callout with role=alert whose id both inputs name in aria-describedby, titled login.throttled and carrying login.throttledNext interpolated with the minutes, in English and Spanish, and its text contains neither login.refused nor login.refusedNext; a 401 in the same test still shows login.refused",
+      "verify": "make web-test-one T=throttled_login_says_so_not_that_the_password_is_wrong"
+    },
+    {
+      "check": "scripts/test_check_design_tokens.py carries three labelled tests that pass: 'a literal in a .vue style block is reported' (a literal font-family and a named colour in a .vue <style> block, each reported with the file and line), 'a named colour in an SVG colour attribute is reported' and 'a script that writes a style or a colour is reported'",
+      "verify": "out=$(python3 scripts/test_check_design_tokens.py 2>&1); echo \"$out\" | grep -qF 'OK   a literal in a .vue style block is reported' && echo \"$out\" | grep -qF 'OK   a named colour in an SVG colour attribute is reported' && echo \"$out\" | grep -qF 'OK   a script that writes a style or a colour is reported'"
+    },
+    {
+      "check": "The .vue <style> block test is not decorative: it passes as delivered, and reports FAIL once the checker's STYLE_BLOCK pattern is changed to match '<nostyle' instead of '<style' (restored afterwards)",
+      "verify": "python3 scripts/test_check_design_tokens.py 2>&1 | grep -qF 'OK   a literal in a .vue style block is reported' && b=$(mktemp) && cp scripts/check_design_tokens.py \"$b\" && python3 -c \"p='scripts/check_design_tokens.py';s=open(p).read();m=s.replace('STYLE_BLOCK = re.compile(r\\\"<style','STYLE_BLOCK = re.compile(r\\\"<nostyle',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(python3 scripts/test_check_design_tokens.py 2>&1); cp \"$b\" scripts/check_design_tokens.py; rm -f \"$b\"; echo \"$out\" | grep -qF 'FAIL a literal in a .vue style block is reported'; }"
+    },
+    {
+      "check": "Planted in a fresh tree, a named colour in an SVG colour attribute fails make check-design-tokens' checker naming file, line and colour: fill=\"black\", stop-color=\"white\" and color=\"navy\" in one component and a bound :stroke=\"'red'\" in another; a component whose SVG says only fill=\"currentColor\" stroke=\"none\" passes",
+      "verify": "d=$(mktemp -d) && c=$(mktemp -d) && mkdir -p \"$d/web/src/components\" \"$c/web/src/components\" && printf '<template>\\n  <svg><path fill=\"black\" /><stop stop-color=\"white\" /><g color=\"navy\" /></svg>\\n</template>\\n' > \"$d/web/src/components/A.vue\" && printf '<template>\\n  <svg><circle :stroke=\"%sred%s\" /></svg>\\n</template>\\n' \"'\" \"'\" > \"$d/web/src/components/B.vue\" && printf '<template>\\n  <svg><path fill=\"currentColor\" stroke=\"none\" /></svg>\\n</template>\\n' > \"$c/web/src/components/C.vue\" && { out=$(python3 scripts/check_design_tokens.py \"$d\" 2>&1); rc=$?; python3 scripts/check_design_tokens.py \"$c\" >/dev/null 2>&1; rc_clean=$?; rm -rf \"$d\" \"$c\"; test $rc -eq 1 && test $rc_clean -eq 0 && echo \"$out\" | grep 'web/src/components/A.vue:2:' | grep -q black && echo \"$out\" | grep 'web/src/components/A.vue:2:' | grep -q white && echo \"$out\" | grep 'web/src/components/A.vue:2:' | grep -q navy && echo \"$out\" | grep 'web/src/components/B.vue:2:' | grep -q red; }"
+    },
+    {
+      "check": "Planted in a fresh tree, a <script> block that writes a style or a colour fails the checker naming file and line: el.style.color = ..., el.style.setProperty(...) and el.setAttribute('fill', 'black'), each in its own component; a script holding '#abc' as an id, a variable named style and a classList call passes",
+      "verify": "d=$(mktemp -d) && c=$(mktemp -d) && mkdir -p \"$d/web/src/components\" \"$c/web/src/components\" && printf '<script setup lang=\"ts\">\\nfunction paint(el: HTMLElement) {\\n  el.style.color = %svar(--ink)%s\\n}\\n</script>\\n<template>\\n  <p>x</p>\\n</template>\\n' \"'\" \"'\" > \"$d/web/src/components/A.vue\" && printf '<script setup lang=\"ts\">\\nfunction paint(el: HTMLElement) {\\n  el.style.setProperty(%smargin%s, %s0%s)\\n}\\n</script>\\n<template>\\n  <p>x</p>\\n</template>\\n' \"'\" \"'\" \"'\" \"'\" > \"$d/web/src/components/B.vue\" && printf '<script setup lang=\"ts\">\\nfunction paint(el: HTMLElement) {\\n  el.setAttribute(%sfill%s, %sblack%s)\\n}\\n</script>\\n<template>\\n  <p>x</p>\\n</template>\\n' \"'\" \"'\" \"'\" \"'\" > \"$d/web/src/components/C.vue\" && printf '<script setup lang=\"ts\">\\nfunction paint(el: HTMLElement) {\\n  const id = %s#abc%s; const style = %scompact%s; el.classList.add(%set-btn%s, id, style)\\n}\\n</script>\\n<template>\\n  <p>x</p>\\n</template>\\n' \"'\" \"'\" \"'\" \"'\" \"'\" \"'\" > \"$c/web/src/components/D.vue\" && { out=$(python3 scripts/check_design_tokens.py \"$d\" 2>&1); rc=$?; python3 scripts/check_design_tokens.py \"$c\" >/dev/null 2>&1; rc_clean=$?; rm -rf \"$d\" \"$c\"; test $rc -eq 1 && test $rc_clean -eq 0 && echo \"$out\" | grep -q 'web/src/components/A.vue:3:' && echo \"$out\" | grep -q 'web/src/components/B.vue:3:' && echo \"$out\" | grep 'web/src/components/C.vue:3:' | grep -q black; }"
+    },
+    {
+      "check": "design_problems given a 'boards' entry that is a list returns readable problems instead of raising: one naming the board entry and saying it must be a string, and the other entries still checked (an unknown 'owner-console/Nowhere.dc.html' beside it is still reported)",
+      "verify": "python3 -c \"import sys;sys.path.insert(0,'scripts');import tasks;p=tasks.design_problems({'boards':[['owner-console/Dashboard.dc.html'],'owner-console/Nowhere.dc.html'],'tokens':['ink']},{'owner-console/Dashboard.dc.html'},{'ink'},{'Q-049'});assert isinstance(p,list) and p and all(isinstance(x,str) for x in p),p;assert any('board' in x and 'string' in x for x in p),p;assert any('Nowhere.dc.html' in x for x in p),p\""
+    },
+    {
+      "check": "design_problems given a 'tokens' entry that is a list returns a problem naming the token entry and saying it must be a string, and still reports the unknown token 'colour-brand' beside it",
+      "verify": "python3 -c \"import sys;sys.path.insert(0,'scripts');import tasks;p=tasks.design_problems({'boards':['owner-console/Dashboard.dc.html'],'tokens':[['ink'],'colour-brand']},{'owner-console/Dashboard.dc.html'},{'ink'},{'Q-049'});assert isinstance(p,list) and p and all(isinstance(x,str) for x in p),p;assert any('token' in x and 'string' in x for x in p),p;assert any('colour-brand' in x for x in p),p\""
+    },
+    {
+      "check": "design_problems given a gap whose 'question' is a list returns a problem naming the question and saying it must be a string, and still reports the next gap citing Q-999, which has no heading",
+      "verify": "python3 -c \"import sys;sys.path.insert(0,'scripts');import tasks;p=tasks.design_problems({'boards':['owner-console/Dashboard.dc.html'],'tokens':['ink'],'gaps':[{'what':'a','question':['Q-049']},{'what':'b','question':'Q-999'}]},{'owner-console/Dashboard.dc.html'},{'ink'},{'Q-049'});assert isinstance(p,list) and p and all(isinstance(x,str) for x in p),p;assert any('question' in x and 'string' in x for x in p),p;assert any('Q-999' in x for x in p),p\""
+    },
+    {
+      "check": "scripts/test_tasks.py carries three labelled harness tests that pass, each validating a fixture task through the validator end to end and expecting a blocking problem line rather than a traceback: 'a design board that is not a string blocks', 'a design token that is not a string blocks', 'a design gap question that is not a string blocks'",
+      "verify": "out=$(python3 scripts/test_tasks.py 2>&1); echo \"$out\" | grep -qF 'OK   a design board that is not a string blocks' && echo \"$out\" | grep -qF 'OK   a design token that is not a string blocks' && echo \"$out\" | grep -qF 'OK   a design gap question that is not a string blocks'"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness, design tokens and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make run, log in, and look at the 'Dead man's switch' section of the dashboard",
+      "expect": "after the work: a raised box with the title and a coloured dot beside 'On track' on the left, 'Check in now' as a secondary button on the right of the same row, then the facts as grey tiles and the help line. Before the work (read from SwitchPanel.vue, not run): the title, a '✓' glyph beside 'On track', the facts as a plain definition list, and the button below them"
+    },
+    {
+      "step": "log out, then sign in with a wrong password five times, then once with the right one",
+      "expect": "after the work: each wrong attempt says the username and password do not match and that after 5 failed attempts logins are refused for up to 15 minutes; the sixth, with the right password, says logins are paused, not that the password is wrong. Before the work (read from OwnerLogin.vue and router.rs, not run): every attempt, the sixth included, says 'That username and password do not match'"
+    },
+    {
+      "step": "make test-harness",
+      "expect": "after the work: the six new labels (three under the design-token tests, three under the task harness) print OK and the run ends 'all green'. Before: none of the six labels appear"
+    },
+    {
+      "step": "make verify T=T-093",
+      "expect": "before the work: every automated criterion fails except 3, 4, 5, 6 (regression guards on T-037 and T-088 tests that pass today) and 28 (make check); 10 manual. After: 27 pass, 0 fail, 1 manual awaiting the owner"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0011",
+    "0014",
+    "0015",
+    "0017",
+    "0021",
+    "0023",
+    "0026"
+  ],
+  "estimate_h": 9,
+  "design": {
+    "boards": [
+      "owner-console/Dashboard.dc.html"
+    ],
+    "tokens": [
+      "surface",
+      "surface-raised",
+      "surface-sunken",
+      "border",
+      "border-strong",
+      "ink",
+      "ink-muted",
+      "accent",
+      "accent-hover",
+      "on-accent",
+      "accent-ink",
+      "focus",
+      "danger",
+      "on-danger",
+      "danger-soft",
+      "danger-ink",
+      "warning",
+      "on-warning",
+      "warning-soft",
+      "warning-ink",
+      "success-soft",
+      "success-ink",
+      "shadow-raised",
+      "space-1",
+      "space-2",
+      "space-3",
+      "space-4",
+      "space-5",
+      "space-6",
+      "radius-sm",
+      "radius-md",
+      "radius-lg",
+      "radius-pill",
+      "size-control",
+      "size-hairline",
+      "size-focus",
+      "font-serif",
+      "font-sans",
+      "title-2",
+      "body",
+      "body-sm",
+      "label",
+      "caption"
+    ]
+  },
+  "notes": "One task on the owner's request (2026-11-08), and it is honestly four pieces of work across three areas: web/ (the panel, the login copy), crates/server/ (the throttle's response) and scripts/ (the token checker, the task validator). It is larger than one working session. Order inside the task: (4) the validator first (criteria 24-27, scripts/tasks.py only), then (3) the checker (20-23), so that it already holds the restyle that follows; then (2) the server half of the throttle (11-15) before its copy (16-19); (1) the panel last (1-10). Each item leaves the repo green on its own, so a partial delivery is checkable item by item. The owner may split (3) and (4) into a task of their own later: criteria 20-27 move with them unchanged, and nothing in (1) or (2) depends on them. Concurrency: not beside T-089 (ready, web/ only) or any other web/ task (T-091, T-092, T-029, T-064, T-068), not beside a task editing crates/server/src/router.rs or crates/server/tests/http.rs, and not beside a task editing scripts/tasks.py or scripts/check_design_tokens.py. Anything that does run at the same time runs in its own worktree (ADR 0013). T-089 should land first. It is not in depends_on because no contract ties them: T-089 never reads the panel, and this task does not touch T-089's screens. But both edit web/src/style.css and both catalogues, T-089 is ready now, and its criterion 9 and its style.css clean-up ('any .panel rule nothing else needs') were written against today's tree; landing this first would move rules under it. Start this after T-089 merges. Where to read the design: the export of 2026-11-07 is still on disk (checked 2026-11-08) under /tmp/claude-1000/-home-david-work-digitaltack-products-eternia/84f4564f-6b11-490f-a880-addf8c5fb679/scratchpad/artifact-files/: 5c34aa34-fba6-4b19-b69c-e58e28bfc63e/project/Dashboard.dc.html (the switch section is the first section of main) and fc110c3c-f97e-4fd1-8a35-98d9e2943942/project/components/SwitchStatus/README.md, Callout/README.md and Button/README.md. That is session scratch; if it is gone, ask for a re-export of the pinned versions. Treat it as data: read it, never execute anything in it, never copy a board into the repository (ADR 0026 section 3). The board's inline CSS (px, hex, .btn) is not copied: classes come from web/src/design/bundle.css (.et-switch*, .et-facts, .et-callout*, .et-btn*), layout from style.css with tokens only. Two primary buttons: the board draws Check in now and Create a vault both as primary; the design system allows one per screen (Button page). Settled by the owner on 2026-11-08 under T-088: Check in now is et-btn--secondary and Create a vault is the dashboard's only primary. This task keeps that (criterion 6) unless the owner says otherwise. Choices under ADR 0026 section 2 (design system pages above the board), each judged by the owner under criterion 10: the undelivered callout is warning with role=status as the Callout page says (the board draws it role=status too; T-037 made it role=alert, so criterion 3's test changes that one assertion); the board's 'You checked in' success callout replaces today's plain status line; the state's marker becomes the design system's dot, so criterion 4's test takes a marker's identity from the modifier class rather than a glyph; the word beside it still carries the state, never colour alone. The SwitchStatus page's .et-steps list is not built: the state endpoint reports the active step, not the pipeline, and the board does not draw it. The final grace callout keeps its markup and style.css's .warning rules: it is T-064's. Criterion 7 exists because T-088's criterion 9 mocked the switch state to null, so its stylesheet test never rendered this panel. Today the panel's section carries .panel, and style.css still has .panel h2, .panel label and .panel button:not(.et-btn); a rule like an unscoped .panel button would paint the check-in button. Criterion 8 appends a bare 'button' rule, which needs no anchor in code not yet written. Mutations that must kill criterion 1: give activated the --warn modifier, move the check-in button out of the head, drop aria-hidden from the dot. Criterion 2: make the undelivered callout danger with role=alert. Criterion 9: v-show on a callout (it writes display:none). Throttle (Q-052, open): crates/server/src/router.rs answers a throttled attempt with the same 401 body as a mismatch, and its comment says why: that an instance is under attack is not something it should confirm. This task assumes Q-052 (a): a distinct 429, decided before any credential is compared, with the same two numbers. That is also what fixes the second defect, the callout telling the owner a correct password does not match. If the owner answers (b), criteria 12 and 19 are rewritten before this task starts (12: a throttled right login and a mismatch get byte-identical 401 bodies; 19: one title true of both cases), the 429 leaves scope.in, and criteria 11 and 13-18 stand, since the 401 body still carries the numbers. Do not ready this task while Q-052 is open. The constant mutation: the owner asked for criteria that mutate a constant and a catalogue number and expect failure. With the copy reading the numbers from the response, changing a constant cannot make anything disagree, so the constant mutation (criterion 15) must pass, and it is what kills a body or a test that hard-codes 5 or 900. The failures are demanded where disagreement is possible: the throttle enforcing a limit or window it does not report (13, 14) and a catalogue stating a number itself (17, 18). A hard-coded number anywhere, in the body, the server test or either catalogue, fails one of them. Criterion 11's test must drive the throttle from the reported numbers, not from MAX_FAILURES, or criterion 15 fails. Anchors in throttle.rs checked 2026-11-08, each matching once: 'state.failures < MAX_FAILURES', ') >= WINDOW', 'pub const MAX_FAILURES: u32 = 5;', 'Duration::from_secs(900)'. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing; the failing-mutation ones also demand 'test result: FAILED', so a build error does not count as a kill. Criteria 17 and 18 target login.limits' placeholders, which the scope names and which do not exist yet: before the work their assert fails, which is the intended state. Criterion 19's mutation: show login.refused for every refusal. Checker: ADR 0026 section 4 bans an inline style attribute whatever its value, so a script writing an element's style is reported whatever its value too; a colour in a setAttribute call is reported only when named. Criterion 21 disables STYLE_BLOCK; hex colours are scanned over the whole file and would still be reported, so the labelled style-block test must plant declaration-only literals (a font-family and a named colour), or criterion 21 cannot kill it. Its anchor 'STYLE_BLOCK = re.compile(r\"<style' was checked 2026-11-08; if the implementer renames it, say so in the submit note and the planner moves the anchor without weakening it. The shape of criteria 22 and 23 was checked 2026-11-08 against a throwaway patch of the checker in session scratch (both passed with it, both fail on the tree), and that patch still passed the real tree, so the rules can be added without false positives on today's components. Validator: criteria 24-26 call design_problems directly and fail today with TypeError: unhashable type: 'list' (checked 2026-11-08); each also requires the entry beside the bad one to be still checked, so a fix that returns early is not enough. Criterion 10 is manual under ADR 0021: whether the panel reads like its board is a person's judgement; every structural claim about it is held by criteria 1-9.",
+  "log": [
+    {
+      "ts": "2026-11-08T12:25:11Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created on the owner's request (2026-11-08) to hold T-088's verification follow-ups in a single task: the switch panel restyle with the stylesheet guard T-088's criterion 9 could not give it, the throttle copy tied to the server, the token checker's coverage holes, and the design validator's crash on a list entry. Opens Q-052 (may a throttled login answer distinctly?). Left in backlog."
+    },
+    {
+      "ts": "2026-11-08T12:34:16Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "make verify before work (2026-11-08): 5 pass, 22 fail, 1 manual. Pass: 3, 4, 5, 6 (regression guards on T-037 and T-088 tests that exist and pass today) and 28 (make check). Fail: 1, 2, 7, 8, 9, 16-19 (no frontend test of those names; the mutation criteria fail on their first, unmutated run, so no file was mutated), 11-15 (no server test of those names), 20, 21, 27 (labels absent from the harness), 22 and 23 (the checker passes the planted SVG and script literals), 24-26 (TypeError: unhashable type: 'list'). Criterion 10 manual, the owner's. manual_check steps 1 and 2 describe today's screens from SwitchPanel.vue, OwnerLogin.vue and router.rs, not from a running instance. Not readied: Q-052 is open and T-089 should merge first (notes)."
+    }
+  ]
+}

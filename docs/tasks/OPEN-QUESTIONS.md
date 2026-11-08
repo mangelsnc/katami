@@ -83,6 +83,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-049 | Five states no artboard draws (final grace, duress freeze, check-in code field, settings pages, the heirs' view after a cancellation): draw them, or build them in the design system's vocabulary? | Nothing; T-064, T-067, T-068, T-034 proceed on the second reading | **answered 2026-11-07**: (c), build now, redraw later if disliked |
 | Q-050 | Which Spanish register do the heir pages use? | T-034's Spanish copy | **answered 2026-11-07**: "ustedes" |
 | Q-051 | One confirmation on the secrets screen, as drawn, instead of a tick beside every secret as built? | T-089 criterion 5 | **answered 2026-11-07**: one checkbox |
+| Q-052 | May a throttled login answer distinctly (429, with the limit and the window), instead of the same 401 as a wrong password? | T-093 criteria 12 and 19, and its readiness | open |
 | Q-042 | Spanish quotations in ADRs: an exception to ADR 0010, or teach the check? | `make check` on main, therefore every task's last criterion | **answered 2026-11-07**: teach the check; then **superseded the same day by Q-054**, which removed every quotation, so the exemption was withdrawn |
 | Q-043 | How is a no-network test expressed, now Compose v5 removed `--network`? | T-063 criterion 5, and any later no-network guard | **answered 2026-11-07**: preinstall `rustfmt` and `clippy` in `docker/Dockerfile.dev` and use `docker run --network none`. Applied as `make test-offline` |
 | Q-054 | Do verbatim quotations of the owner's words belong in the repository at all? | ADRs 0010, 0015, 0016, 0017, 0021, 0023, 0024, 0025; this file; `scripts/check_language.py` | **answered 2026-11-07: no.** The decision and its reasoning are recorded in neutral English; the conversation is not. The quoted-speech exemption is withdrawn |
@@ -1245,7 +1246,6 @@ Recommendations below are the planner's. They are not decisions.
 
 * **Id:** first recorded as Q-044, which collided with the ADR 0026 questions;
   commit messages may cite the old id.
-
 * **The answered part, 2026-11-07: time estimates are not needed and are not
   written.** No agent writes time estimates in prose any more. They were **invented rather
   than measured**, and presented beside verified facts as though they were
@@ -1597,6 +1597,34 @@ Recommendations below are the planner's. They are not decisions.
   wording removed. Log entry 2026-11-07.
 * **Status:** answered
 
+### Q-052 May a throttled login answer distinctly from a wrong password?
+
+* **Question:** After five failed logins, `crates/server/src/throttle.rs`
+  refuses every login for up to 15 minutes, the right password included. The
+  login handler in `crates/server/src/router.rs` answers that refusal with the
+  same 401 body as a wrong password, on purpose: its comment says that an
+  instance is under attack is not something it should confirm to the attacker.
+  The cost is the owner's: while throttled, the login screen tells them their
+  correct password does not match, and the copy can only guess the numbers.
+* **Options:** (a) a throttled attempt answers 429, decided before any
+  credential is compared, and every refused login carries the limit and the
+  window so the copy reads them; a right and a wrong password still get
+  byte-identical answers while throttled, and a wrong username and a wrong
+  password still get the same 401 (ADR 0015) · (b) keep the single 401; it
+  carries the two numbers, and the screen uses one title true of both cases
+  ("Could not log you in").
+  **Recommended: (a).** What it tells an attacker is that the window is
+  closed, which they learn anyway from the five failures they just made; it
+  reveals nothing about the password, because the throttle answers before
+  comparing. What it gives the owner is a screen that does not tell them a
+  correct password is wrong. The throttle is global, so anyone can trigger it;
+  under (b) the owner locked out by someone else is told to recheck a password
+  that is right.
+* **Recorded in:** T-093 notes and scope.in (planned on (a) as an assumption).
+* **Blocks:** T-093 criteria 12 and 19, rewritten under (b); T-093 is not
+  readied while this is open.
+* **Status:** open
+
 ### Q-042 Spanish quotations in ADRs: an exception to ADR 0010, or a defect in the check?
 
 * **Where it is recorded:** `docs/adr/0010-english-as-project-language.md`,
@@ -1645,7 +1673,6 @@ Recommendations below are the planner's. They are not decisions.
 
 * **Id:** first recorded as Q-045, which collided with the ADR 0026 questions;
   commit messages may cite the old id.
-
 * **Where it is recorded:** `docs/adr/0010-english-as-project-language.md`,
   `## Amendment, 2026-11-07`; this file's rule at the top; ADRs 0015, 0016,
   0017, 0021, 0023, 0024 and 0025.
