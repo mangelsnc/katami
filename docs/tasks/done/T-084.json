@@ -77,7 +77,12 @@
     },
     {
       "check": "Owner's judgement, on a running instance in both languages: (a) a person who has never seen Eternia understands from the page alone that opening it did nothing and they must press the button; (b) after pressing, the confirmed message reads as finished, with nothing left to do; (c) the spent message tells them what to do next (newest message, or sign in) without sounding like an error on their side; (d) the Spanish copy reads as natural Spanish, not a translation. Because only a 410 now shows the spent message, (c) also covers checkIn.unchecked, which an instance with no [pipeline] shows at /check-in/anything: it must not tell the owner the link is dead, and pressing the button must read as the obvious next step.",
-      "verify": "manual"
+      "verify": "manual",
+      "resolved_by": {
+        "who": "owner",
+        "ts": "2026-11-08T09:37:04Z",
+        "why": "Confirmed by the owner in conversation on 2026-11-08: \"I confirm criterion 12\". Relayed by the orchestrating session and recorded by the planner at the owner's instruction; the criterion's wording is unchanged."
+      }
     },
     {
       "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
@@ -277,6 +282,18 @@
       "agent": "planner",
       "action": "note",
       "note": "manual_check step 1 reworded, nothing else changed. It said the last log entry is the implementer's submission, which planner notes appended after that submission made untrue, and any later note would make untrue again. It now expects the log to contain the implementer's submitted entry that moved the task to review after the rework for criteria 20-24, which stays true however many notes follow. Twenty-four criteria and criterion 12 as the only open manual criterion are unchanged; steps 2-4, criteria, scope and notes untouched."
+    },
+    {
+      "ts": "2026-11-08T09:37:29Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Owner confirmed manual criterion 12 in conversation (\"I confirm criterion 12\"), relayed by the orchestrating session; recorded as resolved_by on the criterion. Automated criteria are with the verifier; no state change."
+    },
+    {
+      "ts": "2026-11-08T09:46:26Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }
