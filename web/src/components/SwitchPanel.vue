@@ -153,6 +153,7 @@ onMounted(load)
       <div class="actions">
         <button
           type="button"
+          class="et-btn et-btn--secondary"
           data-testid="switch-check-in"
           :disabled="sending"
           @click="checkIn"

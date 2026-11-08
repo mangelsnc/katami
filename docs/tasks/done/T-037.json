@@ -151,6 +151,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-11-08T11:47:53Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Scope and criterion 7 called the check-in button 'the panel's primary action'. On the owner's request of 2026-11-08, T-088 gives it the design system's secondary button (et-btn et-btn--secondary) so Create a vault is the dashboard's single primary, as the design system allows one primary per screen. It remains the panel's main action; only its visual weight changes. Nothing of this task is reopened."
     }
   ],
   "design": {

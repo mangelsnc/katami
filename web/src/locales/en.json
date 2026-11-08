@@ -3,25 +3,26 @@
     "name": "Eternia",
     "tagline": "Threshold social recovery: share a secret with people you trust, so that no one of them can read it alone.",
     "loading": "Opening your instance…",
-    "logout": "Sign out"
+    "logout": "Log out"
   },
   "language": {
-    "label": "Language",
-    "en": "English",
-    "es": "Spanish"
+    "label": "Language"
   },
   "login": {
-    "title": "Sign in",
-    "lead": "Use the username and password you wrote in your instance's configuration file.",
+    "title": "Log in",
+    "lead": "Use the username and password written in your instance's configuration file.",
     "username": "Username",
     "password": "Password",
-    "submit": "Sign in",
-    "refused": "That username and password do not open this instance."
+    "submit": "Log in",
+    "refused": "That username and password do not match",
+    "refusedNext": "Check both and try again. After five failed attempts, every login is refused for up to 15 minutes, even with the right password.",
+    "forgot": "Forgot it? Open the configuration file on the machine that runs Eternia."
   },
   "vaults": {
     "title": "Your vaults",
-    "empty": "You have no vaults yet. A vault holds documents that your heirs can recover together, and no one of them can open alone.",
-    "threshold": "{k} of {n} heirs are needed to open it",
+    "empty": "No vaults yet. A vault holds what your heirs should receive.",
+    "threshold": "Any {k} of your {n} heirs can open it together",
+    "thresholdAll": "All {n} of your heirs must act together to open it",
     "create": "Create a vault"
   },
   "create": {
@@ -115,5 +116,8 @@
     "checkInHelp": "Checking in tells Eternia you are still here, and the countdown starts again.",
     "checkedIn": "Your check-in is recorded.",
     "checkInFailed": "The check-in could not be recorded. Try again."
+  },
+  "header": {
+    "nav": "Main"
   }
 }

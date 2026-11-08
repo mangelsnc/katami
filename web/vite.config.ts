@@ -19,5 +19,9 @@ export default defineConfig({
     environment: 'jsdom',
     root: fileURLToPath(new URL('.', import.meta.url)),
     include: ['src/**/*.test.ts'],
+    setupFiles: ['src/test-setup.ts'],
+    // Vitest empties every stylesheet by default, ?raw included; the test
+    // that reads style.css's rules needs its real text.
+    css: { include: [/src\/style\.css/] },
   },
 })

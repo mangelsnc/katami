@@ -2,7 +2,8 @@
 import { computed, onMounted, onUnmounted, ref, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { SUPPORTED_LOCALES, type Locale } from './i18n'
-import LanguageSwitcher from './components/LanguageSwitcher.vue'
+import AppHeader from './components/AppHeader.vue'
+import LanguageSwitch from './components/LanguageSwitch.vue'
 import OwnerLogin from './components/OwnerLogin.vue'
 import VaultList from './components/VaultList.vue'
 import CreateVault from './components/CreateVault.vue'
@@ -10,8 +11,10 @@ import VaultSecrets from './components/VaultSecrets.vue'
 import CheckInPage from './components/CheckInPage.vue'
 import SwitchPanel from './components/SwitchPanel.vue'
 import { hasSession, listVaults, logout, type CreatedVault, type Vault } from './api'
+import { useOwnerTheme } from './theme'
 
 const { t, locale } = useI18n()
+useOwnerTheme()
 
 const current = computed<Locale>({
   get: () => locale.value as Locale,
@@ -85,45 +88,46 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main>
-    <header>
-      <h1 class="title-2">{{ t('app.name') }}</h1>
-      <LanguageSwitcher v-model="current" :locales="SUPPORTED_LOCALES" />
-    </header>
+  <div class="shell">
+    <template v-if="checkInToken !== null || screen === 'loading' || screen === 'login'">
+      <div class="corner">
+        <LanguageSwitch v-model="current" :locales="SUPPORTED_LOCALES" />
+      </div>
+      <main class="page page--narrow column">
+        <p class="et-wordmark centred">{{ t('app.name') }}</p>
 
-    <CheckInPage v-if="checkInToken !== null" :token="checkInToken" />
+        <CheckInPage v-if="checkInToken !== null" :token="checkInToken" />
 
-    <p v-else-if="screen === 'loading'" data-testid="loading">{{ t('app.loading') }}</p>
+        <p v-else-if="screen === 'loading'" data-testid="loading">{{ t('app.loading') }}</p>
 
-    <OwnerLogin v-else-if="screen === 'login'" @logged-in="onLoggedIn" />
+        <OwnerLogin v-else @logged-in="onLoggedIn" />
+      </main>
+    </template>
 
     <template v-else>
-      <VaultList
-        v-if="screen === 'vaults'"
-        :vaults="vaults"
-        @create="screen = 'create'"
+      <AppHeader
+        v-model:locale="current"
+        :at-vaults="screen === 'vaults'"
+        :can-leave="screen !== 'secrets'"
+        @vaults="showVaults"
+        @logout="signOut"
       />
-      <SwitchPanel v-if="screen === 'vaults'" />
-      <CreateVault
-        v-else-if="screen === 'create'"
-        @created="onCreated"
-        @cancel="screen = 'vaults'"
-      />
-      <VaultSecrets
-        v-else-if="screen === 'secrets' && created"
-        :created="created"
-        @done="onSecretsStored"
-      />
-
-      <button
-        v-if="screen !== 'secrets'"
-        type="button"
-        class="quiet"
-        data-testid="logout"
-        @click="signOut"
-      >
-        {{ t('app.logout') }}
-      </button>
+      <main class="page column">
+        <template v-if="screen === 'vaults'">
+          <SwitchPanel />
+          <VaultList :vaults="vaults" @create="screen = 'create'" />
+        </template>
+        <CreateVault
+          v-else-if="screen === 'create'"
+          @created="onCreated"
+          @cancel="screen = 'vaults'"
+        />
+        <VaultSecrets
+          v-else-if="screen === 'secrets' && created"
+          :created="created"
+          @done="onSecretsStored"
+        />
+      </main>
     </template>
-  </main>
+  </div>
 </template>

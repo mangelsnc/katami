@@ -1,32 +1,95 @@
 /* Every value is a design system token; type sizes come from its type classes
    on the element (ADR 0026, section 4). */
-body {
-  padding: var(--space-6) var(--space-4);
-}
-
-main {
-  max-width: var(--size-page-narrow);
+.page {
+  width: 100%;
+  max-width: var(--size-page);
   margin: 0 auto;
 }
 
-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-4);
-  flex-wrap: wrap;
-  margin-bottom: var(--space-5);
+.page--narrow {
+  max-width: var(--size-page-narrow);
 }
 
-h1 {
+main.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-7) var(--space-5) var(--space-8);
+}
+
+.corner {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-4) var(--space-5);
+}
+
+.header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.header-nav {
+  flex: 1 1 auto;
+  display: flex;
+  gap: var(--space-4);
+}
+
+.header-nav a {
+  color: var(--ink);
+}
+
+.header-nav a:not([aria-current]) {
+  text-decoration: none;
+}
+
+.centred {
+  text-align: center;
+}
+
+.stack,
+.stack-tight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.stack-tight {
+  gap: var(--space-2);
+}
+
+.stack-tight > h1,
+.stack-tight > p,
+.section-head > h1 {
   margin: 0;
 }
 
-h2 {
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.card {
+  background: var(--surface-raised);
+  border: var(--size-hairline) solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-raised);
+  padding: var(--space-6);
+}
+
+.et-wordmark {
+  margin: 0;
+}
+
+.panel h2 {
   margin-top: 0;
 }
 
-h3 {
+.panel h3 {
   margin-bottom: var(--space-1);
 }
 
@@ -45,17 +108,17 @@ h3 {
   color: var(--ink-muted);
 }
 
-label {
+.panel label {
   display: block;
   margin: var(--space-3) 0;
   font-weight: 600;
 }
 
-input[type='text'],
-input[type='password'],
-input[type='email'],
-input[type='number'],
-input:not([type]) {
+.panel input[type='text']:not(.et-input),
+.panel input[type='password']:not(.et-input),
+.panel input[type='email']:not(.et-input),
+.panel input[type='number']:not(.et-input),
+.panel input:not([type]):not(.et-input) {
   display: block;
   width: 100%;
   box-sizing: border-box;
@@ -84,7 +147,7 @@ label.confirm input {
   flex: none;
 }
 
-button {
+.panel button:not(.et-btn) {
   font: inherit;
   padding: var(--space-2) var(--space-4);
   border: var(--size-hairline) solid var(--accent);
@@ -94,12 +157,12 @@ button {
   cursor: pointer;
 }
 
-button:disabled {
+.panel button:not(.et-btn):disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
-button.quiet {
+.panel button.quiet:not(.et-btn) {
   background: transparent;
   color: var(--accent-ink);
 }
@@ -127,20 +190,10 @@ button.quiet {
   font-weight: 600;
 }
 
-ul.vaults,
 ol.heirs,
 ol.items {
   list-style: none;
   padding: 0;
-}
-
-ul.vaults li {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-4);
-  flex-wrap: wrap;
-  padding: var(--space-3) 0;
-  border-bottom: var(--size-hairline) solid var(--border);
 }
 
 ol.heirs li {

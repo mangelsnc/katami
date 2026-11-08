@@ -163,7 +163,7 @@ describe('the check-in page', () => {
     stubFetch()
     const wrapper = await mountCheckIn('en')
 
-    await wrapper.get('[data-testid="language-switcher"]').setValue('es')
+    await wrapper.get('[data-testid="language-switcher"] button[lang="es"]').trigger('click')
 
     expect(wrapper.text()).toContain(es.checkIn.title)
     expect(wrapper.get('[data-testid="check-in-confirm"]').text()).toBe(es.checkIn.confirm)

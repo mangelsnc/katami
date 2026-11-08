@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { login } from '../api'
 
@@ -10,6 +10,8 @@ const username = ref('')
 const password = ref('')
 const refused = ref(false)
 const busy = ref(false)
+
+const ids = { username: useId(), password: useId(), error: useId() }
 
 async function submit() {
   busy.value = true
@@ -26,32 +28,56 @@ async function submit() {
 </script>
 
 <template>
-  <section class="panel">
-    <h2 class="title-2">{{ t('login.title') }}</h2>
-    <p class="lead">{{ t('login.lead') }}</p>
+  <form class="card stack" @submit.prevent="submit">
+    <div class="stack-tight">
+      <h1 class="title-1">{{ t('login.title') }}</h1>
+      <p class="body-sm muted">{{ t('login.lead') }}</p>
+    </div>
 
-    <form @submit.prevent="submit">
-      <label>
-        {{ t('login.username') }}
-        <input v-model="username" data-testid="login-username" autocomplete="username" />
-      </label>
-      <label>
-        {{ t('login.password') }}
-        <input
-          v-model="password"
-          type="password"
-          data-testid="login-password"
-          autocomplete="current-password"
-        />
-      </label>
+    <div
+      v-if="refused"
+      :id="ids.error"
+      class="et-callout et-callout--danger"
+      role="alert"
+      data-testid="login-error"
+    >
+      <span class="et-callout__mark" aria-hidden="true">×</span>
+      <p class="et-callout__title">{{ t('login.refused') }}</p>
+      <p class="et-callout__body">{{ t('login.refusedNext') }}</p>
+    </div>
 
-      <p v-if="refused" class="error" data-testid="login-error" role="alert">
-        {{ t('login.refused') }}
-      </p>
+    <div class="et-field">
+      <label class="et-field__label" :for="ids.username">{{ t('login.username') }}</label>
+      <input
+        :id="ids.username"
+        v-model="username"
+        class="et-input"
+        autocomplete="username"
+        :aria-describedby="refused ? ids.error : undefined"
+        data-testid="login-username"
+      />
+    </div>
+    <div class="et-field">
+      <label class="et-field__label" :for="ids.password">{{ t('login.password') }}</label>
+      <input
+        :id="ids.password"
+        v-model="password"
+        class="et-input"
+        type="password"
+        autocomplete="current-password"
+        :aria-describedby="refused ? ids.error : undefined"
+        data-testid="login-password"
+      />
+    </div>
 
-      <button type="submit" :disabled="busy" data-testid="login-submit">
-        {{ t('login.submit') }}
-      </button>
-    </form>
-  </section>
+    <button
+      type="submit"
+      class="et-btn et-btn--primary et-btn--block"
+      :disabled="busy"
+      data-testid="login-submit"
+    >
+      {{ t('login.submit') }}
+    </button>
+  </form>
+  <p class="caption muted centred">{{ t('login.forgot') }}</p>
 </template>

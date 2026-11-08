@@ -6,28 +6,29 @@
     "logout": "Cerrar sesión"
   },
   "language": {
-    "label": "Idioma",
-    "en": "Inglés",
-    "es": "Español"
+    "label": "Idioma"
   },
   "login": {
-    "title": "Entrar",
-    "lead": "Usa el usuario y la contraseña que escribiste en el fichero de configuración de tu instancia.",
+    "title": "Iniciar sesión",
+    "lead": "Usa el usuario y la contraseña escritos en el archivo de configuración de tu instancia.",
     "username": "Usuario",
     "password": "Contraseña",
-    "submit": "Entrar",
-    "refused": "Ese usuario y esa contraseña no abren esta instancia."
+    "submit": "Iniciar sesión",
+    "refused": "Ese usuario y esa contraseña no coinciden",
+    "refusedNext": "Revisa los dos y vuelve a intentarlo. Tras cinco intentos fallidos, se rechaza cualquier inicio de sesión durante un máximo de 15 minutos, aunque la contraseña sea la correcta.",
+    "forgot": "¿La has olvidado? Abre el archivo de configuración en la máquina donde se ejecuta Eternia."
   },
   "vaults": {
-    "title": "Tus cajas fuertes",
-    "empty": "Todavía no tienes ninguna caja fuerte. Una caja fuerte guarda documentos que tus herederos podrán recuperar juntos, y que ninguno de ellos puede abrir por su cuenta.",
-    "threshold": "Hacen falta {k} de {n} herederos para abrirla",
-    "create": "Crear una caja fuerte"
+    "title": "Tus bóvedas",
+    "empty": "Todavía no hay bóvedas. Una bóveda guarda lo que deben recibir tus herederos.",
+    "threshold": "Cualesquiera {k} de tus {n} herederos pueden abrirla juntos",
+    "thresholdAll": "Tus {n} herederos tienen que actuar juntos para abrirla",
+    "create": "Crear una bóveda"
   },
   "create": {
-    "title": "Crear una caja fuerte",
+    "title": "Crear una bóveda",
     "lead": "Ponle nombre, indica quiénes podrán recuperarla y cuántos de ellos tendrán que actuar juntos.",
-    "name": "Nombre de la caja fuerte",
+    "name": "Nombre de la bóveda",
     "heirsTitle": "Tus herederos",
     "heirsHelp": "Una fila por persona. El correo y el teléfono son la forma en que tu instancia los avisará; se guardan sin cifrar y puedes dejarlos vacíos de momento.",
     "heirName": "Nombre",
@@ -36,33 +37,33 @@
     "addHeir": "Añadir otro heredero",
     "removeHeir": "Quitar",
     "thresholdTitle": "Cuántos tendrán que actuar juntos",
-    "threshold": "Personas necesarias para abrir la caja fuerte",
-    "thresholdExplained": "Cualesquiera {k} de tus {n} herederos podrán abrir esta caja fuerte juntos. Menos de {k} no podrán, sean quienes sean.",
-    "thresholdTooLow": "Tienen que hacer falta al menos 2 personas. Con 1, un solo heredero podría abrir la caja fuerte él solo.",
+    "threshold": "Personas necesarias para abrir la bóveda",
+    "thresholdExplained": "Cualesquiera {k} de tus {n} herederos podrán abrir esta bóveda juntos. Menos de {k} no podrán, sean quienes sean.",
+    "thresholdTooLow": "Tienen que hacer falta al menos 2 personas. Con 1, un solo heredero podría abrir la bóveda él solo.",
     "thresholdTooHigh": "No puedes necesitar más personas de las que tienes como herederos. Tienes {n}.",
     "beforeYouStart": "Al pulsar el botón, Eternia te enseñará tres tipos de secreto. Los verás una sola vez, en una sola pantalla, y nunca más. Ten preparado dónde guardarlos antes de seguir.",
-    "submit": "Crear la caja fuerte y enseñarme los secretos",
+    "submit": "Crear la bóveda y enseñarme los secretos",
     "cancel": "Cancelar",
-    "failed": "No se ha podido crear la caja fuerte. Revisa el nombre, los herederos y el número de arriba."
+    "failed": "No se ha podido crear la bóveda. Revisa el nombre, los herederos y el número de arriba."
   },
   "secrets": {
     "title": "Los secretos de «{name}»",
     "shownOnce": "Esta pantalla se muestra una sola vez. Eternia no guarda ninguno de estos secretos y no podrá volver a enseñártelos. Si cierras esta página antes de guardarlos, los pierdes.",
     "lead": "Abajo hay {n} secretos, y cada uno sirve para algo distinto. Guarda cada uno y marca luego su casilla.",
     "password": {
-      "title": "Contraseña de la caja fuerte",
-      "purpose": "Es lo que usas tú para meter documentos en la caja fuerte y volver a leerlos. Es la única manera que tienes de abrir tu propia caja fuerte.",
+      "title": "Contraseña de la bóveda",
+      "purpose": "Es lo que usas tú para meter documentos en la bóveda y volver a leerlos. Es la única manera que tienes de abrir tu propia bóveda.",
       "keeper": "Guárdala tú. No se la des a tus herederos: no la necesitan, y le permitiría a cualquiera de ellos leerlo todo por su cuenta."
     },
     "destruction": {
       "title": "Clave de destrucción",
-      "purpose": "Es lo que borra la caja fuerte para siempre. Ninguna otra cosa puede borrarla desde dentro de Eternia.",
-      "keeper": "Guárdala tú, separada de la contraseña de la caja fuerte. Si la pierdes, la caja fuerte ya no se podrá borrar nunca desde Eternia."
+      "purpose": "Es lo que borra la bóveda para siempre. Ninguna otra cosa puede borrarla desde dentro de Eternia.",
+      "keeper": "Guárdala tú, separada de la contraseña de la bóveda. Si la pierdes, la bóveda ya no se podrá borrar nunca desde Eternia."
     },
     "share": {
       "title": "Fragmento de recuperación de {heir} · {id}",
-      "purpose": "Una pieza de la llave que abre la caja fuerte cuando tú ya no estés. Por sí sola no revela absolutamente nada.",
-      "keeper": "Dale este a {heir}, y solo a {heir}. Lo guardará hasta el día en que los herederos se reúnan para recuperar la caja fuerte."
+      "purpose": "Una pieza de la llave que abre la bóveda cuando tú ya no estés. Por sí sola no revela absolutamente nada.",
+      "keeper": "Dale este a {heir}, y solo a {heir}. Lo guardará hasta el día en que los herederos se reúnan para recuperar la bóveda."
     },
     "copy": "Copiar",
     "copied": "Copiado",
@@ -92,8 +93,8 @@
       "notified": "Herederos avisados"
     },
     "activated": {
-      "what": "No confirmaste a tiempo, así que Eternia ha avisado a tus herederos y las páginas desde las que pueden abrir tus cajas fuertes están disponibles.",
-      "checkIn": "Si confirmas ahora, esas páginas vuelven a cerrarse, siempre que todavía no se haya abierto ninguna caja fuerte. Confirmar no deshace el mensaje que tus herederos ya han recibido."
+      "what": "No confirmaste a tiempo, así que Eternia ha avisado a tus herederos y las páginas desde las que pueden abrir tus bóvedas están disponibles.",
+      "checkIn": "Si confirmas ahora, esas páginas vuelven a cerrarse, siempre que todavía no se haya abierto ninguna bóveda. Confirmar no deshace el mensaje que tus herederos ya han recibido."
     },
     "undelivered": {
       "title": "Eternia no consigue llegar a ti a través de {providers}.",
@@ -115,5 +116,8 @@
     "checkInHelp": "Confirmar le dice a Eternia que sigues aquí, y la cuenta atrás vuelve a empezar.",
     "checkedIn": "Tu confirmación queda registrada.",
     "checkInFailed": "No se ha podido registrar la confirmación. Inténtalo de nuevo."
+  },
+  "header": {
+    "nav": "Principal"
   }
 }
