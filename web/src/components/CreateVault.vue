@@ -58,7 +58,7 @@ async function submit() {
 
 <template>
   <section class="panel">
-    <h2>{{ t('create.title') }}</h2>
+    <h2 class="title-2">{{ t('create.title') }}</h2>
     <p class="lead">{{ t('create.lead') }}</p>
 
     <form @submit.prevent="submit">
@@ -67,8 +67,8 @@ async function submit() {
         <input v-model="name" data-testid="vault-name" />
       </label>
 
-      <h3>{{ t('create.heirsTitle') }}</h3>
-      <p class="muted">{{ t('create.heirsHelp') }}</p>
+      <h3 class="title-3">{{ t('create.heirsTitle') }}</h3>
+      <p class="muted body-sm">{{ t('create.heirsHelp') }}</p>
 
       <ol class="heirs">
         <li v-for="(heir, index) in heirs" :key="index">
@@ -99,12 +99,12 @@ async function submit() {
         {{ t('create.addHeir') }}
       </button>
 
-      <h3>{{ t('create.thresholdTitle') }}</h3>
+      <h3 class="title-3">{{ t('create.thresholdTitle') }}</h3>
       <label>
         {{ t('create.threshold') }}
         <input v-model.number="threshold" type="number" min="2" data-testid="threshold" />
       </label>
-      <p class="muted" data-testid="threshold-explained">
+      <p class="muted body-sm" data-testid="threshold-explained">
         {{ t('create.thresholdExplained', { k: threshold, n: namedHeirs.length }) }}
       </p>
 

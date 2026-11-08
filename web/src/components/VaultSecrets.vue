@@ -94,7 +94,7 @@ function leave() {
 
 <template>
   <section class="panel secrets">
-    <h2>{{ t('secrets.title', { name: created.vault.name }) }}</h2>
+    <h2 class="title-2">{{ t('secrets.title', { name: created.vault.name }) }}</h2>
 
     <p class="warning strong" data-testid="secrets-warning">
       {{ t('secrets.shownOnce') }}
@@ -108,11 +108,11 @@ function leave() {
         :class="['item', item.kind, { stored: stored[item.key] }]"
         :data-testid="`secret-${item.key}`"
       >
-        <h3>{{ item.title }}</h3>
+        <h3 class="title-3">{{ item.title }}</h3>
         <p class="purpose">{{ item.purpose }}</p>
         <p class="keeper">{{ item.keeper }}</p>
 
-        <pre class="value" :data-testid="`value-${item.key}`">{{ item.value }}</pre>
+        <pre class="value secret" :data-testid="`value-${item.key}`">{{ item.value }}</pre>
 
         <div class="actions">
           <button type="button" :data-testid="`copy-${item.key}`" @click="copy(item)">
@@ -134,7 +134,7 @@ function leave() {
       </li>
     </ol>
 
-    <p v-if="!allStored" class="muted" data-testid="secrets-remaining">
+    <p v-if="!allStored" class="muted body-sm" data-testid="secrets-remaining">
       {{ t('secrets.remaining', { count: remaining }) }}
     </p>
 

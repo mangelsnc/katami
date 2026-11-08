@@ -42,7 +42,7 @@ async function confirm() {
 
 <template>
   <section class="panel" data-testid="check-in-page">
-    <h2>{{ t('checkIn.title') }}</h2>
+    <h2 class="title-2">{{ t('checkIn.title') }}</h2>
 
     <p v-if="state === 'reading'" data-testid="loading">{{ t('app.loading') }}</p>
 

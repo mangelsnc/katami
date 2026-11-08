@@ -152,7 +152,7 @@ fmt-check: ## Check formatting without modifying
 	$(DEV) cargo fmt --check
 
 .PHONY: check
-check: fmt-check lint test web-test test-harness validate-tasks check-language check-adr-index check-install-path check-isolation ## Everything that must pass before submitting
+check: fmt-check lint test web-test test-harness validate-tasks check-language check-adr-index check-install-path check-isolation check-design-tokens ## Everything that must pass before submitting
 
 .PHONY: build
 build: ## Build in release mode
@@ -206,8 +206,9 @@ validate-tasks: ## Check that the tasks comply with the schema
 	@$(TASKS) validate
 
 .PHONY: test-harness
-test-harness: ## Tests of the task harness itself
+test-harness: ## Tests of the task harness and the repository's checkers
 	@python3 scripts/test_tasks.py
+	@python3 scripts/test_check_design_tokens.py
 
 .PHONY: next-task
 next-task: ## Next free task id
@@ -320,6 +321,10 @@ audit: ## Look for known vulnerabilities in the dependencies
 .PHONY: check-language
 check-language: ## Check that no Spanish text is left (ADR 0010)
 	@python3 scripts/check_language.py
+
+.PHONY: check-design-tokens
+check-design-tokens: ## No styling value in the frontend outside the design tokens (ADR 0026)
+	@python3 scripts/check_design_tokens.py
 
 .PHONY: check-install-path
 check-install-path: ## The owner's runtime base is pinned by digest (ADR 0022)

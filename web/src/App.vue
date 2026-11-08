@@ -87,7 +87,7 @@ onUnmounted(() => {
 <template>
   <main>
     <header>
-      <h1>{{ t('app.name') }}</h1>
+      <h1 class="title-2">{{ t('app.name') }}</h1>
       <LanguageSwitcher v-model="current" :locales="SUPPORTED_LOCALES" />
     </header>
 

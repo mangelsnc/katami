@@ -9,7 +9,7 @@ const { t } = useI18n()
 
 <template>
   <section class="panel">
-    <h2>{{ t('vaults.title') }}</h2>
+    <h2 class="title-2">{{ t('vaults.title') }}</h2>
 
     <p v-if="vaults.length === 0" class="lead" data-testid="vaults-empty">
       {{ t('vaults.empty') }}
@@ -18,7 +18,7 @@ const { t } = useI18n()
     <ul v-else class="vaults" data-testid="vault-list">
       <li v-for="vault in vaults" :key="vault.id">
         <strong>{{ vault.name }}</strong>
-        <span class="muted">{{
+        <span class="muted body-sm">{{
           t('vaults.threshold', { k: vault.threshold, n: vault.total })
         }}</span>
       </li>

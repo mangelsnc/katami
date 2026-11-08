@@ -94,5 +94,9 @@
     "secret",
     "secret-sm"
   ],
-  "files": {}
+  "files": {
+    "web/src/design/tokens.json": "8aa5492f60a709205ed913a294fd6aa3e61ebae0505dfaab9979dcf041648068",
+    "web/src/design/bundle.css": "c2568c35f96517700e30959d173cee88423e26cfe1325fcc0b9cb2bb564bf682",
+    "web/src/design/tokens.css": "824823b01d68160927d8832b54d607d94f8d27168f43b95793eb7b46c7e11b43"
+  }
 }

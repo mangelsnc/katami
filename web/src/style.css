@@ -1,30 +1,11 @@
-/* System fonts only: the policy forbids any remote origin (ADR 0019). */
-:root {
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
-  --ink: #1b1b1f;
-  --muted-ink: #55555f;
-  --rule: #d6d6de;
-  --page: #f7f7fa;
-  --card: #ffffff;
-  --accent: #28407a;
-  --alarm: #8a2b1f;
-  --alarm-tint: #fdf2f0;
-  --keep-tint: #f1f4fb;
-  --give-tint: #f2f7f1;
-  --give-edge: #39663a;
-  --done-tint: #eef3ee;
-}
-
+/* Every value is a design system token; type sizes come from its type classes
+   on the element (ADR 0026, section 4). */
 body {
-  margin: 0;
-  padding: 2rem 1rem;
-  background: var(--page);
-  color: var(--ink);
+  padding: var(--space-6) var(--space-4);
 }
 
 main {
-  max-width: 44rem;
+  max-width: var(--size-page-narrow);
   margin: 0 auto;
 }
 
@@ -32,45 +13,41 @@ header {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-4);
   flex-wrap: wrap;
-  margin-bottom: 1.5rem;
+  margin-bottom: var(--space-5);
 }
 
 h1 {
-  font-size: 1.5rem;
   margin: 0;
 }
 
 h2 {
-  font-size: 1.25rem;
   margin-top: 0;
 }
 
 h3 {
-  font-size: 1rem;
-  margin-bottom: 0.25rem;
+  margin-bottom: var(--space-1);
 }
 
 .panel {
-  background: var(--card);
-  border: 1px solid var(--rule);
-  border-radius: 0.5rem;
-  padding: 1.5rem;
+  background: var(--surface-raised);
+  border: var(--size-hairline) solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
 }
 
 .lead {
-  color: var(--muted-ink);
+  color: var(--ink-muted);
 }
 
 .muted {
-  color: var(--muted-ink);
-  font-size: 0.9rem;
+  color: var(--ink-muted);
 }
 
 label {
   display: block;
-  margin: 0.75rem 0;
+  margin: var(--space-3) 0;
   font-weight: 600;
 }
 
@@ -82,13 +59,13 @@ input:not([type]) {
   display: block;
   width: 100%;
   box-sizing: border-box;
-  margin-top: 0.25rem;
-  padding: 0.5rem;
+  margin-top: var(--space-1);
+  padding: var(--space-2);
   font: inherit;
   font-weight: 400;
-  border: 1px solid var(--rule);
-  border-radius: 0.25rem;
-  background: var(--card);
+  border: var(--size-hairline) solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
   color: inherit;
 }
 
@@ -96,24 +73,24 @@ label.stored-check,
 label.confirm {
   display: flex;
   align-items: flex-start;
-  gap: 0.5rem;
+  gap: var(--space-2);
   font-weight: 600;
 }
 
 label.stored-check input,
 label.confirm input {
   width: auto;
-  margin-top: 0.3rem;
+  margin-top: var(--space-1);
   flex: none;
 }
 
 button {
   font: inherit;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--accent);
-  border-radius: 0.25rem;
+  padding: var(--space-2) var(--space-4);
+  border: var(--size-hairline) solid var(--accent);
+  border-radius: var(--radius-sm);
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
   cursor: pointer;
 }
 
@@ -124,26 +101,26 @@ button:disabled {
 
 button.quiet {
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .actions {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--space-2);
   flex-wrap: wrap;
-  margin: 0.75rem 0;
+  margin: var(--space-3) 0;
 }
 
 .error {
-  color: var(--alarm);
+  color: var(--danger-ink);
   font-weight: 600;
 }
 
 .warning {
-  background: var(--alarm-tint);
-  border-left: 4px solid var(--alarm);
-  padding: 0.75rem 1rem;
-  border-radius: 0.25rem;
+  background: var(--danger-soft);
+  border-left: var(--space-1) solid var(--danger);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
 }
 
 .warning.strong {
@@ -160,62 +137,60 @@ ol.items {
 ul.vaults li {
   display: flex;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-4);
   flex-wrap: wrap;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--rule);
+  padding: var(--space-3) 0;
+  border-bottom: var(--size-hairline) solid var(--border);
 }
 
 ol.heirs li {
-  border: 1px solid var(--rule);
-  border-radius: 0.25rem;
-  padding: 0.75rem 1rem;
-  margin-bottom: 0.75rem;
+  border: var(--size-hairline) solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-3);
 }
 
 /* Each kind of secret is tinted by who keeps it: the two the owner keeps read
    as one group, every heir's share as another. */
 .item {
-  border: 1px solid var(--rule);
-  border-left-width: 5px;
-  border-radius: 0.25rem;
-  padding: 1rem;
-  margin-bottom: 1rem;
+  border: var(--size-hairline) solid var(--border);
+  border-left-width: var(--space-1);
+  border-radius: var(--radius-sm);
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
 }
 
 .item.password,
 .item.destruction {
   border-left-color: var(--accent);
-  background: var(--keep-tint);
+  background: var(--accent-soft);
 }
 
 .item.share {
-  border-left-color: var(--give-edge);
-  background: var(--give-tint);
+  border-left-color: var(--success-ink);
+  background: var(--success-soft);
 }
 
 .item.stored {
-  background: var(--done-tint);
+  background: var(--surface-sunken);
 }
 
 .item .purpose {
-  margin: 0.25rem 0;
+  margin: var(--space-1) 0;
 }
 
 .item .keeper {
-  margin: 0.25rem 0 0.75rem;
+  margin: var(--space-1) 0 var(--space-3);
   font-weight: 600;
 }
 
 pre.value {
-  font-family: ui-monospace, monospace;
-  font-size: 0.95rem;
   white-space: pre-wrap;
   word-break: break-all;
-  background: var(--card);
-  border: 1px solid var(--rule);
-  border-radius: 0.25rem;
-  padding: 0.75rem;
+  background: var(--surface-raised);
+  border: var(--size-hairline) solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
   margin: 0;
   user-select: all;
 }
@@ -225,25 +200,25 @@ pre.value {
 .status {
   display: flex;
   align-items: baseline;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .status .marker {
   display: inline-block;
-  min-width: 1.5rem;
+  min-width: var(--space-5);
   text-align: center;
-  border: 1px solid var(--ink);
-  border-radius: 0.25rem;
+  border: var(--size-hairline) solid var(--ink);
+  border-radius: var(--radius-sm);
 }
 
 dl.facts {
   display: grid;
   grid-template-columns: max-content auto;
-  gap: 0.25rem 1rem;
+  gap: var(--space-1) var(--space-4);
 }
 
 dl.facts dt {
-  color: var(--muted-ink);
+  color: var(--ink-muted);
 }
 
 dl.facts dd {
@@ -251,5 +226,5 @@ dl.facts dd {
 }
 
 .panel + .panel {
-  margin-top: 1rem;
+  margin-top: var(--space-4);
 }

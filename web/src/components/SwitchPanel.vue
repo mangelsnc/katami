@@ -70,7 +70,7 @@ onMounted(load)
 
 <template>
   <section class="panel" data-testid="switch-panel">
-    <h2>{{ t('switch.title') }}</h2>
+    <h2 class="title-2">{{ t('switch.title') }}</h2>
 
     <p v-if="reading === 'reading'" data-testid="loading">{{ t('app.loading') }}</p>
 
@@ -160,7 +160,7 @@ onMounted(load)
           {{ t('switch.checkIn') }}
         </button>
       </div>
-      <p class="muted">{{ t('switch.checkInHelp') }}</p>
+      <p class="muted body-sm">{{ t('switch.checkInHelp') }}</p>
     </template>
   </section>
 </template>

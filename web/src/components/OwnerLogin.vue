@@ -27,7 +27,7 @@ async function submit() {
 
 <template>
   <section class="panel">
-    <h2>{{ t('login.title') }}</h2>
+    <h2 class="title-2">{{ t('login.title') }}</h2>
     <p class="lead">{{ t('login.lead') }}</p>
 
     <form @submit.prevent="submit">
