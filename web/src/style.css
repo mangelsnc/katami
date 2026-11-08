@@ -60,6 +60,7 @@ main.column {
 }
 
 .stack-tight > h1,
+.stack-tight > h2,
 .stack-tight > p,
 .section-head > h1 {
   margin: 0;
@@ -71,6 +72,21 @@ main.column {
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-4);
+}
+
+.measure {
+  max-width: var(--size-measure);
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.et-onetime h2,
+.secret-purpose {
+  margin: 0;
 }
 
 .card {
@@ -89,10 +105,6 @@ main.column {
   margin-top: 0;
 }
 
-.panel h3 {
-  margin-bottom: var(--space-1);
-}
-
 .panel {
   background: var(--surface-raised);
   border: var(--size-hairline) solid var(--border);
@@ -108,45 +120,6 @@ main.column {
   color: var(--ink-muted);
 }
 
-.panel label {
-  display: block;
-  margin: var(--space-3) 0;
-  font-weight: 600;
-}
-
-.panel input[type='text']:not(.et-input),
-.panel input[type='password']:not(.et-input),
-.panel input[type='email']:not(.et-input),
-.panel input[type='number']:not(.et-input),
-.panel input:not([type]):not(.et-input) {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-  margin-top: var(--space-1);
-  padding: var(--space-2);
-  font: inherit;
-  font-weight: 400;
-  border: var(--size-hairline) solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface-raised);
-  color: inherit;
-}
-
-label.stored-check,
-label.confirm {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  font-weight: 600;
-}
-
-label.stored-check input,
-label.confirm input {
-  width: auto;
-  margin-top: var(--space-1);
-  flex: none;
-}
-
 .panel button:not(.et-btn) {
   font: inherit;
   padding: var(--space-2) var(--space-4);
@@ -160,11 +133,6 @@ label.confirm input {
 .panel button:not(.et-btn):disabled {
   opacity: 0.45;
   cursor: not-allowed;
-}
-
-.panel button.quiet:not(.et-btn) {
-  background: transparent;
-  color: var(--accent-ink);
 }
 
 .actions {
@@ -188,64 +156,6 @@ label.confirm input {
 
 .warning.strong {
   font-weight: 600;
-}
-
-ol.heirs,
-ol.items {
-  list-style: none;
-  padding: 0;
-}
-
-ol.heirs li {
-  border: var(--size-hairline) solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: var(--space-3) var(--space-4);
-  margin-bottom: var(--space-3);
-}
-
-/* Each kind of secret is tinted by who keeps it: the two the owner keeps read
-   as one group, every heir's share as another. */
-.item {
-  border: var(--size-hairline) solid var(--border);
-  border-left-width: var(--space-1);
-  border-radius: var(--radius-sm);
-  padding: var(--space-4);
-  margin-bottom: var(--space-4);
-}
-
-.item.password,
-.item.destruction {
-  border-left-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.item.share {
-  border-left-color: var(--success-ink);
-  background: var(--success-soft);
-}
-
-.item.stored {
-  background: var(--surface-sunken);
-}
-
-.item .purpose {
-  margin: var(--space-1) 0;
-}
-
-.item .keeper {
-  margin: var(--space-1) 0 var(--space-3);
-  font-weight: 600;
-}
-
-pre.value {
-  white-space: pre-wrap;
-  word-break: break-all;
-  background: var(--surface-raised);
-  border: var(--size-hairline) solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: var(--space-3);
-  margin: 0;
-  user-select: all;
 }
 
 /* The switch's state is told by a word beside a glyph, never by colour

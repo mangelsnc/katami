@@ -218,6 +218,24 @@
       "agent": "planner",
       "action": "note",
       "note": "Readied: T-088 is done (c3083cb, 2026-11-08), ADR 0026 accepted as amended, Q-051 answered, the artboards and component pages are readable on disk. make verify before work (2026-11-08): 1-7, 9 and 10 fail (no test of those names), 8 passes as a regression guard, 12 passes, 11 manual. The owner chose to start this before the checker-coverage work on scripts/check_design_tokens.py; criteria 9 and 10 hold these two screens against its gaps."
+    },
+    {
+      "ts": "2026-11-08T12:34:56Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-08T12:57:36Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Implemented. CreateVault.vue rebuilt on ThresholdPicker and HeirRow (stepper bounded 2..rows, aria-hidden dots, k<n and k=n sentences from create.thresholdExplained / create.thresholdExplainedAll, fieldset rows with legend 'Heir N' and a numbered remove, clamp with a role=status line, role=alert below two rows, warning Callout, one primary). VaultSecrets.vue rebuilt on OneTimeSecrets and SecretValue (title-1, warning Callout role=status, 'For you to keep' then 'For your heirs' with the threshold sentence, Copy / Download file / Shown once on each, per-secret aria-live=polite status, one checkbox gating the one primary; per-secret ticks and the remaining line removed per Q-051). Share heading is 'Heir N · name · first4…last4'; download name keeps the whole id. style.css: .panel label/input/h3/button.quiet, label.stored-check/confirm, ol.heirs/items, .item* (including the interim .item.share tint) and pre.value removed; .panel, .panel h2 and .panel button rules stay because SwitchPanel and CheckInPage still use them. Catalogue: en takes the artboards' wording; es rewritten to match, bóveda kept; unused keys (threshold, thresholdTooLow/High, storedIt, remaining, lead) removed from both. New tests: criteria 1-3 in CreateVault.test.ts, 4-7 in VaultSecrets.test.ts, 9-10 in web/src/vault-creation-screens.test.ts. Existing tests kept their names with the changes the scope prescribes. Criterion 9's test counts as design elements both those carrying an et- class and those a bundle.css .et- selector styles (.et-stepper button, .et-check input), which is stricter than the criterion text; that needed web/vite.config.ts to let Vitest read bundle.css?raw (it empties stylesheets by default). Mutation probes run and killed: dots without aria-hidden, partial sentence at k=n, clamp removed, unnumbered remove label, reversed owner group, no badge, Copy as primary, extra checkbox, Copy relabelled to Copied, status without aria-live, first-eight slice, heading without id, an et- element given a style.css class, an @media rule on .et-stepper, label.confirm and .item.share restored with their classes, .panel restored around the form, a script-set style after Copy, an svg with fill=black, v-show on the lowered line. make verify: 11 pass, 0 fail, 1 manual; make check green; make web-build (vue-tsc) green. Not done: criterion 11 is the owner's. Not checked in a real browser by me: the legend sits on the .et-heir border notch beside a numbered disc that repeats the number, and the fieldset's user-agent margins are not reset because criterion 9 forbids a style.css rule on an et- element; the owner should judge both under criterion 11."
+    },
+    {
+      "ts": "2026-11-08T19:43:35Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }
