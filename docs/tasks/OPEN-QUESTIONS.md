@@ -83,7 +83,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-049 | Five states no artboard draws (final grace, duress freeze, check-in code field, settings pages, the heirs' view after a cancellation): draw them, or build them in the design system's vocabulary? | Nothing; T-064, T-067, T-068, T-034 proceed on the second reading | **answered 2026-11-07**: (c), build now, redraw later if disliked |
 | Q-050 | Which Spanish register do the heir pages use? | T-034's Spanish copy | **answered 2026-11-07**: "ustedes" |
 | Q-051 | One confirmation on the secrets screen, as drawn, instead of a tick beside every secret as built? | T-089 criterion 5 | **answered 2026-11-07**: one checkbox |
-| Q-052 | May a throttled login answer distinctly (429, with the limit and the window), instead of the same 401 as a wrong password? | T-093 criteria 12 and 19, and its readiness | open |
+| Q-052 | May a throttled login answer distinctly (429, with the limit and the window), instead of the same 401 as a wrong password? | T-093 criteria 12 and 19, and its readiness | **answered 2026-11-08**: option (a), a throttled login answers 429 |
 | Q-042 | Spanish quotations in ADRs: an exception to ADR 0010, or teach the check? | `make check` on main, therefore every task's last criterion | **answered 2026-11-07**: teach the check; then **superseded the same day by Q-054**, which removed every quotation, so the exemption was withdrawn |
 | Q-043 | How is a no-network test expressed, now Compose v5 removed `--network`? | T-063 criterion 5, and any later no-network guard | **answered 2026-11-07**: preinstall `rustfmt` and `clippy` in `docker/Dockerfile.dev` and use `docker run --network none`. Applied as `make test-offline` |
 | Q-054 | Do verbatim quotations of the owner's words belong in the repository at all? | ADRs 0010, 0015, 0016, 0017, 0021, 0023, 0024, 0025; this file; `scripts/check_language.py` | **answered 2026-11-07: no.** The decision and its reasoning are recorded in neutral English; the conversation is not. The quoted-speech exemption is withdrawn |
@@ -1623,7 +1623,12 @@ Recommendations below are the planner's. They are not decisions.
 * **Recorded in:** T-093 notes and scope.in (planned on (a) as an assumption).
 * **Blocks:** T-093 criteria 12 and 19, rewritten under (b); T-093 is not
   readied while this is open.
-* **Status:** open
+* **Answer (2026-11-08T19:59:00Z, as relayed from the owner by the orchestrating
+  session):** option (a) -- a throttled login answers 429.
+* **Applied in:** T-093 (the assumption in scope.in and notes now stands;
+  the conditional plan for (b) removed from its notes; moved to `ready`), log
+  entries 2026-11-08.
+* **Status:** answered
 
 ### Q-042 Spanish quotations in ADRs: an exception to ADR 0010, or a defect in the check?
 

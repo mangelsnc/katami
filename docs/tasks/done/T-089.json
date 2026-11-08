@@ -67,7 +67,12 @@
     },
     {
       "check": "Owner judgement, in a browser, light and dark, English and Spanish: create a vault with three heirs and k=2, and compare the form with owner-console/CreateVault.dc.html and the secrets screen with owner-console/Secrets.dc.html (version 1794044222-bc98). Judge the grouping, the order, the stepper and its sentence (k < n and k = n), which action is primary, and the wording in both languages. Deviations required elsewhere are not defects: the heir identifier in each heading (ADR 0026 row 10), k lowered with a message when a row is removed (ThresholdPicker), the warning rather than alert tone of the top callout (OneTimeSecrets, Callout), the design system's button styling and no Google Fonts",
-      "verify": "manual"
+      "verify": "manual",
+      "resolved_by": {
+        "who": "owner",
+        "ts": "2026-11-08T20:05:46Z",
+        "why": "Confirmed by the owner in conversation on 2026-11-08: \"I confirm criterion 11. Let's change that pieza fit fragmento\" (the wording change to es.json landed in 94a8377). Relayed by the orchestrating session and recorded by the planner at the owner's instruction; the criterion's wording is unchanged."
+      }
     },
     {
       "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
@@ -236,6 +241,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-11-08T20:05:46Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Owner confirmed manual criterion 11 in conversation on 2026-11-08 (\"I confirm criterion 11. Let's change that pieza fit fragmento\"; the es.json wording change landed in 94a8377), relayed by the orchestrating session; recorded as resolved_by on the criterion, wording unchanged. No state change."
     }
   ]
 }
