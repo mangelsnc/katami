@@ -1,86 +1,125 @@
 {
   "id": "T-029",
   "title": "Build the vault screens: open with the vault password, manage documents, destroy",
-  "why": "Card 'Vault' asks for adding a text document through a textarea, listing and deleting documents, and destroying a vault with its destruction key. Under ADR 0015 each of those needs the vault password, and destruction has two honest limits the owner must see at that moment: a lost destruction key means the vault cannot be destroyed, and backups of the data directory are not reached.",
+  "why": "Card 'Vault' asks for adding a text document through a textarea, listing and deleting documents, and destroying a vault with its destruction key. Under ADR 0015 each document action needs the vault password, destruction needs only the destruction key, and destruction has two honest limits the owner must see at that moment: a lost destruction key means the vault cannot be destroyed, and backups of the data directory are not reached. T-094 serves all of it; nothing in the interface reaches it yet.",
   "scope": {
     "in": [
-      "Owner endpoints over T-023 and T-024: open a vault with its password, add, list, read and delete documents, destroy with the destruction key",
-      "The unwrapped data key is held in memory for the session only and dropped on logout or after inactivity",
-      "Screens: vault password prompt, document list, add-document form (title, textarea), document view, delete document, destroy dialog asking for the destruction key and stating both limits",
-      "Every string in both catalogues",
-      "Rust tests in crates/server/tests/documents.rs, frontend tests through make web-test-one",
-      "Screens following owner-console/Vault.dc.html, AddDocument.dc.html and DestroyDialog.dc.html (ADR 0026) wherever ADR 0015 allows, built from the design system's Field, Button, Callout and DestroyDialog; the password prompt and the document view, which no board draws, in the same vocabulary"
+      "api.ts functions over T-094's routes and shapes, unchanged: open, list, add, read and delete documents, destroy. A 401 leads to the login screen and a 403 on a document request leads back to that vault's password prompt",
+      "An Open button on each vault row of the dashboard (VaultList.vue), not a primary button, leading to that vault's password prompt; the row otherwise unchanged (T-088)",
+      "Screens: vault password prompt, opened vault with its document list and count, add-document form (title, textarea, no password field), document view, delete document, destroy dialog asking for the destruction key and stating both limits. Destroy is reachable from the password prompt without opening the vault (ADR 0015, 'Losing the vault password'), and from the opened vault",
+      "The destroy dialog in its own component, web/src/components/DestroyDialog.vue, on the design system's .et-dialog, .et-dialog__title, .et-dialog__limits and .et-dialog__actions",
+      "Screens following owner-console/Vault.dc.html, AddDocument.dc.html and DestroyDialog.dc.html (ADR 0026) as ADR 0015 reads them (design.gaps), built from the design system's Field, Button, Callout and Dialog; the password prompt and the document view, which no board draws, in the same vocabulary. Layout only in style.css with var(--...) tokens and the type classes; no style.css rule reaches an element carrying an et- class",
+      "Every string in both catalogues, including destroy.limitLostKey and destroy.limitBackups (the two limits) and vault.count (the document count, interpolated with n). English from the boards where ADR 0015 leaves them true; Spanish to the design system's content rules",
+      "Frontend tests in web/src/vault-screens.test.ts, run through make web-test-one"
     ],
     "out": [
+      "Server endpoints, the session-held key and its expiry: T-094",
       "Recovering a lost vault password or destruction key",
       "Editing documents in place, non-text files",
+      "Seal dates in the document list: a document carries no date (id, title, body in crates/core/src/bundle.rs) and adding one changes the sealed format",
       "Unlock: T-034",
-      "Showing document titles, dates or counts without the vault password, or deleting without it, as the boards draw: ADR 0015 forbids it and the owner confirmed it holds (Q-047, 2026-11-07; ADR 0026 rows 1 and 2)"
+      "Showing document titles or counts without the vault password, or deleting without it, as the boards draw: ADR 0015 forbids it and the owner confirmed it holds (Q-047, 2026-11-07; ADR 0026 rows 1 and 2)",
+      "Changes to the design system's files under web/src/design/ (ADR 0026 section 3)"
     ]
   },
   "dod": [
     {
-      "check": "Opening a vault with a wrong password fails with the same response as a tampered vault and lists no document",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents open_vault_with_wrong_password_fails_opaquely -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "check": "Each vault row carries an Open button that is not .et-btn--primary; pressing it shows that vault's password prompt and requests nothing under /api/owner/vaults/{id}/documents; submitting posts exactly {\"password\"} to /api/owner/vaults/{id}/open, and only after its 204 is the document list requested and its titles rendered",
+      "verify": "make web-test-one T=vault_opens_only_through_its_password_prompt"
     },
     {
-      "check": "A document added through the endpoint is listed and read back unchanged, newlines included",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents add_then_read_document_unchanged -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "check": "A 403 from open renders exactly one .et-callout--danger with role=alert whose id the password input names in aria-describedby, renders no document title, and leaves the prompt on screen",
+      "verify": "make web-test-one T=wrong_vault_password_shows_one_alert_and_no_document"
     },
     {
-      "check": "After logout, reading a document fails until the vault password is entered again",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents logout_drops_the_vault_key -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
-    },
-    {
-      "check": "Destroying with a wrong destruction key leaves the vault listed",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents destroy_requires_destruction_key -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
-    },
-    {
-      "check": "The add-document form submits the textarea content unchanged, including newlines",
+      "check": "The add-document form is one title input and one textarea with no password input, and posts JSON {\"title\",\"body\"} to /api/owner/vaults/{id}/documents whose body equals the typed value exactly, a '\\n\\n' and trailing spaces included",
       "verify": "make web-test-one T=document_form_submits_textarea_unchanged"
     },
     {
-      "check": "The destroy dialog states that a lost destruction key cannot be recovered and that backups of the data directory are not reached",
+      "check": "The document view shows the title and a body whose textContent equals the read body exactly, newlines included; a body holding '<b>x</b><img src=x>' renders no b and no img element",
+      "verify": "make web-test-one T=document_view_shows_the_body_as_text"
+    },
+    {
+      "check": "Deleting a document sends DELETE to that document's route; its row disappears after the 204 and not before; on a refusal the row stays and one danger callout with role=alert says so",
+      "verify": "make web-test-one T=deleting_a_document_removes_its_row_after_the_server_agrees"
+    },
+    {
+      "check": "The destroy dialog renders one .et-dialog__limits list of exactly two items whose texts are destroy.limitLostKey and destroy.limitBackups, in English and again after switching to Spanish, compared against the imported catalogues; the two values differ from each other in each language. The test asserts which catalogue entries are shown, never their words: whether those words are right is criterion 17's",
       "verify": "make web-test-one T=destroy_dialog_states_its_limits"
     },
     {
-      "check": "Owner judgement: open a vault, add two documents, delete one, then destroy the vault, in English and in Spanish. Judge whether the password prompt, the destroy dialog and its two warnings are clear to a non-technical owner and do not overstate what destruction does",
-      "verify": "manual"
-    },
-    {
-      "check": "The destroy dialog puts focus on the destruction key input when it opens, the input is mono with autocomplete and spellcheck off, the keep action comes before the danger action, and Escape closes it without a request",
+      "check": "The destroy dialog is role=dialog with aria-modal=true and aria-labelledby naming its .et-dialog__title; on opening, focus is on the destruction key input, which carries .et-input--mono, autocomplete=off and spellcheck=false; in .et-dialog__actions the keep button comes before the one .et-btn--danger; Escape closes it with no request made",
       "verify": "make web-test-one T=destroy_dialog_focuses_the_key_and_escape_keeps_the_vault"
     },
     {
-      "check": "Owner judgement, in a browser, light and dark, English and Spanish: compare the document list, the add-document form and the destroy dialog with owner-console/Vault.dc.html, AddDocument.dc.html and DestroyDialog.dc.html (version 1794044222-bc98). Judge layout, which action is primary, the callouts and the wording. Where the boards contradict ADR 0015 (ADR 0026 row 1: a password prompt before any document, titles not shown before it, reading allowed), the screen follows ADR 0015, as the owner confirmed under Q-047, and that is not a defect",
+      "check": "From the password prompt, without opening the vault, Destroy opens the dialog; confirming posts exactly {\"destruction_key\"} to /api/owner/vaults/{id}/destroy, no request goes to /open, and after the 204 the dashboard is shown without that vault",
+      "verify": "make web-test-one T=a_vault_can_be_destroyed_without_its_password"
+    },
+    {
+      "check": "A 403 from destroy keeps the dialog open with exactly one .et-callout--danger with role=alert, keeps the vault on the dashboard's list, and makes no further request",
+      "verify": "make web-test-one T=a_refused_destruction_keeps_the_dialog_and_the_vault"
+    },
+    {
+      "check": "In the opened vault, a 403 to a document request returns to that vault's password prompt with no document title left rendered, and a 401 returns to the login screen",
+      "verify": "make web-test-one T=an_expired_vault_returns_to_its_password_prompt"
+    },
+    {
+      "check": "The opened vault shows vault.count interpolated with the length of the listing (two documents, then one after a delete); for a vault whose name holds no digit, the password prompt and the destroy dialog opened from it render no vault.count text and no digit",
+      "verify": "make web-test-one T=document_count_is_shown_only_inside_the_opened_vault"
+    },
+    {
+      "check": "The password prompt, the opened vault (with documents and empty), the add-document form and the document view each have exactly one .et-btn--primary; the destroy dialog has none and exactly one .et-btn--danger",
+      "verify": "make web-test-one T=vault_screens_have_one_primary_action"
+    },
+    {
+      "check": "With style.css's rules loaded into the document, the password prompt (fresh and refused), the opened vault with two documents, the add form, the document view and the destroy dialog have no element carrying a class that starts with et- that any style.css selector matches, @media rules included; the test fails naming the selector and the element, and fails if the states it walks render no .et-dialog, no .et-field, no .et-btn or no .et-callout",
+      "verify": "make web-test-one T=vault_screens_take_no_rule_from_the_app_stylesheet"
+    },
+    {
+      "check": "Criterion 13 dies when style.css paints these screens: the test passes on the tree as delivered, and fails once an unscoped 'button { cursor: pointer; }' rule is appended to web/src/style.css (restored afterwards)",
+      "verify": "make web-test-one T=vault_screens_take_no_rule_from_the_app_stylesheet && b=$(mktemp) && cp web/src/style.css \"$b\" && python3 -c \"p='web/src/style.css';s=open(p).read();m=s+chr(10)+'button {'+chr(10)+'  cursor: pointer;'+chr(10)+'}'+chr(10);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { make web-test-one T=vault_screens_take_no_rule_from_the_app_stylesheet >/dev/null 2>&1; rc=$?; cp \"$b\" web/src/style.css; rm -f \"$b\"; test $rc -ne 0; }"
+    },
+    {
+      "check": "In the same states, no element of these screens has a style attribute, and every fill, stroke, color and stop-color attribute is currentColor or none; the test fails if the states it walks render no .et-dialog",
+      "verify": "make web-test-one T=vault_screens_carry_no_inline_styling"
+    },
+    {
+      "check": "Regression guard: a scoped <style> block declaring a literal font family appended to web/src/components/DestroyDialog.vue makes make check-design-tokens fail naming that file and the family, so the component's styles stay covered",
+      "verify": "test -f web/src/components/DestroyDialog.vue && b=$(mktemp) && cp web/src/components/DestroyDialog.vue \"$b\" && python3 -c \"p='web/src/components/DestroyDialog.vue';s=open(p).read();m=s+'\\n<style scoped>\\n.design-probe { font-family: Georgia, serif; }\\n</style>\\n';assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(make check-design-tokens 2>&1); rc=$?; cp \"$b\" web/src/components/DestroyDialog.vue; rm -f \"$b\"; test $rc -ne 0 && echo \"$out\" | grep 'web/src/components/DestroyDialog.vue' | grep -q 'Georgia'; }"
+    },
+    {
+      "check": "Owner judgement, in English and in Spanish: open a vault, add two documents, read one, delete one, then destroy a second vault from its password prompt without opening it. Judge whether the password prompt, the destroy dialog and its two limits are clear to a non-technical owner, and whether they overstate what destruction does (it does not reach backups of the data directory; a lost destruction key leaves the vault undestroyable through the application)",
       "verify": "manual"
     },
     {
-      "check": "Without the vault opened in this session, listing its documents and deleting one are both refused with the same response as a wrong password, and after the vault is opened the document is still there",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents listing_or_deleting_needs_the_open_vault -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "check": "Owner judgement, in a browser, light and dark, English and Spanish: compare the opened vault, the add-document form and the destroy dialog with owner-console/Vault.dc.html, AddDocument.dc.html and DestroyDialog.dc.html (version 1794044222-bc98). Judge layout, which action is primary, the callouts and the wording. Deviations required elsewhere are not defects: a password prompt before any document and titles only once it is open (ADR 0015, Q-047, ADR 0026 row 1); no seal dates, since a document carries none; no per-document password on the add form; reading allowed, so no 'nobody can read it here, not even you'; the count only inside the opened vault (ADR 0026 row 2); Destroy also reachable from the password prompt; the design system's button styling and no Google Fonts",
+      "verify": "manual"
     },
     {
-      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "check": "Format, lint, Rust and frontend tests, harness, design tokens and task schema still green",
       "verify": "make check"
     }
   ],
   "manual_check": [
     {
-      "step": "make show T=T-029",
-      "expect": "depends on T-024 and T-028; stays in backlog until both are done"
+      "step": "make run, log in, press Open on a vault, enter a wrong password, then its password",
+      "expect": "after the work: no document title appears until the right password is entered; the wrong one gives one red message beside the field. Today: the vault rows have no Open"
     },
     {
-      "step": "run the instance, open a vault with its password, add two documents, log out, log in again and open a document",
-      "expect": "after the work: the vault password is asked for again before any document is shown"
+      "step": "in the opened vault add two documents (one with blank lines), open one, delete the other, log out, log in and Open the vault again",
+      "expect": "after the work: the body reads back with its blank lines; after the new login the password is asked for again before any title is shown"
+    },
+    {
+      "step": "on another vault's password prompt press Destroy, then Escape, then Destroy again with its destruction key",
+      "expect": "after the work: focus lands in the key field, Escape keeps the vault, the dialog lists the two limits, and the right key removes the vault from the dashboard without the vault password ever being asked"
     },
     {
       "step": "make verify T=T-029",
-      "expect": "after the work: 9 pass, 0 fail, 2 manual awaiting the owner"
+      "expect": "before the work: every criterion but 19 fails (no test of those names, no DestroyDialog.vue); 19 passes. After: 17 pass, 0 fail, 2 manual awaiting the owner"
     }
   ],
   "depends_on": [
-    "T-024",
-    "T-028"
+    "T-094"
   ],
   "adr": [
     "0014",
@@ -88,8 +127,8 @@
     "0017",
     "0026"
   ],
-  "estimate_h": 7,
-  "notes": "Source: owner card 'Vault' (add document as textarea, list and delete documents, destroy with the destruction key) and the owner's answer 'If the destruction key is lost, the vault can not be destroyed'. Manual criterion 7 is the owner's (ADR 0014). Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Every frontend criterion goes through make web-test-one, which T-026 makes fail when nothing matches. Concurrency: touches crates/server and web/.\n\nQ-040 SURVEY, 2026-11-07. Criterion 6 asserts that the destroy dialog states that a lost destruction key cannot be recovered and that backups of the data directory are not reached. It is a frontend test over UI copy, not over a project document. Under Q-040 the boundary is genuinely unclear: the rule names documentation, and UI wording is what contest rule 3 is judged on, so a test that the warning is present is closer to a behaviour check than to a documentation check. It is left standing and flagged for the owner. DO NOT READY THIS TASK until they say whether Q-040 reaches UI copy. Criterion 7, the manual usability judgement, is unaffected either way.",
+  "estimate_h": 8,
+  "notes": "Source: owner card 'Vault' (add document as textarea, list and delete documents, destroy with the destruction key) and the owner's answer 'If the destruction key is lost, the vault can not be destroyed'. Manual criteria 17 and 18 are the owner's (ADR 0014). Every frontend criterion goes through make web-test-one, which fails when no test matches.\n\nServer work moved to T-094 on 2026-11-09 (sizing): its routes and shapes are this task's contract, and its 403 is what sends the screen back to the password prompt.\n\nQ-041 and criterion 6. Q-041 asked whether Q-040's rule against asserting over prose reaches the destroy dialog's warnings. Criterion 6 is rewritten so that it holds under either answer: it asserts that the dialog renders the two catalogue entries destroy.limitLostKey and destroy.limitBackups, in both languages, compared against the imported catalogues, and asserts nothing about their words, which criterion 17 leaves to the owner. That is the pattern T-088 (criteria 5 and 13), T-089 (criterion 6) and T-093 (criterion 16) already use for UI copy. Q-041 stays open for T-070, which this does not touch.\n\nConcurrency: confined to web/. Runs after T-094 is merged, not beside it: the owner's manual criteria need the real endpoints.",
   "log": [
     {
       "ts": "2026-10-18T17:17:50Z",
@@ -132,6 +171,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Ids renumbered on the owner's decision (2026-11-07) so they do not collide with the unmerged branch harness-unblock: T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. Every field of this task was updated; earlier log entries are kept as written and must be read through that map. An old T-075, T-077, Q-042 or Q-043 in them means the design and check-in work, never harness-unblock's tasks or questions."
+    },
+    {
+      "ts": "2026-11-09T08:17:12Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Prepared for the implementer against the tree after T-086..T-089, T-092 and T-093. Split by size: the endpoints, the session-held data key, its expiry and the destroy route moved to new T-094 (former criteria 1-4 and 10, sharpened and widened), and this task depends on T-094 instead of the done T-024 and T-028. Screens rewritten against the delivered frontend: an Open button on VaultList rows (not primary, so T-088's one-primary test holds), DestroyDialog.vue on the design system's .et-dialog classes, destroy reachable from the password prompt without the vault password (ADR 0015), no seal dates (a document carries none). Criterion 6 now compares the two limits against the catalogue keys destroy.limitLostKey and destroy.limitBackups and asserts no words, so it holds under either answer to Q-041, which no longer blocks this task. Added the one-primary, stylesheet, inline-styling and check-design-tokens criteria T-089 and T-093 established, with the style.css mutation probe. Design tokens gain accent-hover, focus, size-focus and caption; the Q-047 gap now says seal dates are not shown and that the dialog is reachable from the prompt. make verify: 1 pass (make check), 16 fail, 2 manual. Stays in backlog until T-094 is done."
     }
   ],
   "design": {
@@ -149,9 +194,11 @@
       "ink",
       "ink-muted",
       "accent",
+      "accent-hover",
       "on-accent",
       "accent-soft",
       "accent-ink",
+      "focus",
       "danger",
       "on-danger",
       "danger-soft",
@@ -174,6 +221,7 @@
       "size-control",
       "size-control-sm",
       "size-hairline",
+      "size-focus",
       "size-page",
       "font-serif",
       "font-sans",
@@ -183,11 +231,12 @@
       "body",
       "body-sm",
       "label",
+      "caption",
       "secret"
     ],
     "gaps": [
       {
-        "what": "Q-047 answered 2026-11-07: ADR 0015 holds. The boards are read that way: Vault.dc.html's document list is the view after the vault password prompt, never before it; titles and seal dates appear only once the vault is open; deleting a document needs the open vault; the owner can read a document, so the board's 'nobody can read it here, not even you' is not used; a document count appears only inside the opened vault, including a DestroyDialog reached from it. AddDocument.dc.html's per-document password field is not needed while the vault is open. The password prompt and the document view are not drawn and are built in the design system's vocabulary (Field, Button, Callout)",
+        "what": "Q-047 answered 2026-11-07: ADR 0015 holds. The boards are read that way: Vault.dc.html's document list is the view after the vault password prompt, never before it; titles appear only once the vault is open, and the board's seal dates not at all, since a document carries no date; deleting a document needs the open vault; the owner can read a document, so the board's 'nobody can read it here, not even you' is not used; a document count appears only inside the opened vault, including a DestroyDialog reached from it, and DestroyDialog is also reachable from the password prompt, without a count, because destruction needs no vault password. AddDocument.dc.html's per-document password field is not needed while the vault is open. The password prompt and the document view are not drawn and are built in the design system's vocabulary (Field, Button, Callout)",
         "question": "Q-047"
       }
     ]

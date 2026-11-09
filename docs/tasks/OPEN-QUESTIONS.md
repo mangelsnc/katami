@@ -74,7 +74,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-039 | What comes out of February to pay for native packaging? | nothing | **closed 2026-11-07: moot** — nothing comes out, because the native packaging work does not enter it (Q-038 rejected) |
 | Q-053 | No time estimates anywhere: does `estimate_h` come out of the task harness too? | `scripts/tasks.py`, `docs/tasks/SCHEMA.md`, 74 task files, `.claude/agents/planner.md` | **partly answered 2026-11-07**: no estimates in prose, done. Whether the `estimate_h` field is removed is **open** — a harness change nobody has asked for |
 | Q-040 | May a DoD criterion assert over documentation prose? | T-063, T-036; ADR 0021; `docs/tasks/README.md`; every future DoD | **answered 2026-11-07: no**, none may. The documentation obligation stays; one human pass before submission |
-| Q-041 | Two further criteria read prose: does Q-040 reach them? | T-070 (rustdoc comment), T-029 (UI copy); neither may be readied until this is settled | open |
+| Q-041 | Two further criteria read prose: does Q-040 reach them? | T-070 (rustdoc comment), which may not be readied until this is settled. T-029 no longer: its criterion 6 was rewritten to hold under either answer (2026-11-09) | open |
 | Q-044 | Accept ADR 0026 (the design artifacts are the visual authority; the design system's tokens are the only source of styling)? | T-086, T-087, T-088, T-089, T-091; the `design` field on T-029, T-034, T-037, T-064, T-067, T-068, T-071 | **answered 2026-11-07**: ADR 0026 accepted; option (b), `pins.json` alone holds the pins, no ADR cross-check, the question-id check stays |
 | Q-045 | Fonts: vendor from the upstream releases with their licences, use the artifact's files, or stay on system fonts? | T-092 | **answered**: (a), upstream and unmodified (2026-11-07); the exact repositories, releases and files confirmed 2026-11-08 |
 | Q-046 | Publish the brand book and the two canvases in the repository (irrevocably), or keep them in the owner's account? | Nothing; ADR 0026 section 3 defaults to not copying them | **answered 2026-11-07**: the brand book and component pages only, later, after the owner re-reads them; nothing committed now |
@@ -1345,8 +1345,15 @@ Recommendations below are the planner's. They are not decisions.
      unaffected either way.
 * **Why they were not changed:** the owner ruled on two named criteria. Acting
   on these two without them would be the planner answering its own question.
-* **Blocks:** readying T-070 and T-029. Both carry a do-not-ready note in their
-  own `notes` pointing here.
+* **Blocks:** readying T-070. T-070 carries a do-not-ready note in its own
+  `notes` pointing here.
+* **No longer blocks T-029 (2026-11-09).** T-029's criterion 6 was rewritten
+  so that it holds under either answer: it asserts that the destroy dialog
+  renders the two catalogue entries `destroy.limitLostKey` and
+  `destroy.limitBackups` in both languages, compared against the imported
+  catalogues, and nothing about their words, which T-029's manual criterion 17
+  leaves to the owner. That is how T-088, T-089 and T-093 already test UI
+  copy. The question itself is not answered by this; it stays open for T-070.
 * **Status:** open
 
 ### Q-044 Accept ADR 0026: the design artifacts are the visual authority
@@ -1528,7 +1535,9 @@ Recommendations below are the planner's. They are not decisions.
   the Vault, AddDocument and DestroyDialog boards are read; new criterion 10,
   listing and deleting refused without the open vault); T-088 (vault rows
   carry no document count; the count is shown only inside the opened vault,
-  T-029). Log entries 2026-11-07.
+  T-029). Log entries 2026-11-07. On 2026-11-09 the server side of T-029 was
+  split into T-094, and the refusal without the open vault is its criterion 7,
+  widened to adding and reading.
 * **Status:** answered
 
 ### Q-048 May the check-in page show the last check-in to whoever holds the link?
