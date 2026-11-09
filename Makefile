@@ -209,6 +209,7 @@ validate-tasks: ## Check that the tasks comply with the schema
 test-harness: ## Tests of the task harness and the repository's checkers
 	@python3 scripts/test_tasks.py
 	@python3 scripts/test_check_design_tokens.py
+	@python3 scripts/test_check_font_provenance.py
 
 .PHONY: next-task
 next-task: ## Next free task id
@@ -325,6 +326,12 @@ check-language: ## Check that no Spanish text is left (ADR 0010)
 .PHONY: check-design-tokens
 check-design-tokens: ## No styling value in the frontend outside the design tokens (ADR 0026)
 	@python3 scripts/check_design_tokens.py
+
+PINS ?= docs/design/pins.json
+
+.PHONY: check-font-provenance
+check-font-provenance: ## Re-download every vendored font and licence and compare (PINS=path; needs the network)
+	$(DEV) python3 scripts/check_font_provenance.py $(PINS)
 
 .PHONY: check-install-path
 check-install-path: ## The owner's runtime base is pinned by digest (ADR 0022)

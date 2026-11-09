@@ -116,6 +116,24 @@
       "agent": "planner",
       "action": "readied",
       "note": ""
+    },
+    {
+      "ts": "2026-11-08T23:43:57Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-08T23:52:38Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Vendored the four fonts byte for byte from the Q-045 sources (downloaded in the dev container; every hash equals the planner's) under the names tokens.css expects, plus three licences as LICENSE-SourceSerif4.txt (upstream LICENSE.md, bytes unchanged; .txt so the server serves it as text/plain), OFL-AtkinsonHyperlegibleNext.txt and OFL-AtkinsonHyperlegibleMono.txt. tokens.css restored to the pinned export (b230a562...), pins.json 'files' updated, 'fonts' added; Atkinson URLs percent-encode [wght]. make check-font-provenance [PINS=...] runs scripts/check_font_provenance.py in the dev container: checks each recorded sha256, the archive hash before extracting the member, and compares each font and licence with its download; not in make check. Offline tests with file:// upstreams in scripts/test_check_font_provenance.py, added to make test-harness. A build-only Vite plugin in web/vite.config.ts emits every .txt in web/src/design/fonts/ to web/dist/assets/ beside the hashed fonts (reads web/src, not docs/, which the image build excludes). make verify: 7 pass, 0 fail. Not done: the manual_check browser step (make run, fonts in devtools) was not run; the instance image (make image) was not rebuilt to confirm the licences reach it, though Dockerfile.instance builds from web/ and runs the same vite build."
+    },
+    {
+      "ts": "2026-11-09T00:03:33Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }
