@@ -54,6 +54,24 @@
       "agent": "planner",
       "action": "readied",
       "note": ""
+    },
+    {
+      "ts": "2026-11-09T11:09:19Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-09T11:16:34Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Replaced the Spanish words of the title in add_then_read_document_unchanged (crates/server/tests/documents.rs:346) with English: 'Bank account — 漢字 ñ', keeping the em dash, CJK and ñ as non-ASCII. No other change. Ran every verify: (1) make check-language prints 'no Spanish text outside task logs', rc 0; (2) the title regex/non-ASCII assertion passes and the exact test reports 'test result: ok. 1 passed'; (3) make check exits 0. Nothing left undone."
+    },
+    {
+      "ts": "2026-11-09T11:28:58Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }

@@ -343,7 +343,7 @@ async fn add_then_read_document_unchanged() {
         StatusCode::NO_CONTENT
     );
 
-    let title = "Cuenta del banco — 漢字 ñ";
+    let title = "Bank account — 漢字 ñ";
     let body = "first\n\nsecond\r\nthird with trailing spaces   \n   ";
     let added = add(&fixture, &cookie, &vault.id, title, body).await;
     assert_eq!(added.status, StatusCode::CREATED);
