@@ -4,12 +4,14 @@
   "why": "Card 'Vault' asks for adding a text document through a textarea, listing and deleting documents, and destroying a vault with its destruction key. Under ADR 0015 each document action needs the vault password, destruction needs only the destruction key, and destruction has two honest limits the owner must see at that moment: a lost destruction key means the vault cannot be destroyed, and backups of the data directory are not reached. T-094 serves all of it; nothing in the interface reaches it yet.",
   "scope": {
     "in": [
-      "api.ts functions over T-094's routes and shapes, unchanged: open, list, add, read and delete documents, destroy. A 401 leads to the login screen and a 403 on a document request leads back to that vault's password prompt",
+      "api.ts functions over T-094's routes and shapes as delivered, through the existing send() and ApiError: POST /api/owner/vaults/{id}/open {\"password\"} -> 204; GET /api/owner/vaults/{id}/documents -> 200 [{\"id\",\"title\"}]; POST /api/owner/vaults/{id}/documents {\"title\",\"body\"} -> 201 {\"id\"}; GET /api/owner/vaults/{id}/documents/{document} -> 200 {\"id\",\"title\",\"body\"}; DELETE /api/owner/vaults/{id}/documents/{document} -> 204; POST /api/owner/vaults/{id}/destroy {\"destruction_key\"} -> 204. Refusals carry {\"message\"}: 401 no session, 403 vault not open in this session (from /open: wrong password; from a document route: the held key is gone), 403 from /destroy: wrong destruction key, 404 unknown vault or document, 400 invalid input, 500 anything else. A 401 leads to the login screen and a 403 on a document request leads back to that vault's password prompt. The screens branch on the status and on which request failed, never on the message text",
+      "Torn reads (gap C, notes): a 500 from the document listing or from reading a document is retried once automatically; if the retry fails too, the screen shows one danger callout with role=alert and a secondary retry button, and never an empty vault, a count, or a document view with missing fields. This includes the listing requested right after an add or a delete",
+      "An expired key (gap D, notes): a 403 on a document request returns to the password prompt with an info callout vault.closed, never the wrong-password message vault.refused, which only a 403 from /open shows",
       "An Open button on each vault row of the dashboard (VaultList.vue), not a primary button, leading to that vault's password prompt; the row otherwise unchanged (T-088)",
       "Screens: vault password prompt, opened vault with its document list and count, add-document form (title, textarea, no password field), document view, delete document, destroy dialog asking for the destruction key and stating both limits. Destroy is reachable from the password prompt without opening the vault (ADR 0015, 'Losing the vault password'), and from the opened vault",
       "The destroy dialog in its own component, web/src/components/DestroyDialog.vue, on the design system's .et-dialog, .et-dialog__title, .et-dialog__limits and .et-dialog__actions",
       "Screens following owner-console/Vault.dc.html, AddDocument.dc.html and DestroyDialog.dc.html (ADR 0026) as ADR 0015 reads them (design.gaps), built from the design system's Field, Button, Callout and Dialog; the password prompt and the document view, which no board draws, in the same vocabulary. Layout only in style.css with var(--...) tokens and the type classes; no style.css rule reaches an element carrying an et- class",
-      "Every string in both catalogues, including destroy.limitLostKey and destroy.limitBackups (the two limits) and vault.count (the document count, interpolated with n). English from the boards where ADR 0015 leaves them true; Spanish to the design system's content rules",
+      "Every string in both catalogues, including destroy.limitLostKey and destroy.limitBackups (the two limits) vault.count (the document count, interpolated with n), vault.empty (an opened vault with no documents), vault.refused (wrong vault password), vault.closed (the key expired; open it again) and vault.loadFailed and vault.retry (a listing or read that failed twice). English from the boards where ADR 0015 leaves them true; Spanish to the design system's content rules",
       "Frontend tests in web/src/vault-screens.test.ts, run through make web-test-one"
     ],
     "out": [
@@ -19,7 +21,8 @@
       "Seal dates in the document list: a document carries no date (id, title, body in crates/core/src/bundle.rs) and adding one changes the sealed format",
       "Unlock: T-034",
       "Showing document titles or counts without the vault password, or deleting without it, as the boards draw: ADR 0015 forbids it and the owner confirmed it holds (Q-047, 2026-11-07; ADR 0026 rows 1 and 2)",
-      "Changes to the design system's files under web/src/design/ (ADR 0026 section 3)"
+      "Changes to the design system's files under web/src/design/ (ADR 0026 section 3)",
+      "Locking list and read on the server, or making the bundle write atomic (gap C is closed by tolerance here, not by a server change); a 404 on a document route beyond showing the generic retryable error"
     ]
   },
   "dod": [
@@ -28,7 +31,7 @@
       "verify": "make web-test-one T=vault_opens_only_through_its_password_prompt"
     },
     {
-      "check": "A 403 from open renders exactly one .et-callout--danger with role=alert whose id the password input names in aria-describedby, renders no document title, and leaves the prompt on screen",
+      "check": "A 403 from open renders exactly one .et-callout--danger with role=alert holding vault.refused (compared against the imported catalogue) whose id the password input names in aria-describedby, renders no document title, and leaves the prompt on screen",
       "verify": "make web-test-one T=wrong_vault_password_shows_one_alert_and_no_document"
     },
     {
@@ -44,7 +47,7 @@
       "verify": "make web-test-one T=deleting_a_document_removes_its_row_after_the_server_agrees"
     },
     {
-      "check": "The destroy dialog renders one .et-dialog__limits list of exactly two items whose texts are destroy.limitLostKey and destroy.limitBackups, in English and again after switching to Spanish, compared against the imported catalogues; the two values differ from each other in each language. The test asserts which catalogue entries are shown, never their words: whether those words are right is criterion 17's",
+      "check": "The destroy dialog renders one .et-dialog__limits list of exactly two items whose texts are destroy.limitLostKey and destroy.limitBackups, in English and again after switching to Spanish, compared against the imported catalogues; the two values differ from each other in each language. The test asserts which catalogue entries are shown, never their words: whether those words are right is criterion 21's",
       "verify": "make web-test-one T=destroy_dialog_states_its_limits"
     },
     {
@@ -60,8 +63,24 @@
       "verify": "make web-test-one T=a_refused_destruction_keeps_the_dialog_and_the_vault"
     },
     {
-      "check": "In the opened vault, a 403 to a document request returns to that vault's password prompt with no document title left rendered, and a 401 returns to the login screen",
+      "check": "In the opened vault, a 403 to a document request (the listing, a read, an add and a delete, each in turn) returns to that vault's password prompt with an empty password input and no document title left rendered; it renders no .et-callout--danger and no vault.refused text, and one .et-callout--info holding vault.closed (compared against the imported catalogue); a 401 on a document request returns to the login screen",
       "verify": "make web-test-one T=an_expired_vault_returns_to_its_password_prompt"
+    },
+    {
+      "check": "Gap C, listing: after the 204 from /open, a listing that answers 500 is requested exactly once more; when that answers 200 with two documents both titles render. When it answers 500 twice, the screen renders no document row, no vault.empty text and no vault.count text, and exactly one .et-callout--danger with role=alert holding vault.loadFailed and a vault.retry button that is not .et-btn--primary; pressing it requests the listing again and, on 200, renders the titles. The same holds for the listing requested after a 201 from add and after a 204 from delete",
+      "verify": "make web-test-one T=a_failed_listing_is_not_an_empty_vault"
+    },
+    {
+      "check": "The listing criterion dies when a failed request reads as an empty answer: it passes on the tree as delivered, and fails once api.ts's send() returns [] instead of throwing ApiError (restored afterwards)",
+      "verify": "make web-test-one T=a_failed_listing_is_not_an_empty_vault && b=$(mktemp) && cp web/src/api.ts \"$b\" && python3 -c \"p='web/src/api.ts';s=open(p).read();m=s.replace('throw new ApiError(response.status, body)','return []');assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { make web-test-one T=a_failed_listing_is_not_an_empty_vault >/dev/null 2>&1; rc=$?; cp \"$b\" web/src/api.ts; rm -f \"$b\"; test $rc -ne 0; }"
+    },
+    {
+      "check": "Gap C, reading: a read that answers 500 is requested exactly once more; when that answers 200 the document view shows its title and body. When it answers 500 twice, no document view renders (no title heading, no body element), the document list row stays, and exactly one .et-callout--danger with role=alert holding vault.loadFailed and a vault.retry button is shown; pressing it requests the document again",
+      "verify": "make web-test-one T=a_failed_read_is_retried_not_shown_blank"
+    },
+    {
+      "check": "The reading criterion dies when a failed request reads as an empty answer: it passes on the tree as delivered, and fails once api.ts's send() returns [] instead of throwing ApiError (restored afterwards)",
+      "verify": "make web-test-one T=a_failed_read_is_retried_not_shown_blank && b=$(mktemp) && cp web/src/api.ts \"$b\" && python3 -c \"p='web/src/api.ts';s=open(p).read();m=s.replace('throw new ApiError(response.status, body)','return []');assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { make web-test-one T=a_failed_read_is_retried_not_shown_blank >/dev/null 2>&1; rc=$?; cp \"$b\" web/src/api.ts; rm -f \"$b\"; test $rc -ne 0; }"
     },
     {
       "check": "The opened vault shows vault.count interpolated with the length of the listing (two documents, then one after a delete); for a vault whose name holds no digit, the password prompt and the destroy dialog opened from it render no vault.count text and no digit",
@@ -72,11 +91,11 @@
       "verify": "make web-test-one T=vault_screens_have_one_primary_action"
     },
     {
-      "check": "With style.css's rules loaded into the document, the password prompt (fresh and refused), the opened vault with two documents, the add form, the document view and the destroy dialog have no element carrying a class that starts with et- that any style.css selector matches, @media rules included; the test fails naming the selector and the element, and fails if the states it walks render no .et-dialog, no .et-field, no .et-btn or no .et-callout",
+      "check": "With style.css's rules loaded into the document, the password prompt (fresh and refused), the opened vault with two documents, the opened vault whose listing failed twice, the add form, the document view and the destroy dialog have no element carrying a class that starts with et- that any style.css selector matches, @media rules included; the test fails naming the selector and the element, and fails if the states it walks render no .et-dialog, no .et-field, no .et-btn or no .et-callout",
       "verify": "make web-test-one T=vault_screens_take_no_rule_from_the_app_stylesheet"
     },
     {
-      "check": "Criterion 13 dies when style.css paints these screens: the test passes on the tree as delivered, and fails once an unscoped 'button { cursor: pointer; }' rule is appended to web/src/style.css (restored afterwards)",
+      "check": "Criterion 17 dies when style.css paints these screens: the test passes on the tree as delivered, and fails once an unscoped 'button { cursor: pointer; }' rule is appended to web/src/style.css (restored afterwards)",
       "verify": "make web-test-one T=vault_screens_take_no_rule_from_the_app_stylesheet && b=$(mktemp) && cp web/src/style.css \"$b\" && python3 -c \"p='web/src/style.css';s=open(p).read();m=s+chr(10)+'button {'+chr(10)+'  cursor: pointer;'+chr(10)+'}'+chr(10);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { make web-test-one T=vault_screens_take_no_rule_from_the_app_stylesheet >/dev/null 2>&1; rc=$?; cp \"$b\" web/src/style.css; rm -f \"$b\"; test $rc -ne 0; }"
     },
     {
@@ -106,8 +125,8 @@
       "expect": "after the work: no document title appears until the right password is entered; the wrong one gives one red message beside the field. Today: the vault rows have no Open"
     },
     {
-      "step": "in the opened vault add two documents (one with blank lines), open one, delete the other, log out, log in and Open the vault again",
-      "expect": "after the work: the body reads back with its blank lines; after the new login the password is asked for again before any title is shown"
+      "step": "in the opened vault add two documents (one with blank lines), open one, delete the other, log out, log in and Open the vault again; then leave the opened vault untouched for more than 15 minutes and open a document",
+      "expect": "after the work: the body reads back with its blank lines; after the new login the password is asked for again before any title is shown; after the idle wait the password prompt comes back with a calm note that the vault closed itself, not a red 'wrong password' message"
     },
     {
       "step": "on another vault's password prompt press Destroy, then Escape, then Destroy again with its destruction key",
@@ -115,7 +134,7 @@
     },
     {
       "step": "make verify T=T-029",
-      "expect": "before the work: every criterion but 19 fails (no test of those names, no DestroyDialog.vue); 19 passes. After: 17 pass, 0 fail, 2 manual awaiting the owner"
+      "expect": "before the work: every criterion but 23 fails (no test of those names, no DestroyDialog.vue); 23 passes. After: 21 pass, 0 fail, 2 manual awaiting the owner"
     }
   ],
   "depends_on": [
@@ -128,7 +147,7 @@
     "0026"
   ],
   "estimate_h": 8,
-  "notes": "Source: owner card 'Vault' (add document as textarea, list and delete documents, destroy with the destruction key) and the owner's answer 'If the destruction key is lost, the vault can not be destroyed'. Manual criteria 17 and 18 are the owner's (ADR 0014). Every frontend criterion goes through make web-test-one, which fails when no test matches.\n\nServer work moved to T-094 on 2026-11-09 (sizing): its routes and shapes are this task's contract, and its 403 is what sends the screen back to the password prompt.\n\nQ-041 and criterion 6. Q-041 asked whether Q-040's rule against asserting over prose reaches the destroy dialog's warnings. Criterion 6 is rewritten so that it holds under either answer: it asserts that the dialog renders the two catalogue entries destroy.limitLostKey and destroy.limitBackups, in both languages, compared against the imported catalogues, and asserts nothing about their words, which criterion 17 leaves to the owner. That is the pattern T-088 (criteria 5 and 13), T-089 (criterion 6) and T-093 (criterion 16) already use for UI copy. Q-041 stays open for T-070, which this does not touch.\n\nConcurrency: confined to web/. Runs after T-094 is merged, not beside it: the owner's manual criteria need the real endpoints.",
+  "notes": "Source: owner card 'Vault' (add document as textarea, list and delete documents, destroy with the destruction key) and the owner's answer 'If the destruction key is lost, the vault can not be destroyed'. Manual criteria 21 and 22 are the owner's (ADR 0014). Every frontend criterion goes through make web-test-one, which fails when no test matches.\n\nServer work moved to T-094 on 2026-11-09 (sizing): its routes and shapes are this task's contract, and its 403 is what sends the screen back to the password prompt.\n\nQ-041 and criterion 6. Q-041 asked whether Q-040's rule against asserting over prose reaches the destroy dialog's warnings. Criterion 6 is rewritten so that it holds under either answer: it asserts that the dialog renders the two catalogue entries destroy.limitLostKey and destroy.limitBackups, in both languages, compared against the imported catalogues, and asserts nothing about their words, which criterion 21 leaves to the owner. That is the pattern T-088 (criteria 5 and 13), T-089 (criterion 6) and T-093 (criterion 16) already use for UI copy. Q-041 stays open for T-070, which this does not touch.\n\nConcurrency: confined to web/. Runs after T-094 is merged, not beside it: the owner's manual criteria need the real endpoints.\n\nWhat T-094 delivered, read 2026-11-09 from crates/server/src/{router,vaults,documents,open_vaults}.rs and crates/server/tests/documents.rs, is the contract in scope.in. The 403 bodies differ only in their message ('the vault is not open' for /open and every document route, 'the destruction key is not this vault's' for /destroy); the screens must not read it, since it is the server's English text and not a catalogue key.\n\nGap C (owner, 2026-11-09: note it here and ready the task). Listing and reading take no lock on the server and the bundle write is a plain truncate-then-write, so a listing or read that runs while an add or delete is in flight in the same instance can answer 500 (a torn read, 'EOF while parsing a value'). This task does not fix the server; the screens tolerate it: one automatic retry, then a retryable error, and never an empty vault or a broken row (criteria 11 to 14). The probes in criteria 12 and 14 replace 'throw new ApiError(response.status, body)' in send(), checked against web/src/api.ts on 2026-11-09; if the implementer rewrites that line, the probe's assert fails loudly and the probe must be updated by a planner, not loosened.\n\nGap D, the idle expiry. The held data key is dropped after VAULT_IDLE (900 s) with no document request for that vault in that session, and on logout and destroy; an expired key answers the same 403 {\"message\":\"the vault is not open\"} as a wrong password. The server cannot tell them apart, but the screen can, by which request was refused: a 403 from /open is a wrong password; a 403 from a document route means the key is gone, since the password was never sent there. So the DoD distinguishes them: criterion 2 requires vault.refused for the first, criterion 10 forbids it and requires vault.closed for the second. A key lost to a server restart surfaces as a 401 instead, because sessions are held in memory as well.\n\nDesign decisions kept: no seal dates (a document carries none); the destroy dialog reachable from the password prompt without the vault password; exactly one primary action per screen, the retry button included as secondary.\n\nmake check is red on main on 2026-11-09 for a reason outside this task: check-language flags the Spanish title in crates/server/tests/documents.rs that T-094 added. T-095 fixes it; criterion 23 cannot pass until T-095 is done, so run T-095 first. It is not declared in depends_on because nothing else here waits on it.",
   "log": [
     {
       "ts": "2026-10-18T17:17:50Z",
@@ -177,6 +196,18 @@
       "agent": "planner",
       "action": "note",
       "note": "Prepared for the implementer against the tree after T-086..T-089, T-092 and T-093. Split by size: the endpoints, the session-held data key, its expiry and the destroy route moved to new T-094 (former criteria 1-4 and 10, sharpened and widened), and this task depends on T-094 instead of the done T-024 and T-028. Screens rewritten against the delivered frontend: an Open button on VaultList rows (not primary, so T-088's one-primary test holds), DestroyDialog.vue on the design system's .et-dialog classes, destroy reachable from the password prompt without the vault password (ADR 0015), no seal dates (a document carries none). Criterion 6 now compares the two limits against the catalogue keys destroy.limitLostKey and destroy.limitBackups and asserts no words, so it holds under either answer to Q-041, which no longer blocks this task. Added the one-primary, stylesheet, inline-styling and check-design-tokens criteria T-089 and T-093 established, with the style.css mutation probe. Design tokens gain accent-hover, focus, size-focus and caption; the Q-047 gap now says seal dates are not shown and that the dialog is reachable from the prompt. make verify: 1 pass (make check), 16 fail, 2 manual. Stays in backlog until T-094 is done."
+    },
+    {
+      "ts": "2026-11-09T10:36:07Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Re-checked against T-094 as merged (6bd94d2) and the frontend as it stands. scope.in now spells out the delivered routes, status codes and shapes and says the screens branch on status and request, never on the message. Added gap C on the owner's decision of 2026-11-09 (torn reads: a list or read can answer 500 while an add or delete is in flight): new criteria 11-14, a listing and a read that retry once and then show a retryable error, each with an api.ts mutation probe making send() return [] instead of throwing. Recorded gap D, the idle expiry, and sharpened criteria 2 and 10 so a 403 from /open shows vault.refused and a 403 from a document route shows vault.closed and never vault.refused. Old criteria 11-19 are now 15-23; the internal references (criterion 6 to 21, the stylesheet probe to 17, the manual criteria to 21 and 22) follow. The stylesheet criterion also walks the failed-listing state. New catalogue keys vault.empty, vault.refused, vault.closed, vault.loadFailed, vault.retry. A manual_check step for the expiry. make verify on the readied task: 0 pass, 21 fail, 2 manual; criterion 23 (make check) fails only on check-language, tracked as T-095."
+    },
+    {
+      "ts": "2026-11-09T11:08:43Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
     }
   ],
   "design": {
