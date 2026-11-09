@@ -924,3 +924,23 @@ fn wrapped_key_is_not_readable() {
         "the wrapped data key carries the data key in the clear"
     );
 }
+
+#[test]
+fn an_id_that_is_not_a_vault_id_names_no_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let new = store
+        .create_vault(&request("Legacy", 2, &heirs(3)))
+        .unwrap();
+    let escaped = format!("../vaults/{}", new.record.id);
+
+    assert!(matches!(
+        store.record(&escaped),
+        Err(eternia_store::Error::UnknownVault(_))
+    ));
+    assert!(matches!(
+        store.destroy_vault(&escaped, new.destruction_key.as_str()),
+        Err(eternia_store::Error::UnknownVault(_))
+    ));
+    assert!(store.record(&new.record.id).is_ok());
+}

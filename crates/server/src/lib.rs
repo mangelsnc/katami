@@ -15,6 +15,8 @@ pub mod check_in;
 pub mod check_in_routes;
 pub mod check_in_token;
 pub mod config;
+pub mod documents;
+pub mod open_vaults;
 pub mod pipeline;
 pub mod router;
 pub mod runner;
