@@ -185,6 +185,11 @@ web-test-one: ## Run one frontend test by name (T=name)
 	@test -n "$(T)" || { echo "usage: make web-test-one T=test_name"; exit 2; }
 	$(WEB) ./run-one-test.sh $(T)
 
+.PHONY: web-test-trace
+web-test-trace: ## Run frontend tests matching a name (T=name) with the full failure output
+	@test -n "$(T)" || { echo "usage: make web-test-trace T=test_name"; exit 2; }
+	$(WEB) npx vitest run --testNamePattern $(T)
+
 # ── Tasks ───────────────────────────────────────────────────────────────────
 
 .PHONY: board

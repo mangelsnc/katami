@@ -98,6 +98,55 @@ export async function createVault(
   })) as CreatedVault
 }
 
+export type DocumentSummary = { id: string; title: string }
+
+export type VaultDocument = { id: string; title: string; body: string }
+
+function vaultPath(vault: string, rest = ''): string {
+  return `/api/owner/vaults/${encodeURIComponent(vault)}${rest}`
+}
+
+function documentPath(vault: string, document: string): string {
+  return vaultPath(vault, `/documents/${encodeURIComponent(document)}`)
+}
+
+// The instance holds the vault's data key for this session from here on, so
+// the document requests below carry no password (ADR 0015).
+export async function openVault(vault: string, password: string): Promise<void> {
+  await send(vaultPath(vault, '/open'), { method: 'POST', body: JSON.stringify({ password }) })
+}
+
+export async function listDocuments(vault: string): Promise<DocumentSummary[]> {
+  return (await send(vaultPath(vault, '/documents'))) as DocumentSummary[]
+}
+
+export async function addDocument(vault: string, title: string, body: string): Promise<string> {
+  const created = (await send(vaultPath(vault, '/documents'), {
+    method: 'POST',
+    body: JSON.stringify({ title, body }),
+  })) as { id: string }
+  return created.id
+}
+
+export async function readDocument(vault: string, document: string): Promise<VaultDocument> {
+  return (await send(documentPath(vault, document))) as VaultDocument
+}
+
+export async function deleteDocument(vault: string, document: string): Promise<void> {
+  await send(documentPath(vault, document), { method: 'DELETE' })
+}
+
+export async function destroyVault(vault: string, destructionKey: string): Promise<void> {
+  await send(vaultPath(vault, '/destroy'), {
+    method: 'POST',
+    body: JSON.stringify({ destruction_key: destructionKey }),
+  })
+}
+
+export function hasStatus(error: unknown, status: number): boolean {
+  return error instanceof ApiError && error.status === status
+}
+
 // 'unknown' is any failed read that is not a 410: the server answers 410 for
 // every unusable token, so nothing else proves the link is dead.
 export type CheckInState = 'live' | 'spent' | 'unknown'

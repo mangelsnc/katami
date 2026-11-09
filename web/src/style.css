@@ -62,7 +62,9 @@ main.column {
 .stack-tight > h1,
 .stack-tight > h2,
 .stack-tight > p,
-.section-head > h1 {
+.section-head > h1,
+.section-head > h2,
+.section-head > p {
   margin: 0;
 }
 
@@ -149,4 +151,57 @@ main.column {
 
 .warning.strong {
   font-weight: 600;
+}
+
+.section-action {
+  padding-top: var(--space-2);
+}
+
+.callout-content {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.callout-content > p {
+  margin: 0;
+}
+
+.document-body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.dialog-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  overflow-y: auto;
+}
+
+.dialog-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  opacity: 0.4;
+}
+
+.dialog-frame {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.dialog-head {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.dialog-head > p,
+.dialog-text {
+  margin: 0;
 }

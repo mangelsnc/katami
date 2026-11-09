@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n'
 import type { Vault } from '../api'
 
 defineProps<{ vaults: Vault[] }>()
-const emit = defineEmits<{ create: [] }>()
+const emit = defineEmits<{ create: []; open: [Vault] }>()
 const { t } = useI18n()
 </script>
 
@@ -66,6 +66,15 @@ const { t } = useI18n()
             }}
           </p>
         </div>
+        <button
+          type="button"
+          class="et-btn et-btn--secondary et-btn--sm"
+          :aria-label="t('vaults.openNamed', { name: vault.name })"
+          data-testid="open-vault"
+          @click="emit('open', vault)"
+        >
+          {{ t('vaults.open') }}
+        </button>
       </li>
     </ul>
   </section>
