@@ -86,12 +86,15 @@ impl std::error::Error for DurationError {}
 
 /// The implementation behind a provider id.
 ///
-/// Only `outbox` exists: it delivers nothing. No mail or SMS vendor has been
-/// chosen (ADR 0016).
+/// `outbox` delivers nothing: it writes each message to a file. `sevenio`
+/// sends a real text message through that vendor's gateway. No mail vendor
+/// has been chosen (ADR 0016).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ProviderType {
     Outbox,
+    #[serde(rename = "sevenio")]
+    SevenIo,
 }
 
 /// A provider's own settings, including the owner's credentials with the
@@ -445,4 +448,106 @@ fn restrict_to_owner(path: &Path) -> std::io::Result<()> {
 #[cfg(not(unix))]
 fn restrict_to_owner(_path: &Path) -> std::io::Result<()> {
     Ok(())
+}
+
+/// Sends the check-in link as a text message through seven.io's gateway.
+///
+/// The request is the one the vendor's SMS endpoint documents: a form-encoded
+/// POST with `to`, `text` and an optional `from`, authenticated by the API key
+/// in an `X-Api-Key` header. The gateway answers 200 with a JSON body whose
+/// top-level `success` is a return code, so a send is accepted only when that
+/// code is `100`; every other code, and every transport failure, is `Failed`.
+///
+/// Only the body is sent. A `Message`'s subject has no place in a text
+/// message, and the vendor has no field for one.
+pub struct SevenIoProvider {
+    endpoint: String,
+    api_key: String,
+    sender: Option<String>,
+}
+
+/// seven.io's documented SMS endpoint.
+pub const SEVEN_IO_ENDPOINT: &str = "https://gateway.seven.io/api/sms";
+
+/// The return code seven.io answers when the gateway has taken the message.
+const SEVEN_IO_ACCEPTED: &str = "100";
+
+/// The settings key holding the owner's API key with the vendor.
+pub const SEVEN_IO_API_KEY: &str = "apiKey";
+
+/// The settings key holding the sender identity shown on the owner's phone.
+pub const SEVEN_IO_FROM: &str = "from";
+
+/// A send never waits longer than this. The pipeline retries every
+/// `frequency`, so a gateway that hangs must not hold the switch's tick.
+const SEVEN_IO_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+
+impl SevenIoProvider {
+    pub fn new(settings: &ProviderSettings) -> Self {
+        Self::at(SEVEN_IO_ENDPOINT, settings)
+    }
+
+    /// The same provider against another endpoint, so the client can be
+    /// exercised without a request ever leaving the test process.
+    pub fn at(endpoint: &str, settings: &ProviderSettings) -> Self {
+        Self {
+            endpoint: endpoint.to_string(),
+            api_key: settings
+                .get(SEVEN_IO_API_KEY)
+                .unwrap_or_default()
+                .to_string(),
+            sender: settings
+                .get(SEVEN_IO_FROM)
+                .filter(|value| !value.is_empty())
+                .map(str::to_string),
+        }
+    }
+
+    fn post(&self, message: &Message) -> Result<(http::StatusCode, String), ureq::Error> {
+        let agent: ureq::Agent = ureq::Agent::config_builder()
+            .timeout_global(Some(SEVEN_IO_TIMEOUT))
+            .http_status_as_error(false)
+            .build()
+            .into();
+
+        let mut form = vec![
+            ("to", message.recipient.as_str()),
+            ("text", message.body.as_str()),
+        ];
+        if let Some(sender) = &self.sender {
+            form.push(("from", sender.as_str()));
+        }
+
+        let mut response = agent
+            .post(&self.endpoint)
+            .header("X-Api-Key", &self.api_key)
+            .header("Accept", "application/json")
+            .send_form(form)?;
+        let status = response.status();
+        Ok((status, response.body_mut().read_to_string()?))
+    }
+}
+
+impl Provider for SevenIoProvider {
+    fn send(&self, message: &Message) -> Delivery {
+        let (status, body) = match self.post(message) {
+            Ok(answer) => answer,
+            // `ureq`'s errors carry the endpoint and the transport fault, never
+            // a header, so the API key cannot reach this string.
+            Err(error) => {
+                return Delivery::Failed(format!("the SMS gateway could not be reached: {error}"))
+            }
+        };
+        if !status.is_success() {
+            return Delivery::Failed(format!("the SMS gateway answered {}", status.as_u16()));
+        }
+        match serde_json::from_str::<serde_json::Value>(&body)
+            .ok()
+            .and_then(|answer| answer.get("success")?.as_str().map(str::to_string))
+        {
+            Some(code) if code == SEVEN_IO_ACCEPTED => Delivery::Accepted,
+            Some(code) => Delivery::Failed(format!("the SMS gateway refused the message: {code}")),
+            None => Delivery::Failed("the SMS gateway answered something unreadable".to_string()),
+        }
+    }
 }

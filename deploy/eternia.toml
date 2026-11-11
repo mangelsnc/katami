@@ -26,9 +26,11 @@ language = "en"
 # to the next step by `order` when the grace period ends with no check-in.
 # Durations are a number and a unit: s, m, h or d.
 #
-# The only provider type is "outbox": it writes each message to a file under
-# dataDirectory/outbox and delivers nothing. No mail or SMS provider has been
-# chosen yet.
+# Two provider types exist. "outbox" writes each message to a file under
+# dataDirectory/outbox and delivers nothing, which is what the example below
+# uses so it runs with no account anywhere. "sevenio" sends a real text
+# message through seven.io, and takes settings = { apiKey = "...", from =
+# "Eternia" }. No mail provider has been chosen yet.
 #
 # A pipeline must use at least two different channels, mail and SMS, because
 # the account you lose takes every step behind it with it (ADR 0023). Two mail

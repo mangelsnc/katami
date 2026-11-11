@@ -1,0 +1,124 @@
+{
+  "id": "T-063",
+  "title": "Implement one real SMS provider, so the two-channel minimum can be met by something that delivers",
+  "why": "ADR 0023 requires every pipeline to name at least two distinct channel types, which makes an SMS step mandatory to run an instance. The only provider that exists is the outbox, which delivers nothing, so without this an owner can satisfy the rule and still never be reached. This is the task that moves the two-channel minimum from a validation rule to a protection.",
+  "scope": {
+    "in": [
+      "One SMS provider behind the existing Provider trait: given a recipient and a message, accepted or failed",
+      "Its settings in the configuration under smsProviders, with credentials redacted from Debug like every other provider's",
+      "A failure from the vendor reported as Failed with no credential in the string",
+      "Documentation in README.md of what the vendor learns: the owner's phone number and the rhythm of their check-ins. This is part of the task and is written and kept current, but NO DoD criterion verifies it: ADR 0021's amendment of 2026-11-07 forbids a criterion asserting over documentation prose",
+      "Tests in crates/server/tests/pipeline_config.rs against a stubbed endpoint, never against the live vendor"
+    ],
+    "out": [
+      "Choosing the vendor: that is Q-014 and the owner's decision",
+      "SMS to heirs at activation: ADR 0016 keeps activation mail-only and ADR 0023 does not change it",
+      "A second SMS provider"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A send the stubbed endpoint accepts is reported as Delivery::Accepted, and the request carries the recipient and the body it was given",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config the_sms_provider_reports_an_accepted_send -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A send the stubbed endpoint rejects is reported as Delivery::Failed, and no credential from the provider settings appears anywhere in the failure string",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config an_sms_failure_carries_no_credential -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Debug output of a configuration declaring the SMS provider contains none of its settings' values",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config sms_credentials_are_redacted_in_debug -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A pipeline with one mail step and one step on this provider validates, so the provider actually satisfies ADR 0023's minimum",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config the_sms_provider_satisfies_the_channel_minimum -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "No test reaches the vendor: the whole pipeline_config file runs with outbound network disabled, so a test that opened a socket to seven.io would fail it. Expressed with `docker run --network none` through `make test-offline`, because Compose v5 removed `--network` from `docker compose run`",
+      "verify": "make test-offline A='-p eternia-server --test pipeline_config' 2>&1 | grep -qE 'test result: ok\\. [0-9]+ passed'"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-063",
+      "expect": "blocked on Q-014: no SMS vendor is chosen, so the task names none"
+    },
+    {
+      "step": "configure the instance with the real vendor's credentials and a one-step SMS pipeline of minutes",
+      "expect": "after the work: a text message arrives on the owner's phone with the check-in link"
+    },
+    {
+      "step": "make verify T=T-063",
+      "expect": "after the work: 6 pass, 0 fail"
+    }
+  ],
+  "depends_on": [
+    "T-060"
+  ],
+  "adr": [
+    "0016",
+    "0023"
+  ],
+  "estimate_h": 5,
+  "notes": "Source: ADR 0023 section 1 Consequences and Q-014. VENDOR, decided by the owner on 2026-11-03 (Q-014's SMS half, now answered): seven.io. It is behind an HTTP API, so every criterion as written holds unchanged and criterion 5's network check needs no rewording. The implementer confirms the current endpoint, auth header and field names against seven.io's own documentation before writing the client rather than trusting any value quoted second-hand: as of 2026-11-03 the published getting-started guide shows a POST to https://gateway.seven.io/api/sms with the key in an X-Api-Key header and fields to, text and from, and the docs also show an Authorization: Basic variant, so the two disagree and the live documentation decides. The provider settings are the API key and the sender identity; the planner deliberately does not pin their config key names here, because ADR 0016 models provider settings as a declared set and T-060 fixed their shape -- follow T-060's existing provider, do not invent a second convention. Nothing in this task may reach the vendor: criterion 5 runs the suite with the network disabled and that is the guard. Criterion 5 deliberately runs the whole file rather than one test, which is the one place in this DoD that is allowed, because the property is about the suite and not about a case. Concurrency: touches crates/server/src/pipeline.rs and README.md; it must not run beside T-060.\n\nTHE README CRITERION IS GONE (2026-11-07). What was criterion 6, a test asserting that README.md states what the SMS vendor learns, was removed under the owner's standing rule of 2026-11-07 (ADR 0021's amendment, Q-040): no DoD criterion asserts over documentation prose. The owner's words on this task specifically: \"El criterio del README va fuera, no me interesa.\" The README paragraph itself STAYS -- the owner also said \"Actualizalo\" -- so it is in scope.in and is written as part of the work; nothing verifies it by command. Criteria are positional in the JSON list, so what were 7 are now 6: the old criterion 7 (make check) is now criterion 6. Any older reference to \"criterion 6\" in this log means the removed README test.\n\nSEVEN.IO SANDBOX, for a later phase, not this task. The owner noted on 2026-11-07 that seven.io has a sandbox environment, usable \"to test in another phase\". NOTHING in T-063 may use it: criterion 5 runs the whole suite with the network disabled and that guard is unchanged, and the stubbed endpoint stays the only endpoint this task talks to. A live sandbox send belongs to a later end-to-end delivery task, and that task depends on the OWNER first creating a seven.io account and supplying an API key -- a dependency on them, not on us, which is why no such task is created yet.\n\nCRITERION 5 REEXPRESSED (2026-11-07, planner). The property is unchanged -- the whole pipeline_config file runs with no network, and a test reaching the vendor fails it -- only its expression moved, because `docker compose run --network` does not exist on this machine (Compose v5.6.1: `unknown flag: --network`, reproduced). It now goes through `make test-offline`, which runs `docker run --rm --network none --entrypoint cargo` against the image Compose builds, resolving the project name through scripts/compose_project.sh so it works from any worktree. The owner decided on 2026-11-07 to preinstall the pinned components in docker/Dockerfile.dev; without `rustup component add rustfmt clippy` in the image a network-less run dies at toolchain sync before cargo test starts, which is why this criterion could never have passed on a clean image even when the flag existed.\n\nEVIDENCE the new command runs, taken against this task's own code in a scratch worktree of branch task/T-063 on 2026-11-07: `make test-offline A='-p eternia-server --test pipeline_config'` printed `test result: ok. 22 passed; 0 failed`. The guard is not inert: appending a test that constructs SevenIoProvider::new, which carries the real gateway URL, and asserts Accepted made the same command FAIL (22 passed, 1 failed, exit 101), so the grep would not match. The added test was removed and the tree confirmed clean.\n\nTWO PREREQUISITES this criterion inherits, neither new but both worth stating because a cold tree fails on them before reaching the property: the cargo registry volume must be warm (a no-network run cannot download crates -- `make test-offline` after a `cargo fetch`), and web/dist must exist, since crates/server/build.rs refuses to build without it (`make web-install && make web-build`). In a tree where `make check` has run, both already hold.",
+  "log": [
+    {
+      "ts": "2026-10-25T19:51:01Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "ADR 0023 makes an SMS step mandatory, so a provider that delivers is now on the critical path for 10 Feb 2027. Written without a vendor because Q-014's SMS half is open; it stays in backlog until the owner answers."
+    },
+    {
+      "ts": "2026-11-03T11:29:34Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-014's SMS half answered by the owner on 2026-11-03: seven.io. The task is no longer vendor-less; its notes name the vendor, point the implementer at the live seven.io documentation for the endpoint, auth header and field names (the published examples disagree on the auth header), and keep criterion 5's no-network guard as the rule that nothing in this task talks to the vendor. T-060 is done, so the dependency is clear."
+    },
+    {
+      "ts": "2026-11-03T11:30:08Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-07T10:29:10Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Owner's standing rule of 2026-11-07 applied: no DoD criterion asserts over documentation prose (ADR 0021 amendment, Q-040). Removed the criterion requiring a test that README.md states what the SMS vendor learns -- the owner: \"El criterio del README va fuera, no me interesa.\" The README obligation itself is KEPT, in scope.in, where it is written and updated as part of the work but verified by nobody's command; the owner confirmed the documentation stays (\"Actualizalo\"). The DoD goes from 7 criteria to 6 and the list is positional, so the make check criterion moved from 7 to 6; manual_check step 3 was corrected to the new numbering. Also recorded in notes: seven.io has a sandbox, for a later phase and NOT for this task -- criterion 5's no-network guard is unchanged -- and any live test waits on the owner creating the account and supplying a key."
+    },
+    {
+      "ts": "2026-11-07T10:34:54Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-07T10:51:27Z",
+      "agent": "implementer",
+      "action": "blocked",
+      "note": "x"
+    },
+    {
+      "ts": "2026-11-07T10:52:01Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "The reason for the block, in full (the previous entry's \"x\" was a shell mistake, not the reason; the log is append-only so it stays). Implemented and committed as 7a47c8e; blocked on two criteria that fail for reasons outside this task, neither of which an implementer may settle.\n\nTHE WORK IS DONE. SevenIoProvider sends the message body as a text message through seven.io.\n\nLIVE DOCUMENTATION, read 2026-11-07, both pages fetched and read in full: docs.seven.io/en/rest-api/endpoints/sms (updated 1 week ago) and /en/rest-api/authentication (2 months ago). They do NOT contradict each other, so there was nothing to block on. The SMS endpoint page is the authority for how to call it, and its only curl example is POST https://gateway.seven.io/api/sms with -H \"X-Api-Key: YOUR_API_KEY\", -H \"Accept: application/json\" and form fields to, from, text. The authentication page lists four CURRENT methods as alternatives, not as corrections of one another: Authorization: basic KEY (and it says explicitly that no base64 encoding is required), Authorization: Bearer TOKEN (OAuth2, needs a registered app and customer authorization), X-Api-Key, and X-Api-Key plus X-Account-Id for subaccounts. It separately marks the GET/POST parameter p and the user/password pair as Deprecated. X-Api-Key is current, is not deprecated, and is what the SMS endpoint itself documents, so that is what the client sends. The authentication page's X-Api-Key example does carry a typo, \"X-Api key\" with a space, which is the likely source of the second-hand confusion; the header name stated in that page's own prose, and used in its subaccount example and throughout the SMS page, is X-Api-Key.\n\nA send counts as Accepted only when the gateway answers 2xx AND its top-level JSON \"success\" is the string \"100\". This matters: the vendor answers HTTP 200 while carrying a refusal code (900 authentication failed, 500 insufficient credit, 101 sending to a recipient failed), so treating any 200 as delivered would be exactly the silent non-delivery the two-channel minimum exists to prevent.\n\nSettings follow T-060 unchanged, no second convention: apiKey and from under smsProviders, carried by the existing ProviderSettings, which already redacts from Debug and zeroizes on drop. ProviderType gains SevenIo, and main.rs now builds a provider from the declared type instead of always the outbox. A 30s global timeout, so a hanging gateway cannot hold the switch's tick.\n\nREADME.md gained the paragraph on what the vendor learns: the owner's phone number and the rhythm of their check-ins. Per Q-040 no criterion verifies it. Its claim that heirs are never reached by text message was checked against the code rather than reasoned out: activation.rs notify_heirs iterates pipeline.mail_providers only. deploy/eternia.toml stated \"the only provider type is outbox\", which this work made false; corrected, with the example itself left on outbox so it still runs without an account.\n\nNOTHING REACHED THE VENDOR. The tests drive a loopback stub. Each of criteria 1 to 4 was mutation-probed in isolation and each died: auth header changed to Authorization: basic kills 1; text taken from subject instead of body kills 1; the API key interpolated into a failure string kills 2; any return code treated as accepted kills 2; ProviderSettings Debug printing its map kills 3; channel_of returning Mail for an SMS provider kills 4. Every mutation was reverted from a copy taken aside and the tree verified identical after each.\n\nCRITERION 5 CANNOT RUN AS WRITTEN, for two independent environment reasons, and the fix is a harness decision rather than mine. (a) docker compose run no longer accepts --network at all: this machine has Compose v5.6.1, which removed the flag, and the criterion's command exits 1 with \"unknown flag: --network\" before any test runs. (b) Even bypassing compose, rust-toolchain.toml pins components rustfmt and clippy which are NOT present in eternia-dev:latest -- rustup component list --installed shows only cargo, rust-std and rustc -- so every container run re-downloads them from static.rust-lang.org, and any network-less container dies at toolchain sync before cargo test starts. Reason (b) means this criterion could not have passed on a clean image even back when the flag existed.\n\nTHE PROPERTY ITSELF HOLDS, proved by an equivalent route. A probe image FROM eternia-dev:latest adding \"rustup component add rustfmt clippy\", then: docker run --rm --network none --entrypoint cargo -v \"$PWD\":/work -v eternia_cargo-registry:/cargo -v eternia_target-cache:/work/target -w /work <probe> test -p eternia-server --test pipeline_config  ->  \"test result: ok. 22 passed; 0 failed\". The guard is not inert: adding a throwaway test that calls SevenIoProvider::new, which carries the real gateway URL, and asserts Accepted makes that same run FAIL, so a test that reached seven.io would genuinely be caught. The throwaway was removed and the file restored from a copy.\n\nCRITERION 6 (make check) IS RED ON UNTOUCHED MAIN, before this task existed. check-language reports Spanish in docs/adr/0021 (3 lines) and docs/adr/0025 (3 lines), both introduced by commit d4c96ca on main; they are the owner's own words quoted verbatim. Verified by stashing this branch, checking out main and running make check-language there: identical output, exit 2. This branch touches no ADR. Every other stage of make check passes here: fmt-check, lint (clippy -D warnings), test (full suite green), web-test, test-harness, validate-tasks, check-adr-index, check-install-path, check-isolation, and make rules.\n\nWHAT MUST BE DECIDED BEFORE THIS CAN CLOSE. (1) How criterion 5 is expressed so that it runs: a make target wrapping docker run --network none with the toolchain components present; or preinstalling rustfmt and clippy in docker/Dockerfile.dev, which would also stop every container run re-downloading them; or a compose service declaring network_mode: none. All three change the shared harness, which is not an implementer's call, and I will not reword the criterion to match what I built. (2) Whether the Spanish owner quotes in ADRs 0021 and 0025 are a recorded exception to ADR 0010, as the Spanish user documentation is, or whether check-language must be taught to skip quoted speech. Until one of those is settled, make check cannot be green for ANY task, not only this one."
+    },
+    {
+      "ts": "2026-11-07T11:06:45Z",
+      "agent": "planner",
+      "action": "unblocked",
+      "note": "Criterion 5 is expressible again. The owner decided on 2026-11-07 to preinstall rustfmt and clippy in docker/Dockerfile.dev and to express the no-network run with docker run --network none instead of the Compose flag v5.6.1 removed; both land on branch harness-unblock, together with the check-language fix that made criterion 6 red on untouched main. The property of criterion 5 is unchanged, only its command. Verified against this branch's own code: 22 passed with no network, and a test constructing SevenIoProvider::new made the same command fail, so the guard is live."
+    },
+    {
+      "ts": "2026-11-07T11:06:45Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "The implementation was finished and committed as 7a47c8e before the block; nothing in crates/ changed since. Returned to review so a verifier can run the six criteria. Criterion 6 (make check) needs branch harness-unblock merged first, which carries the check-language and Dockerfile fixes."
+    }
+  ]
+}

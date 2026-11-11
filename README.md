@@ -98,6 +98,19 @@ provider, your employer, your own server if you have one. Only the last of
 those removes the third party, and this project does not run a mail server
 for you.
 
+**The SMS vendor sees your phone number and the rhythm of your check-ins.**
+Every pipeline must name at least two kinds of channel
+([ADR 0023](docs/adr/0023-final-grace-period-and-channel-diversity.md)), so an
+instance that runs at all sends text messages, and the vendor for those is
+**seven.io**, a company you open an account with. Each check-in request hands
+it your phone number and the link it is asked to deliver, which is enough for
+it to know when you are reminded, how often, and — from the gaps — when you
+stop answering. It is not told your heirs, your vaults or anything inside
+them: the heirs are notified by mail and never by text message
+([ADR 0016](docs/adr/0016-check-in-pipeline-for-the-dead-mans-switch.md)).
+Your API key for it sits in clear in your configuration file, like every other
+provider credential.
+
 **It is a single point of failure.** If the instance is down, lost, or its disk
 is gone on the day it is needed, your heirs' shares open nothing. Keeping the
 data directory backed up is your job, and nobody else's.
