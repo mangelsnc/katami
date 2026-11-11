@@ -12,9 +12,11 @@ this file is corrected.
 * **Whoever records a question that waits on the owner adds it here** in the
   same change, with the next free id. That is usually the planner; a verifier
   report that leaves a manual criterion open (ADR 0014) also lands here.
-* **When the owner answers**, the entry gets an `Answer` line with the answer
-  (verbatim where possible) and the date from `make now`, and its status becomes
-  `answered`. The entry stays in the file.
+* **When the owner answers**, the entry gets an `Answer` line stating the
+  decision and its reason in neutral English, with the date from `make now`,
+  and its status becomes `answered`. The entry stays in the file. **No entry
+  quotes what anyone said** (Q-042): what is recorded is the decision, not the
+  conversation.
 * **The decision then lands in its home**, not here:
   * an ADR: its text and `status`, plus the index in `docs/adr/README.md`
     (`make check-adr-index` must stay green);
@@ -70,9 +72,12 @@ Recommendations below are the planner's. They are not decisions.
 | Q-037 | Five unstarted tasks carry the single-rename mutation probe that made T-061 unsatisfiable. Fix them now, or when each is readied? | T-056, T-067, T-069, T-070, T-071 at the moment each is readied | **answered 2026-11-03**: fix each at ready time; all five carry the do-not-ready note |
 | Q-038 | Accept ADR 0025 (native binaries primary, Docker supported; macOS on a GitHub Actions runner)? | nothing | **answered 2026-11-07: rejected**; native packaging deferred, may be revisited in January 2027 |
 | Q-039 | What comes out of February to pay for native packaging? | nothing | **closed 2026-11-07: moot** — nothing comes out, because the native packaging work does not enter it (Q-038 rejected) |
+| Q-044 | No time estimates anywhere: does `estimate_h` come out of the task harness too? | `scripts/tasks.py`, `docs/tasks/SCHEMA.md`, 74 task files, `.claude/agents/planner.md` | **partly answered 2026-11-07**: no estimates in prose, done. Whether the `estimate_h` field is removed is **open** — a harness change nobody has asked for |
 | Q-040 | May a DoD criterion assert over documentation prose? | T-063, T-036; ADR 0021; `docs/tasks/README.md`; every future DoD | **answered 2026-11-07: no**, none may. The documentation obligation stays; one human pass before submission |
 | Q-041 | Two further criteria read prose: does Q-040 reach them? | T-070 (rustdoc comment), T-029 (UI copy); neither may be readied until this is settled | open |
-| Q-040 | No time estimates anywhere: does `estimate_h` come out of the task harness too? | `scripts/tasks.py`, `docs/tasks/SCHEMA.md`, 74 task files, `.claude/agents/planner.md` | **partly answered 2026-11-07**: no estimates in prose, done. Whether the `estimate_h` field is removed is **open** — a harness change the owner has not asked for |
+| Q-042 | Spanish quotations in ADRs: an exception to ADR 0010, or teach the check? | `make check` on main, therefore every task's last criterion | **answered 2026-11-07**: teach the check; then **superseded the same day by Q-045**, which removed every quotation, so the exemption was withdrawn |
+| Q-043 | How is a no-network test expressed, now Compose v5 removed `--network`? | T-063 criterion 5, and any later no-network guard | **answered 2026-11-07**: preinstall `rustfmt` and `clippy` in `docker/Dockerfile.dev` and use `docker run --network none`. Applied as `make test-offline` |
+| Q-045 | Do verbatim quotations of the owner's words belong in the repository at all? | ADRs 0010, 0015, 0016, 0017, 0021, 0023, 0024, 0025; this file; `scripts/check_language.py` | **answered 2026-11-07: no.** The decision and its reasoning are recorded in neutral English; the conversation is not. The quoted-speech exemption is withdrawn |
 
 ## ADRs awaiting acceptance
 
@@ -247,8 +252,8 @@ Recommendations below are the planner's. They are not decisions.
   as answered. **That was wrong twice over.** The owner answered the *mail* half
   of a question whose title covers mail and SMS, and the planner did not flag
   the gap; and the closing clause "SMS is not needed for the MVP" was the
-  planner's inference, not the owner's words, and it is now **false**. The
-  owner's decision of 2026-10-25 recorded in ADR 0023 makes SMS a heartbeat
+  planner's inference, not part of the decision, and it is now **false**. The
+  decision of 2026-10-25 recorded in ADR 0023 makes SMS a heartbeat
   channel and requires every pipeline to name at least two distinct channel
   types, so an SMS step is mandatory to run an instance at all.
 * **Still open: which SMS provider.** No implementation and no vendor is
@@ -290,12 +295,11 @@ Recommendations below are the planner's. They are not decisions.
   (ADR 0023 clause 7.5), that a third party was contacted. `README.md` states
   it. **Correction, 2026-11-07:** this entry previously said "T-063 criterion 6
   requires `README.md` to state it". That criterion no longer exists — it was
-  removed under Q-040, the owner's standing rule that no DoD criterion asserts
-  over documentation prose ("El criterio del README va fuera, no me
-  interesa"). The README paragraph itself is still written, and is still in
+  removed under Q-040, the standing rule that no DoD criterion asserts
+  over documentation prose. The README paragraph itself is still written, and is still in
   T-063's `scope.in`; what is gone is the command that checked it.
-* **seven.io has a sandbox environment, noted by the owner on 2026-11-07,**
-  usable in their words "to test in another phase". It is **not** for T-063:
+* **seven.io has a sandbox environment, recorded 2026-11-07,** for use in a
+  later phase. It is **not** for T-063:
   that task's criterion 5 runs the whole server suite with the network
   disabled, and that guard is unchanged. A live sandbox send belongs to a
   later end-to-end delivery task. **No such task exists yet, deliberately:**
@@ -385,9 +389,8 @@ Recommendations below are the planner's. They are not decisions.
   exists." `docs/tasks/retired/T-019.json` and `docs/tasks/retired/T-020.json`.
   That is substantively the first option this entry recommended, taken through
   the `retired` state Q-023 created rather than through `pass`.
-* **Why it is still open:** the owner said "Aceptadas" of these two on
-  2026-11-03, and **it is not clear what that means now that both are already
-  retired.** Read literally it would pass documents describing the superseded
+* **Why it is still open:** both were accepted on 2026-11-03, and **it is not
+  clear what that means now that both are already retired.** Read literally it would pass documents describing the superseded
   offline design (ADR 0007, no trusted operator), which ADR 0018 withdrew --
   leaving the repository contradicting its own December submission. The
   planner will not act on either reading. **The owner's intent is being
@@ -442,17 +445,14 @@ Recommendations below are the planner's. They are not decisions.
 * **Recorded in:** ADR 0018 `### Consequences` ("hosting guidance is open
   work"); ADR 0019 `### How rule 3 is approached`; T-036.
 * **Blocks:** T-036; contest rule 3.
-* **Answer (2026-10-24, the owner, verbatim):**
+* **Answer (2026-10-24):** the install path is a Docker image, built and
+  started through `make`, in three commands simple enough for a non-technical
+  person to run. Every portability and deployment problem is answered with
+  Docker.
 
-  > "Docker. I want a Docker image, buildable by makefile, startable by
-  > makefile. Three commands a nine-year-old could run without trouble. Every
-  > portability and deployment problem gets solved with Docker."
-
-  And, when told Docker Desktop is itself a barrier for a non-technical person:
-
-  > "Given the nature of these applications, nobody without a minimum of
-  > technical knowledge is going to use them. It is like trying to build a
-  > surgical robot a cat could use."
+  Docker Desktop being itself a barrier was raised and accepted: the audience
+  for a tool of this kind is assumed to have a minimum of technical knowledge,
+  and the install path is not designed for someone with none.
 
 * **Applied in:** `docs/adr/0022-docker-as-the-install-path.md` (status
   `proposed`, index row added) and T-052, which implements the three commands.
@@ -475,14 +475,14 @@ Recommendations below are the planner's. They are not decisions.
   risk" and it is not a free choice: it is a soft requirement from the body
   that judges the entry, so native binaries move from a contingency to work the
   project owes.
-* **What follows:** the owner chose, from three options put to them on
-  2026-11-03, **building the macOS binary on a GitHub Actions macOS runner**
+* **What follows:** of three options weighed on 2026-11-03, the one taken was
+  **building the macOS binary on a GitHub Actions macOS runner**
   rather than on their own Mac (option B, which breaks ADR 0003's purpose and
   loses third-party reproducibility) or shipping macOS through Docker only
   (option C, which answers the organisers with "two out of three").
 * **Recorded in:** **ADR 0025** (`proposed`), which amends ADR 0003, ADR 0019
   and ADR 0022; ADR 0019's `### How rule 2 is met` now carries a supersession
-  note, and the owner's 2026-10-19 decision inside it is marked superseded;
+  note, and the 2026-10-19 decision recorded inside it is marked superseded;
   ADR 0022's `### How rule 2 is met by one image` carries an amendment note.
 * **Blocks:** nothing further. It is replaced by Q-038 (accept ADR 0025) and
   Q-039 (what February loses to pay for it).
@@ -666,25 +666,19 @@ Recommendations below are the planner's. They are not decisions.
   `### Consequences`.
 * **Blocks:** nothing now. It blocked T-036's HTTPS section until 2026-11-07.
 * **Answered 2026-11-07: none of them. The project supports and documents no
-  specific HTTPS path.** The owner's words:
+  specific HTTPS path.** Given that the project ships as a Docker image, where
+  the owner runs it is irrelevant to the project, and how much trouble the
+  deployment costs falls to the owner's own technical skill. In practice most
+  deployments are expected to use certbot with Let's Encrypt, and the rest a
+  purchased certificate, so the project documents neither.
 
-  > *"nos da igual donde lo corra el propietario, si partimos de la base que
-  > usamos docker, esto es irrelevante y queda a la experiencia tecnica del
-  > propietario complicarse mas o menos para desplegarlo."*
+  Reachability is therefore the **owner's own deployment problem**, not the
+  project's. The planner's recommendation -- pick exactly one path and document
+  it end to end -- was not taken.
 
-  And, when the consequences below were put to them:
-
-  > *"El HTTPS se resolvera el 90% de los casos con certbot y letsencrypt, el
-  > otro 10% puede que use certificados comprados. Olvidate ya de eso."*
-
-  So reachability is the **owner's own deployment problem**, not the project's.
-  In practice: certbot with Let's Encrypt, or a bought certificate. The planner's
-  recommendation -- pick exactly one path and document it end to end -- was not
-  taken.
-
-* **Consequences, accepted rather than open.** These were put to the owner
-  before they confirmed, and they confirmed anyway, so they are recorded here
-  as accepted costs and not as outstanding risks:
+* **Consequences, accepted rather than open.** These were weighed before the
+  decision was confirmed and accepted with it, so they are recorded here as
+  accepted costs and not as outstanding risks:
   * The **check-in link must be reachable from the owner's phone away from
     home**, or the dead man's switch cannot be answered from anywhere but the
     owner's own network.
@@ -818,32 +812,23 @@ Recommendations below are the planner's. They are not decisions.
   owner recalls correctly under duress, and each has a bad accident mode: (b)
   is a switch that never fires, (c) is an activation nobody meant. Neither
   belongs in the 10 Feb 2027 MVP ahead of the things that are eliminatory.
-* **Answered 2026-10-26**, across several exchanges, translated as ADR 0022
-  translates the owner's words:
+* **Answered 2026-10-26: (a) and (c) together.** The duress signal **freezes
+  the pipeline and alerts a third party**. Silent activation was rejected. An
+  earlier reading of the answer as (c) alone was corrected once it was clear
+  that freezing had not been agreed separately.
 
-  > "I misunderstood, my fault. A+C was my idea when I answered."
+  The freeze **expires**: it holds for a configured duration and the pipeline
+  then resumes, rather than holding forever, so a switch cannot be disabled
+  permanently by one duress signal.
 
-  — correcting an earlier "C, without a doubt" once it was pointed out that
-  freezing had not in fact been agreed. A was freeze, C was alert a third
-  party. So **both**: the signal freezes the pipeline **and** alerts a third
-  party. Silent activation was rejected.
+  The third-party contact is alerted so that they can **act outside the
+  system** — raise the alarm elsewhere. They get no power inside Eternia: no
+  unfreeze, no extension, no view of the vaults, and they are told **only** on
+  a duress signal, never on routine notices.
 
-  > "the expiring block also seems a good idea to me."
-
-  — so the freeze has a configured duration and then the pipeline resumes,
-  rather than holding forever.
-
-  > "the notice to a third party was so that they could act in some way,
-  > raising the alarm, outside the system of course."
-
-  — so the contact gets no power inside Eternia: no unfreeze, no extension, no
-  view of the vaults. They are told **only** on a duress signal, not on routine
-  notices.
-
-  > "use the PIN, it is best."
-
-  — so the signal is a code on the one check-in link's confirmation page, not a
-  second link in the notice.
+  The signal is a **PIN entered on the check-in link's confirmation page**, not
+  a second link in the notice, so the notice itself carries no evidence that a
+  duress path exists.
 
 * **Recorded in:** ADR 0023, `### 7. A duress signal: a PIN that both freezes
   the pipeline and alerts a third party`. The *not adopted* section now carries
@@ -912,11 +897,8 @@ Recommendations below are the planner's. They are not decisions.
   already establishes the fan-out, and because the attack where the owner's
   mail provider is compromised is answered better by the contact being a
   *different address* than by the message taking a different route.
-* **Answered 2026-10-26**, translated as ADR 0022 translates the owner's words:
-
-  > "The owner of the vault and of the DMS configures it."
-
-  So the contact and the channel that reaches them are **the owner's
+* **Answered 2026-10-26: the owner of the vault and of the dead man's switch
+  configures it.** So the contact and the channel that reaches them are **the owner's
   configuration**, set from the instance's settings page (ADR 0024), and not a
   provider interface of their own. That is option **(a)**: one contact, with the
   channel it belongs to, alerted through the configured providers of that
@@ -987,8 +969,8 @@ Recommendations below are the planner's. They are not decisions.
 
 ### Q-035 How far does the settings area go, and does it reach the provider credentials?
 
-* **Question:** The owner said "all of that has to be configurable through the
-  interface". ADR 0024 takes the wide reading: the login password, both PINs,
+* **Question:** everything the owner's plan consists of has to be configurable
+  from the interface. ADR 0024 takes the wide reading: the login password, both PINs,
   the duress contact and channel, `finalGracePeriod`, `duressFreezePeriod` and
   the check-in pipeline itself. Two things that reading leaves undecided:
   1. **Do the provider credentials move to the interface too?** They are
@@ -1017,21 +999,19 @@ Recommendations below are the planner's. They are not decisions.
 * **Answered 2026-10-27: (b)** -- the owner's whole plan in the interface, the
   provider credentials included.
 
-  The owner's instruction was wider than (b): *"Piensa en el caso de un usuario
-  no tecnico. La plataforma tiene que ser 100% configurable de manera
-  sencilla."* ("Think about the non-technical user. The platform has to be 100%
-  configurable, simply.") Read literally that is (c), and it was put to them
-  that (c) carries one failure with no recovery: a page that can change
-  `dataDirectory` can leave the instance reading state from somewhere its state
-  is not, and fixing that needs the login, which needs the state. They settled
-  on (b) with the deployment settings left in the file.
+  The aim set is wider than (b): the platform must be **fully configurable,
+  simply, by a non-technical user**. Read literally that is (c). (c) carries
+  one failure with no recovery -- a page that can change `dataDirectory` can
+  leave the instance reading state from somewhere its state is not, and fixing
+  that needs the login, which needs the state -- so the decision settled on (b)
+  with the deployment settings left in the file.
 
   So the file keeps exactly three fields -- `dataDirectory`, `publicBaseUrl`,
   `language` -- and every one of them is a property of **where the instance
   runs**, not of what the owner wants it to do. Nothing about a vault, a
   schedule, a channel, a contact or a secret is in a file any more. The install
   guide has to be honest that a first run still touches one, and the gap to
-  "100% configurable" is those three lines.
+  full configurability is those three lines.
 * **Recorded in:** ADR 0024, `### 2. The owner sets them from a page in the
   instance`, where the narrower reading's one stated reason is the credentials;
   this entry; `docs/notes/for-david-web-decisions.md`.
@@ -1199,25 +1179,19 @@ Recommendations below are the planner's. They are not decisions.
   ADR 0003, ADR 0019 and ADR 0022.
 * **Blocks:** nothing. No implementation task for native packaging was ever
   created, so the rejection cancels no work in flight.
-* **Answered 2026-11-07: rejected.** The owner's words:
-
-  > *"Q-38/Q-39 y ADR-025 quedan descartados, si es necesario ya lo
-  > replantearemos en Enero."*
-
-  Native packaging is **deferred**, and may be **revisited in January 2027**.
-  Earlier the same day the owner set the working rule it rests on:
-
-  > *"El empaquetado nativo lo vamos a dejar como tarea final, de momento
-  > tiramos todavia con docker hasta el final."*
+* **Answered 2026-11-07: rejected**, together with Q-039 and ADR 0025. Native
+  packaging is **deferred**, and may be **revisited in January 2027** if it
+  proves necessary. The working rule it rests on, set the same day: native
+  packaging is a **final task**, and Docker carries the project until then.
 
 * **What the rejection costs, recorded explicitly because it is a risk the
   project now carries on purpose:** the organisers said on 2026-11-03 that it
   is **preferable that Docker not be necessary**, and Docker remains necessary.
   That preference is **knowingly unmet**. It is an **accepted risk against
   eliminatory rule 2**, not an open question, and it is not re-asked here --
-  the owner decided it with the organisers' answer in front of them.
+  it was decided with the organisers' answer in front of the decider.
 * **Where it landed:** ADR 0025 is `rejected` and kept in place with its
-  reasoning intact, with its invented time estimates removed (Q-040); its
+  reasoning intact, with its invented time estimates removed (Q-044); its
   amendments to
   `docs/adr/0003-everything-in-containers.md`,
   `docs/adr/0019-rust-server-with-embedded-web-frontend.md` and
@@ -1250,22 +1224,19 @@ Recommendations below are the planner's. They are not decisions.
 * **Recorded in:** this entry; ADR 0025,
   `### What should come out is the owner's call, not this ADR's`.
 * **Blocks:** nothing.
-* **Closed 2026-11-07: moot.** The owner took the last option -- *"Q-38/Q-39 y
-  ADR-025 quedan descartados, si es necesario ya lo replantearemos en Enero."*
-  **Nothing comes out of February, because the native packaging work does not
+* **Closed 2026-11-07: moot.** The last option was taken: Q-038, Q-039 and
+  ADR 0025 are all rejected, to be reconsidered in January 2027 if it proves
+  necessary. **Nothing comes out of February, because the native packaging work does not
   enter it.** The duress block (T-065 to T-068), named here as the planner's
   cut candidate, is **not cut**: there is nothing to pay for. If native
   packaging is re-opened in January 2027 this question comes back with it, as a
   new id.
 * **Status:** **closed 2026-11-07: moot**
 
-### Q-040 No time estimates: does the `estimate_h` field come out as well?
+### Q-044 No time estimates: does the `estimate_h` field come out as well?
 
-* **The answered part.** The owner on 2026-11-07:
-
-  > *"Puedes dejar de hacer estimaciones de tiempo, no son necesarias."*
-
-  No agent writes time estimates in prose any more. They were **invented rather
+* **The answered part, 2026-11-07: time estimates are not needed and are not
+  written.** No agent writes time estimates in prose any more. They were **invented rather
   than measured**, and presented beside verified facts as though they were
   data -- ADR 0025 carried "3-4 weeks" in four places and "roughly 23 h" for
   the duress block, none of it derived from anything. Those are **removed from
@@ -1275,7 +1246,7 @@ Recommendations below are the planner's. They are not decisions.
 
 * **The open part, and why it is asked rather than assumed.** The estimate also
   lives in the **task harness**, which is a different thing from prose and was
-  not covered by the owner's words. It was **deliberately left untouched** in
+  not covered by the decision. It was **deliberately left untouched** in
   the 2026-11-07 change: it is a harness decision of its own.
   * `estimate_h` is an **optional** field in `docs/tasks/SCHEMA.md`
     ("Estimated hours. The real budget is ~8-12 h/week"), and it is present in
@@ -1286,14 +1257,14 @@ Recommendations below are the planner's. They are not decisions.
   * `.claude/agents/planner.md` uses hours for **sizing**, not for estimating a
     schedule: "if you estimate more than ~8 h, split it". That is a rule about
     cutting a task down, and removing the field does not remove the rule.
-* **Options:** (a) leave it, and simply stop quoting estimates at the owner ·
+* **Options:** (a) leave it, and simply stop reporting estimates ·
   (b) stop `make board` printing it, keep the field and the history · (c)
   remove it from the schema, the board and all 74 task files. **Recommended:
-  (b).** It removes the thing the owner objected to -- a made-up number shown
+  (b).** It removes what the decision is against -- a made-up number shown
   as data on every line of the board -- for a one-line change, and keeps the
   append-only record of what past tasks claimed. (c) rewrites 74 files
   including terminal ones, which contradicts the project's habit of not
-  rewriting history, for no gain the owner asked for.
+  rewriting history, for no gain the decision requires.
 * **Blocks:** nothing. The board works either way.
 * **Status:** **partly answered 2026-11-07** (prose: no estimates). The harness
   question is **open**.
@@ -1303,14 +1274,12 @@ Recommendations below are the planner's. They are not decisions.
 * **Question:** May a task's Definition of Done carry a criterion whose command
   reads a document — a `.md` file, a README paragraph, a doc comment — and
   asserts over its words?
-* **Answered 2026-11-07, as a standing rule, in the owner's words:**
-
-  > *"me molesta en general que haya tests testeando la documentacion. Eso ya lo
-  > revisaremos a fondo en un pase final antes de entregar. La documentacion
-  > esta viva durante el desarrollo, actualizala siempre."*
-
-  And on T-063's instance specifically: *"El criterio del README va fuera, no me
-  interesa."* And on keeping the document: *"Actualizalo."*
+* **Answered 2026-11-07, as a standing rule: tests must not test the
+  documentation.** The documentation is live during development and is kept
+  updated continuously; it is reviewed thoroughly in one human pass before
+  submission, and nothing verifies it by command before then. T-063's README
+  criterion is removed under this rule, while the README paragraph it covered
+  stays and is written as part of the work.
 * **What it means:** **no DoD criterion may assert over documentation prose** —
   no grep, no test that opens a document and inspects its words, no pinned
   literal sentence. The **documentation obligation stays**: documents are live
@@ -1368,3 +1337,77 @@ Recommendations below are the planner's. They are not decisions.
 * **Blocks:** readying T-070 and T-029. Both carry a do-not-ready note in their
   own `notes` pointing here.
 * **Status:** open
+
+### Q-042 Spanish quotations in ADRs: an exception to ADR 0010, or a defect in the check?
+
+* **Where it is recorded:** `docs/adr/0010-english-as-project-language.md`,
+  section `## Amendment, 2026-11-07`, and `scripts/check_language.py`.
+* **The question:** Spanish-language quotations were added to ADRs 0021 and
+  0025, and `make check-language` rejected the six lines, so `make check` was
+  red on clean `main` and **no task could close**.
+* **The options put forward:** (a) list the two ADRs as skipped files, the way
+  the Spanish user documentation is; (b) teach the check to skip quoted
+  speech; (c) translate the quotations and lose the quoted record.
+* **First answer, 2026-11-07:** option (b). Applied as `strip_quoted_speech`
+  in `scripts/check_language.py`, exempting the span between the double quotes
+  of a quotation opening on a blockquote line, and recorded as a scoped
+  exception in ADR 0010.
+* **Superseded the same day by Q-045.** With no quotation of any conversation
+  left in the repository there is nothing for the exemption to cover, so both
+  the code and the ADR amendment were withdrawn and `check-language` is strict
+  again.
+* **Blocks:** nothing. It unblocked `make check` for every task while it stood.
+* **Status:** **answered 2026-11-07, then superseded by Q-045**
+
+### Q-043 How is a no-network test expressed, now Compose removed the flag?
+
+* **Where it is recorded:** the `T-063` log and notes, and `docker/Dockerfile.dev`.
+* **The question:** T-063 criterion 5 runs the server test file with the
+  network disabled, which is the guard that nothing in that task reaches the
+  SMS vendor. Its command cannot run: this machine has Compose v5.6.1, which
+  removed `--network` from `docker compose run`. Independently, the components
+  `rustfmt` and `clippy` pinned by `rust-toolchain.toml` are absent from the
+  dev image, so a network-less container dies at toolchain sync before any test
+  starts -- the criterion could never have passed on a clean image.
+* **The options put forward:** (a) preinstall the components in
+  `docker/Dockerfile.dev` and use `docker run --network none`; (b) a Compose
+  service declaring `network_mode: none`; (c) drop the guard.
+* **Answer, 2026-11-07:** option (a), which also ends a standing drag --
+  every container run re-downloading those components.
+* **How it was applied:** `RUN rustup component add rustfmt clippy` in
+  `docker/Dockerfile.dev`, and a `make test-offline` target wrapping `docker
+  run --rm --network none`, which resolves the Compose project through
+  `scripts/compose_project.sh` so it works from any worktree. T-063's criterion
+  5 keeps its property word for word and only changes its command.
+* **Blocks:** nothing any more. T-063 returned to `review`.
+* **Status:** **answered 2026-11-07, applied**
+
+### Q-045 Do verbatim quotations of the owner's words belong in the repository?
+
+* **Where it is recorded:** `docs/adr/0010-english-as-project-language.md`,
+  `## Amendment, 2026-11-07`; this file's rule at the top; ADRs 0015, 0016,
+  0017, 0021, 0023, 0024 and 0025.
+* **The question:** Q-042 had just taught `scripts/check_language.py` to exempt
+  quoted speech so that decision records could carry the owner's own words in
+  Spanish. That made the repository a place where conversations are stored and
+  tested. The question put was whether such quotations belong there at all.
+* **Answered 2026-11-07: no.** No verbatim quotation of anyone's words belongs
+  in the repository — no test over conversations and none over documentation,
+  because the only thing checkable deterministically and for real is the code.
+  Two things follow, both decided rather than inferred:
+  1. **Keep the decision, drop the conversation.** What was decided and the
+     technical reasoning behind it stay, written in neutral English as a
+     property of the system. Who said it, and in what words, goes. ADRs still
+     explain *why*: the narrower option of stripping the reasoning too was
+     declined.
+  2. **The quoted-speech exemption is withdrawn.** With no quotations left
+     there is nothing to exempt, and unexercised code rots.
+* **How it was applied, 2026-11-07:** `strip_quoted_speech` removed from
+  `scripts/check_language.py`, which is strict again; ADR 0010's amendment
+  rewritten to record the rule rather than the exemption; the quoted blocks in
+  ADRs 0015, 0016, 0017, 0021, 0023, 0024 and 0025 and in this file rewritten
+  as statements of what the system does and why. **Task logs are append-only
+  and were not touched**, so a log that quotes keeps its text; the rule binds
+  what is written from now on.
+* **Blocks:** nothing. It binds every future ADR, question entry and document.
+* **Status:** **answered 2026-11-07, applied**

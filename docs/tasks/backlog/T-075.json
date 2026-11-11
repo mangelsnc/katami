@@ -1,0 +1,73 @@
+{
+  "id": "T-075",
+  "title": "Make the isolation checks locate the repository's main tree, so `make check` means the same thing from every worktree",
+  "why": "scripts/check_worktree_project_name.sh passes from the main tree and fails from any worktree, on unmodified main. It computes root=$(cd \"$(dirname \"$0\")/..\" && pwd), runs `docker compose config` there and calls the result the main tree's project. Inside a worktree that reads the worktree's own .env, gets `eternia-<name>`, and compares it against the literal `eternia`: `FAIL: the main tree's Compose project is 'eternia-native-packaging', expected exactly 'eternia'`. The project-name resolution itself is correct in both trees, so the defect is the script's notion of where the main tree is. The consequence is that `make check` cannot pass in any worktree, and ADR 0013 requires a worktree whenever more than one agent writes. An agent that learns `check-isolation` is 'expected to fail here' stops reading its output, and the next genuine isolation failure goes unnoticed -- which is the failure this check exists to catch, after a shared build cache corrupted two verification runs on 2026-10-30. scripts/check_worktree_cache_isolation.sh carries the same assumption more quietly: run from a worktree it writes its marker through that worktree's container instead of the main tree's, so it still exits 0 while proving worktree-vs-worktree isolation rather than the property its name and its comment claim, and it touches a live tree's /work/target while doing so.",
+  "scope": {
+    "in": [
+      "Resolve the repository's main tree from `git worktree list --porcelain`, whose first entry is the main tree, and assert the main tree's Compose project from there in scripts/check_worktree_project_name.sh",
+      "Give scripts/check_worktree_cache_isolation.sh the same anchoring, so the tree it proves isolation against is the main tree and not whichever tree the script was launched from",
+      "A probe worktree created by either script must keep carrying the working-tree copy of the script and compose file under test, not the committed one, so a fix can be validated before it is committed"
+    ],
+    "out": [
+      "Splitting check-isolation out of `make check`: that is a separate question -- where the check runs, not what it means -- and it needs its own task, which does not exist yet (see notes)",
+      "The other seven check_*.sh scripts: surveyed and found to need nothing, see notes",
+      "Changing scripts/compose_project.sh, whose resolution is correct in both trees and was verified so while reproducing this",
+      "Changing docker-compose.yml, the Makefile's worktree targets or ADR 0013"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The project-name check passes when run from inside a worktree, which is the exact condition that fails today. Runs the working-tree copy of the script inside a throwaway worktree and requires both a zero exit and the success line naming the main tree",
+      "verify": "cd /Users/mangelsanchez/Workspace/cryptografree/eternia && n=\"dodwt-$$\" && t=\"../eternia-$n\" && git worktree add -q \"$t\" -b \"$n\" >/dev/null && echo \"ETERNIA_PROJECT=eternia-$n\" > \"$t/.env\" && cp scripts/check_worktree_project_name.sh \"$t/scripts/\" && cp docker-compose.yml \"$t/docker-compose.yml\" && st=0 && out=$( (cd \"$t\" && bash scripts/check_worktree_project_name.sh) 2>&1 ) || st=$? ; git worktree remove --force \"$t\" >/dev/null 2>&1 || true ; git branch -D \"$n\" >/dev/null 2>&1 || true ; printf '%s\\n' \"$out\" ; test $st -eq 0 && printf '%s' \"$out\" | grep -q \"main tree is 'eternia'\""
+    },
+    {
+      "check": "That pass is caused by the main-tree anchoring and not by anything else: degrading the worktree list so it can only yield the tree the script runs in -- leaving every identifier, message and comparison untouched -- makes the check fail from a worktree with today's symptom. The probe asserts the mutation applied, so a replacement matching nothing fails instead of passing",
+      "verify": "cd /Users/mangelsanchez/Workspace/cryptografree/eternia && n=\"dodmut-$$\" && t=\"../eternia-$n\" && git worktree add -q \"$t\" -b \"$n\" >/dev/null && echo \"ETERNIA_PROJECT=eternia-$n\" > \"$t/.env\" && cp scripts/check_worktree_project_name.sh \"$t/scripts/\" && cp docker-compose.yml \"$t/docker-compose.yml\" && python3 -c \"import sys; p=sys.argv[1]; s=open(p).read(); m=s.replace('git worktree list --porcelain', 'git worktree list --porcelain | grep -F \\\"\\$root\\\"'); assert m!=s, 'mutation did not apply: the script never asks git for the worktree list, so it cannot be locating the main tree and this probe would verify nothing'; open(p,'w').write(m)\" \"$t/scripts/check_worktree_project_name.sh\" && st=0 && out=$( (cd \"$t\" && bash scripts/check_worktree_project_name.sh) 2>&1 ) || st=$? ; git worktree remove --force \"$t\" >/dev/null 2>&1 || true ; git branch -D \"$n\" >/dev/null 2>&1 || true ; printf '%s\\n' \"$out\" ; test $st -ne 0 && printf '%s' \"$out\" | grep -q \"expected exactly 'eternia'\""
+    },
+    {
+      "check": "The project-name check still passes from the main tree, so the fix is not simply a check that moved its failure to the other tree",
+      "verify": "cd /Users/mangelsanchez/Workspace/cryptografree/eternia && out=$(bash scripts/check_worktree_project_name.sh 2>&1) && printf '%s\\n' \"$out\" && printf '%s' \"$out\" | grep -q \"main tree is 'eternia'\""
+    },
+    {
+      "check": "The cache-isolation check, run from a worktree, proves isolation against the MAIN tree's cache rather than against the launching worktree's. Observed by giving the main tree a marker in /work/target beforehand and requiring the check to have consumed and removed that same main-tree marker: a run anchored to the launching worktree never touches it",
+      "verify": "cd /Users/mangelsanchez/Workspace/cryptografree/eternia && mk=\"anchor-$$.probe\" && docker compose run --rm -T dev sh -c \"mkdir -p /work/target && echo anchored > /work/target/$mk\" >/dev/null 2>&1 && n=\"dodiso-$$\" && t=\"../eternia-$n\" && git worktree add -q \"$t\" -b \"$n\" >/dev/null && echo \"ETERNIA_PROJECT=eternia-$n\" > \"$t/.env\" && cp scripts/check_worktree_cache_isolation.sh \"$t/scripts/\" && cp docker-compose.yml \"$t/docker-compose.yml\" && st=0 && out=$( (cd \"$t\" && bash scripts/check_worktree_cache_isolation.sh) 2>&1 ) || st=$? ; seen=$(docker compose run --rm -T dev sh -c \"test -f /work/target/$mk && echo present || echo gone\" 2>/dev/null | tr -d '\\r' | tail -1) ; docker compose run --rm -T dev sh -c \"rm -f /work/target/$mk\" >/dev/null 2>&1 || true ; git worktree remove --force \"$t\" >/dev/null 2>&1 || true ; git branch -D \"$n\" >/dev/null 2>&1 || true ; printf '%s\\n' \"$out\" ; echo \"main-tree marker after the run: $seen\" ; test $st -eq 0 && test \"$seen\" = \"present\""
+    },
+    {
+      "check": "Neither script decides where the main tree is from the directory it happens to be launched from: the comparison against the literal `eternia` and the marker round trip are both reached through a path derived from the worktree list, and a reviewer can see which line does it",
+      "verify": "cd /Users/mangelsanchez/Workspace/cryptografree/eternia && for f in scripts/check_worktree_project_name.sh scripts/check_worktree_cache_isolation.sh; do grep -qE \"git worktree list --porcelain\" \"$f\" || { echo \"FAIL: $f does not consult the worktree list\"; exit 1; }; done && echo 'both scripts derive the main tree from the worktree list'"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green from the main tree",
+      "verify": "cd /Users/mangelsanchez/Workspace/cryptografree/eternia && make check"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0003",
+    "0013"
+  ],
+  "estimate_h": 3,
+  "manual_check": [
+    {
+      "step": "make worktree N=seeing && cd ../eternia-seeing && make check-isolation",
+      "expect": "nine checks run and all pass; before the fix the second one prints FAIL: the main tree's Compose project is 'eternia-seeing', expected exactly 'eternia'"
+    },
+    {
+      "step": "bash scripts/check_worktree_project_name.sh",
+      "expect": "from the main tree, still main tree is 'eternia', worktree is 'eternia-namecheck-<pid>' OK"
+    },
+    {
+      "step": "make worktree-clean N=seeing",
+      "expect": "the probe worktree and its cache volumes are removed; make worktree-list shows only eternia and any tree you kept"
+    }
+  ],
+  "notes": "Reproduced on 2026-11-03 on unmodified main. From /Users/mangelsanchez/Workspace/cryptografree/eternia the check prints `main tree is 'eternia', worktree is 'eternia-namecheck-54582' OK`; from ../eternia-native-packaging at the same commit it prints `FAIL: the main tree's Compose project is 'eternia-native-packaging', expected exactly 'eternia'`. scripts/compose_project.sh returns `eternia` for the main tree and `eternia-native-packaging` for the worktree with no ETERNIA_PROJECT exported, so the resolution is right and only the anchoring is wrong.\n\nSurvey of all nine check_*.sh scripts run by make check-isolation, each executed from ../eternia-native-packaging on 2026-11-03. All nine open with the same `root=$(cd \"$(dirname \"$0\")/..\" && pwd); cd \"$root\"`, so the assumption is shared textually, but only two are harmed by it:\n  * check_worktree_project_name.sh -- FAILS from a worktree. This task.\n  * check_worktree_cache_isolation.sh -- exits 0 from a worktree but silently stops proving its stated property: it writes and reads the marker through the launching worktree's container, so it compares two worktrees and additionally writes into a live tree's /work/target. This task.\n  * check_committed_compose_isolates.sh -- clean. Resolves names in mktemp dirs and reads the committed file through `git show HEAD:`, which is branch-relative by design; never asks what the main tree's project is.\n  * check_compose_down_guarded.sh -- clean. Greps Makefile and scripts/ relative to its own tree, which is what it should check, and exercises the guard through a stubbed docker with literal project names.\n  * check_docker_stray_anchoring.sh, check_docker_stray_live_worktree.sh, check_docker_stray_dead_worktree.sh -- clean. They delegate to scripts/docker_stray.sh, which already builds its keep-list from `git worktree list --porcelain` and so is main-tree-agnostic; the probe projects they create are their own.\n  * check_worktree_clean_removes_volumes.sh -- clean. Operates only on the probe project it creates.\n  * check_worktree_clean_refusal.sh -- passes from a worktree, but note it hardcodes `eternia` when creating and then asserting the survival of the main tree's volumes. That literal is currently true from any tree because it names the main tree's project rather than the running tree's, so it is correct today; it is listed here so a later reader does not mistake it for a third instance.\n\nThe criterion-2 mutation keys on behaviour, not on a name: it pipes the worktree list through a filter for the running tree, which leaves every identifier, message and comparison intact and makes the resolved main tree equal to the launching tree. Run against the prototype fix on 2026-11-03 it produced exactly today's failure line. This deliberately avoids the single-rename shape recorded in Q-037, which made T-061 criterion 11 unsatisfiable.\n\nCriteria 1, 2 and 4 each create their own throwaway worktree, so this task must NOT run concurrently with another agent in another worktree of the same repository: the probes add and remove worktrees and read `git worktree list`, and a tree appearing or vanishing mid-run changes what they resolve. Run it alone, in the main tree. Criterion 4 writes a marker into the main tree's /work/target and requires it to survive, which also assumes no concurrent build in the main tree.\n\nThe probe scripts copy the working-tree script into the probe worktree because a worktree checks out HEAD: without the copy the probe would judge the committed, unfixed script. That is the same idiom the scripts already use for docker-compose.yml, and criterion 2's assert turns the omission into a failure rather than a silent pass.",
+  "log": [
+    {
+      "ts": "2026-11-03T12:20:31Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Owner reproduced check_worktree_project_name.sh failing from every worktree on unmodified main, so make check cannot pass in a worktree and ADR 0013 requires one whenever more than one agent writes. Surveyed the other eight check_*.sh: seven are clean, check_worktree_cache_isolation.sh carries the same assumption silently and is folded in here. The verifier's 2026-10-30 recommendation to split check-isolation out of make check is a separate question -- where the check runs, not what it means -- and still needs its own task."
+    }
+  ]
+}

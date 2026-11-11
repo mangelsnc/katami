@@ -56,3 +56,26 @@ before this ADR are excluded, since they cannot be edited.
 
 User-facing documentation may be *additionally* translated into Spanish later,
 as a separate file — never by replacing the English original.
+
+## Amendment, 2026-11-07: no quotation of anyone's words is recorded
+
+No verbatim quotation of a conversation belongs in this repository: not in an
+ADR, not in a question entry, not in documentation. What is recorded of a
+decision is **what was decided and why**, written in neutral English as a
+property of the system. Who said it, and in what words, is not recorded.
+
+This closes the question of whether Spanish quotations were an exception to
+this ADR or a defect in the check: there are no quotations, so there is
+nothing to exempt. An earlier amendment of the same date had taught
+`scripts/check_language.py` to skip quoted speech; it was withdrawn, because
+an exemption nothing exercises rots.
+
+The reasoning behind a decision still gets written down, at length where it
+earns it. The obligation this amendment adds is one of **form**, not of
+substance: say what the system does and why, not who was asked.
+
+### Confirmation
+
+`make check-language` is strict: it carries no quoted-speech exemption, and
+Spanish inside a Markdown blockquote fails it exactly as Spanish in ordinary
+prose does.

@@ -195,12 +195,12 @@ has to make legible.
 **Added 2026-10-26.** This is new work and it is yours. It can be read on its
 own; nothing below assumes you followed the discussion that produced it.
 
-The owner asked for it in these words, translated: *"I do not want a command, I
-want an interface — all of that has to be configurable through the interface.
-Remember it has to be friendly for users of every level."* He said that after
-being shown a design where the owner would have set a security code by running
-a terminal command. He was right to refuse it: ease of use is the
-second-heaviest judging criterion in the contest, behind privacy impact only.
+It was asked for as an **interface, not a command**: everything of this kind is
+configurable through the interface, and the product has to be friendly to users
+of every level. That ruling replaced a design in which the owner would have set
+a security code by running a terminal command. It is the right call: ease of
+use is the second-heaviest judging criterion in the contest, behind privacy
+impact only.
 
 So there is a **settings area**, behind the owner's existing login, from which
 they set and change: the login password, two security codes, an emergency

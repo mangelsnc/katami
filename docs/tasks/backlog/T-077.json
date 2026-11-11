@@ -1,0 +1,64 @@
+{
+  "id": "T-077",
+  "title": "Refuse a placeholder reason on a task transition, so the log cannot record `x` as why a task was blocked",
+  "why": "On 2026-11-07 an implementer blocked T-063 and the log recorded the reason as the literal `x`. The real reason -- two environment defects neither of which an implementer may settle -- had to be appended as a following note, and the log is append-only so the `x` stays forever. The cause is mechanical: the Makefile has `export TASK_NOTE = $(N)`, so TASK_NOTE comes only from `N=` on the command line and never from the environment, and the guards that exist (`test -n \"$$TASK_NOTE\"`) test for non-empty, which `x` satisfies. A log is the only record of why work stopped; a reason that passes the guard while saying nothing defeats the guard. The transitions that already demand a reason -- fail, block, retire -- are exactly the ones where losing it costs most.",
+  "scope": {
+    "in": [
+      "Reject a reason that is too short to be one on the transitions that already require a note: fail, block and retire",
+      "Reject a reason drawn from a small set of obvious placeholders regardless of length",
+      "A refusal that names the variable and shows the usage line, so the caller can retry without reading the Makefile",
+      "Tests in scripts/test_tasks.py if the check lands in the harness, or a scripts/check_*.sh driving make if it stays in the Makefile"
+    ],
+    "out": [
+      "Letting TASK_NOTE be read from the environment as well as from N=: that is a second change with its own risk (a stale exported TASK_NOTE would silently caption an unrelated transition) and it is not what the blemish cost",
+      "Requiring a note on transitions that do not take one today (ready, start, submit, pass, unblock)",
+      "Rewriting any existing log entry: logs are append-only (docs/tasks/SCHEMA.md) and the T-063 `x` stays as it is"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A one-character reason is refused on block, and the task does not move. Observed on a throwaway task so no real task is disturbed",
+      "verify": "cd /Users/mangelsanchez/Workspace/cryptografree/eternia && python3 scripts/test_tasks.py 2>&1 | grep -q 'a one-character reason is refused'"
+    },
+    {
+      "check": "A reason from the placeholder set is refused even when it is long enough to pass a length rule, so the rule is not only about length",
+      "verify": "cd /Users/mangelsanchez/Workspace/cryptografree/eternia && python3 scripts/test_tasks.py 2>&1 | grep -q 'a placeholder reason is refused whatever its length'"
+    },
+    {
+      "check": "A real reason is still accepted and still reaches the log verbatim, so the guard did not make the transitions unusable",
+      "verify": "cd /Users/mangelsanchez/Workspace/cryptografree/eternia && python3 scripts/test_tasks.py 2>&1 | grep -q 'a real reason is recorded verbatim'"
+    },
+    {
+      "check": "The guard is not inert: with the refusal removed, the one-character case stops being refused. The probe asserts its mutation applied, so a replacement matching nothing fails rather than passes",
+      "verify": "cd /Users/mangelsanchez/Workspace/cryptografree/eternia && d=$(mktemp -d) && cp -R scripts \"$d/\" && mut=0 && { python3 -I -c 'import sys,glob,pathlib; hits=[q for q in map(pathlib.Path, glob.glob(sys.argv[1]+\"/scripts/*.py\")) if \"PLACEHOLDER_REASONS\" in q.read_text()]; assert hits, \"mutation did not apply: no script names PLACEHOLDER_REASONS, so this probe would verify nothing\"; [q.write_text(q.read_text().replace(\"PLACEHOLDER_REASONS\",\"_DISABLED_PLACEHOLDER_REASONS\")) for q in hits]' \"$d\" || mut=1; } ; st=0 ; if [ $mut -eq 0 ]; then (cd \"$d\" && python3 scripts/test_tasks.py >/dev/null 2>&1) || st=$? ; fi ; rm -rf \"$d\" ; test $mut -eq 0 && test $st -ne 0"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema still green",
+      "verify": "cd /Users/mangelsanchez/Workspace/cryptografree/eternia && make check"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0006"
+  ],
+  "estimate_h": 2,
+  "manual_check": [
+    {
+      "step": "make block T=T-0XX N=x  (on a task you then restore)",
+      "expect": "refused, naming N and showing what a reason must look like; the task stays where it was"
+    },
+    {
+      "step": "make block T=T-0XX N=\"the dev image lacks the pinned toolchain components\"",
+      "expect": "accepted, and make show T=T-0XX prints that sentence as the reason"
+    }
+  ],
+  "notes": "Source: the T-063 log of 2026-11-07, where `make block T=T-063 N=x` recorded `x`. The implementer appended the full reason as the next entry; both stay, because the log is append-only.\n\nThe placeholder set should stay short and obvious (x, n/a, na, tbd, todo, -, ., ?, test, foo, asdf). A long list invites arguing with it; the point is to catch the hand that types one character to get past a guard, not to grade prose.\n\nWhere the check lands is the implementer's call, but the DoD assumes scripts/tasks.py, because the Makefile guard would have to be duplicated across three targets while tasks.py already receives the note in one place (it reads TASK_NOTE at scripts/tasks.py:816). If it lands in the Makefile instead, the criteria must be re-pointed at a scripts/check_*.sh that drives make, and the mutation probe re-aimed at whatever names the placeholder set -- the criterion keys on the identifier PLACEHOLDER_REASONS, so keep that name wherever it lives.\n\nConcurrency: touches scripts/tasks.py and scripts/test_tasks.py only. It may run beside any task that does not touch the harness, but NOT beside another harness task, and the board must be quiet while its tests move throwaway tasks.",
+  "log": [
+    {
+      "ts": "2026-11-07T11:08:20Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Raised from the T-063 log of 2026-11-07, where `make block T=T-063 N=x` recorded the reason as the literal `x` because the Makefile sources TASK_NOTE only from N= and its guards test for non-empty. The owner saw the blemish while unblocking the board and asked that it be a separate task rather than part of that commit. Scoped to the three transitions that already demand a reason; reading TASK_NOTE from the environment is deliberately out of scope."
+    }
+  ]
+}

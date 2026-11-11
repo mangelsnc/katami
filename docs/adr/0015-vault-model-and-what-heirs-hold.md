@@ -18,31 +18,26 @@ de desbloqueo" card covers how heirs open a vault: a link, one input per heir,
 and a zip of the decrypted files at the end.
 
 Under ADR 0018 (proposed) this all lives on a web application each owner hosts.
-The owner answered the questions an earlier version of this ADR left open
-(2026-10-18, verbatim):
+The questions an earlier version of this ADR left open were settled on
+2026-10-18, and the answers are the fixed points below:
 
-> "The generated password is shown when the vault is created. It is shown only
-> once and is not stored anywhere in the app, is the user who is responsible to
-> store it."
->
-> "The heirs need to keep their own copy of the keys to unlock the vault. They
-> need to get together to put their keys and once the keys are added, the vault
-> is decrypted [...]"
->
-> "Change of mind, we are not sending it by e-mail. Just a download when the
-> keys are inserted."
->
-> "No real accounts. The owner needs to use the user and password configured to
-> access the vault website."
->
-> "If the destruction key is lost, the vault can not be destroyed."
+* **The generated vault password is shown once**, when the vault is created,
+  and is stored nowhere in the application. Keeping it is the owner's
+  responsibility.
+* **Heirs each keep their own copy of a key.** They must come together and
+  enter their keys; once enough keys are in, the vault is decrypted.
+* **The decrypted result is a download**, delivered when the keys are entered.
+  It is not emailed.
+* **There are no accounts.** The owner reaches the vault website with the one
+  user and password set in the configuration.
+* **If the destruction key is lost, the vault cannot be destroyed.**
 
 What remains to decide is the key structure that makes those statements true at
 once, and what each party ends up holding.
 
 ## Decision Drivers
 
-* The owner's answers above
+* The fixed points above
 * ADR 0009: the secret that is split is a 32-byte symmetric key
 * ADR 0012: each share carries a public commitment and a `split_id`
 * ADR 0004: only the primitives already in `crates/core`
@@ -219,12 +214,13 @@ password, because there is nothing stored to recover it from.
 
 * Good, because the owner could reset it.
 * Bad, because it needs a stored verifier, so it would be stored in the app,
-  against the owner's words, and it would protect nothing the login does not.
+  against the rule above that nothing of the kind is stored in the
+  application, and it would protect nothing the login does not.
 
 ### P3. A secret heirs need besides their shares
 
 * Good, because a stolen set of k shares would not be enough.
-* Bad, because the owner described heirs unlocking with their keys alone, and
+* Bad, because heirs unlock with their keys alone, by the model above, and
   it would make the owner the single point of failure of every recovery.
 
 ## More Information

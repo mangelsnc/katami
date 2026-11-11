@@ -18,29 +18,24 @@ in clear in the configuration file. Clause 7.5 records Q-033's answer.
 
 ADR 0016 is **accepted**, and its semantics are implemented: `schedule.rs`
 computes the pipeline as a pure function, `pipeline.rs` validates the
-configuration, and T-033 built activation. The owner has since changed three
-things about it and settled a fourth that 0016 left open.
+configuration, and T-033 built activation. Three things about it changed on
+2026-10-25, and a fourth that 0016 left open was settled:
 
-The owner's words, 2026-10-25, translated as ADR 0022 translates theirs:
+* **SMS is a heartbeat channel beside email**, and a configuration must use at
+  least **two distinct channel types**. Which flow to use is the owner's
+  choice; failure of one channel hands over to the next, for as many as are
+  configured.
+* **A final grace period** after the last step, to cover a specific scenario:
+  someone confines the owner until the heartbeats expire, denying them phone
+  and computer access. The grace period gives them a configured window to
+  escape the situation before the estate moves.
+* **The final notice says plainly that the owner is now considered dead**, and
+  that the grace period they configured has begun — the delayed opening of a
+  bank vault, announced rather than silent.
+* **Late cancellation holds until the vault is opened.**
 
-> "SMS as part of the heartbeat channels: email and SMS, the user decides which
-> flow to use, but must use at least two distinct channels. When the first
-> channel fails it activates the second, if the second fails it activates the
-> third, and so on for as many channels as are configured."
-
-> "I want a final grace period. I want to cover a specific scenario: someone
-> 'kidnaps' the person leaving the estate until the heartbeats expire, denying
-> them mobile access, computers and so on. I want them to have the option of
-> configuring a 'grace period' to 'escape' from the situation."
-
-> "When the last channel fails it should warn that you are considered dead at
-> this point, and you already know you configured a grace period. It is like
-> the delayed opening of a bank vault."
-
-> "I like your proposals, and late cancellation until the vault is opened."
-
-Most of the first quote is already ADR 0016: the ordered pipeline with
-hand-over on failure *is* "when the first channel fails it activates the second", and
+Most of the first point is already ADR 0016: the ordered pipeline with
+hand-over on failure *is* a channel activating the next one, and
 `smsProviders` and `Channel::Sms` already exist with their own validation rule.
 What is new there is a **minimum**: at least two channels, which 0016 does not
 require — its only rule is that the pipeline is not empty, so a single mail step
@@ -48,13 +43,13 @@ validates today.
 
 Clauses 6 and 7 were added after the first draft, on 2026-10-26: the numeric
 SMS sender, which is a finding about Spanish regulation rather than a change to
-0016, and the **duress signal**, which the owner decided after it had been
-recorded here as discussed and not adopted. Clause 7 carries their words.
+0016, and the **duress signal**, decided after it had been recorded here as
+discussed and not adopted. Clause 7 states it.
 
 The other three are changes to what 0016 decided. A **final grace period after
 the last step** contradicts 0016's "activation happens when the last step has
-expired"; the final notice needs a delivery rule 0016 does not have; and "late
-cancellation until the vault opens" narrows 0016's assumption 5, which says a
+expired"; the final notice needs a delivery rule 0016 does not have; and late
+cancellation until the vault opens narrows 0016's assumption 5, which says a
 check-in after activation closes the unlock pages with no stated end.
 
 ### Why this supersedes rather than amends
@@ -356,21 +351,18 @@ than trusting this paragraph.
 
 ### 7. A duress signal: a PIN that both freezes the pipeline and alerts a third party
 
-The owner decided this on 2026-10-26, across several exchanges, after it had
-been recorded below as discussed and not adopted. Their words, translated as
-ADR 0022 translates theirs:
+Decided on 2026-10-26, after it had been recorded below as discussed and not
+adopted. The decision has four parts:
 
-> "I misunderstood, my fault. A+C was my idea when I answered."
-
-— correcting an earlier "C, without a doubt", once it was pointed out that
-freezing had not in fact been agreed. A was freeze, C was alert a third party.
-
-> "the expiring block also seems a good idea to me."
-
-> "the notice to a third party was so that they could act in some way, raising
-> the alarm, outside the system of course."
-
-> "use the PIN, it is best."
+* The signal does **both** of the two behaviours that were on the table:
+  it **freezes** the pipeline **and alerts a third party**. An earlier reading
+  of the decision as the alert alone was corrected once it was clear the
+  freeze had not been agreed separately.
+* The freeze **expires** after a configured duration rather than holding for
+  ever.
+* The third party is alerted so they can **act outside the system** — raise
+  the alarm elsewhere. They get no power inside Eternia.
+* The signal is a **PIN**, not a second link.
 
 #### 7.1 What the signal does
 
@@ -532,9 +524,9 @@ clock extended rather than ignored.
 #### 7.5 The third party can raise the alarm and nothing else
 
 **The owner configures the contact and the channel that reaches them**, from the
-instance's settings page (ADR 0024). The owner answered this on 2026-10-26,
-translated as ADR 0022 translates theirs: *"the owner of the vault and of the
-DMS configures it"* — so the contact is one more field of the owner's
+instance's settings page (ADR 0024). Decided 2026-10-26: the owner of the
+vault and of the dead man's switch configures it, so the contact is one more
+field of the owner's
 configuration, an address or a number with the channel it belongs to, and not a
 provider interface of its own. The alert goes out through the configured
 providers of that channel, exactly as clause 3's final-grace notice fans out.
@@ -543,7 +535,7 @@ That answers Q-033 with its option (a).
 The contact is told **only when the duress signal is used**. They receive no
 routine check-in notice, no final-grace notice, nothing.
 
-The owner chose this over routine notices, on an argument worth recording: a
+This was chosen over routine notices, on an argument worth recording: a
 notary who receives mail from the instance every month for ten years will not
 read the one that matters. A channel that is silent until it is not is a
 channel somebody reads.

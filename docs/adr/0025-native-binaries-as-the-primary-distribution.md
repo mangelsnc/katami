@@ -9,12 +9,9 @@ informed: []
 
 # Native binaries are the primary distribution path, and Docker stays a supported option
 
-> **Rejected by the owner on 2026-11-07.** Their words: *"Q-38/Q-39 y ADR-025
-> quedan descartados, si es necesario ya lo replantearemos en Enero."* Native
-> packaging is deferred; it may be revisited in **January 2027**. Earlier the
-> same day the owner set the working rule it rests on: *"El empaquetado nativo
-> lo vamos a dejar como tarea final, de momento tiramos todavia con docker
-> hasta el final."*
+> **Rejected on 2026-11-07**, together with Q-038 and Q-039. Native packaging
+> is deferred and may be revisited in **January 2027** if it proves necessary.
+> It is treated as a final task: Docker carries the project until then.
 >
 > **Docker remains the working and the shipping path.** [ADR 0019](0019-rust-server-with-embedded-web-frontend.md)
 > and [ADR 0022](0022-docker-as-the-install-path.md) revert to being the
@@ -30,9 +27,9 @@ informed: []
 > The document is kept in place with its reasoning intact: the record shows
 > what was decided and why, not only the latest state. Everything below this
 > banner is the proposal as it stood on 2026-11-03, except that its invented
-> time estimates have been removed (the owner on 2026-11-07: *"Puedes dejar de
-> hacer estimaciones de tiempo, no son necesarias."*). Read it as the case for
-> native packaging, to be re-argued in January if it is re-opened.
+> time estimates have been removed: time estimates are no longer part of the
+> project's planning (Q-044). Read it as the case for native packaging, to be
+> re-argued in January if it is re-opened.
 
 Amends [ADR 0003](0003-everything-in-containers.md) (`### Consequences`, and the
 rule that nothing is built outside a container),
@@ -56,8 +53,8 @@ native binaries, and the owner's decision of 2026-10-19 was to accept that risk
 and not ask the organisers. ADR 0022 built the owner's install path on top of
 that image and explicitly declined to reopen the question (Q-021).
 
-**The owner asked the organisers anyway, and on 2026-11-03 they answered: it is
-preferable that Docker not be necessary.** That is not a jury-reading risk any
+**The organisers were asked, and on 2026-11-03 they answered: it is preferable
+that Docker not be necessary.** That is not a jury-reading risk any
 more. It is a soft requirement from the body that judges the entry, bearing on
 the criterion it weighs second-heaviest, ease of use. ADR 0019 closed with "If
 native binaries become necessary, that is a new decision." They are necessary.
@@ -112,7 +109,7 @@ These are stated rather than assumed, because both were easy to get wrong.
 ## Decision Outcome
 
 Chosen option: **A -- build the macOS binary on a GitHub Actions macOS runner.**
-The owner chose this on 2026-11-03 from the three options above.
+This was chosen on 2026-11-03 from the three options above.
 
 Concretely, and bounding what this ADR commits the project to:
 
@@ -170,8 +167,8 @@ reads as data and is not.
 
 ### What should come out is the owner's call, not this ADR's
 
-The planner suggested to the owner on 2026-11-03 that the **duress-PIN block
-(T-065 to T-068)** is the candidate to cut, on the grounds that no
+The candidate to cut proposed on 2026-11-03 is the **duress-PIN block
+(T-065 to T-068)**, on the grounds that no
 jury reaches a duress feature if the installation fails first. **That is a
 suggestion, not a decision.** The duress design is the owner's own, taken on
 2026-10-26 (Q-031) and written into ADR 0023 and ADR 0024, and withdrawing it
@@ -271,7 +268,7 @@ planning, but it is on starting.
 * Bad, because a build nobody but the owner can run is the opposite of what
   criterion 5 asks for. The artefact would have to be trusted rather than
   verified.
-* Rejected by the owner on 2026-11-03.
+* Rejected on 2026-11-03.
 
 ### C. macOS through Docker only, native binaries for Linux and Windows
 
@@ -281,7 +278,7 @@ planning, but it is on starting.
 * Bad, because it leaves the one platform where Docker Desktop's licence and
   friction are worst still requiring Docker, after the organisers said they
   prefer it not be necessary. It answers the question with "two out of three".
-* Rejected by the owner on 2026-11-03.
+* Rejected on 2026-11-03.
 
 ## More Information
 
@@ -289,9 +286,9 @@ Q-021 is closed by this ADR: the question "accept the Docker-only risk, or plan
 native binaries?" was answered by the organisers, and the answer was neither
 "accept" nor a free choice -- it was a stated preference, which this ADR follows.
 
-The owner's recorded decision of 2026-10-19 inside ADR 0019 ("the container is
-the entry's answer to rule 2, and the organisers will not be asked how they read
-it") is superseded by this one. It is left in place in that file, with a pointer
+The decision recorded on 2026-10-19 inside ADR 0019 -- that the container is
+the entry's answer to rule 2, and that the organisers would not be asked how
+they read it -- is superseded by this one. It is left in place in that file, with a pointer
 here, because the decision record shows what was decided and why it changed, not
 only the latest state.
 

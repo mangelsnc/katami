@@ -1,8 +1,8 @@
 # Reusing the engine in other projects — an assessment, not a decision
 
-The owner said on 2026-10-24 that other cryptograFREE entries will need the
-cryptographic engine, and that copy-and-paste is an option he would rather
-avoid. Nothing is decided here. This records what is already true, what the
+Other cryptograFREE entries will need this cryptographic engine, and
+copy-and-paste is the option to avoid — recorded 2026-10-24. Nothing is
+decided here. This records what is already true, what the
 options cost, and what would have to be settled before any of them.
 
 ## What is already true, and it is most of the work

@@ -13,12 +13,9 @@ informed: []
 Eternia's interface is a set of web pages served by the owner's instance
 (ADR 0018, ADR 0019): the owner's login, vault and document screens, the
 check-in confirmation page, and the heirs' unlock page. Something has to build
-them, test them, and translate them. The owner decided both points
-(2026-10-18, verbatim):
-
-> "Frontend stack: Vue + TypeScript + Vite."
->
-> "Both languages." (the interface in English and Spanish)
+them, test them, and translate them. Both points were decided on 2026-10-18:
+the frontend stack is **Vue + TypeScript + Vite**, and the interface ships in
+**both English and Spanish**.
 
 This ADR records that choice and the constraints that come with it. The choice
 is not cosmetic: the JavaScript dependency tree becomes part of what rule 2
@@ -27,7 +24,7 @@ would hand the heirs' shares to whoever serves it.
 
 ## Decision Drivers
 
-* The owner's decision above
+* The stack and the two languages, fixed above
 * Criterion 2 outranks technical quality, and the owner is fluent in web
   frontend
 * Rule 2 and criterion 5: a reproducible build and a reviewable dependency tree

@@ -24,18 +24,15 @@ risk to document or a decision to take. It has to be settled before T-036 (the
 install guide) can be written, because a guide that covers every hosting path
 teaches none of them.
 
-The owner decided on 2026-10-24. In his words:
+Decided on 2026-10-24: **the install path is a Docker image**, built through
+`make` and started through `make`, in three commands simple enough that a
+nine-year-old could run them without trouble. Every portability and deployment
+problem is answered with Docker.
 
-> "Docker. I want a Docker image, buildable by makefile, startable by makefile.
-> Three commands a nine-year-old could run without trouble. Every portability
-> and deployment problem gets solved with Docker."
-
-When told that Docker Desktop is itself a barrier for a non-technical person,
-he answered:
-
-> "Given the nature of these applications, nobody without a minimum of
-> technical knowledge is going to use them. It is like trying to build a
-> surgical robot a cat could use."
+That Docker Desktop is itself a barrier for a non-technical person was raised
+and **accepted as a cost**: the audience for a tool of this kind is assumed to
+have a minimum of technical knowledge, and designing for someone with none is
+like building a surgical robot a cat could use.
 
 ## Decision Drivers
 
@@ -169,8 +166,8 @@ ADR 0019's and is not reopened here (Q-021).
 > here said that
 > [ADR 0025](0025-native-binaries-as-the-primary-distribution.md) made native
 > binaries the primary distribution path, leaving this ADR's container install
-> as a supported second one. **The owner rejected ADR 0025 on 2026-11-07** and
-> deferred native packaging to a possible review in January 2027, so the
+> as a supported second one. **ADR 0025 was rejected on 2026-11-07**, deferring
+> native packaging to a possible review in January 2027, so the
 > amendment is void: **the image is once again the only artefact rule 2 is
 > answered with**, and "one artefact to verify" is an argument this ADR may
 > lean on again. Option B below is likewise rejected on its original grounds --
