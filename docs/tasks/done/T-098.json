@@ -69,7 +69,7 @@
   "manual_check": [
     {
       "step": "make show T=T-098",
-      "expect": "depends on T-022, T-024, T-026 and T-033, all done; the task is in ready; adr lists 0004, 0015, 0018 and 0023"
+      "expect": "depends on T-022, T-024, T-026 and T-033, all done; the task is in done; adr lists 0004, 0015, 0018, 0023 and 0027"
     },
     {
       "step": "make verify T=T-098",
@@ -195,6 +195,24 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "Addresses the verifier return and the planner's criteria 7-9. Criterion 7: unlock_inputs_never_reach_the_log now posts one share in its ETERNIA-SHARE-1: text form and one as JSON, and asserts share_to_text of every share is absent from the log as well as its JSON and data field. Criterion 8: entry_name replaces * ? \" < > | with '_' and prefixes '_' when the part of the stem before the first dot, trailing whitespace trimmed, is a Windows device name (CON, PRN, AUX, NUL, COM/LPT plus 0-9 or superscript 1-3, any case); names always end in '.txt', so they never end in a dot or space. New test unlock_zip_entry_names_are_safe_on_windows covers the listed titles plus COM0, Com1-superscript, COM2-superscript, lpt3-superscript.doc, _CON, and the controls CONSOLE and COM10 keeping their names. The module header now cites ADR 0023 instead of the superseded 0016. The test fixture opens the vault key once per batch of documents (open_vault + add_document_with) so the 27-document test does not run one KDF per document. Mutation probes, all killed: each of the six characters dropped, each device name dropped, COM/LPT dropped, '0' and each superscript dropped, trim_end removed, case-sensitive comparison, whole stem instead of the part before the first dot, no prefix, any port suffix accepted; a trace of the raw request inputs before conversion kills criterion 7's test, and criterion 9's own mutation kills it. make verify T=T-098: 10 pass, 0 fail, 0 manual. Not done: the deferred verifier observations (full Unicode case folding, empty directories in criterion 6's snapshot) stay out of scope as the notes say."
+    },
+    {
+      "ts": "2026-11-27T19:26:33Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T19:26:39Z",
+      "agent": "verifier",
+      "action": "note",
+      "note": "Verifier 2026-11-27: criteria 1-10 pass (1-8 each 'test result: ok. 1 passed'; 9 exits 0, killed at unlock.rs:746 'the log carries a share in its text form'; 10 make check rc=0). Mutation probes in a scratch worktree with its own compose project, all killed: c7 raw inputs Debug, JSON input Display, text input Display, structured field, instrument on the handler, trace inside as_share_text, raw body bytes, document body, dropped opened event (positive control); c9 fails when c7's text-form assertion is removed; c1 dropped document, trimmed body, inline disposition, octet-stream type; c2 slash kept, dot-dot loop off, case-sensitive and no uniqueness; c3 blank or non-share input rejected, JSON bridge removed; c4 400 on bad JSON, count in body, cause-dependent header; c5 ungated POST, real vault answering 422; c6 file written on success; c8 each of the six characters, each device name, COM/LPT, digit 0, each superscript, trim_end, case, whole stem, no prefix, any port suffix, trailing trim plus .txt suffix removed. Observations for the planner: criterion 9 greps any 'panicked at', so a build-script panic (web/dist missing) would also satisfy it; a header carrying a count added uniformly to every failure survives c4's test (DoD only asks identity across causes)."
+    },
+    {
+      "ts": "2026-11-27T19:34:26Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Planner 2026-11-27, after the pass: the first manual_check step's expectation was stale (it said the task was in ready and listed the adr field without 0027); rewritten to what make show prints today. DoD untouched. The verifier's two observations went out: criterion 4's gap (a header added to every failure alike) and criterion 6's (directories outside the snapshot) are T-100; criterion 9's acceptance of any panic is closed in T-099 criterion 9, which re-points this task's criterion 9 because T-099 removes the line it mutates. Unicode case folding in entry names is deferred, with its reason, in T-100 scope.out."
     }
   ]
 }

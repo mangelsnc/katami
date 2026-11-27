@@ -5,7 +5,9 @@
   "scope": {
     "in": [
       "The page in web/, in both languages, reachable without login once T-033 has opened it: n inputs (from T-033's GET /api/unlock/{id}), no threshold shown, no per-input indicator, one submit",
-      "The submit: every input in one POST to T-098's /api/unlock/{id}; a zip answer is offered as a download, a 422 shows one failure message",
+      "The submit: every input in one POST to T-098's /api/unlock/{id} with the JSON body {\"inputs\":[...]}; a 200 zip answer is offered as a download named documents.zip (the name T-098's Content-Disposition fixes), a 422 shows one failure message (T-098 answers every failure with the same status, headers and body, so the page has nothing to tell apart and must not try)",
+      "The closed view: a 404 from the GET or the POST, which is what an unknown id, a vault before activation and a vault closed again by a check-in all answer (ADR 0027), shows a page with no inputs (Q-049)",
+      "Nothing entered and nothing answered is kept in the browser: no localStorage, sessionStorage or cookie (ADR 0027)",
       "A warning before the download that the zip holds the documents unencrypted on this device",
       "Frontend tests through make web-test-one",
       "The page per heir-pages/Main.dc.html, Unlock-failed.dc.html, Unlock-download.dc.html and Unlock-es-phone.dc.html (ADR 0026), from the design system's UnlockForm, Field, Callout and LanguageSwitch, on the heir theme only; no placeholder that implies a share format a share does not have (ADR 0026 row 11)",
@@ -16,12 +18,13 @@
       "The unlock endpoint, the zip, the opaque failure, nothing on disk and nothing in the log: T-098",
       "Emailing the documents: dropped by the owner",
       "Entering shares from separate devices over time: ADR 0015 assumption 3, confirmed 2026-11-27 (Q-008, Q-032)",
-      "QR or camera input"
+      "QR or camera input",
+      "Unicode-aware handling of the zip's entry names, or any change to the zip: T-098 and T-100"
     ]
   },
   "dod": [
     {
-      "check": "The page renders exactly one input per heir and no threshold",
+      "check": "Opened at /unlock/{id}, the address the activation notice links to (crates/server/src/activation.rs), with no owner session, the page sends GET /api/unlock/{id} and renders exactly as many inputs as that answer's total, and no threshold",
       "verify": "make web-test-one T=unlock_page_renders_one_input_per_heir_without_threshold"
     },
     {
@@ -33,7 +36,7 @@
       "verify": "make web-test-one T=download_warns_plaintext_on_device"
     },
     {
-      "check": "Submitting sends every input, blanks included, to POST /api/unlock/{id} in exactly one request in the shape T-098 accepts, and a 422 answer shows the one failure message without marking any input",
+      "check": "Submitting sends every input, blanks included and in the order shown, to POST /api/unlock/{id} in exactly one request whose JSON body is {\"inputs\":[...]} and nothing else, and a 422 answer shows the one failure message without marking any input",
       "verify": "make web-test-one T=unlock_page_submits_every_input_in_one_request"
     },
     {
@@ -45,7 +48,7 @@
       "verify": "make web-test-one T=unlock_page_uses_the_heir_theme"
     },
     {
-      "check": "Owner judgement, in a browser, light and dark, English and Spanish, on a desktop width and a phone width: compare the empty page, the failed unlock and the opened page with its download against heir-pages/Main.dc.html, Unlock-failed.dc.html, Unlock-download.dc.html and Unlock-es-phone.dc.html (version 1794044284-eb8e). Judge layout, the one primary action, the two callouts and the wording, and whether anything on screen reveals how many keys are needed",
+      "check": "Owner judgement, in a browser, light and dark, English and Spanish, on a desktop width and a phone width: compare the empty page, the failed unlock and the opened page with its download against heir-pages/Main.dc.html, Unlock-failed.dc.html, Unlock-download.dc.html and Unlock-es-phone.dc.html (version 1794044284-eb8e), and judge the closed view (no board draws it, Q-049) for whether it fits the same pages. Judge layout, the one primary action, the two callouts and the wording, and whether anything on screen reveals how many keys are needed",
       "verify": "manual"
     },
     {
@@ -57,6 +60,18 @@
       "verify": "make web-test-one T=unlock_page_sends_inputs_as_entered"
     },
     {
+      "check": "A 200 answer is offered as a download named documents.zip whose bytes are exactly the bytes the answer carried, and only after the warning of criterion 3 has been shown",
+      "verify": "make web-test-one T=unlock_download_is_documents_zip_with_the_answered_bytes"
+    },
+    {
+      "check": "A 404, whether from the GET on opening or from the POST on submit (a check-in closed the vault meanwhile, ADR 0027), shows the closed view: no input, no submit, no failure message and nothing about a threshold",
+      "verify": "make web-test-one T=unlock_page_shows_the_closed_view_on_not_found"
+    },
+    {
+      "check": "After a failed and then a successful submit, localStorage, sessionStorage and document.cookie hold no input that was entered, nor any part of the answer (ADR 0027: nothing opens the vault without the inputs)",
+      "verify": "make web-test-one T=unlock_page_stores_no_input"
+    },
+    {
       "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
       "verify": "make check"
     }
@@ -64,15 +79,19 @@
   "manual_check": [
     {
       "step": "make show T=T-034",
-      "expect": "depends on T-098, T-026 and T-033; stays in backlog until T-098 is done"
-    },
-    {
-      "step": "after an activation in the outbox setup of T-033, open a notice's link and paste two of three shares",
-      "expect": "after the work: three inputs, no mention of how many are needed; submit offers a zip after the warning, and the zip holds the vault's documents"
+      "expect": "depends on T-098, T-026 and T-033, all in done; the task is in ready"
     },
     {
       "step": "make verify T=T-034",
-      "expect": "after the work: 8 pass, 0 fail, 2 manual awaiting the owner"
+      "expect": "before the work: the ten automated criteria naming a test fail with no test matched, make check passes, 2 manual. After the work: 11 pass, 0 fail, 2 manual awaiting the owner"
+    },
+    {
+      "step": "after an activation in the outbox setup of T-033, open a notice's link and paste two of three shares",
+      "expect": "after the work: three inputs, no mention of how many are needed; submit shows the plaintext warning, then offers documents.zip, which holds the vault's documents"
+    },
+    {
+      "step": "open /unlock/ followed by an id no vault has",
+      "expect": "after the work: the closed view, with no inputs and no submit"
     }
   ],
   "depends_on": [
@@ -85,10 +104,11 @@
     "0015",
     "0017",
     "0018",
-    "0026"
+    "0026",
+    "0027"
   ],
-  "estimate_h": 4,
-  "notes": "Source: owner card 'App de desbloqueo' and the owner's answers of 2026-10-18 ('Just a download when the keys are inserted'). Split on 2026-11-27: the endpoint is T-098, whose scope.in fixes the request and response contract this page calls; the page's tests stub that endpoint rather than run the server. Manual criteria 5 and 7 are the owner's (ADR 0014). Every frontend criterion goes through make web-test-one, which T-026 makes fail when nothing matches. Concurrency: touches web/ only; it may run in its own worktree beside a crates/server task (ADR 0013), but not beside another task that edits web/src/i18n.ts or the locale catalogues.",
+  "estimate_h": 5,
+  "notes": "Source: owner card 'App de desbloqueo' and the owner's answers of 2026-10-18 ('Just a download when the keys are inserted'). Split on 2026-11-27: the endpoint is T-098, whose scope.in fixes the request and response contract this page calls; the page's tests stub that endpoint rather than run the server. Manual criteria 5 and 7 are the owner's (ADR 0014). Every frontend criterion goes through make web-test-one, which T-026 makes fail when nothing matches. Concurrency: touches web/ only; it may run in its own worktree beside a crates/server task (ADR 0013), but not beside another task that edits web/src/i18n.ts or the locale catalogues. Readied 2026-11-27 against T-098 as built (crates/server/src/unlock_routes.rs, crates/server/tests/unlock.rs): GET /api/unlock/{id} answers 200 {\"total\":n} or 404 {\"message\":\"not found\"}; POST /api/unlock/{id} takes {\"inputs\":[...]} and answers 200 application/zip with Content-Disposition attachment; filename=\"documents.zip\", or 422 {\"message\":\"the vault could not be opened\"} identical for every cause, or the GET's 404 when closed. Do not re-derive this from the server: stub exactly these answers.",
   "log": [
     {
       "ts": "2026-10-18T18:32:02Z",
@@ -143,6 +163,18 @@
       "agent": "planner",
       "action": "note",
       "note": "Q-057 answered 2026-11-27: option (c), the compact JSON stays the canonical share form and the core learns to read it; the server bridge goes in T-099. The scope.in line on sending inputs as entered now says so. DoD unchanged: the page still sends every input byte-identical, whichever form."
+    },
+    {
+      "ts": "2026-11-27T19:34:26Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": "x"
+    },
+    {
+      "ts": "2026-11-27T19:34:36Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Correction of the entry above: its note 'x' is a placeholder the planner passed by mistake; the reason for the move to ready is this entry. Readied 2026-11-27: T-098, T-026 and T-033 are done. The DoD was re-read against T-098 as built (unlock_routes.rs, tests/unlock.rs) and tightened to it: criterion 1 now opens the page at /unlock/{id}, the address activation.rs links to, with no session; criterion 4 fixes the body as {\"inputs\":[...]} in display order; manual criterion 7 also judges the closed view, which no board draws (Q-049). Added criteria 10 (the download is documents.zip with the answered bytes, after the warning), 11 (a 404 from the GET or the POST shows the closed view, ADR 0027) and 12 (nothing entered or answered is kept in localStorage, sessionStorage or cookies, ADR 0027); make check moves to 13. adr gains 0027, estimate 4h -> 5h, manual_check rewritten for the ready state, notes carry the server's exact answers. Concurrency: web/ only; may run beside T-099 or T-100 only in its own worktree (ADR 0013)."
     }
   ],
   "design": {
