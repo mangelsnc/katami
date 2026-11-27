@@ -117,6 +117,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-11-27T21:20:00Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Verifier finding of 2026-11-27 on criterion 4 considered and not taken up: the first assertion of one_share_in_both_forms_counts_once (k-1 inputs fail) would hold even without cross-form deduplication, but the second (adding a k-th distinct share opens the vault) dies when a repeat is not dropped, so the criterion is not decorative; tightening a redundant assertion is not worth a task."
     }
   ]
 }

@@ -1,0 +1,69 @@
+{
+  "id": "T-103",
+  "title": "Hold the unlock page's double-submit guard with tests: one request per submit, and the button disabled while it is in flight",
+  "why": "The heirs' unlock page (T-034) guards against a second submit while the first is in flight, twice: submit() returns early while sending is true, and the button carries :disabled=\"sending\". T-034's verifier found on 2026-11-27 that removing both leaves every test green. The unlock is slow on purpose (the key derivation), and the people pressing the button are non-technical heirs, so a second press while nothing seems to happen is the expected behaviour, not an edge case: it would send the inputs a second time and race two answers into one page. The guard is written; nothing holds it.",
+  "scope": {
+    "in": [
+      "A test unlock_page_sends_one_request_when_submitted_twice in web/src/unlock-page.test.ts: with the POST held pending, the form's submit event fired twice produces exactly one POST; after the answer resolves, the page shows one outcome",
+      "A test unlock_submit_is_disabled_while_sending in the same file: with the POST held pending, the submit button has the disabled attribute; after a refused answer it no longer has it, so the heir can try again",
+      "Test code only: no change to web/src/components/UnlockPage.vue. If a test fails against today's component, stop and block the task"
+    ],
+    "out": [
+      "T-034's own tests and DoD: T-034 is in review",
+      "The other pages' submit buttons (login, check-in, vault creation)",
+      "A server-side guard against repeated unlocks: the unlock is stateless and repeating it changes nothing on the instance (ADR 0027)"
+    ]
+  },
+  "dod": [
+    {
+      "check": "Two submits while the first POST is pending send exactly one request",
+      "verify": "make web-test-one T=unlock_page_sends_one_request_when_submitted_twice"
+    },
+    {
+      "check": "Criterion 1's test dies when submit() loses its early return on sending",
+      "verify": "b=$(mktemp) && cp web/src/components/UnlockPage.vue \"$b\" && python3 -c \"p='web/src/components/UnlockPage.vue';s=open(p).read();t='  if (sending.value) {\\n    return\\n  }\\n';assert s.count(t)==1,'mutation target not found in UnlockPage.vue: re-point this criterion';m=s.replace(t,'',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(make web-test-one T=unlock_page_sends_one_request_when_submitted_twice 2>&1); rc=$?; cp \"$b\" web/src/components/UnlockPage.vue; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'test(s) failed'; }"
+    },
+    {
+      "check": "The submit button is disabled while the POST is pending and enabled again after a refused answer",
+      "verify": "make web-test-one T=unlock_submit_is_disabled_while_sending"
+    },
+    {
+      "check": "Criterion 3's test dies when the button loses :disabled=\"sending\"",
+      "verify": "b=$(mktemp) && cp web/src/components/UnlockPage.vue \"$b\" && python3 -c \"p='web/src/components/UnlockPage.vue';s=open(p).read();t=':disabled=\\\"sending\\\"';assert s.count(t)==1,'mutation target not found in UnlockPage.vue: re-point this criterion';m=s.replace(t,'',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(make web-test-one T=unlock_submit_is_disabled_while_sending 2>&1); rc=$?; cp \"$b\" web/src/components/UnlockPage.vue; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'test(s) failed'; }"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make verify T=T-103",
+      "expect": "before the work: 1-4 fail (the tests do not exist), 5 passes. After: 5 pass, 0 fail; git status shows UnlockPage.vue unchanged afterwards"
+    },
+    {
+      "step": "make web-test-one T=unlock_page_sends_one_request_when_submitted_twice",
+      "expect": "'1 test(s) matched ... and passed'"
+    }
+  ],
+  "depends_on": [
+    "T-034"
+  ],
+  "adr": [
+    "0017",
+    "0027"
+  ],
+  "design": {
+    "no_board": "Tests only: no markup, style or copy changes, so no artboard is implemented"
+  },
+  "estimate_h": 1,
+  "notes": "Follow-up of T-034's verification, 2026-11-27. depends_on T-034 because the test file is T-034's and T-034 is in review awaiting the owner's manual criteria: if the owner returns it, the page may change under these tests. The stubFetch helper in unlock-page.test.ts resolves at once; a pending POST needs a deferred promise in the test, resolved by hand. Criterion 1 fires the form's submit event rather than clicking the button, so the disabled attribute cannot mask the early return; criterion 3 holds the attribute separately. Anchors checked on 2026-11-27 against web/src/components/UnlockPage.vue, each once: the three lines '  if (sending.value) {', '    return', '  }' and ':disabled=\"sending\"'. Concurrency: web/ only, independent of T-100, T-101 and T-102; sequential in the main tree is cheaper than a worktree for a one-hour task.",
+  "log": [
+    {
+      "ts": "2026-11-27T21:04:10Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from T-034's verifier finding of 2026-11-27: removing the sending guard and :disabled leaves every test green. In backlog until T-034 is done."
+    }
+  ]
+}

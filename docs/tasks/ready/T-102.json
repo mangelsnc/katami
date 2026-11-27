@@ -1,0 +1,66 @@
+{
+  "id": "T-102",
+  "title": "Make docker-stray exit 0 when it lists only images, and make its checks say so when it fails instead of exiting silently",
+  "why": "scripts/docker_stray.sh ends with '[ -n \"$stray_volumes\" ] && echo ...', so whenever it finds stray images and no stray volumes the script's last status is that test's 1: make docker-stray prints a correct listing and exits 1. The planner reproduced it on 2026-11-27 with a stand-in docker on PATH that lists one stray image and no volume: full listing, rc=1. The three checks in make check-isolation (check_docker_stray_anchoring.sh, _live_worktree.sh, _dead_worktree.sh) run it as out=$(bash scripts/docker_stray.sh) under set -e, so the failure kills them before they print anything: on any host with a leftover image, make check goes red with no message. A red check nobody can read costs more than the bug it guards.",
+  "scope": {
+    "in": [
+      "docker_stray.sh exits 0 whenever it ran to the end, whichever of images and volumes it found",
+      "A new scripts/check_docker_stray_images_only.sh, wired into make check-isolation: with a stand-in docker first on PATH (a script in a temporary directory, never a real image or volume), it runs docker_stray.sh for three listings (one stray image and no volume, one stray volume and no image, one of each) and requires exit 0, the stray name in the output and the matching removal command. It prints 'docker-stray exits 0 for images only, volumes only and both OK' on success",
+      "The three existing check_docker_stray_*.sh scripts capture docker_stray.sh's status and, when it is not 0, print a line containing 'docker_stray.sh failed with status N' and its output, then exit non-zero"
+    ],
+    "out": [
+      "What counts as stray, the keep-list and the naming patterns: unchanged",
+      "Removing anything: docker_stray.sh only lists (it says why in its header)",
+      "Other scripts with the same out=$(...) under set -e pattern: only the docker-stray checks are in scope"
+    ]
+  },
+  "dod": [
+    {
+      "check": "docker_stray.sh exits 0 and lists what it found for images only, volumes only and both, against a stand-in docker",
+      "verify": "bash scripts/check_docker_stray_images_only.sh"
+    },
+    {
+      "check": "Each of the three existing docker-stray checks names docker_stray.sh's failure and its status: with 'exit 3' inserted after its set line, every one exits non-zero and prints 'docker_stray.sh failed with status 3'",
+      "verify": "b=$(mktemp) && cp scripts/docker_stray.sh \"$b\" && python3 -c \"p='scripts/docker_stray.sh';s=open(p).read();t='set -euo pipefail\\n';assert s.count(t)==1,'mutation target not found in docker_stray.sh: re-point this criterion';m=s.replace(t,t+'exit 3\\n',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { ok=0; for c in anchoring live_worktree dead_worktree; do out=$(bash scripts/check_docker_stray_$c.sh 2>&1); rc=$?; if [ $rc -eq 0 ] || ! printf '%s' \"$out\" | grep -q 'docker_stray.sh failed with status 3'; then echo \"check_docker_stray_$c.sh did not name the failure\"; ok=1; fi; done; cp \"$b\" scripts/docker_stray.sh; test $ok -eq 0; }"
+    },
+    {
+      "check": "make check-isolation runs the new check",
+      "verify": "make -n check-isolation | grep -q 'scripts/check_docker_stray_images_only.sh'"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make verify T=T-102",
+      "expect": "before the work: criteria 1-3 fail, 4 passes on a host with no stray images. After: 4 pass, 0 fail; git status shows scripts/docker_stray.sh unchanged by criterion 2's mutation"
+    },
+    {
+      "step": "make docker-stray; echo rc=$?",
+      "expect": "either 'no stray docker images or volumes' or a listing with the removal command, and rc=0 in both cases"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0013",
+    "0003"
+  ],
+  "estimate_h": 1,
+  "notes": "Found by a verification on 2026-11-27: make check failed with no message on a host with a stray image. Root cause checked by the planner the same day against today's script: the trailing '[ -n \"$stray_volumes\" ] && echo' line, not docker itself. The stand-in docker answers 'images --format {{.Repository}}' with the image name, any other 'images' call with a size, and 'volume ls' with the volume list; compose_project.sh calls no docker. Criterion 2's anchor 'set -euo pipefail' followed by a newline occurs once in scripts/docker_stray.sh (checked 2026-11-27). The checks run on the host, as the rest of check-isolation does, because they inspect the host's Docker. Concurrency: touches scripts/ and the Makefile only; can run alongside T-100 or T-101 only in its own worktree (ADR 0013), and criterion 2 temporarily edits docker_stray.sh in the tree it runs in.",
+  "log": [
+    {
+      "ts": "2026-11-27T21:04:10Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from a verifier finding of 2026-11-27 (make check red with no message). Reproduced with a stand-in docker: docker_stray.sh lists one stray image and exits 1; the checks' out=$(...) under set -e swallows it."
+    },
+    {
+      "ts": "2026-11-27T21:19:54Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": "Executable now: no dependencies. Criteria 1-3 fail on 2026-11-27 before the work (no new check; the three checks exit silently on the injected failure; not wired)."
+    }
+  ]
+}
