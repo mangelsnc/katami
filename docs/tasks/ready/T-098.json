@@ -119,6 +119,24 @@
       "agent": "implementer",
       "action": "blocked",
       "note": "Implementation committed (0c4e1f4); DoD 1-7 pass under make verify. Criterion 8 (make check) fails only in validate-tasks: branch 'opened-vault' (c7219e9, worktree ../eternia-opened-vault) holds a T-098.json that diverged from main (owner decision note plus a rewritten scope.out line, DoD unchanged), and the validator refuses two branches owning one id (ADR 0006). Every other part of make check passes. Merging or rebasing that branch is not the implementer's decision; once it lands on main, make verify T=T-098 should pass 8/8 and the task can go to review. The work matches ADR 0027 as proposed there: the unlock records nothing."
+    },
+    {
+      "ts": "2026-11-27T16:34:31Z",
+      "agent": "planner",
+      "action": "unblocked",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T16:35:13Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Unblocked: the diverged T-098.json lived on branch opened-vault, which is now merged into main (0bbcacc) and its worktree removed; make validate-tasks is clean (91 valid tasks). DoD unchanged; make verify T=T-098 should now pass 8/8."
+    },
+    {
+      "ts": "2026-11-27T16:35:13Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Share format, from the implementer's report: no accepted ADR settles which form of a share is canonical. Heirs receive compact JSON (vaults.rs:179 encode_share; ADR 0026 gap row 11 records it), while core recovery::unlock reads only the ETERNIA-SHARE-1: line (recovery.rs:14-51). The bridge as_share_text (unlock_routes.rs:176) complies with ADR 0015's Unlock section: each input is still judged alone by the core, the failure stays one opaque answer, and the response does not depend on which form was pasted. It stays as built; DoD unchanged. Whether one form becomes canonical, and whether the core should own the translation, is Q-057 (open, recommended: JSON canonical and parsed by the core). Q-057 blocks nothing here."
     }
   ]
 }

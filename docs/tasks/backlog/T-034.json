@@ -9,7 +9,8 @@
       "A warning before the download that the zip holds the documents unencrypted on this device",
       "Frontend tests through make web-test-one",
       "The page per heir-pages/Main.dc.html, Unlock-failed.dc.html, Unlock-download.dc.html and Unlock-es-phone.dc.html (ADR 0026), from the design system's UnlockForm, Field, Callout and LanguageSwitch, on the heir theme only; no placeholder that implies a share format a share does not have (ADR 0026 row 11)",
-      "The Spanish copy of the heir pages addresses the heirs as 'ustedes', never 'vosotros' (Q-050)"
+      "The Spanish copy of the heir pages addresses the heirs as 'ustedes', never 'vosotros' (Q-050)",
+      "Each input is sent exactly as entered: the page neither trims, reformats nor filters by form. T-098 accepts a share as the compact JSON the owner hands out (vaults.rs encode_share, the downloaded .json file) and as the core's ETERNIA-SHARE-1: line, and the core alone judges what is usable; which form is canonical is Q-057"
     ],
     "out": [
       "The unlock endpoint, the zip, the opaque failure, nothing on disk and nothing in the log: T-098",
@@ -52,6 +53,10 @@
       "verify": "make web-test-one T=unlock_page_in_spanish_never_uses_vosotros"
     },
     {
+      "check": "Two inputs holding the same share, one as the compact JSON of the owner's downloaded file and one as its ETERNIA-SHARE-1: line, plus a third of unrelated text with surrounding spaces, reach POST /api/unlock/{id} each byte-identical to what was entered: the page drops, trims or rewrites none of them",
+      "verify": "make web-test-one T=unlock_page_sends_inputs_as_entered"
+    },
+    {
       "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
       "verify": "make check"
     }
@@ -67,7 +72,7 @@
     },
     {
       "step": "make verify T=T-034",
-      "expect": "after the work: 7 pass, 0 fail, 2 manual awaiting the owner"
+      "expect": "after the work: 8 pass, 0 fail, 2 manual awaiting the owner"
     }
   ],
   "depends_on": [
@@ -126,6 +131,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Split on the owner's request: the server half is T-098 (unlock endpoint, crates/server), this task keeps the page in web/ and now depends on T-098, T-026 and T-033 (T-022 and T-024 are reached through T-098). Moved to T-098: old criteria 1 (zip of every document), 2 (opaque failure), 3 (nothing written to disk), 4 (inputs never logged), plus the endpoint scope lines. Kept here and renumbered: old 5->1 (one input per heir, no threshold), 6->2 (no per-input feedback), 7->3 (plaintext-on-device warning), 8->5 (owner judgement, manual), 9->6 (heir theme), 10->7 (owner visual comparison with the boards, manual), 11->8 (no vosotros), 12->9 (make check). Added 4: the page submits every input in one request to T-098's route and shows the one failure message on 422, so the one-sitting decision is executed by a test. design field, title, why, scope, manual_check, notes and estimate (7h -> 4h) updated; id kept because accepted ADRs 0021 and 0026 and T-040 name T-034 as the unlock page."
+    },
+    {
+      "ts": "2026-11-27T16:35:14Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Share format (Q-057, open): T-098 accepts a share both as the compact JSON the owner hands out (vaults.rs:179) and as the core's ETERNIA-SHARE-1: line (recovery.rs:14), bridged in unlock_routes.rs:176. Added a scope.in line that the page sends each input exactly as entered and filters by no form, and criterion 9 (unlock_page_sends_inputs_as_entered): a JSON share, the same share as a text line and unrelated text with surrounding spaces each reach the POST byte-identical, so a page that validated the prefix or trimmed would fail. make check moves from 9 to 10; manual_check now expects 8 pass, 2 manual. Q-057 blocks nothing here: either answer keeps both forms accepted."
     }
   ],
   "design": {

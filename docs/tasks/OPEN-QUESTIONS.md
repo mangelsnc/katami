@@ -89,6 +89,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-054 | Do verbatim quotations of the owner's words belong in the repository at all? | ADRs 0010, 0015, 0016, 0017, 0021, 0023, 0024, 0025; this file; `scripts/check_language.py` | **answered 2026-11-07: no.** The decision and its reasoning are recorded in neutral English; the conversation is not. The quoted-speech exemption is withdrawn |
 | Q-055 | Should every task keep its own repo-wide `make check` criterion, or should that gate live once, at verification and merge? | nothing; new tasks keep the criterion meanwhile (T-097 does) | open |
 | Q-056 | Accept ADR 0027 (an opened vault does not stay open; a late check-in closes every vault; corrects 0023 clause 5)? | T-062's readiness; clause 5 of ADR 0023 | open |
+| Q-057 | Which form of a share is canonical: the compact JSON the owner hands out, or the core's `ETERNIA-SHARE-1:` line, and where is the other one translated? | nothing; T-098 and T-034 accept both forms meanwhile | open |
 
 ## ADRs awaiting acceptance
 
@@ -1820,4 +1821,52 @@ Recommendations below are the planner's. They are not decisions.
   2026-11-27 and the late veto chosen in ADR 0023; (b) would undo a choice the
   owner made and did not revisit.
 * **Blocks:** T-062 may not be readied until this is answered. Nothing else.
+* **Status:** open
+
+### Q-057 Which form of a share is canonical, and who translates the other?
+
+* **Where it is recorded:** T-098 and T-034 logs (2026-11-27); this entry.
+* **The facts:** a share exists in two encodings of the same `Share` record.
+  * The owner hands each heir **compact JSON**: `encode_share` in
+    `crates/server/src/vaults.rs` (line 179), downloaded as
+    `<vault>-share-<heir_id>.json` (`web/src/components/VaultSecrets.vue`,
+    line 51). Accepted ADR 0026 gap row 11 records this as the share's format,
+    and the `Share` rustdoc (`crates/core/src/threshold.rs`, lines 29-35)
+    says its metadata travels in clear so a holder can read what the share is
+    about.
+  * The core's `recovery::unlock` reads only the **one-line text form**,
+    `ETERNIA-SHARE-1:` plus base64url of the same JSON
+    (`crates/core/src/recovery.rs`, lines 14-51), built to survive email and
+    print with a versioned prefix.
+  * T-098 bridges the two in the server: `as_share_text` in
+    `crates/server/src/unlock_routes.rs` (line 176) rewrites an input
+    that parses as a JSON share into the text form and passes anything else
+    through; the core alone judges usability. This complies with ADR 0015's
+    Unlock section (each input judged on its own, one opaque failure) and adds
+    no oracle: the response does not depend on which form was pasted.
+* **What is not settled:** no accepted ADR says which form is canonical. ADR
+  0015 asks for "a line of text and a downloadable file", which compact JSON
+  satisfies, and nothing names the text form at all. The bridge is correct,
+  but the knowledge of what a share looks like now lives in two crates.
+* **Options:**
+  * (a) Leave it: JSON is handed out, the server translates, both forms are
+    accepted. No work.
+  * (b) The text line becomes canonical: `vaults.rs` hands out
+    `ETERNIA-SHARE-1:` lines (a `.txt` download), ADR 0026 row 11 is amended,
+    and the server bridge stays only for shares already handed out. The heir
+    can no longer read their own name, date or split on the share without a
+    tool, against the `Share` rustdoc and ADR 0012's point that a holder can
+    tell whether a share belongs to the current split.
+  * (c) JSON stays canonical and the core learns it: `recovery::unlock` (or
+    `share_from_text`) accepts both forms, with core tests for each and for
+    their equivalence; the server bridge is removed. One crate owns the share
+    format; no accepted ADR changes. A small task in `crates/core` and
+    `crates/server`, under ADR 0020's mutation cadence.
+  **Recommended: (c).** The readable form is what accepted ADRs and the
+  rustdoc already describe, and the format belongs to the engine, not to the
+  HTTP layer. (a) is acceptable for the contest; (b) costs the heirs
+  readability for a robustness the JSON line already mostly has.
+* **Blocks:** nothing. T-098 ships the bridge as built; T-034 sends inputs as
+  entered and must not filter by form (its scope and criterion 9). A task for
+  (b) or (c) is written once this is answered.
 * **Status:** open
