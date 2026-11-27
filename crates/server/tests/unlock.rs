@@ -14,7 +14,8 @@ use std::time::Duration;
 use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
 use axum::response::Response;
-use eternia_core::threshold::{split, SplitParams};
+use eternia_core::recovery::share_to_text;
+use eternia_core::threshold::{split, Share, SplitParams};
 use eternia_core::DataKey;
 use eternia_server::check_in::ProviderSet;
 use eternia_server::config::Config;
@@ -214,9 +215,12 @@ impl Fixture {
 
     fn add_documents(&self, vault: &Vault, documents: &[(&str, &str)]) {
         let store = Store::open(self.directory.path()).expect("the data directory opens");
+        let key = store
+            .open_vault(&vault.id, &vault.password)
+            .expect("the fixture opens its vault");
         for (title, body) in documents {
             store
-                .add_document(&vault.id, &vault.password, title, body)
+                .add_document_with(&vault.id, &key, title, body)
                 .expect("the fixture adds its document");
         }
     }
@@ -401,6 +405,103 @@ async fn unlock_zip_entry_names_are_flat_and_unique() {
         assert!(
             seen.insert(name.to_lowercase()),
             "{name} collides with another entry, even ignoring case"
+        );
+    }
+}
+
+/// Microsoft's *Naming Files, Paths, and Namespaces*: names Windows reserves
+/// for devices, with or without an extension.
+fn is_reserved_on_windows(base: &str) -> bool {
+    let base = base.to_uppercase();
+    if ["CON", "PRN", "AUX", "NUL"].contains(&base.as_str()) {
+        return true;
+    }
+    ["COM", "LPT"].iter().any(|device| {
+        base.strip_prefix(device).is_some_and(|rest| {
+            let mut chars = rest.chars();
+            matches!(
+                (chars.next(), chars.next()),
+                (Some('0'..='9' | '¹' | '²' | '³'), None)
+            )
+        })
+    })
+}
+
+#[tokio::test]
+async fn unlock_zip_entry_names_are_safe_on_windows() {
+    let fixture = Fixture::new().await;
+    let vault = fixture.vault("Papers").await;
+    let documents = [
+        ("a*b", "asterisk"),
+        ("a?b", "question mark"),
+        ("a\"b", "double quote"),
+        ("a<b", "less than"),
+        ("a>b", "greater than"),
+        ("a|b", "pipe"),
+        ("a_b", "already an underscore"),
+        ("CON", "console"),
+        ("prn", "printer"),
+        ("Aux.txt", "auxiliary with an extension"),
+        ("nul.tar", "null with an extension"),
+        ("COM1", "serial port"),
+        ("com9.log", "serial port with an extension"),
+        ("COM0", "serial port zero"),
+        ("Com¹", "serial port superscript"),
+        ("LPT1", "parallel port"),
+        ("lpt9", "parallel port lower case"),
+        ("lpt³.doc", "parallel port superscript"),
+        ("COM² ", "serial port superscript with a trailing space"),
+        ("Con ", "console with a trailing space"),
+        ("CON .txt", "console with a space before the extension"),
+        ("_CON", "already prefixed"),
+        ("ends with dots...", "trailing dots"),
+        ("ends with spaces   ", "trailing spaces"),
+        ("mixed . . ", "trailing dots and spaces"),
+        ("CONSOLE", "not reserved, only starts like it"),
+        ("COM10", "not reserved, two digits"),
+    ];
+    fixture.add_documents(&vault, &documents);
+    fixture.activate();
+
+    let response = send(
+        &fixture.instance,
+        post_unlock(&vault.id, &vault.shares[..2]),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let entries = entries(&body_bytes(response).await);
+
+    let mut bodies: Vec<Vec<u8>> = entries.iter().map(|(_, b)| b.clone()).collect();
+    bodies.sort();
+    assert_eq!(
+        bodies,
+        sorted_bodies(&documents),
+        "every document has its own entry"
+    );
+
+    let mut seen = BTreeSet::new();
+    for (name, _) in &entries {
+        for c in ['*', '?', '"', '<', '>', '|'] {
+            assert!(!name.contains(c), "{name} carries {c}");
+        }
+        let base = name.split('.').next().expect("split yields a part");
+        assert!(
+            !is_reserved_on_windows(base.trim_end_matches(' ')),
+            "{name} is a reserved device name on Windows"
+        );
+        assert!(
+            !name.ends_with('.') && !name.ends_with(' '),
+            "{name} ends in a dot or a space"
+        );
+        assert!(
+            seen.insert(name.to_lowercase()),
+            "{name} collides with another entry, even ignoring case"
+        );
+    }
+    for kept in ["CONSOLE.txt", "COM10.txt"] {
+        assert!(
+            entries.iter().any(|(name, _)| name == kept),
+            "{kept} is not reserved and keeps its name"
         );
     }
 }
@@ -614,9 +715,18 @@ async fn unlock_inputs_never_reach_the_log() {
         .finish();
     let _guard = tracing::subscriber::set_default(subscriber);
 
+    let texts: Vec<String> = vault
+        .shares
+        .iter()
+        .map(|share| {
+            share_to_text(&serde_json::from_str::<Share>(share).expect("a share in JSON"))
+                .expect("a share has a text form")
+        })
+        .collect();
+
     let opened = send(
         &fixture.instance,
-        post_unlock(&vault.id, &vault.shares[..2]),
+        post_unlock(&vault.id, &[texts[0].clone(), vault.shares[1].clone()]),
     )
     .await;
     assert_eq!(opened.status(), StatusCode::OK);
@@ -632,7 +742,11 @@ async fn unlock_inputs_never_reach_the_log() {
         log.contains("unlock: a vault was opened"),
         "the capture holds the unlock's own event, so an empty one cannot pass:\n{log}"
     );
-    for share in &vault.shares {
+    for (share, text) in vault.shares.iter().zip(&texts) {
+        assert!(
+            !log.contains(text.as_str()),
+            "the log carries a share in its text form:\n{log}"
+        );
         let material: serde_json::Value = serde_json::from_str(share).unwrap();
         let data = material["data"]
             .as_str()

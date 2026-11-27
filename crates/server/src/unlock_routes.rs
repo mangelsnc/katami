@@ -1,5 +1,5 @@
-//! The unlock address of a vault (ADR 0015's *Unlock*, ADR 0016's
-//! *Activation*).
+//! The unlock address of a vault (ADR 0015's *Unlock*), open once the switch
+//! has activated (ADR 0023).
 //!
 //! Until the switch has activated, this address answers **exactly** as an
 //! address with an id no vault has. That is a scanner defence, not a
@@ -196,17 +196,18 @@ fn archive(documents: &[Document]) -> Option<Vec<u8>> {
 /// Longest title kept in an entry name, in characters.
 const MAX_STEM: usize = 100;
 
-/// A flat, unique file name for a document's title.
+/// A flat, unique file name for a document's title, extractable on Windows.
 ///
 /// Titles are free text and an archive name is a path to whatever extracts
 /// it, so separators of both kinds and parent references are removed rather
-/// than trusted to the heir's unzip tool. Uniqueness ignores case, because
-/// the heir's file system may.
+/// than trusted to the heir's unzip tool. Characters Windows forbids are
+/// replaced, and a reserved device name is prefixed. Uniqueness ignores case,
+/// because the heir's file system may.
 fn entry_name(title: &str, taken: &mut HashSet<String>) -> String {
     let mut stem: String = title
         .chars()
         .map(|c| match c {
-            '/' | '\\' | ':' => '_',
+            '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
             c if c.is_control() => '_',
             c => c,
         })
@@ -216,7 +217,13 @@ fn entry_name(title: &str, taken: &mut HashSet<String>) -> String {
         stem = stem.replace("..", "_");
     }
     let stem = stem.trim_matches(|c: char| c == '.' || c.is_whitespace());
-    let stem = if stem.is_empty() { "document" } else { stem };
+    let stem = if stem.is_empty() {
+        "document".to_string()
+    } else if is_windows_device(stem.split('.').next().unwrap_or(stem).trim_end()) {
+        format!("_{stem}")
+    } else {
+        stem.to_string()
+    };
 
     let mut name = format!("{stem}.txt");
     let mut copy = 2;
@@ -225,4 +232,22 @@ fn entry_name(title: &str, taken: &mut HashSet<String>) -> String {
         copy += 1;
     }
     name
+}
+
+/// Whether Windows reserves `base` for a device, which it does whatever
+/// extension follows (Microsoft, *Naming Files, Paths, and Namespaces*).
+fn is_windows_device(base: &str) -> bool {
+    let base = base.to_uppercase();
+    match base.as_str() {
+        "CON" | "PRN" | "AUX" | "NUL" => true,
+        _ => ["COM", "LPT"].iter().any(|device| {
+            base.strip_prefix(device).is_some_and(|port| {
+                let mut chars = port.chars();
+                matches!(
+                    (chars.next(), chars.next()),
+                    (Some('0'..='9' | '\u{b9}' | '\u{b2}' | '\u{b3}'), None)
+                )
+            })
+        }),
+    }
 }

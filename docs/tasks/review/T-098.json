@@ -183,6 +183,18 @@
       "agent": "human",
       "action": "note",
       "note": "Owner decision 2026-11-27: zip entry names unsafe on Windows (the characters * ? \" < > |, reserved device names, trailing dots and spaces) are handled within this task. Q-057 answered (c): JSON stays the canonical share form and the core reads it; the server bridge is removed in a follow-up task."
+    },
+    {
+      "ts": "2026-11-27T18:50:04Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T19:07:05Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Addresses the verifier return and the planner's criteria 7-9. Criterion 7: unlock_inputs_never_reach_the_log now posts one share in its ETERNIA-SHARE-1: text form and one as JSON, and asserts share_to_text of every share is absent from the log as well as its JSON and data field. Criterion 8: entry_name replaces * ? \" < > | with '_' and prefixes '_' when the part of the stem before the first dot, trailing whitespace trimmed, is a Windows device name (CON, PRN, AUX, NUL, COM/LPT plus 0-9 or superscript 1-3, any case); names always end in '.txt', so they never end in a dot or space. New test unlock_zip_entry_names_are_safe_on_windows covers the listed titles plus COM0, Com1-superscript, COM2-superscript, lpt3-superscript.doc, _CON, and the controls CONSOLE and COM10 keeping their names. The module header now cites ADR 0023 instead of the superseded 0016. The test fixture opens the vault key once per batch of documents (open_vault + add_document_with) so the 27-document test does not run one KDF per document. Mutation probes, all killed: each of the six characters dropped, each device name dropped, COM/LPT dropped, '0' and each superscript dropped, trim_end removed, case-sensitive comparison, whole stem instead of the part before the first dot, no prefix, any port suffix accepted; a trace of the raw request inputs before conversion kills criterion 7's test, and criterion 9's own mutation kills it. make verify T=T-098: 10 pass, 0 fail, 0 manual. Not done: the deferred verifier observations (full Unicode case folding, empty directories in criterion 6's snapshot) stay out of scope as the notes say."
     }
   ]
 }
