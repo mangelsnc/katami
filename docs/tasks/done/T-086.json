@@ -50,12 +50,12 @@
       "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   a well-formed design and the exempt tasks raise nothing'"
     },
     {
-      "check": "On the live tree, unregistering owner-console/CreateVault.dc.html from pins.json makes make validate-tasks fail on T-089 with 'unknown artboard': the rule reads the real registry and the real tasks, not only fixtures",
-      "verify": "test -f docs/design/pins.json && b=$(mktemp) && cp docs/design/pins.json \"$b\" && { if python3 -c \"import json;p='docs/design/pins.json';s=open(p).read();d=json.loads(s);bs=d['artifacts']['owner-console']['boards'];assert 'CreateVault.dc.html' in bs,'mutation did not apply: CreateVault.dc.html is not a registered board';bs.remove('CreateVault.dc.html');m=json.dumps(d,indent=2);assert m!=s,'mutation did not apply';open(p,'w').write(m)\"; then out=$(make validate-tasks 2>&1); rc=$?; else out='mutation did not apply'; rc=0; fi; cp \"$b\" docs/design/pins.json; rm -f \"$b\"; test $rc -ne 0 && echo \"$out\" | grep 'T-089' | grep -q 'unknown artboard'; }"
+      "check": "The rule reads the real registry and real tasks: on a copy of the repository's validator, pins.json and live task tree, plus one fixture open task under ADR 0017 naming owner-console/CreateVault.dc.html, unregistering that board from the copied pins.json makes validation fail on the fixture with 'unknown artboard' (re-keyed from T-089 to a fixture on 2026-11-27, because a done task is exempt from the rule)",
+      "verify": "r=$(mktemp -d) && mkdir -p \"$r/docs/design\" && cp -r scripts \"$r/scripts\" && cp docs/design/pins.json \"$r/docs/design/pins.json\" && cp -r docs/tasks \"$r/docs/tasks\" && python3 -c \"import json,sys;r=sys.argv[1];p=r+'/backlog/T-90860.json';json.dump({'id':'T-90860','title':'Fixture: an open frontend task','why':'fixture','scope':{'in':['fixture'],'out':[]},'dod':[{'check':'fixture','verify':'true'}],'manual_check':[{'step':'true','expect':'nothing'},{'step':'true','expect':'nothing'}],'adr':['0017'],'design':{'boards':['owner-console/CreateVault.dc.html'],'tokens':['ink']},'log':[{'ts':'2026-01-01T00:00:00Z','agent':'planner','action':'created','note':'fixture'}]},open(p,'w'))\" \"$r/docs/tasks\" && python3 -c \"import json,sys;p=sys.argv[1];s=open(p).read();d=json.loads(s);bs=d['artifacts']['owner-console']['boards'];assert 'CreateVault.dc.html' in bs,'mutation did not apply: CreateVault.dc.html is not a registered board';bs.remove('CreateVault.dc.html');m=json.dumps(d,indent=2);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" \"$r/docs/design/pins.json\" && { out=$(python3 \"$r/scripts/tasks.py\" validate \"$r/docs/tasks\" 2>&1); rc=$?; rm -rf \"$r\"; test $rc -ne 0 && echo \"$out\" | grep 'T-90860' | grep -q \"unknown artboard 'owner-console/CreateVault.dc.html'\"; }"
     },
     {
-      "check": "On a copy of the live tree, deleting T-088's 'design' field makes validation fail on T-088 with \"has no 'design'\"",
-      "verify": "t=$(mktemp -d) && cp -r docs/tasks/. \"$t\" && python3 -c \"import json,sys,glob;fs=[f for s in ('backlog','ready','in-progress','review','blocked') for f in glob.glob(sys.argv[1]+'/'+s+'/T-088.json')];assert len(fs)==1,'mutation did not apply: T-088 is not an open task';p=fs[0];d=json.load(open(p));assert 'design' in d,'mutation did not apply: T-088 has no design field';del d['design'];open(p,'w').write(json.dumps(d,indent=2))\" \"$t\" && { out=$(python3 scripts/tasks.py validate \"$t\" 2>&1); rc=$?; rm -rf \"$t\"; test $rc -ne 0 && echo \"$out\" | grep 'T-088' | grep -q \"has no 'design'\"; }"
+      "check": "On a copy of the live task tree, a fixture open task under ADR 0017 with no 'design' field makes validation fail on that task with \"has no 'design'\" (re-keyed from T-088 to a fixture on 2026-11-27, because a done task is exempt from the rule)",
+      "verify": "t=$(mktemp -d) && cp -r docs/tasks/. \"$t\" && python3 -c \"import json,sys;r=sys.argv[1];p=r+'/backlog/T-90860.json';json.dump({'id':'T-90860','title':'Fixture: an open frontend task','why':'fixture','scope':{'in':['fixture'],'out':[]},'dod':[{'check':'fixture','verify':'true'}],'manual_check':[{'step':'true','expect':'nothing'},{'step':'true','expect':'nothing'}],'adr':['0017'],'log':[{'ts':'2026-01-01T00:00:00Z','agent':'planner','action':'created','note':'fixture'}]},open(p,'w'))\" \"$t\" && { out=$(python3 scripts/tasks.py validate \"$t\" 2>&1); rc=$?; rm -rf \"$t\"; test $rc -ne 0 && echo \"$out\" | grep 'T-90860' | grep -q \"has no 'design'\"; }"
     },
     {
       "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
@@ -153,6 +153,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-11-27T12:46:30Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Criteria 8 and 9 re-keyed after the PR #22 review found them inert, following the T-008 precedent for a done task. Both anchored on a named task being open (T-089, T-088) and the design rule exempts done tasks, so once those closed, 8 matched nothing and 9 failed its own guard. Both now add a fixture open task T-90860 under ADR 0017 to a temporary copy of the live task tree, so they cannot go stale when any real task closes. Criterion 8 also stopped mutating the live docs/design/pins.json: it copies scripts/, pins.json and the task tree into a temporary root, unregisters CreateVault.dc.html there and runs the copied validator, which still proves the rule reads pins.json at its real path. Checked 2026-11-27: both pass; 8 fails with the unknown-board branch of design_problems disabled, 9 with the ADR 0017 'has no design' branch disabled."
     }
   ]
 }

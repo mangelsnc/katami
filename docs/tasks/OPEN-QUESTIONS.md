@@ -87,6 +87,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-042 | Spanish quotations in ADRs: an exception to ADR 0010, or teach the check? | `make check` on main, therefore every task's last criterion | **answered 2026-11-07**: teach the check; then **superseded the same day by Q-054**, which removed every quotation, so the exemption was withdrawn |
 | Q-043 | How is a no-network test expressed, now Compose v5 removed `--network`? | T-063 criterion 5, and any later no-network guard | **answered 2026-11-07**: preinstall `rustfmt` and `clippy` in `docker/Dockerfile.dev` and use `docker run --network none`. Applied as `make test-offline` |
 | Q-054 | Do verbatim quotations of the owner's words belong in the repository at all? | ADRs 0010, 0015, 0016, 0017, 0021, 0023, 0024, 0025; this file; `scripts/check_language.py` | **answered 2026-11-07: no.** The decision and its reasoning are recorded in neutral English; the conversation is not. The quoted-speech exemption is withdrawn |
+| Q-055 | Should every task keep its own repo-wide `make check` criterion, or should that gate live once, at verification and merge? | nothing; new tasks keep the criterion meanwhile (T-097 does) | open |
 
 ## ADRs awaiting acceptance
 
@@ -1741,3 +1742,32 @@ Recommendations below are the planner's. They are not decisions.
   what is written from now on.
 * **Blocks:** nothing. It binds every future ADR, question entry and document.
 * **Status:** **answered 2026-11-07, applied**
+
+### Q-055 One repo-wide `make check` per task, or one shared gate?
+
+* **Where it is recorded:** this entry; `docs/tasks/SCHEMA.md` (a full-suite
+  command is valid once per DoD); raised by the PR #22 review.
+* **The question:** 83 task files carry a `make check` criterion, twelve of
+  them moved to `done` by PR #22. One condition unrelated to any of them -- the
+  macOS ownership precondition fixed by T-097 -- turned all twelve DoDs red at
+  once, and re-verifying each closed task then reports a failure that belongs
+  to none of them. The same gate is already a standing merge condition in
+  `CLAUDE.md` (the orchestrator merges only when `make check` is green), so the
+  per-task criterion duplicates it.
+* **Options:**
+  (a) keep it as it is: every DoD ends with `make check`;
+  (b) the gate lives once: the verifier runs `make check` on every
+  verification and the orchestrator merges only on green, as `CLAUDE.md`
+  already requires; new tasks stop carrying it, open tasks drop it when next
+  readied, done tasks keep theirs as the record of how they were verified, and
+  `make validate-tasks` rejects it in a new DoD;
+  (c) keep it in every DoD, but `make verify` on a `done` task skips generic
+  criteria, so re-verifying closed work measures only its own properties.
+  **Recommended: (b).** It is the one that makes a red DoD mean something about
+  its task; the cost is that a DoD alone no longer shows the whole repository
+  was green when the task closed, so the verifier's pass note has to say it ran
+  `make check` and on which host. (c) keeps the duplication and only hides it
+  on re-verification.
+* **Blocks:** nothing. Until it is answered new tasks keep the criterion, as
+  T-097 does.
+* **Status:** open

@@ -133,6 +133,18 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-11-27T12:49:27Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "PR #22 review (2026-11-27): on Docker Desktop for macOS a container writes bind-mounted files as the host user, so the ownership precondition this task added to scripts/check_worktree_clean_removes_volumes.sh never holds there, and the check (with make check-isolation and make check) fails on the owner's Mac. T-097 widens the check to both host shapes; its criteria are written to pass here and on the Mac. After T-097, criteria 3 and 4 here pass on both hosts. Criteria 5, 6 and 7 assert a tree holding a file not owned by the invoking user, which Docker Desktop cannot produce, so they fail there by nature and stay Linux-host criteria: making them skip on such a host would let them pass without verifying anything. Nothing in this task's DoD is changed; its notes already said those criteria fail loudly on Docker Desktop."
+    },
+    {
+      "ts": "2026-11-27T12:49:33Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Correction to the previous note: not all of T-097's criteria pass on the Mac. Its criteria 1, 3, 4 and 6 are host-independent (1, 3 and 4 simulate the Mac on Linux); its criteria 2 and 5 hold the root-owned case on a Linux host and fail on Docker Desktop for the same reason as criteria 5-7 here. What T-097 makes pass on both hosts is the check script itself, and with it make check-isolation."
     }
   ]
 }

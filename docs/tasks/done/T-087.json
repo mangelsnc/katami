@@ -24,12 +24,12 @@
   },
   "dod": [
     {
-      "check": "The three files under web/src/design/ have exactly the SHA-256 of the pinned export (tokens.css after deleting its four @font-face lines)",
-      "verify": "python3 -c \"import hashlib;H={'web/src/design/tokens.json': '8aa5492f60a709205ed913a294fd6aa3e61ebae0505dfaab9979dcf041648068', 'web/src/design/bundle.css': 'c2568c35f96517700e30959d173cee88423e26cfe1325fcc0b9cb2bb564bf682', 'web/src/design/tokens.css': '824823b01d68160927d8832b54d607d94f8d27168f43b95793eb7b46c7e11b43'};bad={p:hashlib.sha256(open(p,'rb').read()).hexdigest() for p in H if hashlib.sha256(open(p,'rb').read()).hexdigest()!=H[p]};assert not bad,bad\""
+      "check": "The three files under web/src/design/ are the pinned export byte for byte: tokens.json and bundle.css whole, and tokens.css once every line starting with '@font-face' is removed (T-087 deleted the export's four remote font lines; T-092 later added four of its own for the vendored fonts, which are not part of the export)",
+      "verify": "python3 -c \"import hashlib;H={'web/src/design/tokens.json': '8aa5492f60a709205ed913a294fd6aa3e61ebae0505dfaab9979dcf041648068', 'web/src/design/bundle.css': 'c2568c35f96517700e30959d173cee88423e26cfe1325fcc0b9cb2bb564bf682', 'web/src/design/tokens.css': '824823b01d68160927d8832b54d607d94f8d27168f43b95793eb7b46c7e11b43'};r=lambda p:open(p,'rb').read();x=lambda p:b''.join(l for l in r(p).splitlines(True) if not l.startswith(b'@font-face')) if p.endswith('tokens.css') else r(p);bad={p:hashlib.sha256(x(p)).hexdigest() for p in H if hashlib.sha256(x(p)).hexdigest()!=H[p]};assert not bad,bad\""
     },
     {
-      "check": "docs/design/pins.json records the same three hashes under 'files', and each matches the file on disk",
-      "verify": "python3 -c \"import json,hashlib;f=json.load(open('docs/design/pins.json'))['files'];H={'web/src/design/tokens.json': '8aa5492f60a709205ed913a294fd6aa3e61ebae0505dfaab9979dcf041648068', 'web/src/design/bundle.css': 'c2568c35f96517700e30959d173cee88423e26cfe1325fcc0b9cb2bb564bf682', 'web/src/design/tokens.css': '824823b01d68160927d8832b54d607d94f8d27168f43b95793eb7b46c7e11b43'};assert f==H,f;assert all(hashlib.sha256(open(p,'rb').read()).hexdigest()==h for p,h in f.items())\""
+      "check": "docs/design/pins.json records under 'files' exactly the three hashes of the files as they stand (tokens.css whole, b230a562..., with T-092's four @font-face lines), and each matches the file on disk",
+      "verify": "python3 -c \"import json,hashlib;f=json.load(open('docs/design/pins.json'))['files'];H={'web/src/design/tokens.json': '8aa5492f60a709205ed913a294fd6aa3e61ebae0505dfaab9979dcf041648068', 'web/src/design/bundle.css': 'c2568c35f96517700e30959d173cee88423e26cfe1325fcc0b9cb2bb564bf682', 'web/src/design/tokens.css': 'b230a5622b9e8fa30218a0e8f6eb4def4ee377a0d4d3095d134526b138a76c35'};assert f==H,f;bad=[p for p,h in f.items() if hashlib.sha256(open(p,'rb').read()).hexdigest()!=h];assert not bad,bad\""
     },
     {
       "check": "make check-design-tokens passes on the live tree: the rewritten stylesheet and every component carry no literal",
@@ -98,12 +98,12 @@
       "expect": "before the work: fails, listing web/src/style.css lines such as '--ink: #1b1b1f' and 'padding: 2rem 1rem'. After: passes and says how many files it scanned"
     },
     {
-      "step": "sha256sum web/src/design/*",
-      "expect": "after the work: bundle.css c2568c35..., tokens.css 824823b0..., tokens.json 8aa5492f..."
+      "step": "sha256sum web/src/design/*.css web/src/design/*.json",
+      "expect": "bundle.css c2568c35..., tokens.css b230a562..., tokens.json 8aa5492f... (tokens.css is the export's 824823b0... plus the four @font-face lines T-092 added for the vendored fonts; criterion 1 hashes it without them)"
     },
     {
       "step": "make run, then open the instance in a browser and log in",
-      "expect": "after the work: the same screens as before, now on the warm paper background (#f5f3ee) with deep green primary buttons; layout unchanged, system fonts"
+      "expect": "after the work: the same screens as before, now on the warm paper background (#f5f3ee) with deep green primary buttons; layout unchanged, and, since T-092, the vendored fonts instead of system fonts"
     }
   ],
   "depends_on": [
@@ -173,6 +173,18 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-11-27T12:46:29Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Criteria 1 and 2 repaired after the PR #22 review found them stale, following the T-008 precedent for a done task (the criterion is corrected, the work is not reopened: nothing was wrong with it). T-087 was green on its own commit; T-092 then added four @font-face lines for the vendored fonts to web/src/design/tokens.css and repinned it in docs/design/pins.json to b230a562..., leaving both criteria on the old 824823b0.... Criterion 1 now does what its text always said: it drops every line starting with @font-face before hashing tokens.css, so it still holds the file to the pinned export byte for byte (824823b0... measured 2026-11-27 on the current file). Criterion 2 now agrees with pins.json: tokens.css b230a562..., the other two hashes unchanged, each matching disk. Checked 2026-11-27: both pass; criterion 1 fails when a token line in tokens.css or bundle.css changes, and still passes when a further @font-face line is added (by design); criterion 2 fails on the stale pin in pins.json and on any drift of tokens.css."
+    },
+    {
+      "ts": "2026-11-27T12:46:45Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "manual_check steps 2 and 3 brought up to date with T-092, nothing else changed: step 2 expected tokens.css 824823b0... and ran sha256sum over web/src/design/*, which now errors on the fonts/ directory; it now hashes the .css and .json files and expects b230a562... (verified 2026-11-27). Step 3 said system fonts; the instance now uses the vendored fonts."
     }
   ]
 }

@@ -86,8 +86,8 @@
       "verify": "make web-test-one T=vault_rows_say_all_heirs_when_every_heir_is_needed"
     },
     {
-      "check": "web/src/locales/es.json contains no 'caja fuerte' or 'cajas fuertes' in any case, and each Spanish string that said it on 2026-11-08 (create.*, secrets.*, switch.activated.what and switch.activated.checkIn, fifteen keys) still exists and says 'bóveda'",
-      "verify": "python3 -c \"import json,re,functools;t=open('web/src/locales/es.json',encoding='utf-8').read();d=json.loads(t);bad=re.findall(r'cajas?\\s+fuertes?',t,re.I);assert not bad,'caja fuerte remains: '+str(len(bad));ks=['create.title', 'create.name', 'create.threshold', 'create.thresholdExplained', 'create.thresholdTooLow', 'create.submit', 'create.failed', 'secrets.password.title', 'secrets.password.purpose', 'secrets.destruction.purpose', 'secrets.destruction.keeper', 'secrets.share.purpose', 'secrets.share.keeper', 'switch.activated.what', 'switch.activated.checkIn'];get=lambda k:functools.reduce(lambda o,x:o[x],k.split('.'),d);miss=[k for k in ks if 'bóveda' not in get(k).lower()];assert not miss,'no bóveda in '+', '.join(miss)\""
+      "check": "web/src/locales/es.json contains no 'caja fuerte' or 'cajas fuertes' in any case, and each Spanish string that said it on 2026-11-08 and still names the vault says 'bóveda': fourteen keys (create.*, secrets.*, switch.activated.what and switch.activated.checkIn), with create.thresholdTooLow under its T-089 name create.tooFewHeirs. The fifteenth, create.threshold, became create.thresholdTitle in T-089 and no longer names the vault at all, so only the no-'caja fuerte' half covers it",
+      "verify": "python3 -c \"import json,re,functools;t=open('web/src/locales/es.json',encoding='utf-8').read();d=json.loads(t);bad=re.findall(r'cajas?\\s+fuertes?',t,re.I);assert not bad,'caja fuerte remains: '+str(len(bad));ks=['create.title', 'create.name', 'create.thresholdExplained', 'create.tooFewHeirs', 'create.submit', 'create.failed', 'secrets.password.title', 'secrets.password.purpose', 'secrets.destruction.purpose', 'secrets.destruction.keeper', 'secrets.share.purpose', 'secrets.share.keeper', 'switch.activated.what', 'switch.activated.checkIn'];assert len(set(ks))==14,len(set(ks));get=lambda k:functools.reduce(lambda o,x:o[x],k.split('.'),d);miss=[k for k in ks if 'bóveda' not in get(k).lower()];assert not miss,'no bóveda in '+', '.join(miss)\""
     },
     {
       "check": "Logged in with vaults and a switch state that shows the check-in button (on track and activated), the rendered dashboard has exactly one .et-btn--primary, Create a vault, and the switch panel's check-in button (data-testid switch-check-in) has the classes et-btn and et-btn--secondary and not et-btn--primary",
@@ -269,6 +269,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-11-27T12:46:29Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Criterion 14 repaired after the PR #22 review found it raising KeyError, following the T-008 precedent for a done task. T-089 renamed create.thresholdTooLow to create.tooFewHeirs (still says bóveda: renamed in the list) and replaced create.threshold with create.thresholdTitle, whose copy ('Cuántos herederos tienen que reunirse') no longer names the vault at all; requiring bóveda there would demand a wording T-089 changed with the owner's confirmation, so that key leaves the list and stays covered by the no-'caja fuerte' half, which scans the whole file. The list is now fourteen keys and asserts its size. Checked 2026-11-27: passes; fails with a 'caja fuerte' put back anywhere and with create.tooFewHeirs losing 'bóveda'."
     }
   ]
 }
