@@ -1,0 +1,69 @@
+{
+  "id": "T-104",
+  "title": "The cross-branch id check treats a task copied to another branch as the same task, not as a reused id",
+  "why": "branch_conflicts in scripts/tasks.py reports a T-NNN.json as two tasks under one id when both the working tree and a local branch changed it from the merge base's version. When the id did not exist at the merge base, the common version is empty, so any later difference reads as a conflict. That is exactly what a copy of main's history produces: a branch rebuilt from main's commits for a pull request (so it shares an older merge base with main) carries the same task file byte for byte, and the first state transition of that task on main makes make validate-tasks, and through it make check and the harness test 'the repo tasks validate', fail. On 2026-11-27 this blocked T-101 with all its own work done: the local branch heir-unlock, a copy pushed for PR #24 sharing only 1d098a7 with main, held the ready copy of T-101 while main moved it. The same would have hit T-102 and T-103, and recurs every time a pull-request branch is a copy rather than an ancestor. The check exists for a real hazard (ADR 0006: two different tasks behind one id), so the fix must keep reporting that while recognising a copy.",
+  "scope": {
+    "in": [
+      "In branch_conflicts (scripts/tasks.py): when the merge base holds no version of the id, a content that the id has had on both sides since the merge base (looked up by id across every state directory, in the working tree's history up to HEAD and in the branch's history) acts as the common version, and the existing rule then applies unchanged: no report while either side still equals the common version, a report when both moved from it or when the two sides never shared a content",
+      "Four new fixture-repo tests in scripts/test_tasks.py, registered under 'Cross-branch ids' in __main__, with exactly these check names: 'a task copied to another branch and moved on main is not reported', 'a task copied to another branch and moved there is not reported', 'a copied task moved on both branches is still reported', 'two tasks added under one id after the merge base are reported'. The copy is made as in the incident: the same file committed separately on each side after the branch point, not by a merge",
+      "The existing tests 'an id reused on another branch is reported' and 'next-task skips an id taken on another branch' keep passing unchanged"
+    ],
+    "out": [
+      "Reading remote branches: the check stays on local branches, which is what an agent's working tree can actually merge",
+      "Any change to next-task's id allocation",
+      "Reconciling PR #24 or any other branch's task files",
+      "A different policy for a task moved on both sides: it stays a report (a merge would conflict on the log, CLAUDE.md 'Never assign the same task to two worktrees')"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A task committed identically on main and on a branch after their merge base, then moved on main, is not reported",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   a task copied to another branch and moved on main is not reported'"
+    },
+    {
+      "check": "The same copy moved on the branch while main keeps the copied version is not reported",
+      "verify": "out=$(python3 scripts/test_tasks.py 2>&1); printf '%s' \"$out\" | grep -q 'OK   a task copied to another branch and moved there is not reported'"
+    },
+    {
+      "check": "A copy that both sides moved after copying is still reported as diverged",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -qE 'OK +a copied task moved on both branches is still reported'"
+    },
+    {
+      "check": "Two different tasks added under one id on each side after the merge base, with no content in common, are reported",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -qF 'OK   two tasks added under one id after the merge base are reported'"
+    },
+    {
+      "check": "The reporting tests die when the check is disabled: with branch_conflicts short-circuited to return no problems, both 'an id reused on another branch is reported' and 'two tasks added under one id after the merge base are reported' fail",
+      "verify": "b=$(mktemp) && cp scripts/tasks.py \"$b\" && python3 -c \"p='scripts/tasks.py';s=open(p).read();t='def branch_conflicts() -> list:';assert s.count(t)==1,'mutation target not found: re-point this criterion';m=s.replace(t,t+'\\n    return []\\n\\n\\ndef _disabled_branch_conflicts() -> list:',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(python3 scripts/test_tasks.py 2>&1); rc=$?; cp \"$b\" scripts/tasks.py; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'FAIL an id reused on another branch is reported' && printf '%s' \"$out\" | grep -q 'FAIL two tasks added under one id after the merge base are reported'; }"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make verify T=T-104",
+      "expect": "before the work: criteria 1 to 5 fail (the four tests do not exist yet, so criterion 5 cannot see its second FAIL line), 6 passes. After: 6 pass, 0 fail; git status shows scripts/tasks.py unchanged by criterion 5"
+    },
+    {
+      "step": "make test-harness",
+      "expect": "under 'Cross-branch ids', six OK lines: the two existing tests and the four new ones"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0006",
+    "0011"
+  ],
+  "estimate_h": 2,
+  "notes": "Found while unblocking T-101 on 2026-11-27. Today's rule compares each side against the merge base's version; with no version there, 'theirs == common or mine == common' cannot hold once either side moves, so a byte-identical copy becomes a conflict the moment main transitions the task. The planned rule replaces the empty common version with a content both sides' histories of that id share since the merge base (git log over docs/tasks/*/T-NNN.json on each side, compared by blob), so the existing comparison applies. Whether to take the earliest or any shared content is the implementer's call, as long as the four tests hold; both sides moving from a shared content stays a report, matching the existing test where both rewrite a common version. Criterion 5's anchor 'def branch_conflicts() -> list:' was checked against scripts/tasks.py on 2026-11-27 and occurs once; the mutation keeps the original body reachable under another name so the module still imports. Criteria 1 to 4 grep the harness's own OK lines because the harness runs every test in one process with no selection. Concurrency: edits scripts/tasks.py and scripts/test_tasks.py only; it can run beside T-101 (crates/server/tests) only in its own worktree (ADR 0013). Prefer running it after T-101 in the main tree.",
+  "log": [
+    {
+      "ts": "2026-11-27T22:13:36Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from T-101's block of 2026-11-27: the cross-branch id check reported a byte-identical copy of T-101 on the local branch heir-unlock (a copy of main pushed for PR #24) as a reused id once main moved the task. A harness false positive that turns make check red on correct work; the fix keeps the ADR 0006 report for genuinely different tasks."
+    }
+  ]
+}
