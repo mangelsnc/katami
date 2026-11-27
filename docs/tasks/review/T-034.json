@@ -175,6 +175,24 @@
       "agent": "planner",
       "action": "note",
       "note": "Correction of the entry above: its note 'x' is a placeholder the planner passed by mistake; the reason for the move to ready is this entry. Readied 2026-11-27: T-098, T-026 and T-033 are done. The DoD was re-read against T-098 as built (unlock_routes.rs, tests/unlock.rs) and tightened to it: criterion 1 now opens the page at /unlock/{id}, the address activation.rs links to, with no session; criterion 4 fixes the body as {\"inputs\":[...]} in display order; manual criterion 7 also judges the closed view, which no board draws (Q-049). Added criteria 10 (the download is documents.zip with the answered bytes, after the warning), 11 (a 404 from the GET or the POST shows the closed view, ADR 0027) and 12 (nothing entered or answered is kept in localStorage, sessionStorage or cookies, ADR 0027); make check moves to 13. adr gains 0027, estimate 4h -> 5h, manual_check rewritten for the ready state, notes carry the server's exact answers. Concurrency: web/ only; may run beside T-099 or T-100 only in its own worktree (ADR 0013)."
+    },
+    {
+      "ts": "2026-11-27T19:52:44Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T20:23:01Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Built the heirs' unlock page in web/: web/src/components/UnlockPage.vue, routed from /unlock/{id} in App.vue with no owner request (the onMounted early return now covers both standalone pages); readUnlock and unlockVault in api.ts (unlockVault sends {\"inputs\":[...]} exactly as entered and returns the answer's Blob); theme.ts now exposes useTheme('owner'|'heir') and App picks heir only on /unlock/; an \"unlock\" block in en.json and es.json (Spanish addressed as ustedes). States: reading, form (n mono inputs labelled Key 1..n, no placeholder, autocapitalize/autocorrect/spellcheck off, no per-input state, one submit disabled while in flight), failed on 422 (one danger callout, inputs kept, none marked), unreachable on any other failure (separate copy: 'could not be reached', inputs kept), closed on 404 from GET or POST (heading and two paragraphs, no form), opened on 200 (success callout, then the plaintext warning callout, then an <a download=\"documents.zip\"> over an object URL of the answered bytes, revoked on unmount; inputs dropped from memory). Tests: web/src/unlock-page.test.ts, the ten DoD names plus two for the unread GET and the unreachable POST, with fetch stubbed on the wire to T-098's answers as the notes give them.\n\nMutation probes (each run with make web-test-one, file copied aside and restored with cp): one input fewer, a '2 of n' in the intro, aria-invalid on inputs not starting with '{', warning callout removed (criteria 3 and 10), blanks filtered, inputs trimmed, download named vault.zip, 404 on POST treated as a failure, inputs written to sessionStorage, owner theme on /unlock/, 'Abrid lo que os dejaron' in es.json, an extra field in the POST body, a second POST: all killed.\n\nmake verify T=T-034 in the worktree: 10 pass, 1 fail, 2 manual. The fail is criterion 13 (make check), and only in check-isolation's scripts/check_worktree_project_name.sh, which asserts that the tree it runs in resolves to the Compose project 'eternia'; run from any worktree it resolves to 'eternia-<name>' by design (ADR 0013), so it cannot pass outside the main tree and does not touch this change. Everything else in make check passed in the same run (fmt-check, lint, Rust tests, 92 frontend tests, harness, validate-tasks, check-language, check-adr-index, check-install-path, check_worktree_cache_isolation), and I ran the rest separately: the other seven check-isolation scripts OK and make check-design-tokens OK (15 files). make web-build (vue-tsc) also passes. Criterion 13 still needs a run from the main tree after merge.\n\nNot done / for the owner: the heir-pages boards are artifacts in the owner's account and could not be opened from here, so layout and copy were built from the design system's Unlock, Field, Callout and LanguageSwitch classes and the task's wording, not compared with the boards. The two manual criteria (5 and 7) are the owner's. The page cannot name the owner ('Abran lo que Ana les dejó') because GET /api/unlock/{id} returns only the total; the title is generic. The heading uses the display class at every width (no off-scale phone heading)."
+    },
+    {
+      "ts": "2026-11-27T20:23:16Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "Correction to the submit entry: the make check run it cites counted 90 frontend tests, before the two extra unlock tests were added; make web-test after them: 13 files, 92 tests, all passed."
     }
   ],
   "design": {
