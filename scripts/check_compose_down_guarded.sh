@@ -44,16 +44,18 @@ echo "docker $*" >> "$STUB_LOG"
 STUB
 chmod +x "$stub/docker"
 
+failed=0
+
 for project in eternia "" cryptografree eternia_target-cache ETERNIA; do
   : > "$stub/log"
   if STUB_LOG="$stub/log" PATH="$stub:$PATH" bash "$guard" "$project" >/dev/null 2>&1; then
     echo "FAIL: $guard accepted project '${project:-<empty>}', which is not a throwaway project"
-    exit 1
+    failed=1
   fi
   if [ -s "$stub/log" ]; then
     echo "FAIL: $guard reached docker for project '${project:-<empty>}':"
     cat "$stub/log"
-    exit 1
+    failed=1
   fi
 done
 
@@ -61,16 +63,42 @@ done
 # leaving every throwaway project's volumes behind. A real teardown is run
 # here against a project that exists only for this check.
 probe="eternia-guardprobe-$$"
-docker volume create "${probe}_target-cache" >/dev/null
+
+probe_cleanup() {
+  docker ps -aq --filter "label=com.docker.compose.project=${probe}" \
+    | while IFS= read -r container; do docker rm -f "$container" >/dev/null 2>&1 || true; done
+  for suffix in cargo-registry npm-cache target-cache; do
+    docker volume rm "${probe}_${suffix}" >/dev/null 2>&1 || true
+  done
+  rm -rf "$stub"
+}
+trap probe_cleanup EXIT
+
+# Compose materialises only the volumes of the services it is named, and the
+# three caches are split across both services. Creating them by hand instead
+# would leave them with no project behind them, which is not the state
+# `make worktree` produces. Compose creates the declared volumes before any
+# container, so all three appear even where the images are absent; the count
+# below is what holds that.
+ETERNIA_PROJECT="$probe" docker compose up --no-start --no-build web dev >/dev/null 2>&1 || true
+
+created=$(docker volume ls --format '{{.Name}}' | grep -cE "^${probe}_" || true)
+if [ "$created" -ne 3 ]; then
+  echo "FAIL: Compose materialised $created of the 3 cache volumes for '$probe'; the teardown below would prove nothing"
+  exit 1
+fi
+
 if ! bash "$guard" "$probe" >/dev/null 2>&1; then
-  docker volume rm "${probe}_target-cache" >/dev/null 2>&1 || true
   echo "FAIL: $guard refused '$probe', a throwaway project it must accept"
-  exit 1
+  failed=1
 fi
-if [ -n "$(docker volume ls -q --filter "name=^${probe}_target-cache$")" ]; then
-  docker volume rm "${probe}_target-cache" >/dev/null 2>&1 || true
-  echo "FAIL: $guard accepted '$probe' but did not remove its volumes"
-  exit 1
+remaining=$(docker volume ls --format '{{.Name}}' | grep -E "^${probe}_" || true)
+if [ -n "$remaining" ]; then
+  echo "FAIL: $guard accepted '$probe' but did not remove its volumes:"
+  echo "$remaining"
+  failed=1
 fi
+
+test "$failed" -eq 0 || exit 1
 
 echo "every 'docker compose down' is guarded; the guard refuses the main tree and tears down a throwaway OK"
