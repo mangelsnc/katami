@@ -23,7 +23,7 @@ use crate::documents::{add_document, delete_document, list_documents, read_docum
 use crate::open_vaults::OpenVaults;
 use crate::session::{Sessions, COOKIE_NAME};
 use crate::throttle::{Clock, SystemClock, Throttle, MAX_FAILURES, WINDOW};
-use crate::unlock_routes::describe_unlock;
+use crate::unlock_routes::{describe_unlock, unlock_vault};
 use crate::vaults::{create_vault, destroy_vault, list_vaults, open_vault};
 
 pub struct Instance {
@@ -174,7 +174,7 @@ pub fn router(instance: Arc<Instance>) -> Router {
         )
         // Closed until the switch fires, and closed in exactly the way an
         // unknown id is closed (ADR 0015).
-        .route("/api/unlock/{id}", get(describe_unlock))
+        .route("/api/unlock/{id}", get(describe_unlock).post(unlock_vault))
         .fallback(serve_embedded)
         .layer(axum::middleware::from_fn(secure_headers))
         .with_state(instance)

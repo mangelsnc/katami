@@ -27,6 +27,9 @@ zeroize = { version = "1", features = ["zeroize_derive"] }
 # The SMS vendor's gateway is an HTTPS API, and `Provider::send` is blocking
 # (ADR 0016). rustls so the TLS stack is the same on every platform.
 ureq = { version = "3", default-features = false, features = ["rustls"] }
+# The heirs' download, built in memory. No features: stored entries and no
+# archive encryption, since the zip is plaintext by design (ADR 0015).
+zip = { version = "9", default-features = false }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["fmt"] }
 
