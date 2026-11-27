@@ -14,6 +14,14 @@ Accepted 2026-10-26 (Q-030). Clause 7.3 was **corrected the same day** by
 Argon2id hashes and the owner sets them from the instance's settings page, not
 in clear in the configuration file. Clause 7.5 records Q-033's answer.
 
+Clause 5's end point -- a check-in cancels only until a vault opens, and an
+opened vault stays open -- is corrected by
+[ADR 0027](0027-an-opened-vault-does-not-stay-open.md), **proposed**
+2026-11-27 on the owner's decision of that day: an opened vault does not stay
+open, every unlock needs the heirs' keys again, and the instance keeps no record
+that a vault was opened. Until 0027 is accepted (Q-056) clause 5 below is left
+as written, so the record of what was decided first survives.
+
 ## Context and Problem Statement
 
 ADR 0016 is **accepted**, and its semantics are implemented: `schedule.rs`

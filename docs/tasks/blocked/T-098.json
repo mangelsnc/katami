@@ -16,7 +16,7 @@
       "The heirs' page in web/: T-034, which depends on this task",
       "Emailing the documents: dropped by the owner",
       "Entering shares from separate devices over time, or holding any share between requests: ADR 0015 assumption 3, confirmed 2026-11-27 (Q-008, Q-032)",
-      "Recording that a vault has been opened, or late cancellation of an activation: T-062",
+      "Recording that a vault has been opened: no task does, because the instance keeps no such record (ADR 0027, proposed; owner decision 2026-11-27). Late cancellation of an activation: T-062",
       "Throttling unlock attempts: a share is not guessable, and no ADR asks for it",
       "QR or camera input"
     ]
@@ -101,6 +101,18 @@
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-11-27T16:30:43Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Owner decision 2026-11-27: an opened vault does not stay open. Every unlock needs the heirs' keys again, and the instance keeps no record that a vault was opened. Criterion 6 (a successful unlock leaves the data directory byte-identical and adds no file) stands unchanged."
+    },
+    {
+      "ts": "2026-11-27T16:30:43Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "scope.out line on recording an opened vault rewritten: no task records it, ADR 0027 (proposed, Q-056) decides the instance keeps no such record; late cancellation stays T-062's. DoD unchanged. T-062 criterion 6 adds a guard that an unlock leaves no cookie, flag or session granting later access, tested in crates/server/tests/unlock.rs after this task is done."
     },
     {
       "ts": "2026-11-27T16:32:45Z",

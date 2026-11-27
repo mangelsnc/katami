@@ -88,6 +88,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-043 | How is a no-network test expressed, now Compose v5 removed `--network`? | T-063 criterion 5, and any later no-network guard | **answered 2026-11-07**: preinstall `rustfmt` and `clippy` in `docker/Dockerfile.dev` and use `docker run --network none`. Applied as `make test-offline` |
 | Q-054 | Do verbatim quotations of the owner's words belong in the repository at all? | ADRs 0010, 0015, 0016, 0017, 0021, 0023, 0024, 0025; this file; `scripts/check_language.py` | **answered 2026-11-07: no.** The decision and its reasoning are recorded in neutral English; the conversation is not. The quoted-speech exemption is withdrawn |
 | Q-055 | Should every task keep its own repo-wide `make check` criterion, or should that gate live once, at verification and merge? | nothing; new tasks keep the criterion meanwhile (T-097 does) | open |
+| Q-056 | Accept ADR 0027 (an opened vault does not stay open; a late check-in closes every vault; corrects 0023 clause 5)? | T-062's readiness; clause 5 of ADR 0023 | open |
 
 ## ADRs awaiting acceptance
 
@@ -1787,4 +1788,36 @@ Recommendations below are the planner's. They are not decisions.
   on re-verification.
 * **Blocks:** nothing. Until it is answered new tasks keep the criterion, as
   T-097 does.
+* **Status:** open
+
+### Q-056 Accept ADR 0027: an opened vault does not stay open
+
+* **Where it is recorded:** `docs/adr/0027-an-opened-vault-does-not-stay-open.md`
+  (status `proposed`); its index row in `docs/adr/README.md`; a pointer at the
+  top of ADR 0023; T-062 (rewritten) and T-098 (`scope.out`, log).
+* **What the owner already decided on 2026-11-27**, and what is therefore not in
+  question: an opened vault does not stay open; every unlock needs the heirs'
+  keys again; the instance keeps no record that a vault was opened. T-098
+  criterion 6 stands unchanged.
+* **What the ADR derives, and what acceptance is really about:**
+  * **A check-in after activation closes every vault, whenever it arrives**,
+    including vaults the heirs have already unlocked. ADR 0023 clause 5 ended
+    the owner's veto at the moment a vault opened; without a record the instance
+    cannot tell an opened vault from an unopened one, so the veto now lasts as
+    long as the activation does. This only ever moves the switch in the safe
+    direction.
+  * **The owner cannot learn whether heirs downloaded a vault.** After a late
+    check-in the instance knows the switch had activated and the heirs were
+    notified, nothing more. The dashboard (T-064) can say the contents may have
+    been downloaded, never whether they were.
+  * **Heirs who lose the zip can unlock again only while the activation
+    stands.** After a check-in they cannot until the switch activates again.
+* **Options:** (a) accept -- a late check-in closes every vault (option O2 of
+  the ADR) · (b) instead withdraw the late veto: a check-in after activation
+  cancels nothing (ADR 0023's C1, also consistent with keeping no record) ·
+  (c) amend first (say what).
+  **Recommended: (a).** It is the only reading that keeps both the decision of
+  2026-11-27 and the late veto chosen in ADR 0023; (b) would undo a choice the
+  owner made and did not revisit.
+* **Blocks:** T-062 may not be readied until this is answered. Nothing else.
 * **Status:** open
