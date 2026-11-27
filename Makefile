@@ -434,7 +434,10 @@ worktree-clean: ## Remove a worktree and the Docker images and volumes it built 
 		exit 1; \
 	}; \
 	echo "worktree $(N) removed"; \
-	bash scripts/compose_down_isolated.sh "$$project"; \
+	bash scripts/compose_down_isolated.sh "$$project" || { \
+		echo "worktree $(N) was removed, but some of its volumes were not" >&2; \
+		exit 1; \
+	}; \
 	echo "docker images and cache volumes for $$project removed"
 
 .PHONY: docker-stray
