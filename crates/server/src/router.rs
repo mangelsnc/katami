@@ -4,7 +4,7 @@
 //! a vault is opened by its own password, which the instance never holds
 //! (ADR 0015).
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use axum::extract::State;
 use axum::http::{header, HeaderValue, StatusCode};
@@ -17,16 +17,20 @@ use subtle::ConstantTimeEq;
 
 use crate::assets::serve_embedded;
 use crate::check_in::Switch;
-use crate::check_in_routes::{accept_check_in, inspect_check_in, owner_check_in};
+use crate::check_in_routes::{accept_check_in, inspect_check_in, owner_check_in, owner_switch};
 use crate::config::Config;
+use crate::documents::{add_document, delete_document, list_documents, read_document};
+use crate::open_vaults::OpenVaults;
 use crate::session::{Sessions, COOKIE_NAME};
-use crate::throttle::{Clock, SystemClock, Throttle};
+use crate::throttle::{Clock, SystemClock, Throttle, MAX_FAILURES, WINDOW};
 use crate::unlock_routes::describe_unlock;
-use crate::vaults::{create_vault, list_vaults};
+use crate::vaults::{create_vault, destroy_vault, list_vaults, open_vault};
 
 pub struct Instance {
     config: Config,
     sessions: Sessions,
+    open_vaults: OpenVaults,
+    writes: Mutex<()>,
     throttle: Throttle,
     clock: Arc<dyn Clock>,
     switch: Option<Arc<Switch>>,
@@ -41,6 +45,8 @@ impl Instance {
         Self {
             config,
             sessions: Sessions::new(),
+            open_vaults: OpenVaults::new(Arc::clone(&clock)),
+            writes: Mutex::new(()),
             throttle: Throttle::new(Arc::clone(&clock)),
             clock,
             switch: None,
@@ -76,6 +82,22 @@ impl Instance {
         &self.sessions
     }
 
+    pub fn open_vaults(&self) -> &OpenVaults {
+        &self.open_vaults
+    }
+
+    /// Held by every write to a vault: adding or deleting a document reads
+    /// the whole bundle and writes it back, so two writers unserialised would
+    /// lose one's change, and a write after a destroy would recreate the
+    /// vault's file.
+    pub(crate) fn writes(&self) -> MutexGuard<'_, ()> {
+        // It guards no data, only order: a writer that panicked left no state
+        // in it to distrust.
+        self.writes
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
     pub(crate) fn now(&self) -> std::time::Duration {
         self.clock.now()
     }
@@ -101,15 +123,29 @@ struct Message {
     message: &'static str,
 }
 
-/// One answer for every way a login can fail.
+/// A refused login, carrying the limits the throttle enforces so the page
+/// never states them on its own.
 ///
-/// A wrong username and a wrong password are indistinguishable to the caller,
-/// so the login never tells an attacker which half they already have. The
-/// throttled case shares it too: that an instance is under attack is not
-/// something it should confirm to the attacker.
-const LOGIN_REFUSED: Message = Message {
-    message: "login refused",
-};
+/// A wrong username and a wrong password get the same 401, so the login never
+/// tells an attacker which half they already have. A throttled attempt gets
+/// 429 before any credential is compared, so it says nothing about them
+/// (Q-052).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LoginRefused {
+    message: &'static str,
+    max_failures: u32,
+    window_seconds: u64,
+}
+
+fn login_refused(status: StatusCode, message: &'static str) -> Response {
+    let body = LoginRefused {
+        message,
+        max_failures: MAX_FAILURES,
+        window_seconds: WINDOW.as_secs(),
+    };
+    (status, Json(body)).into_response()
+}
 
 pub fn router(instance: Arc<Instance>) -> Router {
     Router::new()
@@ -118,7 +154,18 @@ pub fn router(instance: Arc<Instance>) -> Router {
         .route("/api/logout", post(logout))
         .route("/api/owner/session", get(owner_session))
         .route("/api/owner/vaults", get(list_vaults).post(create_vault))
+        .route("/api/owner/vaults/{id}/open", post(open_vault))
+        .route("/api/owner/vaults/{id}/destroy", post(destroy_vault))
+        .route(
+            "/api/owner/vaults/{id}/documents",
+            get(list_documents).post(add_document),
+        )
+        .route(
+            "/api/owner/vaults/{id}/documents/{document}",
+            get(read_document).delete(delete_document),
+        )
         .route("/api/owner/check-in", post(owner_check_in))
+        .route("/api/owner/switch", get(owner_switch))
         // A GET here reports the token's state and changes nothing; the
         // cycle moves only on the POST (ADR 0016).
         .route(
@@ -142,12 +189,12 @@ async fn login(
     Json(credentials): Json<Credentials>,
 ) -> Response {
     if !instance.throttle.allows_attempt() {
-        return (StatusCode::UNAUTHORIZED, Json(LOGIN_REFUSED)).into_response();
+        return login_refused(StatusCode::TOO_MANY_REQUESTS, "too many failed logins");
     }
 
     if !credentials_match(&instance.config, &credentials) {
         instance.throttle.record_failure();
-        return (StatusCode::UNAUTHORIZED, Json(LOGIN_REFUSED)).into_response();
+        return login_refused(StatusCode::UNAUTHORIZED, "login refused");
     }
 
     instance.throttle.record_success();
@@ -166,6 +213,7 @@ async fn login(
 async fn logout(State(instance): State<Arc<Instance>>, headers: axum::http::HeaderMap) -> Response {
     if let Some(token) = session_token(&headers) {
         instance.sessions.close(&token);
+        instance.open_vaults.close_session(&token);
     }
     (
         StatusCode::OK,

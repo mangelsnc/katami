@@ -26,7 +26,15 @@ export type CreatedVault = {
   shares: HeirShare[]
 }
 
-export class ApiError extends Error {}
+// body is the refusal's parsed JSON, or undefined when it carried none.
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly body?: unknown,
+  ) {
+    super(String(status))
+  }
+}
 
 async function send(path: string, init?: RequestInit): Promise<unknown> {
   const response = await fetch(path, {
@@ -34,9 +42,28 @@ async function send(path: string, init?: RequestInit): Promise<unknown> {
     headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
   })
   if (!response.ok) {
-    throw new ApiError(String(response.status))
+    let body: unknown
+    try {
+      body = await response.json()
+    } catch {
+      body = undefined
+    }
+    throw new ApiError(response.status, body)
   }
   return response.status === 204 ? null : response.json()
+}
+
+// What the instance enforces on failed logins, as a refused login reports it.
+export type LoginLimits = { maxFailures: number; windowSeconds: number }
+
+export function loginLimits(body: unknown): LoginLimits | null {
+  if (typeof body !== 'object' || body === null) {
+    return null
+  }
+  const { maxFailures, windowSeconds } = body as Record<string, unknown>
+  return typeof maxFailures === 'number' && typeof windowSeconds === 'number'
+    ? { maxFailures, windowSeconds }
+    : null
 }
 
 export async function login(username: string, password: string): Promise<void> {
@@ -71,7 +98,58 @@ export async function createVault(
   })) as CreatedVault
 }
 
-export type CheckInState = 'live' | 'spent'
+export type DocumentSummary = { id: string; title: string }
+
+export type VaultDocument = { id: string; title: string; body: string }
+
+function vaultPath(vault: string, rest = ''): string {
+  return `/api/owner/vaults/${encodeURIComponent(vault)}${rest}`
+}
+
+function documentPath(vault: string, document: string): string {
+  return vaultPath(vault, `/documents/${encodeURIComponent(document)}`)
+}
+
+// The instance holds the vault's data key for this session from here on, so
+// the document requests below carry no password (ADR 0015).
+export async function openVault(vault: string, password: string): Promise<void> {
+  await send(vaultPath(vault, '/open'), { method: 'POST', body: JSON.stringify({ password }) })
+}
+
+export async function listDocuments(vault: string): Promise<DocumentSummary[]> {
+  return (await send(vaultPath(vault, '/documents'))) as DocumentSummary[]
+}
+
+export async function addDocument(vault: string, title: string, body: string): Promise<string> {
+  const created = (await send(vaultPath(vault, '/documents'), {
+    method: 'POST',
+    body: JSON.stringify({ title, body }),
+  })) as { id: string }
+  return created.id
+}
+
+export async function readDocument(vault: string, document: string): Promise<VaultDocument> {
+  return (await send(documentPath(vault, document))) as VaultDocument
+}
+
+export async function deleteDocument(vault: string, document: string): Promise<void> {
+  await send(documentPath(vault, document), { method: 'DELETE' })
+}
+
+export async function destroyVault(vault: string, destructionKey: string): Promise<void> {
+  await send(vaultPath(vault, '/destroy'), {
+    method: 'POST',
+    body: JSON.stringify({ destruction_key: destructionKey }),
+  })
+}
+
+export function hasStatus(error: unknown, status: number): boolean {
+  return error instanceof ApiError && error.status === status
+}
+
+// 'unknown' is any failed read that is not a 410: the server answers 410 for
+// every unusable token, so nothing else proves the link is dead.
+export type CheckInState = 'live' | 'spent' | 'unknown'
 
 // A GET only reads whether the link is still usable. The instance treats it
 // as inert on purpose: mail gateways open links on their own, so opening one
@@ -80,9 +158,13 @@ export async function readCheckIn(token: string): Promise<CheckInState> {
   try {
     await send(`/api/check-in/${encodeURIComponent(token)}`)
     return 'live'
-  } catch {
-    return 'spent'
+  } catch (error) {
+    return isGone(error) ? 'spent' : 'unknown'
   }
+}
+
+export function isGone(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 410
 }
 
 // The confirmation button's target, and the only request that checks in.
@@ -92,4 +174,27 @@ export async function confirmCheckIn(token: string): Promise<void> {
 
 export async function ownerCheckIn(): Promise<void> {
   await send('/api/owner/check-in', { method: 'POST' })
+}
+
+// Instants are seconds since the Unix epoch, as the instance stores them.
+export type SwitchState = {
+  lastCheckIn: number | null
+  activeStep: { order: number; provider: string; channel: 'mail' | 'sms' | null } | null
+  nextSend: number | null
+  undelivered: boolean
+  undeliveredProviders: string[]
+  finalGraceEndsAt: number | null
+  activated: boolean
+}
+
+// null when the instance has no check-in pipeline configured.
+export async function readSwitchState(): Promise<SwitchState | null> {
+  try {
+    return (await send('/api/owner/switch')) as SwitchState
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      return null
+    }
+    throw error
+  }
 }

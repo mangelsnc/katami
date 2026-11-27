@@ -28,6 +28,17 @@ DEPENDENCY_PENDING_MERGE = "review"
 # rule does not retroactively invalidate work that was verified with evidence.
 PRE_0014_TASKS = {"T-004", "T-007", "T-011"}
 
+OPEN_STATES = ("backlog", "ready", "in-progress", "review", "blocked")
+
+# The design registry of ADR 0026: pins, artboards and token names.
+DESIGN_REGISTRY = ROOT / "docs" / "design" / "pins.json"
+
+# Built and submitted before ADR 0026 made the 'design' field required; its
+# restyle to the artboards is T-091, which carries the field.
+PRE_0026_TASKS = {"T-084"}
+
+QUESTION_HEADING = re.compile(r"^### (Q-\d+)\b", re.MULTILINE)
+
 
 def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -484,6 +495,88 @@ def report_path(path: Path, tasks_dir: Path) -> str:
         return str(path.relative_to(tasks_dir.parent))
 
 
+def load_design_registry() -> tuple:
+    """(registered 'key/board' names, registered token names) from pins.json."""
+    if not DESIGN_REGISTRY.exists():
+        die("docs/design/pins.json is missing; every task 'design' is checked against it (ADR 0026)")
+    reg = load(DESIGN_REGISTRY)
+    boards = {
+        f"{key}/{board}"
+        for key, artifact in (reg.get("artifacts") or {}).items()
+        for board in (artifact.get("boards") or [])
+    }
+    return boards, set(reg.get("tokens") or [])
+
+
+def open_question_ids(tasks_dir: Path) -> set:
+    """Ids with a '### Q-NNN' heading in the tree's OPEN-QUESTIONS.md."""
+    path = tasks_dir / "OPEN-QUESTIONS.md"
+    if not path.exists():
+        return set()
+    return set(QUESTION_HEADING.findall(path.read_text(encoding="utf-8")))
+
+
+def design_problems(design, boards: set, tokens: set, questions: set) -> list:
+    """What is wrong with a task's 'design' field (ADR 0026 section 9)."""
+    if not isinstance(design, dict):
+        return ["'design' must be an object"]
+    problems = []
+
+    named = design.get("boards") or []
+    reason = design.get("no_board")
+    has_reason = isinstance(reason, str) and reason.strip() != ""
+    if not isinstance(named, list):
+        problems.append("design 'boards' must be a list of 'key/board' names")
+        named = []
+    if named and reason is not None:
+        problems.append("design has both 'boards' and 'no_board'; it is one or the other")
+    if not named and not has_reason:
+        problems.append("design names no artboard and gives no 'no_board' reason")
+    for i, board in enumerate(named, 1):
+        if not isinstance(board, str):
+            problems.append(f"design board {i} must be a string 'key/board' name")
+        elif board not in boards:
+            problems.append(
+                f"design names unknown artboard '{board}', not registered in "
+                "docs/design/pins.json"
+            )
+
+    used = design.get("tokens")
+    if used is None:
+        used = []
+    if not isinstance(used, list):
+        problems.append("design 'tokens' must be a list of token names")
+        used = []
+    if named and not used:
+        problems.append("design names artboards but no tokens")
+    for i, token in enumerate(used, 1):
+        if not isinstance(token, str):
+            problems.append(f"design token {i} must be a string token name")
+        elif token not in tokens:
+            problems.append(
+                f"design names unknown token '{token}', not registered in "
+                "docs/design/pins.json"
+            )
+
+    gaps = design.get("gaps") or []
+    if not isinstance(gaps, list):
+        problems.append("design 'gaps' must be a list of objects with 'what' and 'question'")
+        gaps = []
+    for i, gap in enumerate(gaps, 1):
+        if not isinstance(gap, dict) or not gap.get("what"):
+            problems.append(f"design gap {i} has no 'what'")
+            continue
+        question = gap.get("question") or ""
+        if not isinstance(question, str):
+            problems.append(f"design gap {i}'s question must be a string 'Q-NNN'")
+        elif question not in questions:
+            problems.append(
+                f"design gap {i} cites '{question}', which has no '### {question or 'Q-NNN'}' "
+                "heading in OPEN-QUESTIONS.md"
+            )
+    return problems
+
+
 def cmd_validate(tasks_dir: Path = None):
     """Checks that the tasks comply with the schema.
 
@@ -504,6 +597,7 @@ def cmd_validate(tasks_dir: Path = None):
     problems = []
     warnings = []
     seen = {}
+    registry, questions = None, set()
 
     for state in STATES:
         for path in sorted((tasks_dir / state).glob("*.json")):
@@ -666,6 +760,20 @@ def cmd_validate(tasks_dir: Path = None):
             for dep in t.get("depends_on") or []:
                 if not any((tasks_dir / s / f"{dep}.json").exists() for s in STATES):
                     problems.append(f"{rel}: depends on {dep}, which does not exist")
+
+            if state in OPEN_STATES:
+                if "design" in t:
+                    if registry is None:
+                        registry = load_design_registry()
+                        questions = open_question_ids(tasks_dir)
+                    for p in design_problems(t["design"], *registry, questions):
+                        problems.append(f"{rel}: {p}")
+                elif "0017" in (t.get("adr") or []) and t.get("id") not in PRE_0026_TASKS:
+                    problems.append(
+                        f"{rel}: has no 'design'. An open task under ADR 0017 names the "
+                        "artboards and tokens it implements, or why it implements none "
+                        "(ADR 0026)"
+                    )
 
     # A task in ready/in-progress with unfinished dependencies breaks the flow.
     # A retired dependency is not satisfied: it was withdrawn, not delivered, so

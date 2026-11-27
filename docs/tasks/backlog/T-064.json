@@ -7,7 +7,8 @@
       "The owner state endpoint reporting that the final grace period is running and the instant it ends",
       "A dashboard panel, in English and Spanish, saying the switch is about to fire, when, and carrying the check-in button that stops it",
       "The panel visually distinct from the ordinary state: this is the last warning, not a status line",
-      "Rust tests in crates/server/tests/check_in.rs, frontend tests through make web-test-one"
+      "Rust tests in crates/server/tests/check_in.rs, frontend tests through make web-test-one",
+      "The panel built from the design system's SwitchStatus and Callout, inside the switch section of owner-console/Dashboard.dc.html (ADR 0026); no board draws this state (Q-049)"
     ],
     "out": [
       "The notice sent through the providers: T-062",
@@ -45,6 +46,10 @@
       "verify": "manual"
     },
     {
+      "check": "Owner judgement, in a browser, light and dark: with the final grace running, judge whether the panel reads as part of the switch section of owner-console/Dashboard.dc.html (version 1794044222-bc98) while standing apart from its ordinary states, given that no artboard draws it. This is the visual judgement only; whether it is understood is the criterion before it",
+      "verify": "manual"
+    },
+    {
       "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
       "verify": "make check"
     }
@@ -60,7 +65,7 @@
     },
     {
       "step": "make verify T=T-064",
-      "expect": "after the work: 7 pass, 0 fail, 1 manual awaiting the owner"
+      "expect": "after the work: 7 pass, 0 fail, 2 manual awaiting the owner"
     }
   ],
   "depends_on": [
@@ -71,7 +76,8 @@
     "0014",
     "0017",
     "0021",
-    "0023"
+    "0023",
+    "0026"
   ],
   "estimate_h": 4,
   "notes": "Source: ADR 0023 section 3, the dashboard half. Do not move to ready until Q-030 is answered. Criterion 7 is manual under ADR 0021: it is a judgement about whether a person understands a warning and about what the panel omits, which no command decides. Criterion 3 is not decorative duplication of the session work: the panel's whole justification is that it discloses nothing to whoever holds the owner's device, so that it needs a login is the property, not a side effect. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: touches crates/server and web/; it must not run beside T-062 or T-037.",
@@ -81,6 +87,71 @@
       "agent": "planner",
       "action": "created",
       "note": "ADR 0023 section 3: the dashboard is the half of the final-grace warning that depends on no provider and tells nobody without the login. Criterion 7 is manual under ADR 0021 and belongs to the owner."
+    },
+    {
+      "ts": "2026-11-07T10:42:00Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "ADR 0026 (proposed): added a design field naming owner-console/Dashboard.dc.html, the tokens used, and a gap: no artboard draws the final grace period (Q-047); a scope line; criterion 8, the owner's visual judgement, kept apart from criterion 7's judgement of understanding so each can close on its own. Adr gains 0026. Ids and depends_on unchanged."
+    },
+    {
+      "ts": "2026-11-07T11:05:07Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-047 answered 2026-11-07 by the owner: undrawn states are built now in the design system's vocabulary and redrawn later only if the owner dislikes them. design.gaps updated; DoD unchanged."
+    },
+    {
+      "ts": "2026-11-07T11:38:20Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered after merging upstream 6ec64b7, which took ADR 0025 (native binaries, rejected) and Q-038 to Q-041: the design ADR is now 0026 (docs/adr/0026-design-artifacts-are-the-visual-authority.md) and its questions Q-038..Q-045 are now Q-042..Q-049, in the adr list, notes, design gaps and log references alike. This change's earlier log entries were renumbered as well, since none of them had been committed."
+    },
+    {
+      "ts": "2026-11-07T11:42:19Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Ids renumbered on the owner's decision (2026-11-07) so they do not collide with the unmerged branch harness-unblock: T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. Every field of this task was updated; earlier log entries are kept as written and must be read through that map. An old T-075, T-077, Q-042 or Q-043 in them means the design and check-in work, never harness-unblock's tasks or questions."
     }
-  ]
+  ],
+  "design": {
+    "boards": [
+      "owner-console/Dashboard.dc.html"
+    ],
+    "tokens": [
+      "surface-raised",
+      "border",
+      "ink",
+      "ink-muted",
+      "accent",
+      "on-accent",
+      "warning",
+      "on-warning",
+      "warning-soft",
+      "warning-ink",
+      "danger",
+      "on-danger",
+      "danger-soft",
+      "danger-ink",
+      "shadow-raised",
+      "space-2",
+      "space-3",
+      "space-4",
+      "space-5",
+      "radius-md",
+      "radius-lg",
+      "size-control",
+      "font-serif",
+      "font-sans",
+      "title-2",
+      "body",
+      "body-sm",
+      "label"
+    ],
+    "gaps": [
+      {
+        "what": "No artboard draws the final grace period; the panel is built in the vocabulary of the Dashboard's switch panel and the design system's Callout. Q-049 answered 2026-11-07: built now in the design system's vocabulary and judged through the manual criterion; the owner may ask for a board and a redraw afterwards, which would be a new task",
+        "question": "Q-049"
+      }
+    ]
+  }
 }

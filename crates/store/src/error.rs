@@ -15,6 +15,8 @@ pub enum Error {
     InvalidVault(String),
     /// No vault with that id lives in this data directory.
     UnknownVault(String),
+    /// An opened vault holds no document with that id.
+    UnknownDocument(String),
     /// The destruction key does not match the vault's verifier.
     WrongDestructionKey,
     /// The data directory could not be read or written.
@@ -32,6 +34,7 @@ impl fmt::Display for Error {
             ),
             Self::InvalidVault(msg) => write!(f, "the vault cannot be created: {msg}"),
             Self::UnknownVault(id) => write!(f, "no vault with id {id}"),
+            Self::UnknownDocument(id) => write!(f, "no document with id {id}"),
             Self::WrongDestructionKey => write!(f, "the destruction key is not this vault's"),
             Self::Storage(msg) => write!(f, "the data directory could not be used: {msg}"),
             Self::Format(msg) => write!(f, "unreadable stored data: {msg}"),

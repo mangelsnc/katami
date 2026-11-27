@@ -1,0 +1,337 @@
+{
+  "id": "T-029",
+  "title": "Build the vault screens: open with the vault password, manage documents, destroy",
+  "why": "Card 'Vault' asks for adding a text document through a textarea, listing and deleting documents, and destroying a vault with its destruction key. Under ADR 0015 each document action needs the vault password, destruction needs only the destruction key, and destruction has two honest limits the owner must see at that moment: a lost destruction key means the vault cannot be destroyed, and backups of the data directory are not reached. T-094 serves all of it; nothing in the interface reaches it yet.",
+  "scope": {
+    "in": [
+      "api.ts functions over T-094's routes and shapes as delivered, through the existing send() and ApiError: POST /api/owner/vaults/{id}/open {\"password\"} -> 204; GET /api/owner/vaults/{id}/documents -> 200 [{\"id\",\"title\"}]; POST /api/owner/vaults/{id}/documents {\"title\",\"body\"} -> 201 {\"id\"}; GET /api/owner/vaults/{id}/documents/{document} -> 200 {\"id\",\"title\",\"body\"}; DELETE /api/owner/vaults/{id}/documents/{document} -> 204; POST /api/owner/vaults/{id}/destroy {\"destruction_key\"} -> 204. Refusals carry {\"message\"}: 401 no session, 403 vault not open in this session (from /open: wrong password; from a document route: the held key is gone), 403 from /destroy: wrong destruction key, 404 unknown vault or document, 400 invalid input, 500 anything else. A 401 leads to the login screen and a 403 on a document request leads back to that vault's password prompt. The screens branch on the status and on which request failed, never on the message text",
+      "Torn reads (gap C, notes): a 500 from the document listing or from reading a document is retried once automatically; if the retry fails too, the screen shows one danger callout with role=alert and a secondary retry button, and never an empty vault, a count, or a document view with missing fields. This includes the listing requested right after an add or a delete",
+      "An expired key (gap D, notes): a 403 on a document request returns to the password prompt with an info callout vault.closed, never the wrong-password message vault.refused, which only a 403 from /open shows",
+      "An Open button on each vault row of the dashboard (VaultList.vue), not a primary button, leading to that vault's password prompt; the row otherwise unchanged (T-088)",
+      "Screens: vault password prompt, opened vault with its document list and count, add-document form (title, textarea, no password field), document view, delete document, destroy dialog asking for the destruction key and stating both limits. Destroy is reachable from the password prompt without opening the vault (ADR 0015, 'Losing the vault password'), and from the opened vault",
+      "The destroy dialog in its own component, web/src/components/DestroyDialog.vue, on the design system's .et-dialog, .et-dialog__title, .et-dialog__limits and .et-dialog__actions",
+      "Screens following owner-console/Vault.dc.html, AddDocument.dc.html and DestroyDialog.dc.html (ADR 0026) as ADR 0015 reads them (design.gaps), built from the design system's Field, Button, Callout and Dialog; the password prompt and the document view, which no board draws, in the same vocabulary. Layout only in style.css with var(--...) tokens and the type classes; no style.css rule reaches an element carrying an et- class",
+      "Every string in both catalogues, including destroy.limitLostKey and destroy.limitBackups (the two limits) vault.count (the document count, interpolated with n), vault.empty (an opened vault with no documents), vault.refused (wrong vault password), vault.closed (the key expired; open it again) and vault.loadFailed and vault.retry (a listing or read that failed twice). English from the boards where ADR 0015 leaves them true; Spanish to the design system's content rules",
+      "Frontend tests in web/src/vault-screens.test.ts, run through make web-test-one",
+      "A destroy request in flight survives Escape, a scrim click and the keep button: the destroyed outcome reaches the dashboard (criterion 24)",
+      "Modal focus containment in web/src/modal.ts or its callers for both dialogs: focus outside an open dialog is pulled back in, the page behind is inert or hidden from assistive tech while it is open, and restored on close (criterion 25)"
+    ],
+    "out": [
+      "Server endpoints, the session-held key and its expiry: T-094",
+      "Recovering a lost vault password or destruction key",
+      "Editing documents in place, non-text files",
+      "Seal dates in the document list: a document carries no date (id, title, body in crates/core/src/bundle.rs) and adding one changes the sealed format",
+      "Unlock: T-034",
+      "Showing document titles or counts without the vault password, or deleting without it, as the boards draw: ADR 0015 forbids it and the owner confirmed it holds (Q-047, 2026-11-07; ADR 0026 rows 1 and 2)",
+      "Changes to the design system's files under web/src/design/ (ADR 0026 section 3)",
+      "Locking list and read on the server, or making the bundle write atomic (gap C is closed by tolerance here, not by a server change); a 404 on a document route beyond showing the generic retryable error"
+    ]
+  },
+  "dod": [
+    {
+      "check": "Each vault row carries an Open button that is not .et-btn--primary; pressing it shows that vault's password prompt and requests nothing under /api/owner/vaults/{id}/documents; submitting posts exactly {\"password\"} to /api/owner/vaults/{id}/open, and only after its 204 is the document list requested and its titles rendered",
+      "verify": "make web-test-one T=vault_opens_only_through_its_password_prompt"
+    },
+    {
+      "check": "A 403 from open renders exactly one .et-callout--danger with role=alert holding vault.refused (compared against the imported catalogue) whose id the password input names in aria-describedby, renders no document title, and leaves the prompt on screen",
+      "verify": "make web-test-one T=wrong_vault_password_shows_one_alert_and_no_document"
+    },
+    {
+      "check": "The add-document form is one title input and one textarea with no password input, and posts JSON {\"title\",\"body\"} to /api/owner/vaults/{id}/documents whose body equals the typed value exactly, a '\\n\\n' and trailing spaces included",
+      "verify": "make web-test-one T=document_form_submits_textarea_unchanged"
+    },
+    {
+      "check": "The document view shows the title and a body whose textContent equals the read body exactly, newlines included; a body holding '<b>x</b><img src=x>' renders no b and no img element",
+      "verify": "make web-test-one T=document_view_shows_the_body_as_text"
+    },
+    {
+      "check": "Deleting a document sends DELETE to that document's route; its row disappears after the 204 and not before; on a refusal the row stays and one danger callout with role=alert says so",
+      "verify": "make web-test-one T=deleting_a_document_removes_its_row_after_the_server_agrees"
+    },
+    {
+      "check": "The destroy dialog renders one .et-dialog__limits list of exactly two items whose texts are destroy.limitLostKey and destroy.limitBackups, in English and again after switching to Spanish, compared against the imported catalogues; the two values differ from each other in each language. The test asserts which catalogue entries are shown, never their words: whether those words are right is criterion 21's",
+      "verify": "make web-test-one T=destroy_dialog_states_its_limits"
+    },
+    {
+      "check": "The destroy dialog is role=dialog with aria-modal=true and aria-labelledby naming its .et-dialog__title; on opening, focus is on the destruction key input, which carries .et-input--mono, autocomplete=off and spellcheck=false; in .et-dialog__actions the keep button comes before the one .et-btn--danger; Escape closes it with no request made",
+      "verify": "make web-test-one T=destroy_dialog_focuses_the_key_and_escape_keeps_the_vault"
+    },
+    {
+      "check": "From the password prompt, without opening the vault, Destroy opens the dialog; confirming posts exactly {\"destruction_key\"} to /api/owner/vaults/{id}/destroy, no request goes to /open, and after the 204 the dashboard is shown without that vault",
+      "verify": "make web-test-one T=a_vault_can_be_destroyed_without_its_password"
+    },
+    {
+      "check": "A 403 from destroy keeps the dialog open with exactly one .et-callout--danger with role=alert, keeps the vault on the dashboard's list, and makes no further request",
+      "verify": "make web-test-one T=a_refused_destruction_keeps_the_dialog_and_the_vault"
+    },
+    {
+      "check": "In the opened vault, a 403 to a document request (the listing, a read, an add and a delete, each in turn) returns to that vault's password prompt with an empty password input and no document title left rendered; it renders no .et-callout--danger and no vault.refused text, and one .et-callout--info holding vault.closed (compared against the imported catalogue); a 401 on a document request returns to the login screen",
+      "verify": "make web-test-one T=an_expired_vault_returns_to_its_password_prompt"
+    },
+    {
+      "check": "Gap C, listing: after the 204 from /open, a listing that answers 500 is requested exactly once more; when that answers 200 with two documents both titles render. When it answers 500 twice, the screen renders no document row, no vault.empty text and no vault.count text, and exactly one .et-callout--danger with role=alert holding vault.loadFailed and a vault.retry button that is not .et-btn--primary; pressing it requests the listing again and, on 200, renders the titles. The same holds for the listing requested after a 201 from add and after a 204 from delete",
+      "verify": "make web-test-one T=a_failed_listing_is_not_an_empty_vault"
+    },
+    {
+      "check": "The listing criterion dies when a failed request reads as an empty answer: it passes on the tree as delivered, and fails once api.ts's send() returns [] instead of throwing ApiError (restored afterwards)",
+      "verify": "make web-test-one T=a_failed_listing_is_not_an_empty_vault && b=$(mktemp) && cp web/src/api.ts \"$b\" && python3 -c \"p='web/src/api.ts';s=open(p).read();m=s.replace('throw new ApiError(response.status, body)','return []');assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { make web-test-one T=a_failed_listing_is_not_an_empty_vault >/dev/null 2>&1; rc=$?; cp \"$b\" web/src/api.ts; rm -f \"$b\"; test $rc -ne 0; }"
+    },
+    {
+      "check": "Gap C, reading: a read that answers 500 is requested exactly once more; when that answers 200 the document view shows its title and body. When it answers 500 twice, no document view renders (no title heading, no body element), the document list row stays, and exactly one .et-callout--danger with role=alert holding vault.loadFailed and a vault.retry button is shown; pressing it requests the document again",
+      "verify": "make web-test-one T=a_failed_read_is_retried_not_shown_blank"
+    },
+    {
+      "check": "The reading criterion dies when a failed request reads as an empty answer: it passes on the tree as delivered, and fails once api.ts's send() returns [] instead of throwing ApiError (restored afterwards)",
+      "verify": "make web-test-one T=a_failed_read_is_retried_not_shown_blank && b=$(mktemp) && cp web/src/api.ts \"$b\" && python3 -c \"p='web/src/api.ts';s=open(p).read();m=s.replace('throw new ApiError(response.status, body)','return []');assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { make web-test-one T=a_failed_read_is_retried_not_shown_blank >/dev/null 2>&1; rc=$?; cp \"$b\" web/src/api.ts; rm -f \"$b\"; test $rc -ne 0; }"
+    },
+    {
+      "check": "The opened vault shows vault.count interpolated with the length of the listing (two documents, then one after a delete); for a vault whose name holds no digit, the password prompt and the destroy dialog opened from it render no vault.count text and no digit",
+      "verify": "make web-test-one T=document_count_is_shown_only_inside_the_opened_vault"
+    },
+    {
+      "check": "The password prompt, the opened vault (with documents and empty), the add-document form and the document view each have exactly one .et-btn--primary; the destroy dialog has none and exactly one .et-btn--danger",
+      "verify": "make web-test-one T=vault_screens_have_one_primary_action"
+    },
+    {
+      "check": "With style.css's rules loaded into the document, the password prompt (fresh and refused), the opened vault with two documents, the opened vault whose listing failed twice, the add form, the document view and the destroy dialog have no element carrying a class that starts with et- that any style.css selector matches, @media rules included; the test fails naming the selector and the element, and fails if the states it walks render no .et-dialog, no .et-field, no .et-btn or no .et-callout",
+      "verify": "make web-test-one T=vault_screens_take_no_rule_from_the_app_stylesheet"
+    },
+    {
+      "check": "Criterion 17 dies when style.css paints these screens: the test passes on the tree as delivered, and fails once an unscoped 'button { cursor: pointer; }' rule is appended to web/src/style.css (restored afterwards)",
+      "verify": "make web-test-one T=vault_screens_take_no_rule_from_the_app_stylesheet && b=$(mktemp) && cp web/src/style.css \"$b\" && python3 -c \"p='web/src/style.css';s=open(p).read();m=s+chr(10)+'button {'+chr(10)+'  cursor: pointer;'+chr(10)+'}'+chr(10);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { make web-test-one T=vault_screens_take_no_rule_from_the_app_stylesheet >/dev/null 2>&1; rc=$?; cp \"$b\" web/src/style.css; rm -f \"$b\"; test $rc -ne 0; }"
+    },
+    {
+      "check": "In the same states, no element of these screens has a style attribute, and every fill, stroke, color and stop-color attribute is currentColor or none; the test fails if the states it walks render no .et-dialog",
+      "verify": "make web-test-one T=vault_screens_carry_no_inline_styling"
+    },
+    {
+      "check": "Regression guard: a scoped <style> block declaring a literal font family appended to web/src/components/DestroyDialog.vue makes make check-design-tokens fail naming that file and the family, so the component's styles stay covered",
+      "verify": "test -f web/src/components/DestroyDialog.vue && b=$(mktemp) && cp web/src/components/DestroyDialog.vue \"$b\" && python3 -c \"p='web/src/components/DestroyDialog.vue';s=open(p).read();m=s+'\\n<style scoped>\\n.design-probe { font-family: Georgia, serif; }\\n</style>\\n';assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(make check-design-tokens 2>&1); rc=$?; cp \"$b\" web/src/components/DestroyDialog.vue; rm -f \"$b\"; test $rc -ne 0 && echo \"$out\" | grep 'web/src/components/DestroyDialog.vue' | grep -q 'Georgia'; }"
+    },
+    {
+      "check": "Owner judgement, in English and in Spanish: open a vault, add two documents, read one, delete one, then destroy a second vault from its password prompt without opening it. Judge whether the password prompt, the destroy dialog and its two limits are clear to a non-technical owner, and whether they overstate what destruction does (it does not reach backups of the data directory; a lost destruction key leaves the vault undestroyable through the application)",
+      "verify": "manual",
+      "resolved_by": {
+        "who": "owner",
+        "ts": "2026-11-09T16:58:24Z",
+        "why": "Confirmed by the owner in conversation on 2026-11-09: \"Confirm criteria 21 and 22\", after receiving the manual_check table and after the orchestrating session ran the instance in a browser. Relayed by the orchestrating session and recorded by the planner at the owner's instruction; the criterion's wording is unchanged."
+      }
+    },
+    {
+      "check": "Owner judgement, in a browser, light and dark, English and Spanish: compare the opened vault, the add-document form and the destroy dialog with owner-console/Vault.dc.html, AddDocument.dc.html and DestroyDialog.dc.html (version 1794044222-bc98). Judge layout, which action is primary, the callouts and the wording. Deviations required elsewhere are not defects: a password prompt before any document and titles only once it is open (ADR 0015, Q-047, ADR 0026 row 1); no seal dates, since a document carries none; no per-document password on the add form; reading allowed, so no 'nobody can read it here, not even you'; the count only inside the opened vault (ADR 0026 row 2); Destroy also reachable from the password prompt; the design system's button styling and no Google Fonts",
+      "verify": "manual",
+      "resolved_by": {
+        "who": "owner",
+        "ts": "2026-11-09T16:58:24Z",
+        "why": "Confirmed by the owner in conversation on 2026-11-09: \"Confirm criteria 21 and 22\", after receiving the manual_check table and after the orchestrating session ran the instance in a browser. Relayed by the orchestrating session and recorded by the planner at the owner's instruction; the criterion's wording is unchanged."
+      }
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness, design tokens and task schema still green",
+      "verify": "make check"
+    },
+    {
+      "check": "A destroy in flight cannot be lost by cancelling it: for each of three cancels in turn, on a fresh mount (Escape dispatched on document, a click on the dialog's scrim located by data-testid=destroy-scrim, a click on destroy-keep), the test opens the destroy dialog from FAMILY's password prompt, holds POST /api/owner/vaults/a1/destroy with instance.hold, types the right destruction key, submits, performs the cancel, then releases the request; after it settles no destroy-dialog and no vault-screen exist, the dashboard's rows are exactly [LETTERS], instance.has('a1') is false and exactly one destroy request was sent. The same test asserts that with no request in flight the scrim click and destroy-keep each close the dialog with no request made, so the three cancels it exercises are live. Either fix satisfies it: cancel ignored while busy, or the dialog kept until the request settles",
+      "verify": "make web-test-one T=cancelling_a_destroy_in_flight_still_reaches_the_dashboard"
+    },
+    {
+      "check": "While a dialog is open nothing outside it can hold focus, and the page behind is inert. For the destroy dialog (opened from the password prompt) and the delete confirmation (delete-document on a row of the opened vault), each in turn: (a) focus() called on the header nav link, and then on the button that opened the dialog, leaves document.activeElement inside the dialog after flushPromises; (b) every a, button, input, textarea, select and [tabindex] element in document.body outside the dialog has itself or an ancestor carrying the inert attribute or aria-hidden=true, while neither the dialog nor any ancestor of it carries either, and the test fails if it finds no such element outside the dialog; (c) a Tab keydown from the dialog's last focusable element and a Shift+Tab from its first leave focus inside the dialog; (d) after Escape closes it, no element in document.body carries inert or an aria-hidden=true that was not there before the dialog opened, and focus is back on the button that opened it. The test runs App mounted on document.body as the other tests do; removing the focus pull-back or the inerting from web/src/modal.ts (or wherever they are implemented) makes it fail",
+      "verify": "make web-test-one T=an_open_dialog_keeps_focus_and_makes_the_page_behind_inert"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make run, log in, press Open on a vault, enter a wrong password, then its password",
+      "expect": "after the work: no document title appears until the right password is entered; the wrong one gives one red message beside the field. Today: the vault rows have no Open"
+    },
+    {
+      "step": "in the opened vault add two documents (one with blank lines), open one, delete the other, log out, log in and Open the vault again; then leave the opened vault untouched for more than 15 minutes and open a document",
+      "expect": "after the work: the body reads back with its blank lines; after the new login the password is asked for again before any title is shown; after the idle wait the password prompt comes back with a calm note that the vault closed itself, not a red 'wrong password' message"
+    },
+    {
+      "step": "on another vault's password prompt press Destroy, then Escape, then Destroy again with its destruction key",
+      "expect": "after the work: focus lands in the key field, Escape keeps the vault, the dialog lists the two limits, and the right key removes the vault from the dashboard without the vault password ever being asked"
+    },
+    {
+      "step": "make verify T=T-029",
+      "expect": "before the work: every criterion but 23 fails (no test of those names, no DestroyDialog.vue); 23 passes. After: 23 pass, 0 fail, 2 manual awaiting the owner"
+    }
+  ],
+  "depends_on": [
+    "T-094"
+  ],
+  "adr": [
+    "0014",
+    "0015",
+    "0017",
+    "0026"
+  ],
+  "estimate_h": 8,
+  "notes": "Source: owner card 'Vault' (add document as textarea, list and delete documents, destroy with the destruction key) and the owner's answer 'If the destruction key is lost, the vault can not be destroyed'. Manual criteria 21 and 22 are the owner's (ADR 0014). Every frontend criterion goes through make web-test-one, which fails when no test matches.\n\nServer work moved to T-094 on 2026-11-09 (sizing): its routes and shapes are this task's contract, and its 403 is what sends the screen back to the password prompt.\n\nQ-041 and criterion 6. Q-041 asked whether Q-040's rule against asserting over prose reaches the destroy dialog's warnings. Criterion 6 is rewritten so that it holds under either answer: it asserts that the dialog renders the two catalogue entries destroy.limitLostKey and destroy.limitBackups, in both languages, compared against the imported catalogues, and asserts nothing about their words, which criterion 21 leaves to the owner. That is the pattern T-088 (criteria 5 and 13), T-089 (criterion 6) and T-093 (criterion 16) already use for UI copy. Q-041 stays open for T-070, which this does not touch.\n\nConcurrency: confined to web/. Runs after T-094 is merged, not beside it: the owner's manual criteria need the real endpoints.\n\nWhat T-094 delivered, read 2026-11-09 from crates/server/src/{router,vaults,documents,open_vaults}.rs and crates/server/tests/documents.rs, is the contract in scope.in. The 403 bodies differ only in their message ('the vault is not open' for /open and every document route, 'the destruction key is not this vault's' for /destroy); the screens must not read it, since it is the server's English text and not a catalogue key.\n\nGap C (owner, 2026-11-09: note it here and ready the task). Listing and reading take no lock on the server and the bundle write is a plain truncate-then-write, so a listing or read that runs while an add or delete is in flight in the same instance can answer 500 (a torn read, 'EOF while parsing a value'). This task does not fix the server; the screens tolerate it: one automatic retry, then a retryable error, and never an empty vault or a broken row (criteria 11 to 14). The probes in criteria 12 and 14 replace 'throw new ApiError(response.status, body)' in send(), checked against web/src/api.ts on 2026-11-09; if the implementer rewrites that line, the probe's assert fails loudly and the probe must be updated by a planner, not loosened.\n\nGap D, the idle expiry. The held data key is dropped after VAULT_IDLE (900 s) with no document request for that vault in that session, and on logout and destroy; an expired key answers the same 403 {\"message\":\"the vault is not open\"} as a wrong password. The server cannot tell them apart, but the screen can, by which request was refused: a 403 from /open is a wrong password; a 403 from a document route means the key is gone, since the password was never sent there. So the DoD distinguishes them: criterion 2 requires vault.refused for the first, criterion 10 forbids it and requires vault.closed for the second. A key lost to a server restart surfaces as a 401 instead, because sessions are held in memory as well.\n\nDesign decisions kept: no seal dates (a document carries none); the destroy dialog reachable from the password prompt without the vault password; exactly one primary action per screen, the retry button included as secondary.\n\nmake check is red on main on 2026-11-09 for a reason outside this task: check-language flags the Spanish title in crates/server/tests/documents.rs that T-094 added. T-095 fixes it; criterion 23 cannot pass until T-095 is done, so run T-095 first. It is not declared in depends_on because nothing else here waits on it.",
+  "log": [
+    {
+      "ts": "2026-10-18T17:17:50Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from the owner's Planka board (eternia, Todo column). Stays in backlog: see depends_on and notes for what it waits on."
+    },
+    {
+      "ts": "2026-10-18T18:32:02Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Rewritten by the planner after the owner's answers of 2026-10-18 (web application self-hosted by each owner, no desktop app, no accounts, heirs keep shares, unlock by download). Proposed ADRs 0015-0019 record the model. Old content (unlock screen in the desktop client) moves to T-034 in web form. The id now carries the vault and document screens."
+    },
+    {
+      "ts": "2026-11-07T10:30:40Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Flagged while applying the owner's standing rule of 2026-11-07 (Q-040, ADR 0021 amendment) that no DoD criterion asserts over documentation prose. This task carries a criterion that reads prose; the owner ruled only on T-063's and T-036's, so nothing here is changed. See the Q-040 SURVEY paragraph in notes for what the next planner must settle before readying it."
+    },
+    {
+      "ts": "2026-11-07T10:41:59Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "ADR 0026 (proposed): added a design field naming owner-console/Vault.dc.html, AddDocument.dc.html and DestroyDialog.dc.html and the tokens used; a scope line for each board and a scope.out line keeping ADR 0015 where the boards contradict it (Q-045); criterion 7, the destroy dialog's focus, key input and Escape per the design system's DestroyDialog page; criterion 8, the owner's visual comparison with the three boards. Adr gains 0026. Ids and depends_on unchanged. Start it after T-078 so its styles meet make check-design-tokens."
+    },
+    {
+      "ts": "2026-11-07T11:05:06Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-045 answered 2026-11-07 by the owner: ADR 0015 holds. design.gaps now states how Vault, AddDocument and DestroyDialog are read (password prompt first, titles only in the opened vault, delete needs the open vault, the owner can read, count only inside the opened vault); scope.out and manual criterion 9 cite the answer. Added criterion 10 (listing_or_deleting_needs_the_open_vault), because the boards draw delete without the password and no criterion refused it; make check moves to 11."
+    },
+    {
+      "ts": "2026-11-07T11:38:22Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered after merging upstream 6ec64b7, which took ADR 0025 (native binaries, rejected) and Q-038 to Q-041: the design ADR is now 0026 (docs/adr/0026-design-artifacts-are-the-visual-authority.md) and its questions Q-038..Q-045 are now Q-042..Q-049, in the adr list, notes, design gaps and log references alike. This change's earlier log entries were renumbered as well, since none of them had been committed. Merge with upstream: kept upstream's Q-040 SURVEY paragraph in notes and its 10:30:40 log entry, and our scope lines, criteria 8-10, design field and adr 0026. Upstream's Q-040 and Q-041 (prose rule, and whether it reaches UI copy) are upstream's own ids and were not renumbered; our former Q-041 (vault documents) is Q-045. Criterion numbering is unchanged: upstream's survey names criteria 6 and 7, which are still 6 and 7. Do not ready while upstream Q-041 is open."
+    },
+    {
+      "ts": "2026-11-07T11:42:18Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Ids renumbered on the owner's decision (2026-11-07) so they do not collide with the unmerged branch harness-unblock: T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. Every field of this task was updated; earlier log entries are kept as written and must be read through that map. An old T-075, T-077, Q-042 or Q-043 in them means the design and check-in work, never harness-unblock's tasks or questions."
+    },
+    {
+      "ts": "2026-11-09T08:17:12Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Prepared for the implementer against the tree after T-086..T-089, T-092 and T-093. Split by size: the endpoints, the session-held data key, its expiry and the destroy route moved to new T-094 (former criteria 1-4 and 10, sharpened and widened), and this task depends on T-094 instead of the done T-024 and T-028. Screens rewritten against the delivered frontend: an Open button on VaultList rows (not primary, so T-088's one-primary test holds), DestroyDialog.vue on the design system's .et-dialog classes, destroy reachable from the password prompt without the vault password (ADR 0015), no seal dates (a document carries none). Criterion 6 now compares the two limits against the catalogue keys destroy.limitLostKey and destroy.limitBackups and asserts no words, so it holds under either answer to Q-041, which no longer blocks this task. Added the one-primary, stylesheet, inline-styling and check-design-tokens criteria T-089 and T-093 established, with the style.css mutation probe. Design tokens gain accent-hover, focus, size-focus and caption; the Q-047 gap now says seal dates are not shown and that the dialog is reachable from the prompt. make verify: 1 pass (make check), 16 fail, 2 manual. Stays in backlog until T-094 is done."
+    },
+    {
+      "ts": "2026-11-09T10:36:07Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Re-checked against T-094 as merged (6bd94d2) and the frontend as it stands. scope.in now spells out the delivered routes, status codes and shapes and says the screens branch on status and request, never on the message. Added gap C on the owner's decision of 2026-11-09 (torn reads: a list or read can answer 500 while an add or delete is in flight): new criteria 11-14, a listing and a read that retry once and then show a retryable error, each with an api.ts mutation probe making send() return [] instead of throwing. Recorded gap D, the idle expiry, and sharpened criteria 2 and 10 so a 403 from /open shows vault.refused and a 403 from a document route shows vault.closed and never vault.refused. Old criteria 11-19 are now 15-23; the internal references (criterion 6 to 21, the stylesheet probe to 17, the manual criteria to 21 and 22) follow. The stylesheet criterion also walks the failed-listing state. New catalogue keys vault.empty, vault.refused, vault.closed, vault.loadFailed, vault.retry. A manual_check step for the expiry. make verify on the readied task: 0 pass, 21 fail, 2 manual; criterion 23 (make check) fails only on check-language, tracked as T-095."
+    },
+    {
+      "ts": "2026-11-09T11:08:43Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-09T11:38:25Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-09T12:08:57Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Vault screens built in web/src/components/VaultScreen.vue (password prompt, opened vault with list and count, add form, document view), DestroyDialog.vue on .et-dialog, DeleteDialog.vue (a delete confirmation on the same dialog shape, as the design system's DestroyDialog page and Vault.dc.html draw it), web/src/modal.ts (focus on open, Escape, Tab kept inside, focus returned), api.ts functions over T-094's routes plus hasStatus(), an Open button (secondary, small) on each VaultList row, App wiring (401 -> login, destroyed -> dashboard refetched), both catalogues, layout rules in style.css on non-et classes only. Tests in web/src/vault-screens.test.ts run App against the real api.ts with fetch replaced by an in-memory instance answering T-094's shapes. make verify T=T-029: 21 pass, 0 fail, 2 manual (21, 22, the owner's). make check green; make web-build (vue-tsc) green. Own mutation probes, each killed: v-html body, no retry, 403 shown as refused, no initial focus, no draft restore, no row removal after delete. Choices beyond the DoD the owner may want to judge: deleting a document asks for confirmation first; the delete confirmation and the destroy dialog both state that backups of the data directory are not reached; a 403 from add keeps the typed draft and returns to the add form after the password is entered again (vault.draftKept, test a_draft_survives_the_vault_closing_under_it); the keep buttons are .et-btn--quiet per the design system's DestroyDialog page (the board draws secondary); a wrong destruction key is a danger callout as criterion 9 requires, where the DestroyDialog page says et-field__error; the retry button sits inside the danger callout; a malformed listing or document body is treated as a failure, not shown. Not done: no run against the real server in a browser (the owner's manual criteria cover it); the boards were read from a copy in an earlier session's scratchpad, not re-fetched at the pinned version."
+    },
+    {
+      "ts": "2026-11-09T15:54:53Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "Returned by the owner for two verifier findings outside the DoD. F1: pressing Escape, clicking the scrim or 'Keep vault' while a destroy request is in flight closes DestroyDialog.vue; the server still destroys the vault, the destroyed event is lost, the owner stays on the password prompt of a vault that no longer exists and the dashboard is not refreshed (probe: dialog closed by Escape while busy = true; vault destroyed on server = true; still on vault screen = true). F2: the focus trap in modal.ts only wraps at the edges; focus outside the dialog is not pulled back and the page behind is not inert. Planner to add a criterion for each."
+    },
+    {
+      "ts": "2026-11-09T15:56:30Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Added criteria 24 and 25 for the two findings the owner returned the task on; criteria 1-23 unchanged, manual 21 and 22 untouched. 24 (F1): cancelling_a_destroy_in_flight_still_reaches_the_dashboard -- Escape, a scrim click (data-testid=destroy-scrim, new) and destroy-keep, each while POST /destroy is held, must not lose the destroyed outcome: after release no dialog or vault-screen, dashboard rows exactly [LETTERS], instance.has('a1') false, one destroy request; the same test proves scrim and keep still close an idle dialog so the cancels it exercises are live. 25 (F2): an_open_dialog_keeps_focus_and_makes_the_page_behind_inert -- for the destroy dialog and the delete confirmation, programmatic focus on the header link and on the opener is pulled back inside; every focusable outside the dialog is under inert or aria-hidden=true while the dialog's own ancestry carries neither (and the test fails if it finds nothing outside); Tab/Shift+Tab at the edges stay inside; after Escape the inert/aria-hidden added is gone and focus is back on the opener. Both point at tests that do not exist yet, so both fail on the tree as submitted (checked: make web-test-one reports no match). Scope.in and the manual_check count updated. Already in ready (make ready refuses: the owner's return put it there)."
+    },
+    {
+      "ts": "2026-11-09T15:59:20Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-09T16:24:19Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Criteria 24 and 25 (the owner's return, F1 and F2). F1: DestroyDialog.vue ignores Escape, the scrim (now data-testid=destroy-scrim) and the keep button while its destroy request is in flight, so the destroyed outcome always reaches the dashboard. F2: web/src/modal.ts now takes the dialog's outer layer and, while open, sets inert on every sibling of each ancestor of that layer up to body (the scrim, inside the layer, stays clickable), pulls focus back into the dialog on any focusin outside it, and on close removes only the inert it added before returning focus to the opener; both DestroyDialog.vue and DeleteDialog.vue pass their layer. Tests: cancelling_a_destroy_in_flight_still_reaches_the_dashboard and an_open_dialog_keeps_focus_and_makes_the_page_behind_inert in web/src/vault-screens.test.ts. The second also asserts the Tab wrap targets (Shift+Tab from the first lands on the last and Tab from the last on the first), stricter than criterion 25(c), because jsdom does not move focus on a Tab keydown, so 'stays inside' alone let a mutant removing the wrap survive. Mutation probes, each killed: focusin listener removed, inertSiblings() removed, inert cleanup removed, opener.focus() removed, last.focus()/first.focus() removed, the busy guard removed, the scrim click handler removed. make verify T=T-029: 23 pass, 0 fail, 2 manual (21, 22, the owner's, untouched). make check green; make web-build (vue-tsc) green. Added make web-test-trace T=name (vitest's own reporter) because web-test-one hides failure messages. Not done: no browser run, so inert's real behaviour (blocking clicks and Tab order, which jsdom does not implement) is not observed; the owner's manual criteria cover a browser run. While a destroy is in flight the keep button stays enabled but does nothing; the owner may prefer it disabled. New files are staged, nothing committed."
+    },
+    {
+      "ts": "2026-11-09T16:58:55Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": "All automated criteria verified (second submission); manual 21 and 22 confirmed by the owner"
+    }
+  ],
+  "design": {
+    "boards": [
+      "owner-console/Vault.dc.html",
+      "owner-console/AddDocument.dc.html",
+      "owner-console/DestroyDialog.dc.html"
+    ],
+    "tokens": [
+      "surface",
+      "surface-raised",
+      "surface-sunken",
+      "border",
+      "border-strong",
+      "ink",
+      "ink-muted",
+      "accent",
+      "accent-hover",
+      "on-accent",
+      "accent-soft",
+      "accent-ink",
+      "focus",
+      "danger",
+      "on-danger",
+      "danger-soft",
+      "danger-ink",
+      "warning",
+      "on-warning",
+      "warning-soft",
+      "warning-ink",
+      "shadow-raised",
+      "shadow-dialog",
+      "space-2",
+      "space-3",
+      "space-4",
+      "space-5",
+      "space-6",
+      "space-7",
+      "radius-sm",
+      "radius-md",
+      "radius-lg",
+      "size-control",
+      "size-control-sm",
+      "size-hairline",
+      "size-focus",
+      "size-page",
+      "font-serif",
+      "font-sans",
+      "font-mono",
+      "title-1",
+      "title-2",
+      "body",
+      "body-sm",
+      "label",
+      "caption",
+      "secret"
+    ],
+    "gaps": [
+      {
+        "what": "Q-047 answered 2026-11-07: ADR 0015 holds. The boards are read that way: Vault.dc.html's document list is the view after the vault password prompt, never before it; titles appear only once the vault is open, and the board's seal dates not at all, since a document carries no date; deleting a document needs the open vault; the owner can read a document, so the board's 'nobody can read it here, not even you' is not used; a document count appears only inside the opened vault, including a DestroyDialog reached from it, and DestroyDialog is also reachable from the password prompt, without a count, because destruction needs no vault password. AddDocument.dc.html's per-document password field is not needed while the vault is open. The password prompt and the document view are not drawn and are built in the design system's vocabulary (Field, Button, Callout)",
+        "question": "Q-047"
+      }
+    ]
+  }
+}

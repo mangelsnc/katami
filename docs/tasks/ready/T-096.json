@@ -1,0 +1,117 @@
+{
+  "id": "T-096",
+  "title": "Open the one-time secrets screen at its top, and tell the owner a vault was destroyed",
+  "why": "Two rough edges seen in a live browser demo on 2026-11-09 (image built from d2a1742). (1) The owner scrolls down the create-vault form to press Create vault, and the one-time secrets screen that replaces it keeps that scroll offset, so it opens mid-page on the heirs' shares: the title, the lost-means-lost warning, the vault password and the destruction key are above the fold. On a screen whose content is shown once and never again, the first thing seen must be its top. (2) After the destruction key is accepted, the owner lands back on the vault list with no word that the vault was destroyed; the vault is simply missing, or the empty state is shown. An irreversible action with no acknowledgement leaves a non-technical owner unsure whether it happened (judging criterion 2, ease of use).",
+  "scope": {
+    "in": [
+      "Entering the secrets screen after a vault is created scrolls the window to the top and moves focus to the screen's title heading (focusable with tabindex=-1)",
+      "After a 204 from /api/owner/vaults/{id}/destroy, the dashboard shows one success notice (the design system's .et-callout--success, role=status) naming the destroyed vault, and the window is scrolled to the top so the notice is in view",
+      "The notice lives in memory only and is gone on the owner's next navigation (create, open a vault, back to the dashboard, sign out)",
+      "One new catalogue key for the notice text, in en.json and es.json, interpolating the vault's name",
+      "Tests in web/src (Vitest) that drive App.vue against the in-memory instance used by vault-screens.test.ts, or an equivalent fetch fake"
+    ],
+    "out": [
+      "Interface language selection: ADR 0017 (accepted) makes it follow the browser's preference, defaulting to English; the configuration file's `language` governs only the messages the instance sends (deploy/eternia.toml says so). Spanish on first load in a Spanish-locale browser is the decided behaviour, not a defect",
+      "A scroll policy for every other screen change. Resetting scroll on every change of App.vue's screen is acceptable, but only the two transitions above are verified",
+      "A dismiss button on the notice, a timed auto-hide, or a notice for document deletion or vault creation",
+      "Any server change: the destroy endpoint and its answers stay as T-094 delivered them",
+      "Restyling the secrets screen or the dashboard beyond adding the notice"
+    ]
+  },
+  "dod": [
+    {
+      "check": "Secrets screen opens at the top: with window.scrollTo replaced by a recording spy that is cleared after the create form is filled and before it is submitted, the 201 from vault creation renders [data-testid=secrets-screen], and at least one recorded scrollTo call asks for top 0 (scrollTo(0, 0) or scrollTo({ top: 0, ... })) at a moment when [data-testid=secrets-screen] was already in the document (the spy records that at call time); a call made only while the create form was still rendered does not count",
+      "verify": "make web-test-one T=secrets_screen_opens_at_the_top"
+    },
+    {
+      "check": "Secrets screen takes focus at its title: after the same 201, document.activeElement is the screen's h1.title-1 whose text is secrets.title from the imported English catalogue, and that h1 carries tabindex=-1; the create form's submit button no longer holds focus",
+      "verify": "make web-test-one T=secrets_screen_moves_focus_to_its_title"
+    },
+    {
+      "check": "Criterion 1 dies without the fix: it passes on the tree as delivered, and fails once web/src/App.vue, web/src/main.ts and every web/src/components/*.vue that existed at d2a1742 are put back to their d2a1742 content (the command asserts at least one of them differed and that the swap took, and restores them afterwards)",
+      "verify": "fs=\"web/src/App.vue web/src/main.ts $(git ls-tree --name-only d2a1742 web/src/components/ | grep '\\.vue$' | tr '\\n' ' ')\" && ! git diff --quiet d2a1742 -- $fs && make web-test-one T=secrets_screen_opens_at_the_top && b=$(mktemp -d) && for f in $fs; do cp \"$f\" \"$b/$(echo \"$f\" | tr / _)\" && git show \"d2a1742:$f\" > \"$f\"; done && git diff --quiet d2a1742 -- $fs && { make web-test-one T=secrets_screen_opens_at_the_top >/dev/null 2>&1; rc=$?; for f in $fs; do cp \"$b/$(echo \"$f\" | tr / _)\" \"$f\"; done; rm -rf \"$b\"; test $rc -ne 0; }"
+    },
+    {
+      "check": "A destruction is acknowledged: destroying Family passwords from its password prompt with the right key leads to the dashboard with exactly one .et-callout--success, role=status, whose text contains vaults.destroyed from the imported English catalogue with {name} replaced by the vault's name, no .et-callout--danger, and the other vault's row still listed; window.scrollTo was asked for top 0 while that notice was in the document. The same holds when the vault is destroyed from inside the opened vault, and, after switching the language to Spanish before destroying, the notice holds es.json's vaults.destroyed with the name; the English and Spanish values differ and both contain {name}",
+      "verify": "make web-test-one T=a_destroyed_vault_is_announced_on_the_dashboard"
+    },
+    {
+      "check": "Destroying the only vault shows both the notice and the empty state: with one vault held, after the 204 the dashboard renders [data-testid=vaults-empty] and exactly one .et-callout--success naming that vault",
+      "verify": "make web-test-one T=destroying_the_last_vault_shows_the_notice_and_the_empty_state"
+    },
+    {
+      "check": "The notice does not outlive the next screen, nor appear when nothing was destroyed: no .et-callout--success on the dashboard after login, on first load with a session, or after a refused destruction (403) followed by Escape and the header's link back to the vaults; after a successful destruction it is gone once the owner presses Create vault and then cancels, and once the owner opens the remaining vault and goes back",
+      "verify": "make web-test-one T=the_destroyed_notice_does_not_outlive_the_next_screen"
+    },
+    {
+      "check": "Criterion 4 dies without the fix: it passes on the tree as delivered, and fails once web/src/App.vue, web/src/main.ts and every web/src/components/*.vue that existed at d2a1742 are put back to their d2a1742 content (same assertions and restoration as criterion 3)",
+      "verify": "fs=\"web/src/App.vue web/src/main.ts $(git ls-tree --name-only d2a1742 web/src/components/ | grep '\\.vue$' | tr '\\n' ' ')\" && ! git diff --quiet d2a1742 -- $fs && make web-test-one T=a_destroyed_vault_is_announced_on_the_dashboard && b=$(mktemp -d) && for f in $fs; do cp \"$f\" \"$b/$(echo \"$f\" | tr / _)\" && git show \"d2a1742:$f\" > \"$f\"; done && git diff --quiet d2a1742 -- $fs && { make web-test-one T=a_destroyed_vault_is_announced_on_the_dashboard >/dev/null 2>&1; rc=$?; for f in $fs; do cp \"$b/$(echo \"$f\" | tr / _)\" \"$f\"; done; rm -rf \"$b\"; test $rc -ne 0; }"
+    },
+    {
+      "check": "Everything is still green: format, lint, Rust and frontend tests, harness, design tokens, language and task schema",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make install && make run, then open http://localhost:5000 in a browser and log in",
+      "expect": "The owner's vault list. The interface language follows the browser; switch it with the language control if needed"
+    },
+    {
+      "step": "Create vault: fill the form with three heirs, scroll to the bottom and press Create vault",
+      "expect": "The secrets screen opens at its top: the vault-created line, the title 'Store these now. You will not see them again.', the warning and the vault password are visible without scrolling up"
+    },
+    {
+      "step": "Tick the confirmation and leave; open the vault, press Destroy, paste the destruction key and confirm",
+      "expect": "Back on the vault list, at the top, a green notice says that vault was destroyed; the vault is no longer listed (or the empty state shows if it was the only one)"
+    },
+    {
+      "step": "Press Create vault, then Cancel",
+      "expect": "The vault list again, without the notice"
+    }
+  ],
+  "adr": [
+    "0015",
+    "0017",
+    "0026"
+  ],
+  "design": {
+    "boards": [
+      "owner-console/Secrets.dc.html",
+      "owner-console/Dashboard.dc.html"
+    ],
+    "tokens": [
+      "surface",
+      "ink",
+      "success-soft",
+      "success-ink",
+      "space-3",
+      "space-4",
+      "radius-md",
+      "body",
+      "body-sm"
+    ],
+    "gaps": [
+      {
+        "what": "No artboard draws the dashboard after a destruction. The notice is built from the design system's Callout (success variant), read by analogy with Q-049's answer (build undrawn states in the design system's vocabulary, redraw later if disliked); Q-049 itself named five other states",
+        "question": "Q-049"
+      }
+    ]
+  },
+  "estimate_h": 3,
+  "notes": "Concurrency: touches only web/src (App.vue, VaultSecrets.vue or VaultScreen.vue, locales, a test file). It can run alongside T-063 (server-side SMS provider) only in its own worktree (ADR 0013); prefer running it sequentially in the main tree. jsdom does not implement window.scrollTo, so the tests replace it with a spy. Criteria 3 and 7 revert the components wholesale to d2a1742 because the fix does not exist yet to target a precise string; if the fix lands in a new .ts module, it must be called from one of the reverted files, which is where a scroll or notice belongs anyway.",
+  "log": [
+    {
+      "ts": "2026-11-09T17:22:42Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "From the owner's live browser demo of 2026-11-09 on an image built from d2a1742. Observation 3 (Spanish login with language = \"en\" in the config) is not in scope: ADR 0017 (accepted), section Languages, makes the interface follow the browser's preference and reserves the configured language for messages the instance sends; deploy/eternia.toml's comment says the same. Ready: no dependency, T-029 and T-094 are done."
+    },
+    {
+      "ts": "2026-11-09T17:22:51Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    }
+  ]
+}

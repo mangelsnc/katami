@@ -1,0 +1,97 @@
+{
+  "id": "T-097",
+  "title": "Let the worktree-clean check pass on a host whose containers write as the user, without losing what it proves where they write as root",
+  "why": "make check is red on the owner's Mac. scripts/check_worktree_clean_removes_volumes.sh (T-085) refuses to run unless the file its fixture writes from a container is owned by someone other than the invoking user (the `find ... ! -user` test at line 40). That holds on a Linux host, where containers write bind-mounted files as root, and never on Docker Desktop for macOS, which maps every write back to the host user: the owner measured uid 502 on a file written by `docker compose run -T web` on PR #22. So the check exits 1 with 'FAIL: the container-written file is owned by the user' before testing anything, and with it `make check-isolation` and `make check`, which close every task. The same failure makes T-085's criteria 3 and 4 fail there.\n\nThe precondition existed to stop the fixture from silently not modelling `make worktree`. On the Mac it does model it: `make worktree` leaves user-owned files there too, and reclaim_worktree.sh exits early on such a tree. What the check needs is not a particular owner but a file the container really wrote, and to say which case it ran, so that on a Linux host the root-owned case (the one T-085 fixed) is still the one exercised.",
+  "scope": {
+    "in": [
+      "scripts/check_worktree_clean_removes_volumes.sh no longer requires the container-written file to be owned by another user. It requires instead that the file the container was asked to write, web/node_modules/cleancheck/f in the tree, exists before worktree-clean runs; when it does not, it fails with a line starting exactly 'FAIL: the container did not write'",
+      "Before running worktree-clean it prints one of two lines, chosen by the owner of that file: one containing exactly 'the container wrote as another user' when it is not owned by the invoking user, or one containing exactly 'the container wrote as the invoking user' when it is",
+      "The fixture's container command stays exactly `mkdir -p /work/web/node_modules/cleancheck && echo x > /work/web/node_modules/cleancheck/f` (criterion 4 mutates that text), the failure message 'worktree-clean exited' stays, and so do 'left these volumes behind' and the final OK line",
+      "The header comment of the script updated to say the file is root-owned on a Linux host and user-owned on Docker Desktop, and that both are real shapes of `make worktree`"
+    ],
+    "out": [
+      "Any change to worktree-clean, scripts/reclaim_worktree.sh, scripts/compose_down_isolated.sh or scripts/compose_volume.sh: they already work on both hosts (reclaim exits early when nothing needs handing back)",
+      "Removing the check from check-isolation, or skipping it by platform (`uname`, an environment variable, a flag): criterion 1 runs on Linux, so only an ownership-agnostic check can pass it",
+      "Running containers as the host user in docker-compose.yml (T-085 scope.out keeps that a larger decision)",
+      "Rewriting T-085's criteria. Its criteria 5, 6 and 7 assert a root-owned tree and cannot pass on Docker Desktop by nature; that is recorded in T-085's log, not changed here",
+      "Making make check exercise the user-owned mode on a Linux host (a stubbed run inside check-isolation). Criterion 1 covers it at verification time; a permanent stubbed check is a separate task if wanted",
+      "The other isolation checks: none tests file ownership (grep for '-user' in scripts/ finds only this check and reclaim_worktree.sh, 2026-11-27)"
+    ]
+  },
+  "dod": [
+    {
+      "check": "On a host whose containers write bind-mounted files as the invoking user (Docker Desktop on macOS; simulated here by a docker on PATH that adds --user <uid>:<gid> to every `docker compose run`, and that must have been used), the worktree-clean check passes, says the container wrote as the invoking user, and prints its OK line",
+      "verify": "d=$(mktemp -d) && real=$(command -v docker) && test -n \"$real\" && printf '#!/bin/sh\\nif [ \"$1\" = compose ] && [ \"$2\" = run ]; then echo run >> %s/log; shift 2; exec %s compose run --user %s \"$@\"; fi\\nexec %s \"$@\"\\n' \"$d\" \"$real\" \"$(id -u):$(id -g)\" \"$real\" > \"$d/docker\" && chmod +x \"$d/docker\" && { out=$(PATH=\"$d:$PATH\" bash scripts/check_worktree_clean_removes_volumes.sh 2>&1); rc=$?; used=$(cat \"$d/log\" 2>/dev/null); rm -rf \"$d\"; printf '%s\\n' \"$out\"; test $rc -eq 0 && test -n \"$used\" && printf '%s' \"$out\" | grep -qF 'the container wrote as the invoking user' && printf '%s' \"$out\" | grep -qF 'worktree-clean removed a container-written worktree and its cache volumes OK'; }"
+    },
+    {
+      "check": "On this host, whose containers write bind-mounted files as root, the unmodified check passes and says the container wrote as another user, so the hand-back path is the one exercised here",
+      "verify": "out=$(bash scripts/check_worktree_clean_removes_volumes.sh 2>&1); rc=$?; printf '%s\\n' \"$out\"; test $rc -eq 0 && printf '%s' \"$out\" | grep -qF 'the container wrote as another user' && printf '%s' \"$out\" | grep -qF 'worktree-clean removed a container-written worktree and its cache volumes OK'"
+    },
+    {
+      "check": "In the user-owned mode the check is not vacuous about volumes: with worktree-clean's call to the teardown guard removed from the Makefile, the check under the same simulated host fails with 'left these volumes behind', and leaves no directory, volume, branch or worktree registration behind",
+      "verify": "b=$(mktemp) && cp Makefile \"$b\" && d=$(mktemp -d) && real=$(command -v docker) && test -n \"$real\" && printf '#!/bin/sh\\nif [ \"$1\" = compose ] && [ \"$2\" = run ]; then echo run >> %s/log; shift 2; exec %s compose run --user %s \"$@\"; fi\\nexec %s \"$@\"\\n' \"$d\" \"$real\" \"$(id -u):$(id -g)\" \"$real\" > \"$d/docker\" && chmod +x \"$d/docker\" && python3 -c \"p='Makefile';s=open(p).read();old='bash scripts/compose_down_isolated.sh';assert s.count(old)==1,'mutation did not apply: expected exactly one bash scripts/compose_down_isolated.sh';m=s.replace(old,'true',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(PATH=\"$d:$PATH\" bash scripts/check_worktree_clean_removes_volumes.sh 2>&1); rc=$?; cp \"$b\" Makefile; rm -f \"$b\"; rm -rf \"$d\"; printf '%s\\n' \"$out\"; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'left these volumes behind' && test -z \"$(docker volume ls -q --filter name=eternia-cleancheck-)\" && test -z \"$(ls -d ../eternia-cleancheck-* 2>/dev/null)\" && test -z \"$(git branch --list 'cleancheck-*')\" && ! git worktree list | grep -q eternia-cleancheck-; }"
+    },
+    {
+      "check": "In the user-owned mode the check is not vacuous about its fixture: with the container's write of web/node_modules/cleancheck/f removed from the check (the directory is still created), the check under the simulated host fails with a line starting 'FAIL: the container did not write', and leaves nothing behind",
+      "verify": "b=$(mktemp) && cp scripts/check_worktree_clean_removes_volumes.sh \"$b\" && d=$(mktemp -d) && real=$(command -v docker) && test -n \"$real\" && printf '#!/bin/sh\\nif [ \"$1\" = compose ] && [ \"$2\" = run ]; then echo run >> %s/log; shift 2; exec %s compose run --user %s \"$@\"; fi\\nexec %s \"$@\"\\n' \"$d\" \"$real\" \"$(id -u):$(id -g)\" \"$real\" > \"$d/docker\" && chmod +x \"$d/docker\" && python3 -c \"p='scripts/check_worktree_clean_removes_volumes.sh';s=open(p).read();old=' && echo x > /work/web/node_modules/cleancheck/f';assert s.count(old)==1,'mutation did not apply: expected exactly one  && echo x > /work/web/node_modules/cleancheck/f';m=s.replace(old,'',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(PATH=\"$d:$PATH\" bash scripts/check_worktree_clean_removes_volumes.sh 2>&1); rc=$?; cp \"$b\" scripts/check_worktree_clean_removes_volumes.sh; rm -f \"$b\"; rm -rf \"$d\"; printf '%s\\n' \"$out\"; test $rc -ne 0 && printf '%s' \"$out\" | grep -q '^FAIL: the container did not write' && test -z \"$(docker volume ls -q --filter name=eternia-cleancheck-)\" && test -z \"$(ls -d ../eternia-cleancheck-* 2>/dev/null)\" && test -z \"$(git branch --list 'cleancheck-*')\" && ! git worktree list | grep -q eternia-cleancheck-; }"
+    },
+    {
+      "check": "On this host the check still demands the hand-back: with worktree-clean's call to scripts/reclaim_worktree.sh removed from the Makefile, the unstubbed check fails with 'worktree-clean exited' and leaves nothing behind",
+      "verify": "b=$(mktemp) && cp Makefile \"$b\" && python3 -c \"p='Makefile';s=open(p).read();old='bash scripts/reclaim_worktree.sh';assert s.count(old)==1,'mutation did not apply: expected exactly one bash scripts/reclaim_worktree.sh';m=s.replace(old,'true',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(bash scripts/check_worktree_clean_removes_volumes.sh 2>&1); rc=$?; cp \"$b\" Makefile; rm -f \"$b\"; printf '%s\\n' \"$out\"; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'worktree-clean exited' && test -z \"$(docker volume ls -q --filter name=eternia-cleancheck-)\" && test -z \"$(ls -d ../eternia-cleancheck-* 2>/dev/null)\" && test -z \"$(git branch --list 'cleancheck-*')\" && ! git worktree list | grep -q eternia-cleancheck-; }"
+    },
+    {
+      "check": "make check-isolation still runs this check, exactly once",
+      "verify": "python3 -c \"import re;s=open('Makefile').read();m=re.search(r'^check-isolation:.*?\\n((?:\\t.*\\n)+)',s,re.M);assert m,'no check-isolation recipe';n=m.group(1).count('bash scripts/check_worktree_clean_removes_volumes.sh');assert n==1,n\""
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness, task schema and every isolation check still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "bash scripts/check_worktree_clean_removes_volumes.sh   (on this Linux host)",
+      "expect": "a line saying the container wrote as another user, then 'worktree-clean removed a container-written worktree and its cache volumes OK', exit 0"
+    },
+    {
+      "step": "bash scripts/check_worktree_clean_removes_volumes.sh   (on the owner's Mac, Docker Desktop)",
+      "expect": "a line saying the container wrote as the invoking user, then the same OK line, exit 0; before this task it printed 'FAIL: the container-written file is owned by the user...' and exited 1. Only the owner can run this step"
+    },
+    {
+      "step": "make check-isolation   (on the owner's Mac)",
+      "expect": "every check prints its OK line and the target exits 0, ending with the worktree-clean refusal check's OK line"
+    }
+  ],
+  "adr": [
+    "0003",
+    "0013"
+  ],
+  "estimate_h": 2,
+  "notes": "Source: PR #22 review (blocker A), 2026-11-27. The owner measured on Docker Desktop for macOS that `docker compose run --rm -T web sh -c 'echo x > /work/web/ownprobe'` leaves a file owned by the host user (uid 502), and that main's version of the script, which has no ownership test, passes there.\n\nmacOS cannot be run here. Criterion 1 is the Linux stand-in: a docker on PATH that adds `--user <uid>:<gid>` to every `docker compose run`, so the container writes as the invoking user and the host sees a user-owned file, which is the outcome Docker Desktop produces (by a different mechanism: on the Mac the process is root inside the container and the file sharing maps ownership back). The stub records each rewrite in a log and the criterion requires that log to be non-empty, so a run that bypassed the stub cannot pass it. The stub dispatches to the real docker by the absolute path taken before PATH changes (docs/tasks/README.md, the T-075 forkbomb lesson); keep any new stub that way. Whether the Mac really passes is the owner's to see: manual_check steps 2 and 3. It is not a DoD criterion, because ADR 0021 keeps manual criteria for a person's understanding and a document's omissions, and the PR #22 review on the Mac sees it anyway.\n\nCriteria 2 and 5 are Linux-host criteria: on Docker Desktop no container can leave a root-owned file, so they fail there with their mode line absent or with the check passing despite the mutation. They are what keeps the root-owned case from becoming untested on the host where it occurs.\n\nmake verify before work (planner, 2026-11-27, Docker Compose v5.8.0): criteria 1, 2, 3 and 4 fail (1, 3, 4 on the ownership precondition, 2 on the missing mode line); 5 and 6 pass as regression guards; 7 passes on Linux. Mutation strings checked against the tree the same day: 'bash scripts/compose_down_isolated.sh' and 'bash scripts/reclaim_worktree.sh' occur once in the Makefile, ' && echo x > /work/web/node_modules/cleancheck/f' once in the script.\n\nRuns in the main tree, sequentially: the checks create sibling worktrees ../eternia-cleancheck-* and criteria 3 and 5 mutate the live Makefile, so no other writer may use the main tree meanwhile. Do it before T-096: it is what turns make check green on the owner's Mac.",
+  "log": [
+    {
+      "ts": "2026-11-27T12:48:07Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "PR #22 review, blocker A: the ownership precondition T-085 added to check_worktree_clean_removes_volumes.sh never holds on Docker Desktop, so make check is red on the owner's Mac. A new task rather than reopening T-085, whose work was verified and is correct on the host it was verified on; this one widens the check to the other host shape."
+    },
+    {
+      "ts": "2026-11-27T12:49:27Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T12:50:40Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T12:59:10Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "scripts/check_worktree_clean_removes_volumes.sh: the ownership precondition is replaced by an existence check on web/node_modules/cleancheck/f ('FAIL: the container did not write ...'), and the check prints which case ran ('the container wrote as another user' / 'the container wrote as the invoking user') before worktree-clean. The container run now ends in '|| true' so a failed run reaches that FAIL line instead of exiting silently under set -e. Header comment updated for both host shapes. Criteria 1-7 all run here and pass (1, 3, 4 under the --user stub docker; 2 and 5 unstubbed, root-owned case). Not done: no run on real Docker Desktop for macOS; criterion 1 simulates it."
+    }
+  ]
+}

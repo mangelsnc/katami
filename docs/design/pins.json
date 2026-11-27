@@ -1,0 +1,130 @@
+{
+  "artifacts": {
+    "design-system": {
+      "name": "Design system \"Eternia\"",
+      "address": "https://claude.ai/artifact/Y8KjMijXWpeozie3AH3dKo",
+      "aliases": [
+        "https://claude.ai/code/artifact/fc110c3c-f97e-4fd1-8a35-98d9e2943942"
+      ],
+      "version": "1794044288-b54c"
+    },
+    "owner-console": {
+      "name": "Owner console canvas",
+      "address": "https://claude.ai/code/artifact/5c34aa34-fba6-4b19-b69c-e58e28bfc63e",
+      "version": "1794044222-bc98",
+      "boards": [
+        "Main.dc.html",
+        "Dashboard.dc.html",
+        "CreateVault.dc.html",
+        "Secrets.dc.html",
+        "Vault.dc.html",
+        "AddDocument.dc.html",
+        "DestroyDialog.dc.html",
+        "CheckIn.dc.html"
+      ]
+    },
+    "heir-pages": {
+      "name": "Heir pages canvas",
+      "address": "https://claude.ai/code/artifact/94e7bde9-bf84-4b20-b390-3873466fe1d6",
+      "version": "1794044284-eb8e",
+      "boards": [
+        "Main.dc.html",
+        "Unlock-failed.dc.html",
+        "Unlock-download.dc.html",
+        "Unlock-es-phone.dc.html"
+      ]
+    }
+  },
+  "tokens": [
+    "surface",
+    "surface-raised",
+    "surface-sunken",
+    "border",
+    "border-strong",
+    "ink",
+    "ink-muted",
+    "accent",
+    "accent-hover",
+    "on-accent",
+    "accent-soft",
+    "accent-ink",
+    "focus",
+    "danger",
+    "on-danger",
+    "danger-soft",
+    "danger-ink",
+    "warning",
+    "on-warning",
+    "warning-soft",
+    "warning-ink",
+    "success-soft",
+    "success-ink",
+    "shadow-raised",
+    "shadow-dialog",
+    "space-1",
+    "space-2",
+    "space-3",
+    "space-4",
+    "space-5",
+    "space-6",
+    "space-7",
+    "space-8",
+    "radius-sm",
+    "radius-md",
+    "radius-lg",
+    "radius-pill",
+    "size-control",
+    "size-control-sm",
+    "size-hairline",
+    "size-focus",
+    "size-measure",
+    "size-page",
+    "size-page-narrow",
+    "font-serif",
+    "font-sans",
+    "font-mono",
+    "display",
+    "title-1",
+    "title-2",
+    "title-3",
+    "body",
+    "body-sm",
+    "label",
+    "caption",
+    "secret",
+    "secret-sm"
+  ],
+  "files": {
+    "web/src/design/tokens.json": "8aa5492f60a709205ed913a294fd6aa3e61ebae0505dfaab9979dcf041648068",
+    "web/src/design/bundle.css": "c2568c35f96517700e30959d173cee88423e26cfe1325fcc0b9cb2bb564bf682",
+    "web/src/design/tokens.css": "b230a5622b9e8fa30218a0e8f6eb4def4ee377a0d4d3095d134526b138a76c35"
+  },
+  "fonts": {
+    "web/src/design/fonts/SourceSerif4-Variable.woff2": {
+      "sha256": "940a76eda1388de39d38c8e7a79bf6ea058a387faee0a9f33c8d25c6ba05e1be",
+      "source": "https://github.com/adobe-fonts/source-serif/releases/download/4.005R/source-serif-4.005_WOFF2.zip",
+      "archive_sha256": "af10e80dcd2296748b04cb9917db9f7ba0ae65101165fd2f0c16b9812d9abd28",
+      "member": "source-serif-4.005_WOFF2/VAR/SourceSerif4Variable-Roman.ttf.woff2",
+      "licence": "web/src/design/fonts/LICENSE-SourceSerif4.txt",
+      "licence_source": "https://raw.githubusercontent.com/adobe-fonts/source-serif/4.005R/LICENSE.md"
+    },
+    "web/src/design/fonts/AtkinsonHyperlegibleNext-Variable.woff2": {
+      "sha256": "abde1ad5cf78b9ac575ef90d991f2e9101eb0b3b6668bde9a00e2e1e27d99afd",
+      "source": "https://raw.githubusercontent.com/googlefonts/atkinson-hyperlegible-next/7925f50f649b3813257faf2f4c0b381011f434f1/fonts/webfonts/AtkinsonHyperlegibleNext%5Bwght%5D.woff2",
+      "licence": "web/src/design/fonts/OFL-AtkinsonHyperlegibleNext.txt",
+      "licence_source": "https://raw.githubusercontent.com/googlefonts/atkinson-hyperlegible-next/7925f50f649b3813257faf2f4c0b381011f434f1/OFL.txt"
+    },
+    "web/src/design/fonts/AtkinsonHyperlegibleNext-Italic-Variable.woff2": {
+      "sha256": "34491c5a87f711d314637962f69267d28c7df3ed498082c990cdfbbc02ebf3f2",
+      "source": "https://raw.githubusercontent.com/googlefonts/atkinson-hyperlegible-next/7925f50f649b3813257faf2f4c0b381011f434f1/fonts/webfonts/AtkinsonHyperlegibleNext-Italic%5Bwght%5D.woff2",
+      "licence": "web/src/design/fonts/OFL-AtkinsonHyperlegibleNext.txt",
+      "licence_source": "https://raw.githubusercontent.com/googlefonts/atkinson-hyperlegible-next/7925f50f649b3813257faf2f4c0b381011f434f1/OFL.txt"
+    },
+    "web/src/design/fonts/AtkinsonHyperlegibleMono-Variable.woff2": {
+      "sha256": "4cf41c5cacdb2e98311929f3a482e95b2299ca34e6f389e8968a9075e355d58a",
+      "source": "https://raw.githubusercontent.com/googlefonts/atkinson-hyperlegible-next-mono/154d50362016cc3e873eb21d242cd0772384c8f9/fonts/webfonts/AtkinsonHyperlegibleMono%5Bwght%5D.woff2",
+      "licence": "web/src/design/fonts/OFL-AtkinsonHyperlegibleMono.txt",
+      "licence_source": "https://raw.githubusercontent.com/googlefonts/atkinson-hyperlegible-next-mono/154d50362016cc3e873eb21d242cd0772384c8f9/OFL.txt"
+    }
+  }
+}

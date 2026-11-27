@@ -21,7 +21,29 @@ States: `backlog` → `ready` → `in-progress` → `review` → `done`, plus
 | `adr` | no | ADRs that constrain this task |
 | `estimate_h` | no | Estimated hours. The real budget is ~8-12 h/week |
 | `notes` | no | Free-form context from the planner |
+| `design` | open tasks under ADR 0017 | The artboards it implements and the tokens it uses (ADR 0026). See below |
 | `log` | yes | Append-only journal. Each agent adds an entry when it acts |
+
+## The design field
+
+Required on a task in `backlog`, `ready`, `in-progress`, `review` or `blocked`
+whose `adr` lists `0017`; `done` and `retired` tasks are not checked. T-084
+predates the rule and is exempt by id. `make validate-tasks` checks it against
+`docs/design/pins.json` and `docs/tasks/OPEN-QUESTIONS.md`:
+
+- `boards`: `key/board` names, each listed under that artifact in `pins.json`.
+- `tokens`: token names, each listed in `pins.json`; not empty when `boards` is not.
+- `gaps` (optional): `{"what", "question"}` for a state no artboard draws;
+  `question` must have a `### Q-NNN` heading in `OPEN-QUESTIONS.md`.
+- `no_board`, instead of `boards`: why the task implements no artboard.
+
+```json
+"design": {
+  "boards": ["owner-console/CheckIn.dc.html"],
+  "tokens": ["surface-sunken", "ink", "space-4", "radius-md", "label", "secret"],
+  "gaps": [{"what": "The check-in code field is not drawn", "question": "Q-049"}]
+}
+```
 
 ## The DoD is the contract
 
