@@ -1124,6 +1124,100 @@ def test_an_id_reused_on_another_branch_is_reported():
     )
 
 
+def move(repo: Path, task: dict, source: str, target: str, note: str) -> dict:
+    (repo / LIVE_TREE / source / f"{task['id']}.json").unlink()
+    moved = dict(task, log=task["log"] + [
+        {"ts": "2026-09-10T12:00:00Z", "agent": "planner", "action": "note", "note": note}
+    ])
+    put(repo, target, moved)
+    return moved
+
+
+def copied_task_fixture_without_base(repo: Path) -> dict:
+    """The same task committed separately on main and on 'sibling' after they forked.
+
+    A branch rebuilt from main's commits for a pull request carries main's task
+    files byte for byte, while its merge base with main predates them.
+    """
+    copy = fixture_task("T-041", title="the copied task")
+    run_git(repo, "checkout", "-q", "-b", "sibling")
+    put(repo, "ready", copy)
+    commit(repo, "sibling copies T-041")
+    run_git(repo, "checkout", "-q", "main")
+    put(repo, "ready", copy)
+    commit(repo, "main holds T-041")
+    return copy
+
+
+def test_a_copied_task_moved_on_main_is_not_reported():
+    with fixture_repo() as repo:
+        copy = copied_task_fixture_without_base(repo)
+        move(repo, copy, "ready", "in-progress", "main moves it")
+        commit(repo, "main moves T-041")
+        r = harness(repo, "validate")
+
+    check(
+        "a task copied to another branch and moved on main is not reported",
+        r.returncode == 0,
+        f"rc={r.returncode} out={r.stdout.strip()[:200]}",
+    )
+
+
+def test_a_copied_task_moved_on_the_branch_is_not_reported():
+    with fixture_repo() as repo:
+        copy = copied_task_fixture_without_base(repo)
+        run_git(repo, "checkout", "-q", "sibling")
+        move(repo, copy, "ready", "in-progress", "the branch moves it")
+        commit(repo, "sibling moves T-041")
+        run_git(repo, "checkout", "-q", "main")
+        r = harness(repo, "validate")
+
+    check(
+        "a task copied to another branch and moved there is not reported",
+        r.returncode == 0,
+        f"rc={r.returncode} out={r.stdout.strip()[:200]}",
+    )
+
+
+def test_a_copied_task_moved_on_both_branches_is_reported():
+    with fixture_repo() as repo:
+        copy = copied_task_fixture_without_base(repo)
+        run_git(repo, "checkout", "-q", "sibling")
+        move(repo, copy, "ready", "in-progress", "the branch moves it")
+        commit(repo, "sibling moves T-041")
+        run_git(repo, "checkout", "-q", "main")
+        untouched = harness(repo, "validate")
+        move(repo, copy, "ready", "blocked", "main moves it elsewhere")
+        commit(repo, "main moves T-041 too")
+        diverged = harness(repo, "validate")
+
+    check(
+        "a copied task moved on both branches is still reported",
+        diverged.returncode != 0
+        and "T-041.json that diverged" in diverged.stdout
+        and untouched.returncode == 0,
+        f"diverged rc={diverged.returncode} untouched rc={untouched.returncode} "
+        f"out={diverged.stdout.strip()[:200]}",
+    )
+
+
+def test_two_tasks_added_under_one_id_after_the_merge_base_are_reported():
+    with fixture_repo() as repo:
+        run_git(repo, "checkout", "-q", "-b", "sibling")
+        put(repo, "backlog", fixture_task("T-050", title="the sibling's task"))
+        commit(repo, "sibling takes T-050")
+        run_git(repo, "checkout", "-q", "main")
+        put(repo, "backlog", fixture_task("T-050", title="main's task"))
+        commit(repo, "main takes T-050")
+        r = harness(repo, "validate")
+
+    check(
+        "two tasks added under one id after the merge base are reported",
+        r.returncode != 0 and "T-050.json that diverged" in r.stdout,
+        f"rc={r.returncode} out={r.stdout.strip()[:200]}",
+    )
+
+
 def test_only_the_live_tree_test_reads_the_live_tree():
     reaching = _functions_reaching_the_live_tree(Path(__file__).resolve())
     check(
@@ -1199,6 +1293,10 @@ if __name__ == "__main__":
     print("\nCross-branch ids")
     test_next_task_sees_ids_taken_on_another_branch()
     test_an_id_reused_on_another_branch_is_reported()
+    test_a_copied_task_moved_on_main_is_not_reported()
+    test_a_copied_task_moved_on_the_branch_is_not_reported()
+    test_a_copied_task_moved_on_both_branches_is_reported()
+    test_two_tasks_added_under_one_id_after_the_merge_base_are_reported()
 
     print("\nFixture isolation")
     test_concurrent_validation_does_not_interfere()

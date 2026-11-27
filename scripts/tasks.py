@@ -421,6 +421,20 @@ def _blob(ref: str, path: str) -> str:
     return r.stdout if r.returncode == 0 else ""
 
 
+def _contents_since(base: str, ref: str, tid: str) -> set:
+    """Every content `tid` had, in any state directory, in base..ref."""
+    r = git(
+        "log", "--raw", "--no-abbrev", "--format=", f"{base}..{ref}",
+        "--", f"docs/tasks/*/{tid}.json",
+    )
+    blobs = {
+        fields[3]
+        for fields in (line.split() for line in r.stdout.splitlines())
+        if len(fields) >= 4 and fields[0].startswith(":") and fields[3].strip("0")
+    }
+    return {git("cat-file", "blob", b).stdout for b in blobs}
+
+
 def branch_conflicts() -> list:
     """Ids whose file was changed independently on the working tree and a branch.
 
@@ -428,7 +442,10 @@ def branch_conflicts() -> list:
     `next-task` on one of them never saw the other, and merging would leave
     one id for two tasks. The comparison is against the merge base, because a
     branch simply carrying an older copy of the same task is not a conflict —
-    only both sides having moved from a common version is.
+    only both sides having moved from a common version is. When the id is
+    newer than the merge base, any content it had on both sides since then is
+    a common version: a branch rebuilt from copies of this one's commits
+    carries the same task, not another one.
     """
     problems = []
     current = git("rev-parse", "HEAD").stdout.strip()
@@ -463,7 +480,11 @@ def branch_conflicts() -> list:
                 (b for b in (_blob(base, f"docs/tasks/{st}/{tid}.json") for st in STATES) if b),
                 "",
             )
-            if theirs == common or mine == common:
+            if not common:
+                shared = _contents_since(base, "HEAD", tid) & _contents_since(base, branch, tid)
+                if theirs in shared or mine in shared:
+                    continue
+            elif theirs == common or mine == common:
                 continue
             problems.append(
                 f"{mine_path}: branch '{branch}' holds a {tid}.json that "
