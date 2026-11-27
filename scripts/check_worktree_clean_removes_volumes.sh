@@ -13,11 +13,10 @@ tree="$root/../eternia-$name"
 project="eternia-$name"
 
 cleanup() {
-  docker ps -aq --filter "label=com.docker.compose.project=${project}" \
-    | while IFS= read -r container; do docker rm -f "$container" >/dev/null 2>&1 || true; done
   for suffix in cargo-registry npm-cache target-cache; do
     docker volume rm "${project}_${suffix}" >/dev/null 2>&1 || true
   done
+  docker network rm "${project}_default" >/dev/null 2>&1 || true
   git worktree remove --force "$tree" >/dev/null 2>&1 || true
   git branch -D "$name" >/dev/null 2>&1 || true
 }
@@ -26,11 +25,12 @@ trap cleanup EXIT
 git worktree add -q "$tree" -b "$name" >/dev/null
 echo "ETERNIA_PROJECT=$project" > "$tree/.env"
 # The volumes are materialised through the worktree's own Compose project, so
-# they are owned by it exactly as `make worktree` leaves them. Both services
-# are named because the three caches are split across them, and Compose
-# creates the declared volumes before any container, so no image is needed;
-# the count below is what holds that.
-(cd "$tree" && ETERNIA_PROJECT="$project" docker compose up --no-start --no-build web dev >/dev/null 2>&1) || true
+# they are owned by it exactly as `make worktree` leaves them.
+# `--all-resources` creates every declared volume while naming only `dev`,
+# whose image is absent, so no container is created to hold one: a container
+# surviving in `created` state would make worktree-clean fail below for a
+# reason that is not worktree-clean's.
+(cd "$tree" && ETERNIA_PROJECT="$project" docker compose --all-resources up --no-start --no-build dev >/dev/null 2>&1) || true
 
 created=$(docker volume ls --format '{{.Name}}' | grep -cE "^${project}_" || true)
 if [ "$created" -ne 3 ]; then

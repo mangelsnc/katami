@@ -76,23 +76,26 @@ docker volume create "$decoy" >/dev/null 2>&1 || true
 probe="eternia-guardprobe-$$"
 
 probe_cleanup() {
-  docker ps -aq --filter "label=com.docker.compose.project=${probe}" \
-    | while IFS= read -r container; do docker rm -f "$container" >/dev/null 2>&1 || true; done
   for suffix in cargo-registry npm-cache target-cache; do
     docker volume rm "${probe}_${suffix}" >/dev/null 2>&1 || true
   done
+  docker network rm "${probe}_default" >/dev/null 2>&1 || true
   docker volume rm "eternia_downguard-decoy-$$" >/dev/null 2>&1 || true
   rm -rf "$stub"
 }
 trap probe_cleanup EXIT
 
-# Compose materialises only the volumes of the services it is named, and the
-# three caches are split across both services. Creating them by hand instead
-# would leave them with no project behind them, which is not the state
-# `make worktree` produces. Compose creates the declared volumes before any
-# container, so all three appear even where the images are absent; the count
-# below is what holds that.
-ETERNIA_PROJECT="$probe" docker compose up --no-start --no-build web dev >/dev/null 2>&1 || true
+# `--all-resources` materialises every volume the compose file declares, so all
+# three caches appear under the project and are owned by it -- the state
+# `make worktree` produces, which a volume made by hand does not reproduce.
+#
+# Only `dev` is named, and only its image is absent, so Compose creates no
+# container at all. That matters: a container left in `created` state holds a
+# cache volume and makes the teardown below fail for a reason that is not
+# teardown's. Removing such a container first is not a sound alternative,
+# because the daemon does not return a `created` container through a label
+# filter even though it carries the project label.
+ETERNIA_PROJECT="$probe" docker compose --all-resources up --no-start --no-build dev >/dev/null 2>&1 || true
 
 created=$(docker volume ls --format '{{.Name}}' | grep -cE "^${probe}_" || true)
 if [ "$created" -ne 3 ]; then
