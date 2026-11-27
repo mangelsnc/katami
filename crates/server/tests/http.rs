@@ -1,7 +1,7 @@
 //! The HTTP boundary, driven in process. No socket is ever opened: the router
 //! is called as the tower service it is.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use axum::body::Body;
@@ -36,6 +36,7 @@ fn instance() -> Arc<Instance> {
 }
 
 async fn send(instance: &Arc<Instance>, request: Request<Body>) -> Response {
+    captured();
     router(Arc::clone(instance))
         .oneshot(request)
         .await
@@ -426,16 +427,26 @@ impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Captured {
     }
 }
 
+/// Process-wide and installed before any request: a thread-scoped subscriber
+/// misses events emitted on other threads.
+fn captured() -> &'static Captured {
+    static CAPTURED: OnceLock<Captured> = OnceLock::new();
+    CAPTURED.get_or_init(|| {
+        let captured = Captured::default();
+        tracing::subscriber::set_global_default(
+            tracing_subscriber::fmt()
+                .with_max_level(tracing::Level::TRACE)
+                .with_writer(captured.clone())
+                .finish(),
+        )
+        .expect("no other subscriber is installed in this test binary");
+        captured
+    })
+}
+
 #[tokio::test]
 async fn request_bodies_never_reach_the_log() {
-    let captured = Captured::default();
-    let subscriber = tracing_subscriber::fmt()
-        .with_max_level(tracing::Level::TRACE)
-        .with_writer(captured.clone())
-        .finish();
-
     let instance = instance();
-    let _guard = tracing::subscriber::set_default(subscriber);
 
     assert_eq!(
         send(&instance, login_request(USERNAME, PASSWORD))
@@ -450,7 +461,7 @@ async fn request_bodies_never_reach_the_log() {
         StatusCode::UNAUTHORIZED
     );
 
-    let log = captured.text();
+    let log = captured().text();
     for secret in [PASSWORD, "another-secret-guess", USERNAME] {
         assert!(!log.contains(secret), "the log carries {secret}:\n{log}");
     }

@@ -66,6 +66,12 @@
       "agent": "planner",
       "action": "readied",
       "note": "Executable now: no dependencies. Criterion 3 probed on 2026-11-27 against today's code: the spawned-thread mutation compiles and unlock_inputs_never_reach_the_log passes under it; criterion 2 fails on the set_default calls. Run after T-100, both edit unlock.rs."
+    },
+    {
+      "ts": "2026-11-27T21:48:03Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
     }
   ]
 }
