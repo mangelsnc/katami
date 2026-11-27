@@ -101,6 +101,12 @@
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-11-27T16:32:45Z",
+      "agent": "implementer",
+      "action": "blocked",
+      "note": "Implementation committed (0c4e1f4); DoD 1-7 pass under make verify. Criterion 8 (make check) fails only in validate-tasks: branch 'opened-vault' (c7219e9, worktree ../eternia-opened-vault) holds a T-098.json that diverged from main (owner decision note plus a rewritten scope.out line, DoD unchanged), and the validator refuses two branches owning one id (ADR 0006). Every other part of make check passes. Merging or rebasing that branch is not the implementer's decision; once it lands on main, make verify T=T-098 should pass 8/8 and the task can go to review. The work matches ADR 0027 as proposed there: the unlock records nothing."
     }
   ]
 }
