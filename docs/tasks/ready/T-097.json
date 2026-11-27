@@ -90,6 +90,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Renumbered from T-091 to T-097 on creation. T-091 is already taken by an unmerged branch (the frontend check-in page), and two branches cannot own one id (ADR 0006). make next-task proposed an id taken on another branch because it reads only the current branch's tree; that gap is T-044's subject. T-097 was confirmed free across main, the frontend branch, sandbox-scope and t090."
+    },
+    {
+      "ts": "2026-11-27T17:37:13Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
     }
   ]
 }
