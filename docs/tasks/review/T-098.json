@@ -137,6 +137,18 @@
       "agent": "planner",
       "action": "note",
       "note": "Share format, from the implementer's report: no accepted ADR settles which form of a share is canonical. Heirs receive compact JSON (vaults.rs:179 encode_share; ADR 0026 gap row 11 records it), while core recovery::unlock reads only the ETERNIA-SHARE-1: line (recovery.rs:14-51). The bridge as_share_text (unlock_routes.rs:176) complies with ADR 0015's Unlock section: each input is still judged alone by the core, the failure stays one opaque answer, and the response does not depend on which form was pasted. It stays as built; DoD unchanged. Whether one form becomes canonical, and whether the core should own the translation, is Q-057 (open, recommended: JSON canonical and parsed by the core). Q-057 blocks nothing here."
+    },
+    {
+      "ts": "2026-11-27T16:35:42Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T16:48:01Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Restarted after the unblock; no code change needed. make verify T=T-098: 8 pass, 0 fail, 0 manual, including make check (validate-tasks clean now that opened-vault is merged). Implementation is the one in 0c4e1f4. Nothing left undone within the DoD; the share format question stays Q-057 as the planner noted."
     }
   ]
 }
