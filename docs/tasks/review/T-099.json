@@ -99,6 +99,18 @@
       "agent": "planner",
       "action": "readied",
       "note": "Readied 2026-11-27: T-098 is done. Anchors re-checked against the code that day: share_from_text's signature line occurs once in recovery.rs, the UnlockFailed Display impl is at line 60 with the accepted survivor at 62, and as_share_text is the bridge in unlock_routes.rs. Confirmed that removing the bridge removes 'unlock(&bundle, &inputs).ok()', T-098 criterion 9's target. Added criterion 9, T-098's criterion 9 re-pointed to 'let opened = serde_json::from_slice::<UnlockRequest>(&body)' (kept by a new scope.in line) and grepping the assertion message instead of any panic, closing the build-script-panic gap T-098's verifier recorded; the planner ran it in a scratch worktree on 2026-11-27 against today's code and it passed (the test died with that message). Criteria 6 and 7 now require the panic to be located in the named test file (panicked at crates/server/tests/unlock.rs:746:9 is the format, observed the same day). make check moves to 10; manual_check expects 10 pass. Run sequentially with T-100, which mutates unlock_routes.rs."
+    },
+    {
+      "ts": "2026-11-27T19:52:05Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T20:05:41Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "share_from_text reads a share as the compact JSON a Share serialises to (input starting with '{' after trim) or as the ETERNIA-SHARE-1: line; unlock reads both through it, dedup by share data so one share in both forms counts once. Five new tests in crates/core/tests/recovery.rs. as_share_text and its Share/share_to_text imports removed from unlock_routes.rs; unlock_vault passes request.inputs as entered, anchor statement kept. UnlockFailed Display moved to line 66, accepted survivor re-pointed 62 -> 68. Own mutation probes in a scratch copy (own compose project, removed afterwards): JSON branch disabled (5 tests die), JSON branch on untrimmed input (k_json test dies), dedup disabled (both dedup tests die), every input read as JSON (10 die). make verify T=T-099: 10 pass, 0 fail. Not done: make mutants-gate (out of scope, ADR 0020 cadence); no official vectors exist for Eternia's own share encoding, so equivalence/round-trip tests are the check, as the task notes say."
     }
   ]
 }
