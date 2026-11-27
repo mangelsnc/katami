@@ -64,6 +64,18 @@
       "agent": "planner",
       "action": "created",
       "note": "Created from T-101's block of 2026-11-27: the cross-branch id check reported a byte-identical copy of T-101 on the local branch heir-unlock (a copy of main pushed for PR #24) as a reused id once main moved the task. A harness false positive that turns make check red on correct work; the fix keeps the ADR 0006 report for genuinely different tasks."
+    },
+    {
+      "ts": "2026-11-27T23:06:31Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T23:06:31Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Re-checked after T-101 and T-102 landed: branch_conflicts in scripts/tasks.py and the Cross-branch ids tests in scripts/test_tasks.py are unchanged since this task was written; the mutation target of criterion 5 still matches exactly once and the test output format (two-space indent, 'OK   ', 'FAIL ') matches every grep. make verify: criteria 1-5 fail because the four new tests do not exist yet, criterion 6 (make check) is green. DoD unchanged. No dependencies; run alone in the main tree, since its fixture tests read local branches."
     }
   ]
 }
