@@ -278,7 +278,7 @@ Standing decisions, in short:
   self-selection. The only path: 0025's amendment was withdrawn when it was
   rejected
 - **0023** (supersedes 0016) A final grace period, two distinct channel types,
-  late cancellation, and a duress signal
+  late cancellation, and a duress signal (clause 5 corrected by 0027)
 - **0024** Nothing comparable is stored in clear, and the owner sets it from
   the interface (corrects 0023 clause 7.3, amends 0015)
 - **0025** (`rejected` 2026-11-07) Native binaries per platform as the primary
@@ -288,6 +288,9 @@ Standing decisions, in short:
   organisers' preference of 2026-11-03 -- that Docker preferably not be
   necessary -- is knowingly unmet: an accepted risk against eliminatory rule 2,
   not an open question
+- **0027** An opened vault does not stay open: an unlock records nothing, every
+  unlock needs the heirs' inputs again, and a check-in after activation closes
+  every vault whenever it arrives (corrects 0023 clause 5)
 
 ## Commands
 
