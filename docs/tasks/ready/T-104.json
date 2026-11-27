@@ -94,6 +94,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": ""
+    },
+    {
+      "ts": "2026-11-27T23:28:39Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "DoD 6/6 pass and every criterion dies under mutation, but the in-scope rule is not fully implemented and criterion 1's claim is false in a reproducible case: _contents_since uses 'git log --raw' without -m, so a task content produced only by a merge commit (conflict-resolved, as 0bbcacc did for T-098 in this repo) is never in HEAD's set. Repro: fixture repo; main and side each add T-060 differently; merge side into main resolving T-060 to a third content t3; branch 'sibling' (forked at base) commits t3; main then moves t3 ready->in-progress; validate reports 'sibling holds a T-060.json that diverged' (rc=1). Adding -m to the log call makes it clean while all six Cross-branch tests still pass. Needs the flag plus a fixture test for a merge-produced copy. Also untested (survived probes, code correct): restricting the log path to docs/tasks/ready/ and dropping the base.. range."
     }
   ]
 }
