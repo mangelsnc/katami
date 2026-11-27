@@ -7,7 +7,8 @@
       "The owner state endpoint reporting that the pipeline is frozen and the instant the freeze ends",
       "A dashboard panel, in English and Spanish, saying the pipeline is frozen, until when, and carrying the check-in button that clears it",
       "The panel distinguishable from the final-grace panel, so the two states are not read for each other",
-      "Rust tests in crates/server/tests/check_in.rs, frontend tests through make web-test-one"
+      "Rust tests in crates/server/tests/check_in.rs, frontend tests through make web-test-one",
+      "The panel built from the design system's SwitchStatus and Callout, inside the switch section of owner-console/Dashboard.dc.html (ADR 0026); no board draws this state (Q-049)"
     ],
     "out": [
       "The alert to the duress contact: T-067",
@@ -54,6 +55,10 @@
       "verify": "manual"
     },
     {
+      "check": "Owner judgement, in a browser, light and dark: with a freeze running, judge whether the panel reads as part of the switch section of owner-console/Dashboard.dc.html (version 1794044222-bc98) and is visibly not the final-grace panel, given that no artboard draws either. This is the visual judgement only; whether it is understood, and whether it says too much, is the criterion before it",
+      "verify": "manual"
+    },
+    {
       "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
       "verify": "make check"
     }
@@ -69,7 +74,7 @@
     },
     {
       "step": "make verify T=T-068",
-      "expect": "before the work: 1-8 fail; 10 passes; 9 is manual and the owner closes it. After: 9 pass, 0 fail, 1 manual outstanding"
+      "expect": "before the work: 1-8 fail; 11 passes; 9 and 10 are manual and the owner closes them. After: 9 pass, 0 fail, 2 manual outstanding"
     }
   ],
   "depends_on": [
@@ -78,7 +83,8 @@
   ],
   "adr": [
     "0017",
-    "0023"
+    "0023",
+    "0026"
   ],
   "estimate_h": 4,
   "notes": "Source: ADR 0023 clause 7.6. Do not move to ready until Q-030 is answered. Criterion 9 is manual because what is judged is whether a person under pressure understands a state, and whether the panel says too much where it can be overlooked; ADR 0014 means the owner closes it and the task stays in review until they do. The panel's wording has a constraint that is not usability: T-067 criterion 11 pins that the check-in page never mentions duress, and the same reasoning applies to a dashboard somebody may be reading over the owner's shoulder, which is why criterion 9 asks for that explicitly. Concurrency: touches crates/server/src/check_in.rs, crates/server/src/router.rs, web/src and both locale catalogues; it conflicts with T-064 and T-067 and must run after both have merged.",
@@ -94,6 +100,69 @@
       "agent": "planner",
       "action": "note",
       "note": "Checked against ADR 0024 on 2026-10-26: unaffected. The dashboard panel reports a freeze and the instant it ends, neither of which is a PIN. Note for whoever builds it: ADR 0024 decides the settings page may name the duress PIN plainly because its reader is the owner configuring it, and must never display or return either PIN's value. The dashboard panel is under the same rule and already satisfies it, since it shows a state and not a credential."
+    },
+    {
+      "ts": "2026-11-07T10:42:00Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "ADR 0026 (proposed): added a design field naming owner-console/Dashboard.dc.html, the tokens used, and a gap: no artboard draws the freeze (Q-047); a scope line; criterion 10, the owner's visual judgement, kept apart from criterion 9. The make check criterion is now 11. Adr gains 0026. Ids and depends_on unchanged."
+    },
+    {
+      "ts": "2026-11-07T11:05:08Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-047 answered 2026-11-07 by the owner: undrawn states are built now in the design system's vocabulary and redrawn later only if the owner dislikes them. design.gaps updated; DoD unchanged."
+    },
+    {
+      "ts": "2026-11-07T11:38:20Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered after merging upstream 6ec64b7, which took ADR 0025 (native binaries, rejected) and Q-038 to Q-041: the design ADR is now 0026 (docs/adr/0026-design-artifacts-are-the-visual-authority.md) and its questions Q-038..Q-045 are now Q-042..Q-049, in the adr list, notes, design gaps and log references alike. This change's earlier log entries were renumbered as well, since none of them had been committed."
+    },
+    {
+      "ts": "2026-11-07T11:42:20Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Ids renumbered on the owner's decision (2026-11-07) so they do not collide with the unmerged branch harness-unblock: T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. Every field of this task was updated; earlier log entries are kept as written and must be read through that map. An old T-075, T-077, Q-042 or Q-043 in them means the design and check-in work, never harness-unblock's tasks or questions."
     }
-  ]
+  ],
+  "design": {
+    "boards": [
+      "owner-console/Dashboard.dc.html"
+    ],
+    "tokens": [
+      "surface-raised",
+      "border",
+      "ink",
+      "ink-muted",
+      "accent",
+      "on-accent",
+      "accent-soft",
+      "accent-ink",
+      "warning",
+      "on-warning",
+      "warning-soft",
+      "warning-ink",
+      "shadow-raised",
+      "space-2",
+      "space-3",
+      "space-4",
+      "space-5",
+      "radius-md",
+      "radius-lg",
+      "size-control",
+      "font-serif",
+      "font-sans",
+      "title-2",
+      "body",
+      "body-sm",
+      "label"
+    ],
+    "gaps": [
+      {
+        "what": "No artboard draws the duress freeze; the panel is built in the vocabulary of the Dashboard's switch panel, distinct from the final-grace panel, and never names duress. Q-049 answered 2026-11-07: built now in the design system's vocabulary and judged through the manual criterion; the owner may ask for a board and a redraw afterwards, which would be a new task",
+        "question": "Q-049"
+      }
+    ]
+  }
 }

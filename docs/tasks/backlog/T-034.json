@@ -9,7 +9,9 @@
       "One opaque failure message whatever the cause",
       "The page in web/, in both languages, reachable without login once T-033 has opened it: n inputs, no threshold shown, no per-input indicator, one submit",
       "A warning before the download that the zip holds the documents unencrypted on this device",
-      "Rust tests in crates/server/tests/unlock.rs, frontend tests through make web-test-one"
+      "Rust tests in crates/server/tests/unlock.rs, frontend tests through make web-test-one",
+      "The page per heir-pages/Main.dc.html, Unlock-failed.dc.html, Unlock-download.dc.html and Unlock-es-phone.dc.html (ADR 0026), from the design system's UnlockForm, Field, Callout and LanguageSwitch, on the heir theme only; no placeholder that implies a share format a share does not have (ADR 0026 row 11)",
+      "The Spanish copy of the heir pages addresses the heirs as 'ustedes', never 'vosotros' (Q-050)"
     ],
     "out": [
       "Emailing the documents: dropped by the owner",
@@ -47,8 +49,20 @@
       "verify": "make web-test-one T=download_warns_plaintext_on_device"
     },
     {
-      "check": "Owner judgement: acting as two of three heirs, in English and in Spanish, unlock a vault from the link in an outbox notice. Judge whether the page is understandable without the threshold on screen, and whether the failure message tells a non-technical heir what to try next without revealing which input was wrong",
+      "check": "Owner judgement: acting as two of three heirs, in English and in Spanish, unlock a vault from the link in an outbox notice. Judge whether the page is understandable without the threshold on screen, and whether the failure message tells a non-technical heir what to try next without revealing which input was wrong. In Spanish, judge also whether the heirs are addressed as 'ustedes' throughout and naturally (Q-050)",
       "verify": "manual"
+    },
+    {
+      "check": "The unlock page sets data-theme to heir-light, or heir-dark when the colour scheme query matches dark, and never to an owner theme",
+      "verify": "make web-test-one T=unlock_page_uses_the_heir_theme"
+    },
+    {
+      "check": "Owner judgement, in a browser, light and dark, English and Spanish, on a desktop width and a phone width: compare the empty page, the failed unlock and the opened page with its download against heir-pages/Main.dc.html, Unlock-failed.dc.html, Unlock-download.dc.html and Unlock-es-phone.dc.html (version 1794044284-eb8e). Judge layout, the one primary action, the two callouts and the wording, and whether anything on screen reveals how many keys are needed",
+      "verify": "manual"
+    },
+    {
+      "check": "Rendered in Spanish, in its empty, failed and opened states, the unlock page's text contains none of the 'vosotros' forms the board uses: the words os, vosotros, vosotras, any form of vuestro, nor the imperatives abrid, pegad or reuníos (Q-050: the heirs are addressed as 'ustedes')",
+      "verify": "make web-test-one T=unlock_page_in_spanish_never_uses_vosotros"
     },
     {
       "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
@@ -66,7 +80,7 @@
     },
     {
       "step": "make verify T=T-034",
-      "expect": "after the work: 8 pass, 0 fail, 1 manual awaiting the owner"
+      "expect": "after the work: 10 pass, 0 fail, 2 manual awaiting the owner"
     }
   ],
   "depends_on": [
@@ -79,7 +93,8 @@
     "0014",
     "0015",
     "0017",
-    "0018"
+    "0018",
+    "0026"
   ],
   "estimate_h": 7,
   "notes": "Source: owner card 'App de desbloqueo' and the owner's answers of 2026-10-18 ('Just a download when the keys are inserted'). The zip is built in memory in crates/server, not in the core. Manual criterion 8 is the owner's (ADR 0014). Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Every frontend criterion goes through make web-test-one, which T-026 makes fail when nothing matches. Concurrency: touches crates/server and web/.",
@@ -89,6 +104,95 @@
       "agent": "planner",
       "action": "created",
       "note": "Created while reworking the plan after the owner's answers of 2026-10-18 (self-hosted web application). Stays in backlog: see depends_on and notes for what it waits on."
+    },
+    {
+      "ts": "2026-11-07T10:41:59Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "ADR 0026 (proposed): added a design field naming the four heir-pages boards and the tokens used, with gaps for the undrawn after-cancellation view (Q-047) and the Spanish register (Q-048); a scope line for the boards, the heir theme and no format-implying placeholder; criterion 8, the heir theme; criterion 9, the owner's visual comparison with the four boards. Adr gains 0026. Ids and depends_on unchanged."
+    },
+    {
+      "ts": "2026-11-07T11:05:08Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-047 and Q-048 answered 2026-11-07 by the owner. Q-047: the heirs' view after a cancellation is built in the design system's vocabulary, redrawn later if disliked. Q-048: the heirs are addressed as 'ustedes'. design.gaps and scope.in updated; manual criterion 8 now asks for the register; added criterion 11 (unlock_page_in_spanish_never_uses_vosotros), which fails if the board's vosotros copy is used; make check moves to 12."
+    },
+    {
+      "ts": "2026-11-07T11:38:19Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered after merging upstream 6ec64b7, which took ADR 0025 (native binaries, rejected) and Q-038 to Q-041: the design ADR is now 0026 (docs/adr/0026-design-artifacts-are-the-visual-authority.md) and its questions Q-038..Q-045 are now Q-042..Q-049, in the adr list, notes, design gaps and log references alike. This change's earlier log entries were renumbered as well, since none of them had been committed. Criterion 11 (no vosotros forms in the rendered Spanish page) asserts over UI copy, which is what upstream's open Q-041 asks about (does the no-prose rule reach the interface). Left standing; settle it with that answer before readying."
+    },
+    {
+      "ts": "2026-11-07T11:42:19Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Ids renumbered on the owner's decision (2026-11-07) so they do not collide with the unmerged branch harness-unblock: T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. Every field of this task was updated; earlier log entries are kept as written and must be read through that map. An old T-075, T-077, Q-042 or Q-043 in them means the design and check-in work, never harness-unblock's tasks or questions."
     }
-  ]
+  ],
+  "design": {
+    "boards": [
+      "heir-pages/Main.dc.html",
+      "heir-pages/Unlock-failed.dc.html",
+      "heir-pages/Unlock-download.dc.html",
+      "heir-pages/Unlock-es-phone.dc.html"
+    ],
+    "tokens": [
+      "surface",
+      "surface-raised",
+      "surface-sunken",
+      "border",
+      "border-strong",
+      "ink",
+      "ink-muted",
+      "accent",
+      "accent-hover",
+      "on-accent",
+      "accent-ink",
+      "focus",
+      "danger",
+      "on-danger",
+      "danger-soft",
+      "danger-ink",
+      "warning",
+      "on-warning",
+      "warning-soft",
+      "warning-ink",
+      "success-soft",
+      "success-ink",
+      "shadow-raised",
+      "space-3",
+      "space-4",
+      "space-5",
+      "space-7",
+      "space-8",
+      "radius-sm",
+      "radius-md",
+      "radius-lg",
+      "radius-pill",
+      "size-control",
+      "size-page",
+      "size-page-narrow",
+      "size-measure",
+      "font-serif",
+      "font-sans",
+      "font-mono",
+      "display",
+      "title-2",
+      "body",
+      "body-sm",
+      "label",
+      "secret"
+    ],
+    "gaps": [
+      {
+        "what": "What an heir sees on opening a link after the owner's late check-in cancelled the activation (ADR 0023 clause 5) is not drawn. Q-049 answered 2026-11-07: built now in the design system's vocabulary and judged through the manual criterion; the owner may ask for a board and a redraw afterwards, which would be a new task",
+        "question": "Q-049"
+      },
+      {
+        "what": "The Spanish board addresses the heirs in the plural familiar form ('Abrid lo que Ana os dejó'). Q-050 answered 2026-11-07: the heir pages address the heirs as 'ustedes' ('Abran lo que Ana les dejó'), so the board's Spanish copy is rewritten, not copied",
+        "question": "Q-050"
+      }
+    ]
+  }
 }

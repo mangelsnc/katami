@@ -35,6 +35,25 @@ describe('the check-in client', () => {
     await expect(readCheckIn('a-token')).resolves.toBe('spent')
   })
 
+  it('check_in_read_reports_unknown_unless_the_server_says_gone', async () => {
+    const calls: Call[] = []
+    const answers: (() => Promise<Response>)[] = [
+      () => Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) } as Response),
+      () => Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}) } as Response),
+      () => Promise.reject(new TypeError('network down')),
+    ]
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      calls.push({ url, method: init?.method ?? 'GET' })
+      return answers[calls.length - 1]()
+    })
+
+    for (let i = 0; i < answers.length; i++) {
+      await expect(readCheckIn('a-token')).resolves.toBe('unknown')
+    }
+
+    expect(calls).toEqual(Array(3).fill({ url: '/api/check-in/a-token', method: 'GET' }))
+  })
+
   it('confirming_a_check_in_posts', async () => {
     const calls = stubFetch(200)
 

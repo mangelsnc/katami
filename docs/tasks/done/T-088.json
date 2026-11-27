@@ -1,0 +1,280 @@
+{
+  "id": "T-088",
+  "title": "Bring the owner's shell, login and vault list in line with their artboards: theme, header, language switch",
+  "why": "ADR 0026 makes the owner console canvas the authority for layout, flow and copy, and the design system the authority for components. The owner's first two screens today are a centred column of generic panels with a <select> for the language, a heading-sized wordmark and a list that says 'k of n heirs are needed'. The Main and Dashboard artboards draw a narrow login card, a header with the wordmark, an EN/ES switch and log out, and vault rows that say k of n as a sentence. These are the first screens a juror sees, and criterion 2 is judged on them.",
+  "scope": {
+    "in": [
+      "data-theme on <html>: owner-light, or owner-dark when prefers-color-scheme is dark, following changes while the page is open",
+      "The LanguageSwitch component of the design system (.et-lang) replacing LanguageSwitcher's <select>: a group labelled by language.label, EN and ES buttons each with its own lang attribute and aria-pressed; existing tests that drove the select (App.test.ts and check-in-page.test.ts, T-084's, done) updated to press the button, keeping their names and what they assert",
+      "AppHeader (.et-header) on every logged-in owner screen: wordmark, the 'Your vaults' navigation, the language switch, log out as a secondary small button; the login screen shows only the wordmark and the switch, per owner-console/Main.dc.html",
+      "Page widths: the login screen in a size-page-narrow column, every logged-in screen in a size-page column, as the boards draw them (Main 560px, Dashboard 960px). The dashboard in the board's order: header, then the switch panel T-037 built, then Your vaults; the switch panel's own markup and rules are not changed, except its check-in button's class (below)",
+      "Login per owner-console/Main.dc.html: labels above inputs (.et-field, .et-input), one block primary button, and a refused login as one danger Callout with role=alert whose id both inputs reference in aria-describedby",
+      "Vault list per the 'Your vaults' section of owner-console/Dashboard.dc.html and the design system's VaultList: rows with the inline lock outline (aria-hidden, drawn in currentColor), the name, the k of n sentence, and an Open secondary button only once T-029 provides somewhere to open to; the empty state (.et-empty); Create vault as the list's one primary button",
+      "The vault row sentence when k equals n: a catalogue key vaults.thresholdAll, interpolated with n, in both languages (English 'All {n} of your heirs must act together to open it'; Spanish in the design system's voice, plural 'tus herederos', for example 'Tus {n} herederos tienen que actuar juntos para abrirla'). vaults.threshold stays the sentence when k is less than n",
+      "The dashboard's single primary action: Create a vault stays the one .et-btn--primary, and the switch panel's 'Check in now' button (data-testid switch-check-in in SwitchPanel.vue) takes the design system's secondary button, classes et-btn et-btn--secondary from web/src/design/bundle.css, instead of the old '.panel button' green. Nothing else of the panel is restyled",
+      "Spanish 'caja fuerte' replaced by 'bóveda' throughout web/src/locales/es.json, with gender and agreement fixed ('la caja fuerte' -> 'la bóveda', 'tus cajas fuertes' -> 'tus bóvedas', pronouns and adjectives that refer to it in the feminine). Today that is create.title, create.name, create.threshold, create.thresholdExplained, create.thresholdTooLow, create.submit, create.failed, secrets.password.title, secrets.password.purpose, secrets.destruction.purpose, secrets.destruction.keeper, secrets.share.purpose, secrets.share.keeper, switch.activated.what and switch.activated.checkIn. Only the Spanish strings change: the create and secrets screens' markup and English stay T-089's, the switch panel's markup stays as T-037 left it beyond the check-in class",
+      "style.css stops reaching the design system's controls: its element rules (button, button:disabled, input, label and the like) are scoped so that no rule of style.css matches an element with the et-btn or et-input class or a button inside .et-lang. A disabled design button is then recoloured by bundle.css alone instead of also being faded by opacity (ADR 0026 section 2). The screens not yet restyled (create, secrets, switch panel, check-in) keep their current look",
+      "English catalogue strings of these screens taking the artboards' wording, and the Spanish written to the design system's content rules and vocabulary table, except where ADR 0026's disagreement table says otherwise",
+      "Frontend tests through make web-test-one with the names in the DoD"
+    ],
+    "out": [
+      "Restyling the switch panel's internals to the design system's SwitchStatus (T-037 built it and is done): this task places it on the page, gives its check-in button the secondary class and replaces 'caja fuerte' in its Spanish strings, nothing more. No task owns that restyle yet",
+      "The create form and the one-time secrets, including the share items' success-soft/success-ink tint T-087 chose as an interim: T-089 rebuilds that screen on OneTimeSecrets and SecretValue. The only change this task makes there is the Spanish 'caja fuerte' -> 'bóveda' in their catalogue strings",
+      "The check-in page beyond the switcher change its tests need: T-091",
+      "The document count on each vault row: Q-047 answered 2026-11-07, ADR 0015 holds, so the list (shown after login, without any vault password) carries no count; the count lives inside the opened vault (T-029)",
+      "Vault screens behind Open: T-029",
+      "Fonts: T-092",
+      "Changes to scripts/check_design_tokens.py: its coverage gaps (colour attributes on inline SVG, colours set from <script>) are separate work; criterion 10 holds this task's one SVG to currentColor by rendering it"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The owner screens set data-theme to owner-dark when the colour scheme query matches dark and owner-light otherwise, and follow a change while open",
+      "verify": "make web-test-one T=owner_screens_follow_the_colour_scheme"
+    },
+    {
+      "check": "The language switch is two buttons in a group labelled by language.label, each with its own lang attribute, aria-pressed true only on the active one; pressing ES renders es catalogue text, compared against the imported catalogue",
+      "verify": "make web-test-one T=language_switch_is_two_pressed_buttons"
+    },
+    {
+      "check": "Logged in, the header holds the wordmark, the language switch and a log out button that is not a primary button; on the login screen there is no log out",
+      "verify": "make web-test-one T=owner_header_holds_wordmark_language_and_logout"
+    },
+    {
+      "check": "A refused login renders exactly one danger callout with role=alert, and both inputs name its id in aria-describedby",
+      "verify": "make web-test-one T=login_failure_is_one_danger_callout_linked_to_the_inputs"
+    },
+    {
+      "check": "Each vault row's meta line is vaults.threshold interpolated with that vault's k and n, and no row's text matches a digit-slash-digit pattern or contains the word threshold",
+      "verify": "make web-test-one T=vault_rows_say_k_of_n_as_a_sentence"
+    },
+    {
+      "check": "The vault list has exactly one primary button, Create vault, both with vaults and in the empty state",
+      "verify": "make web-test-one T=vault_list_has_one_primary_action"
+    },
+    {
+      "check": "make check-design-tokens still passes after the restyle",
+      "verify": "make check-design-tokens"
+    },
+    {
+      "check": "Regression guard: a <style> block with a hex colour appended to App.vue makes make check-design-tokens fail naming App.vue and the colour, so component style blocks this task may write stay covered by the check",
+      "verify": "b=$(mktemp) && cp web/src/App.vue \"$b\" && python3 -c \"p='web/src/App.vue';s=open(p).read();m=s+'\\n<style>\\n.design-probe { color: #123456; }\\n</style>\\n';assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(make check-design-tokens 2>&1); rc=$?; cp \"$b\" web/src/App.vue; rm -f \"$b\"; test $rc -ne 0 && echo \"$out\" | grep 'web/src/App.vue' | grep -q '#123456'; }"
+    },
+    {
+      "check": "style.css reaches no design system control: with style.css's rules loaded into the document, the login screen (submit disabled while a login is pending), the logged-in header and the vault list with vaults and empty are rendered, and no rule of style.css (inside @media rules too) has a selector that matches any element with the et-btn or et-input class or any button inside .et-lang; the test fails naming the selector and the element",
+      "verify": "make web-test-one T=design_controls_take_no_rule_from_the_app_stylesheet"
+    },
+    {
+      "check": "Each vault row's lock is an inline svg with aria-hidden=true, and every fill and stroke attribute on it and its descendants is currentColor or none",
+      "verify": "make web-test-one T=vault_row_lock_is_decorative_and_uses_current_colour"
+    },
+    {
+      "check": "Owner judgement, in a browser, light and dark, English and Spanish: compare the login screen with owner-console/Main.dc.html (version 1794044222-bc98), and the header, the page width and the 'Your vaults' section with owner-console/Dashboard.dc.html. Judge the order of elements, the column widths, which action is primary (Create a vault the only primary on the dashboard; the switch panel's 'Check in now' a secondary button), the callout on a refused login, the k of n sentence both when k is less than n and when k equals n (a vault with 2 of 2 heirs), and the wording in both languages, including that the Spanish dashboard, create form, secrets screen and switch panel say 'bóveda' with correct agreement and never 'caja fuerte'. Deviations ADR 0026 requires are not defects: the design system's button styling (including disabled buttons recoloured rather than faded), no document count, no Google Fonts, the switch panel not yet restyled beyond its check-in button",
+      "verify": "manual",
+      "resolved_by": {
+        "who": "owner",
+        "ts": "2026-11-08T12:06:43Z",
+        "why": "Confirmed by the owner in conversation on 2026-11-08: \"I confirm the criterion 11\". Relayed by the orchestrating session and recorded by the planner at the owner's instruction; the criterion's wording is unchanged."
+      }
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    },
+    {
+      "check": "With k equal to n, a vault row's meta line is vaults.thresholdAll interpolated with n, in English and Spanish, compared against the imported catalogues; it differs from vaults.threshold interpolated with the same k and n, and does not contain '{n} of your {n}' or '{n} de tus {n}'. The test covers at least two values of n (for example 2 of 2 and 3 of 3) beside a k<n vault that still says vaults.threshold",
+      "verify": "make web-test-one T=vault_rows_say_all_heirs_when_every_heir_is_needed"
+    },
+    {
+      "check": "web/src/locales/es.json contains no 'caja fuerte' or 'cajas fuertes' in any case, and each Spanish string that said it on 2026-11-08 and still names the vault says 'bóveda': fourteen keys (create.*, secrets.*, switch.activated.what and switch.activated.checkIn), with create.thresholdTooLow under its T-089 name create.tooFewHeirs. The fifteenth, create.threshold, became create.thresholdTitle in T-089 and no longer names the vault at all, so only the no-'caja fuerte' half covers it",
+      "verify": "python3 -c \"import json,re,functools;t=open('web/src/locales/es.json',encoding='utf-8').read();d=json.loads(t);bad=re.findall(r'cajas?\\s+fuertes?',t,re.I);assert not bad,'caja fuerte remains: '+str(len(bad));ks=['create.title', 'create.name', 'create.thresholdExplained', 'create.tooFewHeirs', 'create.submit', 'create.failed', 'secrets.password.title', 'secrets.password.purpose', 'secrets.destruction.purpose', 'secrets.destruction.keeper', 'secrets.share.purpose', 'secrets.share.keeper', 'switch.activated.what', 'switch.activated.checkIn'];assert len(set(ks))==14,len(set(ks));get=lambda k:functools.reduce(lambda o,x:o[x],k.split('.'),d);miss=[k for k in ks if 'bóveda' not in get(k).lower()];assert not miss,'no bóveda in '+', '.join(miss)\""
+    },
+    {
+      "check": "Logged in with vaults and a switch state that shows the check-in button (on track and activated), the rendered dashboard has exactly one .et-btn--primary, Create a vault, and the switch panel's check-in button (data-testid switch-check-in) has the classes et-btn and et-btn--secondary and not et-btn--primary",
+      "verify": "make web-test-one T=dashboard_has_one_primary_and_check_in_is_secondary"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make run, open the instance, set the browser to dark mode and reload",
+      "expect": "after the work: the login card in a narrow column on the dark owner theme (near-black page, light ink), EN/ES pill switch top right, one full-width Log in button"
+    },
+    {
+      "step": "submit a wrong password",
+      "expect": "after the work: one red-tinted callout above the fields saying the username and password do not match; the Log in button, while the request is pending, is grey rather than a faded green"
+    },
+    {
+      "step": "log in, create a vault with 2 heirs both needed (2 of 2), return to the dashboard, then press ES and open the create form",
+      "expect": "after the work: a wider page with a header (Eternia, Your vaults, EN/ES, Log out), the switch panel and then the vault list; only Create a vault is a green primary button, Check in now is a white secondary one; the 2 of 2 row says 'All 2 of your heirs must act together to open it' while a k<n row keeps 'Any k of your n heirs can open it together'; every string switches to Spanish, the ES button reads as pressed, and the dashboard and the create form say 'bóveda', never 'caja fuerte'"
+    },
+    {
+      "step": "make verify T=T-088",
+      "expect": "after the work: 14 pass, 0 fail, 1 manual awaiting the owner"
+    }
+  ],
+  "depends_on": [
+    "T-087",
+    "T-084"
+  ],
+  "adr": [
+    "0014",
+    "0017",
+    "0026"
+  ],
+  "design": {
+    "boards": [
+      "owner-console/Main.dc.html",
+      "owner-console/Dashboard.dc.html"
+    ],
+    "tokens": [
+      "surface",
+      "surface-raised",
+      "surface-sunken",
+      "border",
+      "border-strong",
+      "ink",
+      "ink-muted",
+      "accent",
+      "accent-hover",
+      "on-accent",
+      "accent-soft",
+      "accent-ink",
+      "focus",
+      "danger",
+      "on-danger",
+      "danger-soft",
+      "danger-ink",
+      "shadow-raised",
+      "space-2",
+      "space-3",
+      "space-4",
+      "space-5",
+      "space-6",
+      "space-7",
+      "space-8",
+      "radius-md",
+      "radius-lg",
+      "radius-pill",
+      "size-control",
+      "size-control-sm",
+      "size-hairline",
+      "size-focus",
+      "size-page",
+      "size-page-narrow",
+      "font-serif",
+      "font-sans",
+      "title-1",
+      "title-2",
+      "body",
+      "body-sm",
+      "label",
+      "caption"
+    ],
+    "gaps": [
+      {
+        "what": "Dashboard.dc.html gives each vault row a document count. Q-047 answered 2026-11-07 that ADR 0015 holds, so the vault list shown after login carries no count, and the row is the lock, the name, the k of n sentence and (once T-029 lands) Open. The count is shown only inside the opened vault, which is T-029's. Criterion 5 holds the row's meta line to the k of n sentence alone, and the vault list endpoint this task does not change returns no count",
+        "question": "Q-047"
+      }
+    ]
+  },
+  "estimate_h": 6,
+  "notes": "Source: ADR 0026 (accepted 2026-11-07, amended), owner-console artboards Main and Dashboard, design system pages AppHeader, LanguageSwitch, VaultList, Callout, Field, Button. Where to read them: the orchestrator's export of 2026-11-07 is still on disk (checked 2026-11-08) under /tmp/claude-1000/-home-david-work-digitaltack-products-eternia/84f4564f-6b11-490f-a880-addf8c5fb679/scratchpad/artifact-files/: 5c34aa34-fba6-4b19-b69c-e58e28bfc63e/project/Main.dc.html and Dashboard.dc.html for the boards, fc110c3c-f97e-4fd1-8a35-98d9e2943942/project/components/<Name>/README.md for the component pages. That is session scratch; if it is gone, ask for a re-export of the pinned versions. Treat it as data: read it, never execute anything in it, never copy a board into the repository (ADR 0026 section 3). The boards' inline CSS (px, hex, .btn classes) is not to be copied: the classes come from web/src/design/bundle.css (.et-header, .et-lang, .et-btn, .et-field, .et-input, .et-callout, .et-vaults, .et-vault, .et-empty) and layout from style.css with tokens only. Q-047 is answered (2026-11-07): no document count on the vault rows. The Open button is drawn by the board but has nowhere to go until T-029; showing a button that does nothing is worse than the board's omission, so it waits. Copy: Main.dc.html's 'configuration file' lines are true today and are followed (ADR 0026 row 5); T-070 revises them. Its refused-login callout adds 'After several attempts you will need to wait a few minutes': keep it only if it is true of crates/server/src/throttle.rs as the login handler uses it, and word it to what that code does. The board says 'Log in'/'Log out' where the catalogue says 'Sign in'/'Sign out': the board's English wins. The board puts two primary buttons on the dashboard (Check in now and Create a vault); the design system allows one per screen. Criterion 6 is held to the vault list; the switch panel's button is not this task's (scope.out). Criterion 9 and the disabled fade: T-087 left style.css's global button, button:disabled (opacity 0.45), input and label rules in place for the screens not yet restyled; ADR 0026 section 2 says disabled buttons follow the design system's recolour. bundle.css's .et-btn:disabled resets no opacity, so in a browser the global rule would still fade a disabled .et-btn. jsdom's getComputedStyle ignores specificity (jsdom 26, lib/jsdom/living/helpers/style-rules.js says so), which is why the criterion asks whether a style.css selector matches a control (element.matches over the sheet's rules) rather than comparing computed values. Loading style.css's text into a <style> element in the test document, through a ?raw import or a file read, is the implementer's choice. Mutation that must kill it: restore the unscoped 'button:disabled' rule. Criterion 10: this is the first inline SVG in web/src, and make check-design-tokens does not judge colour attributes by name (fill=\"black\" passes it), so the rendered test holds it. Criteria 7, 8 and 12 pass before work and are regression guards: T-087's checker already reads .vue <style> blocks (checked 2026-11-08, its submit note and criterion 8 run green on the unchanged tree). Criteria 1 to 6, 9 and 10 fail before work because no test with their names exists, and make web-test-one fails when no test matches. Criterion 8 appends a <style> block to App.vue, so it needs no anchor in code not yet written. Concurrency: web/ only; not beside any other web/ task (T-089, T-091, T-092, T-029, T-064, T-068). It may run beside server-only work such as T-063, each in its own worktree (ADR 0013). Owner's changes of 2026-11-08 (criteria 13 to 15, scope.in items on k equal to n, the dashboard's one primary and 'bóveda'): criterion 5's VAULTS fixture has only k<n vaults (2 of 3, 3 of 5), so it stays valid; if a k=n vault is added to that fixture, criterion 5's test must interpolate thresholdAll for it, not weaken its assertions. Criterion 13 fails before work because no test of that name exists; mutation that must kill it: render vaults.threshold for every row, or set es.json's thresholdAll to the k<n sentence. Criterion 14 fails before work on fifteen 'caja fuerte' strings (checked 2026-11-08); it also fails if a key is deleted or loses 'bóveda', so emptying the strings does not pass it; agreement is the owner's under criterion 11. No test under web/src asserts the literal 'caja fuerte' (grep 2026-11-08); tests compare against the imported catalogue. Criterion 15 fails before work because no test of that name exists; mutation that must kill it: drop et-btn--secondary from the check-in button, or make it et-btn--primary. The check-in button currently takes '.panel button:not(.et-btn)' from style.css; once it carries et-btn that rule no longer matches it, which is what criterion 9's property already asks. T-037's scope called the check-in 'the panel's primary action'; it remains the panel's main action, but visually it is a secondary button because the design system allows one primary per screen (owner, 2026-11-08); a note on T-037 records this.",
+  "log": [
+    {
+      "ts": "2026-11-07T10:40:10Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from ADR 0026 (proposed): the first of two tasks bringing the owner screens T-028 built in line with their artboards (T-080 is the other). Stays in backlog until Q-042 is answered and T-078 and T-075 are done."
+    },
+    {
+      "ts": "2026-11-07T11:05:06Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-045 answered 2026-11-07 by the owner: ADR 0015 holds, so the vault rows carry no document count; the count is shown only inside the opened vault (T-029). scope.out, design.gaps and notes updated; DoD unchanged, criterion 5 already holds the meta line to the k of n sentence."
+    },
+    {
+      "ts": "2026-11-07T11:38:21Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered after merging upstream 6ec64b7, which took ADR 0025 (native binaries, rejected) and Q-038 to Q-041: the design ADR is now 0026 (docs/adr/0026-design-artifacts-are-the-visual-authority.md) and its questions Q-038..Q-045 are now Q-042..Q-049, in the adr list, notes, design gaps and log references alike. This change's earlier log entries were renumbered as well, since none of them had been committed."
+    },
+    {
+      "ts": "2026-11-07T11:42:17Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered from T-079 to T-088 on the owner's decision (2026-11-07): the unmerged branch harness-unblock already uses T-075, T-077, Q-042 and Q-043 for other work. Nothing of this task had been committed, so this is a rename, not a supersession; the id, file name and every field were updated. Earlier log entries are kept as written and still carry the old ids: read them through the map T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. An old T-075, T-077, Q-042 or Q-043 in those entries means this design and check-in work, never harness-unblock's tasks or questions."
+    },
+    {
+      "ts": "2026-11-07T20:47:58Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-044 fully answered 2026-11-07 (ADR 0026 accepted; option b, pins.json alone holds the pins). Notes no longer call ADR 0026 proposed or say to wait on Q-044. Not readied: it still waits on its depends_on, and any other do-not-ready condition in its notes stands."
+    },
+    {
+      "ts": "2026-11-08T09:56:31Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Re-checked on 2026-11-08 against the tree after T-087 (77c2873) and T-084 (closed 2026-11-08) landed. Stale: scope.out named T-037 as the switch panel's owner, but T-037 is done and the panel is on the dashboard; it is now placed by this task and left unrestyled, with no task yet owning its restyle. The notes still said T-084 was blocked and uncommitted. Added from the T-087 verifier's findings: style.css's global button:disabled opacity, input and label rules still reach design system controls (ADR 0026 section 2 says disabled buttons are recoloured, not faded), now in scope and held by new criterion 9, which asks whether any style.css selector matches an et-btn, et-input or .et-lang button (jsdom ignores specificity, so computed values would not decide it). Page widths in scope (login size-page-narrow, logged-in size-page; T-087 put every screen at 560px), judged under the manual criterion. New criterion 10 holds the first inline SVG to currentColor, which make check-design-tokens does not judge. The share items' success tint belongs to T-089's screen and is named in scope.out. Criterion 8 reworded as a regression guard: the checker already reads .vue style blocks. Notes give the on-disk export of the boards and component pages, and the throttle check for the refused-login copy. make verify before work: 1-6, 9 and 10 fail (no test of those names), 7, 8 and 12 pass as regression guards, 11 manual."
+    },
+    {
+      "ts": "2026-11-08T09:56:31Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": "Dependencies T-087 (77c2873) and T-084 (closed 2026-11-08) are done, ADR 0026 is accepted as amended, Q-047 is answered; DoD re-checked on 2026-11-08 and fails before work except its three regression guards. Executable now."
+    },
+    {
+      "ts": "2026-11-08T09:59:20Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-08T10:10:18Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Theme follows prefers-color-scheme (web/src/theme.ts); LanguageSwitch (.et-lang, two buttons with lang and aria-pressed) replaces the select, and App.test.ts and check-in-page.test.ts press the ES button instead (names and assertions kept); AppHeader (.et-header) on logged-in screens, with nav and log out hidden on the one-time secrets screen as before, since leaving it destroys the secrets; login on .et-field/.et-input with one block primary and a danger callout with role=alert referenced by both inputs; vault list on .et-vaults/.et-vault with the inline lock in currentColor, the k of n sentence, .et-empty, and one Create a vault primary (in the title row with vaults, inside the empty state without). style.css: element rules scoped to .panel and to :not(.et-btn)/:not(.et-input); page/column layout classes added with tokens only; unused ul.vaults rules dropped. New tests in web/src/owner-screens.test.ts; vitest gets a setup file stubbing matchMedia (jsdom has none) and css.include for style.css so its ?raw text reaches criterion 9 (measured: without it Vitest returns an empty string). Mutation probes, each restored with cp, all killed their criterion: listener removed and themes swapped (1), lang dropped and aria-pressed forced (2), logout made primary and a logout added to the login screen (3), password aria-describedby dropped and the callout made warning (4), k/n rendered with a slash in the component and in es.json (5), the title-row primary shown in the empty state (6), stroke=black, a black fill on the path, aria-hidden dropped (10), unscoped button:disabled, unscoped input:not([type]), and an unscoped button rule inside @media (9). Copy: the refused-login body states what throttle.rs and the login handler do (five failures, every login refused for up to 15 minutes from the first, the right password included); those two numbers are typed into the catalogue and no test ties them to MAX_FAILURES and WINDOW. Not done or open: the board's footnote under the vault list ('Only your heirs, together, can read them') is omitted because ADR 0015 lets the owner read with the vault password; Spanish now says 'bóveda' on these screens per the vocabulary table while the create, secrets and switch panel strings still say 'caja fuerte' until T-089 and their own tasks change them, so the dashboard mixes both words in Spanish today; the header wordmark is plain text, not a link. make verify: 11 pass, 0 fail, 1 manual (criterion 11, the owner's). make web-build also green."
+    },
+    {
+      "ts": "2026-11-08T11:47:53Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Owner review of the running instance on 2026-11-08, criterion 11 still open: three changes requested, in the owner's words '2: ok, in that case, change the sentence to something better. 3. Replace any caja fuerte with bóveda. 1. Use the primary class where it makes sense'. Scope.in gains: vaults.thresholdAll for k equal to n in both languages; the switch panel's check-in button as et-btn et-btn--secondary so Create a vault is the dashboard's only primary (planner's reading of 'where it makes sense', the owner may correct it under criterion 11); 'caja fuerte' -> 'bóveda' across es.json (fifteen keys in create.*, secrets.* and switch.activated.*), Spanish strings only. Scope.out narrowed to match. New criteria 13 (k=n sentence, both languages, two values of n), 14 (no caja fuerte in es.json and the fifteen keys keep saying bóveda) and 15 (exactly one .et-btn--primary on the dashboard, check-in secondary). Criterion 11 reworded to judge these too; criteria 1-10 and 12 unchanged. manual_check updated (14 pass, 1 manual after the work). Before work, checked 2026-11-08: 13 and 15 fail (no test of that name), 14 fails on 17 matches; 14 passes with the replacement applied and fails when a key is deleted. No test under web/src asserts 'caja fuerte'."
+    },
+    {
+      "ts": "2026-11-08T11:47:58Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "Owner requested changes on 2026-11-08 after reviewing the running instance (criterion 11 stays open): (1) only one primary button on the dashboard: the switch panel's Check in now becomes et-btn et-btn--secondary, Create a vault stays the primary (criterion 15); (2) a better vault row sentence when k equals n, vaults.thresholdAll in English and Spanish (criterion 13); (3) every Spanish 'caja fuerte' replaced by 'bóveda' with agreement fixed, across create.*, secrets.* and switch.activated.* (criterion 14). Criterion 11's text now covers these."
+    },
+    {
+      "ts": "2026-11-08T11:48:24Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-08T11:54:58Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Second delivery after the owner's review (criteria 13-15), on top of the first delivery still uncommitted in the tree. (13) VaultList renders vaults.thresholdAll with n when k equals n, vaults.threshold otherwise; en 'All {n} of your heirs must act together to open it', es 'Tus {n} herederos tienen que actuar juntos para abrirla'. Test vault_rows_say_all_heirs_when_every_heir_is_needed covers 2 of 2, 3 of 3 and a 2 of 4 row in both languages. (15) SwitchPanel's check-in button takes class et-btn et-btn--secondary, nothing else in the panel changed; test dashboard_has_one_primary_and_check_in_is_secondary mounts the logged-in App with vaults and the on-track and activated switch states (readSwitchState mock made controllable in owner-screens.test.ts). (14) The fifteen es.json keys now say bóveda; caja fuerte and bóveda are both feminine, so the pronouns and articles (la, esta, ninguna, borrarla, abrirla) already agreed and only 'tus cajas fuertes' became 'tus bóvedas'. English strings and the create/secrets markup unchanged. Mutation probes, each restored with cp, all killed their criterion: k=n branch removed, k=n branch also taken for k<n, es thresholdAll rewritten as '{n} de tus {n}' (13); check-in class removed, check-in made primary (15). make verify: 14 pass, 0 fail, 1 manual (criterion 11, the owner's). Not done: the check-in button now uses the design system's secondary styling inside a panel that otherwise keeps style.css's look, so the panel mixes the two until its restyle, which no task owns; whether that reads well is for criterion 11."
+    },
+    {
+      "ts": "2026-11-08T12:06:55Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Owner confirmed manual criterion 11 in conversation (\"I confirm the criterion 11\"), relayed by the orchestrating session; recorded as resolved_by on the criterion, wording unchanged. No state change: the verifier already passed the 14 automated criteria."
+    },
+    {
+      "ts": "2026-11-08T12:07:41Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T12:46:29Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Criterion 14 repaired after the PR #22 review found it raising KeyError, following the T-008 precedent for a done task. T-089 renamed create.thresholdTooLow to create.tooFewHeirs (still says bóveda: renamed in the list) and replaced create.threshold with create.thresholdTitle, whose copy ('Cuántos herederos tienen que reunirse') no longer names the vault at all; requiring bóveda there would demand a wording T-089 changed with the owner's confirmation, so that key leaves the list and stays covered by the no-'caja fuerte' half, which scans the whole file. The list is now fourteen keys and asserts its size. Checked 2026-11-27: passes; fails with a 'caja fuerte' put back anywhere and with create.tooFewHeirs losing 'bóveda'."
+    }
+  ]
+}

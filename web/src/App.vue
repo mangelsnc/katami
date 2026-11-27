@@ -2,14 +2,20 @@
 import { computed, onMounted, onUnmounted, ref, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { SUPPORTED_LOCALES, type Locale } from './i18n'
-import LanguageSwitcher from './components/LanguageSwitcher.vue'
+import AppHeader from './components/AppHeader.vue'
+import LanguageSwitch from './components/LanguageSwitch.vue'
 import OwnerLogin from './components/OwnerLogin.vue'
 import VaultList from './components/VaultList.vue'
 import CreateVault from './components/CreateVault.vue'
 import VaultSecrets from './components/VaultSecrets.vue'
+import VaultScreen from './components/VaultScreen.vue'
+import CheckInPage from './components/CheckInPage.vue'
+import SwitchPanel from './components/SwitchPanel.vue'
 import { hasSession, listVaults, logout, type CreatedVault, type Vault } from './api'
+import { useOwnerTheme } from './theme'
 
 const { t, locale } = useI18n()
+useOwnerTheme()
 
 const current = computed<Locale>({
   get: () => locale.value as Locale,
@@ -18,18 +24,40 @@ const current = computed<Locale>({
   },
 })
 
-type Screen = 'loading' | 'login' | 'vaults' | 'create' | 'secrets'
+// The check-in link is opened from an email, often without a session, and
+// must not trigger any owner request (ADR 0016).
+const checkInToken = window.location.pathname.match(/^\/check-in\/([^/]+)\/?$/)?.[1] ?? null
+
+type Screen = 'loading' | 'login' | 'vaults' | 'create' | 'secrets' | 'vault'
 const screen = ref<Screen>('loading')
 const vaults = ref<Vault[]>([])
 const created = ref<CreatedVault | null>(null)
+const opened = ref<Vault | null>(null)
 
 watchEffect(() => {
   document.documentElement.lang = current.value
 })
 
 async function showVaults() {
+  opened.value = null
   vaults.value = await listVaults()
   screen.value = 'vaults'
+}
+
+function openVault(vault: Vault) {
+  opened.value = vault
+  screen.value = 'vault'
+}
+
+async function onDestroyed(id: string) {
+  vaults.value = vaults.value.filter((vault) => vault.id !== id)
+  await showVaults()
+}
+
+function onSignedOut() {
+  opened.value = null
+  vaults.value = []
+  screen.value = 'login'
 }
 
 async function onLoggedIn() {
@@ -50,8 +78,7 @@ async function onSecretsStored() {
 
 async function signOut() {
   await logout()
-  vaults.value = []
-  screen.value = 'login'
+  onSignedOut()
 }
 
 // A reload or a closed tab loses secrets that exist nowhere else, so the
@@ -63,6 +90,9 @@ function guardUnload(event: BeforeUnloadEvent) {
 }
 
 onMounted(async () => {
+  if (checkInToken !== null) {
+    return
+  }
   window.addEventListener('beforeunload', guardUnload)
   screen.value = (await hasSession()) ? 'vaults' : 'login'
   if (screen.value === 'vaults') {
@@ -76,42 +106,54 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main>
-    <header>
-      <h1>{{ t('app.name') }}</h1>
-      <LanguageSwitcher v-model="current" :locales="SUPPORTED_LOCALES" />
-    </header>
+  <div class="shell">
+    <template v-if="checkInToken !== null || screen === 'loading' || screen === 'login'">
+      <div class="corner">
+        <LanguageSwitch v-model="current" :locales="SUPPORTED_LOCALES" />
+      </div>
+      <main class="page page--narrow column">
+        <p class="et-wordmark centred">{{ t('app.name') }}</p>
 
-    <p v-if="screen === 'loading'" data-testid="loading">{{ t('app.loading') }}</p>
+        <CheckInPage v-if="checkInToken !== null" :token="checkInToken" />
 
-    <OwnerLogin v-else-if="screen === 'login'" @logged-in="onLoggedIn" />
+        <p v-else-if="screen === 'loading'" data-testid="loading">{{ t('app.loading') }}</p>
+
+        <OwnerLogin v-else @logged-in="onLoggedIn" />
+      </main>
+    </template>
 
     <template v-else>
-      <VaultList
-        v-if="screen === 'vaults'"
-        :vaults="vaults"
-        @create="screen = 'create'"
+      <AppHeader
+        v-model:locale="current"
+        :at-vaults="screen === 'vaults'"
+        :can-leave="screen !== 'secrets'"
+        @vaults="showVaults"
+        @logout="signOut"
       />
-      <CreateVault
-        v-else-if="screen === 'create'"
-        @created="onCreated"
-        @cancel="screen = 'vaults'"
-      />
-      <VaultSecrets
-        v-else-if="screen === 'secrets' && created"
-        :created="created"
-        @done="onSecretsStored"
-      />
-
-      <button
-        v-if="screen !== 'secrets'"
-        type="button"
-        class="quiet"
-        data-testid="logout"
-        @click="signOut"
-      >
-        {{ t('app.logout') }}
-      </button>
+      <main class="page column">
+        <template v-if="screen === 'vaults'">
+          <SwitchPanel />
+          <VaultList :vaults="vaults" @create="screen = 'create'" @open="openVault" />
+        </template>
+        <CreateVault
+          v-else-if="screen === 'create'"
+          @created="onCreated"
+          @cancel="screen = 'vaults'"
+        />
+        <VaultScreen
+          v-else-if="screen === 'vault' && opened"
+          :key="opened.id"
+          :vault="opened"
+          @back="showVaults"
+          @destroyed="onDestroyed"
+          @signed-out="onSignedOut"
+        />
+        <VaultSecrets
+          v-else-if="screen === 'secrets' && created"
+          :created="created"
+          @done="onSecretsStored"
+        />
+      </main>
     </template>
-  </main>
+  </div>
 </template>

@@ -72,12 +72,22 @@ Recommendations below are the planner's. They are not decisions.
 | Q-037 | Five unstarted tasks carry the single-rename mutation probe that made T-061 unsatisfiable. Fix them now, or when each is readied? | T-056, T-067, T-069, T-070, T-071 at the moment each is readied | **answered 2026-11-03**: fix each at ready time; all five carry the do-not-ready note |
 | Q-038 | Accept ADR 0025 (native binaries primary, Docker supported; macOS on a GitHub Actions runner)? | nothing | **answered 2026-11-07: rejected**; native packaging deferred, may be revisited in January 2027 |
 | Q-039 | What comes out of February to pay for native packaging? | nothing | **closed 2026-11-07: moot** — nothing comes out, because the native packaging work does not enter it (Q-038 rejected) |
-| Q-044 | No time estimates anywhere: does `estimate_h` come out of the task harness too? | `scripts/tasks.py`, `docs/tasks/SCHEMA.md`, 74 task files, `.claude/agents/planner.md` | **partly answered 2026-11-07**: no estimates in prose, done. Whether the `estimate_h` field is removed is **open** — a harness change nobody has asked for |
+| Q-053 | No time estimates anywhere: does `estimate_h` come out of the task harness too? | `scripts/tasks.py`, `docs/tasks/SCHEMA.md`, 74 task files, `.claude/agents/planner.md` | **partly answered 2026-11-07**: no estimates in prose, done. Whether the `estimate_h` field is removed is **open** — a harness change nobody has asked for |
 | Q-040 | May a DoD criterion assert over documentation prose? | T-063, T-036; ADR 0021; `docs/tasks/README.md`; every future DoD | **answered 2026-11-07: no**, none may. The documentation obligation stays; one human pass before submission |
-| Q-041 | Two further criteria read prose: does Q-040 reach them? | T-070 (rustdoc comment), T-029 (UI copy); neither may be readied until this is settled | open |
-| Q-042 | Spanish quotations in ADRs: an exception to ADR 0010, or teach the check? | `make check` on main, therefore every task's last criterion | **answered 2026-11-07**: teach the check; then **superseded the same day by Q-045**, which removed every quotation, so the exemption was withdrawn |
+| Q-041 | Two further criteria read prose: does Q-040 reach them? | T-070 (rustdoc comment), which may not be readied until this is settled. T-029 no longer: its criterion 6 was rewritten to hold under either answer (2026-11-09) | open |
+| Q-044 | Accept ADR 0026 (the design artifacts are the visual authority; the design system's tokens are the only source of styling)? | T-086, T-087, T-088, T-089, T-091; the `design` field on T-029, T-034, T-037, T-064, T-067, T-068, T-071 | **answered 2026-11-07**: ADR 0026 accepted; option (b), `pins.json` alone holds the pins, no ADR cross-check, the question-id check stays |
+| Q-045 | Fonts: vendor from the upstream releases with their licences, use the artifact's files, or stay on system fonts? | T-092 | **answered**: (a), upstream and unmodified (2026-11-07); the exact repositories, releases and files confirmed 2026-11-08 |
+| Q-046 | Publish the brand book and the two canvases in the repository (irrevocably), or keep them in the owner's account? | Nothing; ADR 0026 section 3 defaults to not copying them | **answered 2026-11-07**: the brand book and component pages only, later, after the owner re-reads them; nothing committed now |
+| Q-047 | The vault artboards treat documents as write-only with clear titles; ADR 0015 seals titles and lets the owner read. Which holds? | T-029's screens; the document count on T-088's vault rows | **answered 2026-11-07**: ADR 0015 holds |
+| Q-048 | May the check-in page show the last check-in date to whoever holds the link? | One line on T-091's page; T-090 leaves the read untouched meanwhile | **answered 2026-11-07**: not shown |
+| Q-049 | Five states no artboard draws (final grace, duress freeze, check-in code field, settings pages, the heirs' view after a cancellation): draw them, or build them in the design system's vocabulary? | Nothing; T-064, T-067, T-068, T-034 proceed on the second reading | **answered 2026-11-07**: (c), build now, redraw later if disliked |
+| Q-050 | Which Spanish register do the heir pages use? | T-034's Spanish copy | **answered 2026-11-07**: "ustedes" |
+| Q-051 | One confirmation on the secrets screen, as drawn, instead of a tick beside every secret as built? | T-089 criterion 5 | **answered 2026-11-07**: one checkbox |
+| Q-052 | May a throttled login answer distinctly (429, with the limit and the window), instead of the same 401 as a wrong password? | T-093 criteria 12 and 19, and its readiness | **answered 2026-11-08**: option (a), a throttled login answers 429 |
+| Q-042 | Spanish quotations in ADRs: an exception to ADR 0010, or teach the check? | `make check` on main, therefore every task's last criterion | **answered 2026-11-07**: teach the check; then **superseded the same day by Q-054**, which removed every quotation, so the exemption was withdrawn |
 | Q-043 | How is a no-network test expressed, now Compose v5 removed `--network`? | T-063 criterion 5, and any later no-network guard | **answered 2026-11-07**: preinstall `rustfmt` and `clippy` in `docker/Dockerfile.dev` and use `docker run --network none`. Applied as `make test-offline` |
-| Q-045 | Do verbatim quotations of the owner's words belong in the repository at all? | ADRs 0010, 0015, 0016, 0017, 0021, 0023, 0024, 0025; this file; `scripts/check_language.py` | **answered 2026-11-07: no.** The decision and its reasoning are recorded in neutral English; the conversation is not. The quoted-speech exemption is withdrawn |
+| Q-054 | Do verbatim quotations of the owner's words belong in the repository at all? | ADRs 0010, 0015, 0016, 0017, 0021, 0023, 0024, 0025; this file; `scripts/check_language.py` | **answered 2026-11-07: no.** The decision and its reasoning are recorded in neutral English; the conversation is not. The quoted-speech exemption is withdrawn |
+| Q-055 | Should every task keep its own repo-wide `make check` criterion, or should that gate live once, at verification and merge? | nothing; new tasks keep the criterion meanwhile (T-097 does) | open |
 
 ## ADRs awaiting acceptance
 
@@ -1191,7 +1201,7 @@ Recommendations below are the planner's. They are not decisions.
   eliminatory rule 2**, not an open question, and it is not re-asked here --
   it was decided with the organisers' answer in front of the decider.
 * **Where it landed:** ADR 0025 is `rejected` and kept in place with its
-  reasoning intact, with its invented time estimates removed (Q-044); its
+  reasoning intact, with its invented time estimates removed (Q-053); its
   amendments to
   `docs/adr/0003-everything-in-containers.md`,
   `docs/adr/0019-rust-server-with-embedded-web-frontend.md` and
@@ -1233,8 +1243,10 @@ Recommendations below are the planner's. They are not decisions.
   new id.
 * **Status:** **closed 2026-11-07: moot**
 
-### Q-044 No time estimates: does the `estimate_h` field come out as well?
+### Q-053 No time estimates: does the `estimate_h` field come out as well?
 
+* **Id:** first recorded as Q-044, which collided with the ADR 0026 questions;
+  commit messages may cite the old id.
 * **The answered part, 2026-11-07: time estimates are not needed and are not
   written.** No agent writes time estimates in prose any more. They were **invented rather
   than measured**, and presented beside verified facts as though they were
@@ -1334,9 +1346,326 @@ Recommendations below are the planner's. They are not decisions.
      unaffected either way.
 * **Why they were not changed:** the owner ruled on two named criteria. Acting
   on these two without them would be the planner answering its own question.
-* **Blocks:** readying T-070 and T-029. Both carry a do-not-ready note in their
-  own `notes` pointing here.
+* **Blocks:** readying T-070. T-070 carries a do-not-ready note in its own
+  `notes` pointing here.
+* **No longer blocks T-029 (2026-11-09).** T-029's criterion 6 was rewritten
+  so that it holds under either answer: it asserts that the destroy dialog
+  renders the two catalogue entries `destroy.limitLostKey` and
+  `destroy.limitBackups` in both languages, compared against the imported
+  catalogues, and nothing about their words, which T-029's manual criterion 17
+  leaves to the owner. That is how T-088, T-089 and T-093 already test UI
+  copy. The question itself is not answered by this; it stays open for T-070.
 * **Status:** open
+
+### Q-044 Accept ADR 0026: the design artifacts are the visual authority
+
+* **Question:** Accept ADR 0026 as written? It records three things the owner
+  asked for (follow the design system, the owner console canvas and the heir
+  pages canvas) and adds the mechanics: each artifact pinned by version id
+  (`1794044288-b54c`, `1794044222-bc98`, `1794044284-eb8e`); the design system's
+  `tokens.json`, `tokens.css` and `bundle.css` copied verbatim into
+  `web/src/design/` and never edited there; no colour, length or font literal
+  and no inline style anywhere else under `web/src/`, checked by
+  `make check-design-tokens`; every open frontend task naming the artboards and
+  tokens it implements in a `design` field the validator checks.
+* **What acceptance is really about:**
+  * **The order of authority**: an accepted ADR, then the design system, then
+    the canvas boards. Three boards contradict accepted ADRs (vault documents
+    against ADR 0015, the activated dashboard against ADR 0023's late
+    cancellation, the check-in page without ADR 0023's code field); under this
+    order the ADRs win until you change the board or supersede the ADR. The
+    full list is the disagreement table in ADR 0026.
+  * **The design system over the boards on styling**: the owner canvas uses
+    off-scale paddings (20px, 14px), an opacity for disabled buttons and a
+    `btn-danger-outline` class the design system does not define. The design
+    system wins.
+  * **The canvases' design-system pin** (`1792946897-cda4`) is older than the
+    current one. Measured 2026-11-07: every colour and shadow the owner canvas
+    declares equals the current token, and every class and property the heir
+    canvas uses exists in the current files. The drift does not matter for
+    tokens; the current version is the pin.
+  * **Whether the validator may read two `.md` files** (added 2026-11-07,
+    before readying T-086). ADR 0026 section 9 has every `make validate-tasks`
+    check that each pinned version id in `docs/design/pins.json` appears in
+    ADR 0026's own text, and T-086 also checks that a design gap cites a
+    `### Q-NNN` heading that exists in this file. Neither asserts over what the
+    prose *says* -- they match identifiers so the registry cannot drift from
+    the ADR's pin table -- but both open a document, which Q-040's letter
+    covers. (a) keep both, read as identifier checks outside Q-040;
+    (b) drop the ADR cross-check, so `pins.json` alone holds the pins and
+    ADR 0026 section 9 and its Confirmation are amended, keep the question-id
+    check; (c) drop both. **Recommended: (a)** -- a pin that exists in two
+    places with nothing tying them together is how they drift; but this is
+    yours to rule under Q-040, so T-086 waits on it.
+* **Options:** accept · amend first (say what) · reject.
+  **Recommended: accept.**
+* **Recorded in:** ADR 0026.
+* **Blocks:** T-086, T-087, T-088, T-089, T-091 (each says not to ready before
+  this is answered). T-090 does not wait on it.
+* **Deferred (2026-11-07):** the owner said it will be handled in a separate
+  PR. Not answered; ADR 0026 stays `proposed`.
+* **Answer (2026-11-07T20:40:03Z, as relayed from the owner's chat by the
+  orchestrating session):** "Accept the adr" -- ADR 0026 accepted as written.
+* **Applied in:** ADR 0026 `status: accepted`; its row in
+  `docs/adr/README.md`; T-086 log entry 2026-11-07.
+* **Answer on the `.md`-reading checks (2026-11-07T20:43:22Z, as relayed from
+  the owner's chat by the orchestrating session):** "B" -- option (b): drop the
+  ADR cross-check, so `docs/design/pins.json` alone holds the pins; amend
+  ADR 0026 section 9 and its Confirmation; keep the question-id check.
+* **Applied in:** ADR 0026 sections 1 and 9 (new amendment subsection) and its
+  Confirmation; its row in `docs/adr/README.md`; T-086 (registry check removed
+  from scope.in and the DoD, moved to scope.out; moved to `ready`), log entries
+  2026-11-07; stale notes refreshed on T-087, T-088, T-089 and T-091.
+* **Status:** answered
+
+### Q-045 Fonts: where do the font files come from?
+
+* **Question:** The design system self-hosts Source Serif 4, Atkinson
+  Hyperlegible Next and Atkinson Hyperlegible Mono, and its brand book says all
+  four files are under the SIL Open Font License. That claim was not verified,
+  and the files' provenance is unknown: their names are not the upstream
+  release names, so they may have been converted or subset. Source Serif's
+  licence is reported to reserve the font name "Source", so a modified file
+  shipped under that name would breach it, and a commit is irrevocable
+  (ADR 0001).
+* **Options:** (a) take each family unmodified from its upstream release
+  (Adobe's `source-serif`, the Google Fonts Atkinson Hyperlegible Next and Mono
+  repositories), with its licence text beside it and a SHA-256 pin, and a
+  command that re-downloads and compares · (b) commit the artifact's files as
+  they are · (c) no font files; the system fonts named in each token's stack.
+  **Recommended: (a).** It is the only option whose licence and provenance a
+  third party can check. (b) publishes forever a file nobody can trace. (c) is
+  safe and is the interim state, but it loses the mono family's reason for
+  being there: telling 0 from O in a share copied by hand.
+* **Also asked:** if (a), confirm the exact upstream repositories and releases;
+  T-092's criterion 2 names the planner's best reading and is rewritten to your
+  answer before work starts.
+* **Recorded in:** ADR 0026 section 5; T-092's notes.
+* **Blocks:** T-092.
+* **Answer (2026-11-07, as relayed from the owner's chat by the orchestrating session; not verbatim):** option **(a)**: each family taken upstream and
+  unmodified, with its licence text, SHA-256 pins, and a command that
+  re-downloads and compares. The owner **did not confirm** the exact upstream
+  repositories or releases.
+* **Applied in:** ADR 0026 section 5 (the pending wording replaced by the
+  decision); T-092 (why, scope, notes, manual check; criterion 2 flagged as
+  awaiting the confirmation below), log entry 2026-11-07.
+* **Answer to the part left open (2026-11-08T23:33:43Z by `make now`, 2026-11-09
+  in the owner's local time; as relayed from the owner by the orchestrating
+  session):** "Confirm" -- the font list of the planner's research report, which
+  was:
+  * Source Serif 4 from `adobe-fonts/source-serif` release `4.005R`, asset
+    `source-serif-4.005_WOFF2.zip` (SHA-256
+    `af10e80dcd2296748b04cb9917db9f7ba0ae65101165fd2f0c16b9812d9abd28`),
+    member `source-serif-4.005_WOFF2/VAR/SourceSerif4Variable-Roman.ttf.woff2`
+    (SHA-256 `940a76eda1388de39d38c8e7a79bf6ea058a387faee0a9f33c8d25c6ba05e1be`);
+    licence `LICENSE.md` at tag `4.005R`;
+  * Atkinson Hyperlegible Next and its Italic from
+    `googlefonts/atkinson-hyperlegible-next` at commit
+    `7925f50f649b3813257faf2f4c0b381011f434f1`,
+    `fonts/webfonts/AtkinsonHyperlegibleNext[wght].woff2` and
+    `fonts/webfonts/AtkinsonHyperlegibleNext-Italic[wght].woff2`; licence
+    `OFL.txt` at that commit;
+  * Atkinson Hyperlegible Mono from
+    `googlefonts/atkinson-hyperlegible-next-mono` at commit
+    `154d50362016cc3e873eb21d242cd0772384c8f9`,
+    `fonts/webfonts/AtkinsonHyperlegibleMono[wght].woff2`; licence `OFL.txt`
+    at that commit.
+
+  The owner also accepted that renaming a vendored file to the design
+  system's file name is not modifying the font (bytes and internal font name
+  unchanged), and the choice of the `.ttf.woff2` Roman over the `.otf.woff2`
+  one. Every hash was re-derived from a fresh download on 2026-11-08 before it
+  was written into T-092. There is no repository named
+  `googlefonts/atkinson-hyperlegible-mono`; that candidate is dropped.
+* **Applied in:** ADR 0026 section 5 (dated amendment naming the confirmed
+  repositories); T-092 (criteria 2 to 4 rewritten to the confirmed sources and
+  hashes, scope and notes; moved to `ready`), log entries 2026-11-08.
+* **Status:** answered
+
+### Q-046 Publish the brand book and the canvases in the repository?
+
+* **Question:** ADR 0026 copies into the repository only what the build needs
+  (`tokens.json`, `tokens.css`, `bundle.css`) and records the rest by address
+  and version. The brand book (content rules, vocabulary, accessibility), the
+  fourteen component pages and the twelve artboards stay in your account, so a
+  juror or contributor cannot see what the screens were judged against.
+* **Options:** (a) keep them out, as ADR 0026 defaults · (b) commit the brand
+  book and the component pages under `docs/design/` · (c) also commit the
+  canvases.
+  **Recommended: (b)**, after you have read them once more as a published
+  document: the content rules are good documentation for criterion 5 and carry
+  nothing sensitive. The canvases load Google Fonts and hold sample names and
+  phone numbers, so (c) needs that cleaned first. The default stays (a)
+  because a file can be added later and never withdrawn.
+* **Recorded in:** ADR 0026 section 3.
+* **Blocks:** nothing.
+* **Answer (2026-11-07, as relayed from the owner's chat by the orchestrating session; not verbatim):** the brand book only, later. The default
+  stays "not committed" for now. The brand book and the component pages are to
+  go under `docs/design/` after the owner re-reads them as a published
+  document. The canvases are not published.
+* **Applied in:** ADR 0026 section 3. No task is created now; one is written
+  when the owner says the re-read is done.
+* **Status:** answered
+
+### Q-047 Vault documents: write-only with clear titles, or ADR 0015?
+
+* **Question:** The owner console's `Vault.dc.html`, `AddDocument.dc.html` and
+  `DestroyDialog.dc.html` draw a vault that opens without its password, lists
+  each document's title and seal date, deletes a document without the
+  password, counts documents on the dashboard, and says "nobody can read it
+  here, not even you". ADR 0015 (accepted) says titles are sealed with their
+  bodies, that adding, listing, reading and deleting all need the vault
+  password, and that the owner can read with it. The design system's VaultList
+  page agrees with the ADR ("Open leads to the vault password prompt").
+* **Options:** (a) ADR 0015 holds: a password prompt first, then the board's
+  list as the opened view, plus a way to read; the boards are redrawn or read
+  that way · (b) the boards hold: documents become write-only for the owner,
+  titles and dates are stored in clear, delete needs only the login; a new ADR
+  amends ADR 0015 and says what a copy of the disk then reveals · (c) a mix,
+  say what.
+  **Recommended: (a).** Clear titles are exactly what ADR 0015's "a copy of the
+  disk alone must not reveal any document" was protecting, and "I cannot read
+  my own vault" is a surprise for an owner who wants to check what they left.
+  The board's write-only stance is defensible, but it is a product decision
+  with a security cost and belongs in an ADR, not in a mockup.
+* **Recorded in:** ADR 0026 disagreement rows 1 and 2; T-029's `design` gap.
+* **Blocks:** T-029's screens matching their boards; the document count on
+  T-088's vault rows.
+* **Answer (2026-11-07, as relayed from the owner's chat by the orchestrating session; not verbatim):** ADR 0015 holds (option (a)).
+* **Applied in:** ADR 0026 rows 1 and 2; T-029 (design gap restated as how
+  the Vault, AddDocument and DestroyDialog boards are read; new criterion 10,
+  listing and deleting refused without the open vault); T-088 (vault rows
+  carry no document count; the count is shown only inside the opened vault,
+  T-029). Log entries 2026-11-07. On 2026-11-09 the server side of T-029 was
+  split into T-094, and the refusal without the open vault is its criterion 7,
+  widened to adding and reading.
+* **Status:** answered
+
+### Q-048 May the check-in page show the last check-in to whoever holds the link?
+
+* **Question:** `CheckIn.dc.html` shows "Last check-in 12 Oct 2026, 09:14"
+  before the button is pressed. That page is reachable without a login, so the
+  date would be served to anyone holding the link: you, a mail gateway that
+  opens links on its own, or whoever reads your mail.
+* **Options:** (a) do not show it; the page says only that pressing the button
+  checks you in · (b) show it, since a holder of the live link can already
+  check you in, which is far more than learning a date · (c) show it only after
+  the button is pressed.
+  **Recommended: (a).** It adds little to a page whose whole job is one button,
+  and it is the one datum a scanner or a reader of your mail learns without
+  acting. (c) is harmless and could be added later.
+* **Recorded in:** ADR 0026 disagreement row 7; T-090 scope.out; T-091's
+  `design` gap.
+* **Blocks:** one line of T-091's page; T-090 leaves the read unchanged until
+  then.
+* **Answer (2026-11-07, as relayed from the owner's chat by the orchestrating session; not verbatim):** do not show it (option (a)).
+* **Applied in:** ADR 0026 row 7; T-090 (scope states the decision; criterion
+  5 is its guard); T-091 (scope.out, design gap, manual criterion 8). Log
+  entries 2026-11-07.
+* **Status:** answered
+
+### Q-049 Five states no artboard draws
+
+* **Question:** Accepted decisions need screens the canvases do not draw: the
+  final grace period (T-064), the duress freeze (T-068), the check-in code
+  field (T-067), the settings pages (Q-035, T-071's pages), and what an heir
+  sees on opening a link after a late check-in cancelled the activation
+  (ADR 0023 clause 5, T-034). Should they be drawn before they are built?
+* **Options:** (a) build them in the design system's vocabulary (its
+  SwitchStatus, Callout and Field) and judge them through each task's manual
+  criterion · (b) draw them first, as new boards of the pinned canvases; each
+  task waits for its board · (c) (a) now, and draw any you dislike afterwards.
+  **Recommended: (c).** The design system is detailed enough to build them
+  consistently, and none of these tasks is ready yet; drawing the duress freeze
+  in particular needs care with what it must not say, which is easier to judge
+  on a working screen.
+* **Recorded in:** ADR 0026 disagreement row 13; the `design.gaps` of T-034,
+  T-064, T-067, T-068 and T-091.
+* **Blocks:** nothing, on reading (a) or (c).
+* **Answer (2026-11-07, as relayed from the owner's chat by the orchestrating session; not verbatim):** option **(c)**: build them now in the
+  design system's vocabulary, and redraw any the owner dislikes afterwards.
+* **Applied in:** ADR 0026 row 13; the `design.gaps` of T-034, T-064, T-067,
+  T-068 and T-091. Log entries 2026-11-07. T-071's `design.no_board` already
+  reads this way and was not touched.
+* **Status:** answered
+
+### Q-050 Which Spanish register do the heir pages use?
+
+* **Question:** `Unlock-es-phone.dc.html` addresses the heirs in the plural
+  familiar form, as a group: "Abrid lo que Ana os dejó", "Reuníos, pegad
+  vuestras claves aquí y abridlo juntos". That is natural in Spain and reads as
+  foreign or overly familiar in most of Latin America, where the plural is
+  "ustedes". The owner pages address one person, so the question is only the
+  heirs'.
+* **Options:** (a) "vosotros", as drawn · (b) "ustedes" ("Abran lo que Ana les
+  dejó") · (c) address each heir in the singular ("Abre…" or "Abra…"), since
+  each person reads it, even when they sit together.
+  **Recommended: (b).** The contest is Spanish, but the user base the project
+  hopes for is wider, and "ustedes" is correct everywhere, if slightly formal
+  in Spain. (a) is right if the audience is Spain first, and the owner knows
+  that better than the planner.
+* **Recorded in:** ADR 0026 disagreement row 12; T-034's `design` gap.
+* **Blocks:** T-034's Spanish copy.
+* **Answer (2026-11-07, as relayed from the owner's chat by the orchestrating session; not verbatim):** "ustedes" (option (b)).
+* **Applied in:** ADR 0026 row 12; T-034 (scope.in, design gap, manual
+  criterion 8, new criterion 11 that fails on the board's "vosotros" forms).
+  Log entry 2026-11-07.
+* **Status:** answered
+
+### Q-051 One confirmation on the secrets screen, instead of a tick per secret
+
+* **Question:** The secrets screen built in T-028 asks for an "I stored it"
+  tick beside every secret, and then a final confirmation. `Secrets.dc.html`
+  and the design system's OneTimeSecrets page draw one checkbox ("I have stored
+  the vault password, the destruction key and every heir's share…") gating
+  the button. T-028's DoD required only an explicit confirmation, so the ticks
+  were an implementation choice.
+* **Options:** (a) one checkbox, as drawn · (b) keep the ticks and the
+  confirmation.
+  **Recommended: (a)**, and T-089 is written that way. The sentence of the one
+  checkbox names every kind of secret, Copy and Download remain beside each,
+  and five more checkboxes on the screen where the design system says ease of
+  use is won or lost are a cost. If (b), T-089 criterion 5 is rewritten before
+  it starts.
+* **Recorded in:** ADR 0026 disagreement row 9; T-089's `design` gap.
+* **Blocks:** T-089 criterion 5.
+* **Answer (2026-11-07, as relayed from the owner's chat by the orchestrating session; not verbatim):** one checkbox (option (a)).
+* **Applied in:** ADR 0026 row 9; T-089 stays as written, its conditional
+  wording removed. Log entry 2026-11-07.
+* **Status:** answered
+
+### Q-052 May a throttled login answer distinctly from a wrong password?
+
+* **Question:** After five failed logins, `crates/server/src/throttle.rs`
+  refuses every login for up to 15 minutes, the right password included. The
+  login handler in `crates/server/src/router.rs` answers that refusal with the
+  same 401 body as a wrong password, on purpose: its comment says that an
+  instance is under attack is not something it should confirm to the attacker.
+  The cost is the owner's: while throttled, the login screen tells them their
+  correct password does not match, and the copy can only guess the numbers.
+* **Options:** (a) a throttled attempt answers 429, decided before any
+  credential is compared, and every refused login carries the limit and the
+  window so the copy reads them; a right and a wrong password still get
+  byte-identical answers while throttled, and a wrong username and a wrong
+  password still get the same 401 (ADR 0015) · (b) keep the single 401; it
+  carries the two numbers, and the screen uses one title true of both cases
+  ("Could not log you in").
+  **Recommended: (a).** What it tells an attacker is that the window is
+  closed, which they learn anyway from the five failures they just made; it
+  reveals nothing about the password, because the throttle answers before
+  comparing. What it gives the owner is a screen that does not tell them a
+  correct password is wrong. The throttle is global, so anyone can trigger it;
+  under (b) the owner locked out by someone else is told to recheck a password
+  that is right.
+* **Recorded in:** T-093 notes and scope.in (planned on (a) as an assumption).
+* **Blocks:** T-093 criteria 12 and 19, rewritten under (b); T-093 is not
+  readied while this is open.
+* **Answer (2026-11-08T19:59:00Z, as relayed from the owner by the orchestrating
+  session):** option (a) -- a throttled login answers 429.
+* **Applied in:** T-093 (the assumption in scope.in and notes now stands;
+  the conditional plan for (b) removed from its notes; moved to `ready`), log
+  entries 2026-11-08.
+* **Status:** answered
 
 ### Q-042 Spanish quotations in ADRs: an exception to ADR 0010, or a defect in the check?
 
@@ -1352,12 +1681,12 @@ Recommendations below are the planner's. They are not decisions.
   in `scripts/check_language.py`, exempting the span between the double quotes
   of a quotation opening on a blockquote line, and recorded as a scoped
   exception in ADR 0010.
-* **Superseded the same day by Q-045.** With no quotation of any conversation
+* **Superseded the same day by Q-054.** With no quotation of any conversation
   left in the repository there is nothing for the exemption to cover, so both
   the code and the ADR amendment were withdrawn and `check-language` is strict
   again.
 * **Blocks:** nothing. It unblocked `make check` for every task while it stood.
-* **Status:** **answered 2026-11-07, then superseded by Q-045**
+* **Status:** **answered 2026-11-07, then superseded by Q-054**
 
 ### Q-043 How is a no-network test expressed, now Compose removed the flag?
 
@@ -1382,8 +1711,10 @@ Recommendations below are the planner's. They are not decisions.
 * **Blocks:** nothing any more. T-063 returned to `review`.
 * **Status:** **answered 2026-11-07, applied**
 
-### Q-045 Do verbatim quotations of the owner's words belong in the repository?
+### Q-054 Do verbatim quotations of the owner's words belong in the repository?
 
+* **Id:** first recorded as Q-045, which collided with the ADR 0026 questions;
+  commit messages may cite the old id.
 * **Where it is recorded:** `docs/adr/0010-english-as-project-language.md`,
   `## Amendment, 2026-11-07`; this file's rule at the top; ADRs 0015, 0016,
   0017, 0021, 0023, 0024 and 0025.
@@ -1411,3 +1742,32 @@ Recommendations below are the planner's. They are not decisions.
   what is written from now on.
 * **Blocks:** nothing. It binds every future ADR, question entry and document.
 * **Status:** **answered 2026-11-07, applied**
+
+### Q-055 One repo-wide `make check` per task, or one shared gate?
+
+* **Where it is recorded:** this entry; `docs/tasks/SCHEMA.md` (a full-suite
+  command is valid once per DoD); raised by the PR #22 review.
+* **The question:** 83 task files carry a `make check` criterion, twelve of
+  them moved to `done` by PR #22. One condition unrelated to any of them -- the
+  macOS ownership precondition fixed by T-097 -- turned all twelve DoDs red at
+  once, and re-verifying each closed task then reports a failure that belongs
+  to none of them. The same gate is already a standing merge condition in
+  `CLAUDE.md` (the orchestrator merges only when `make check` is green), so the
+  per-task criterion duplicates it.
+* **Options:**
+  (a) keep it as it is: every DoD ends with `make check`;
+  (b) the gate lives once: the verifier runs `make check` on every
+  verification and the orchestrator merges only on green, as `CLAUDE.md`
+  already requires; new tasks stop carrying it, open tasks drop it when next
+  readied, done tasks keep theirs as the record of how they were verified, and
+  `make validate-tasks` rejects it in a new DoD;
+  (c) keep it in every DoD, but `make verify` on a `done` task skips generic
+  criteria, so re-verifying closed work measures only its own properties.
+  **Recommended: (b).** It is the one that makes a red DoD mean something about
+  its task; the cost is that a DoD alone no longer shows the whole repository
+  was green when the task closed, so the verifier's pass note has to say it ran
+  `make check` and on which host. (c) keeps the duplication and only hides it
+  on re-verification.
+* **Blocks:** nothing. Until it is answered new tasks keep the criterion, as
+  T-097 does.
+* **Status:** open

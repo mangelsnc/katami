@@ -152,7 +152,7 @@ fmt-check: ## Check formatting without modifying
 	$(DEV) cargo fmt --check
 
 .PHONY: check
-check: fmt-check lint test web-test test-harness validate-tasks check-language check-adr-index check-install-path check-isolation ## Everything that must pass before submitting
+check: fmt-check lint test web-test test-harness validate-tasks check-language check-adr-index check-install-path check-isolation check-design-tokens ## Everything that must pass before submitting
 
 .PHONY: build
 build: ## Build in release mode
@@ -185,6 +185,11 @@ web-test-one: ## Run one frontend test by name (T=name)
 	@test -n "$(T)" || { echo "usage: make web-test-one T=test_name"; exit 2; }
 	$(WEB) ./run-one-test.sh $(T)
 
+.PHONY: web-test-trace
+web-test-trace: ## Run frontend tests matching a name (T=name) with the full failure output
+	@test -n "$(T)" || { echo "usage: make web-test-trace T=test_name"; exit 2; }
+	$(WEB) npx vitest run --testNamePattern $(T)
+
 # ── Tasks ───────────────────────────────────────────────────────────────────
 
 .PHONY: board
@@ -206,8 +211,10 @@ validate-tasks: ## Check that the tasks comply with the schema
 	@$(TASKS) validate
 
 .PHONY: test-harness
-test-harness: ## Tests of the task harness itself
+test-harness: ## Tests of the task harness and the repository's checkers
 	@python3 scripts/test_tasks.py
+	@python3 scripts/test_check_design_tokens.py
+	@python3 scripts/test_check_font_provenance.py
 
 .PHONY: next-task
 next-task: ## Next free task id
@@ -321,6 +328,16 @@ audit: ## Look for known vulnerabilities in the dependencies
 check-language: ## Check that no Spanish text is left (ADR 0010)
 	@python3 scripts/check_language.py
 
+.PHONY: check-design-tokens
+check-design-tokens: ## No styling value in the frontend outside the design tokens (ADR 0026)
+	@python3 scripts/check_design_tokens.py
+
+PINS ?= docs/design/pins.json
+
+.PHONY: check-font-provenance
+check-font-provenance: ## Re-download every vendored font and licence and compare (PINS=path; needs the network)
+	$(DEV) python3 scripts/check_font_provenance.py $(PINS)
+
 .PHONY: check-install-path
 check-install-path: ## The owner's runtime base is pinned by digest (ADR 0022)
 	@python3 scripts/check_install_path.py
@@ -424,11 +441,14 @@ worktree-list: ## List the active worktrees
 # destructive hangs off its success: when `git worktree remove` refuses on
 # uncommitted work, the tree keeps its `.env` and its caches, and this target
 # fails. Deleting the `.env` ahead of the removal would leave a surviving tree
-# resolving to `eternia` again, sharing the main tree's cache.
+# resolving to `eternia` again, sharing the main tree's cache. Files written
+# from a container are root-owned and would make git fail part-way through the
+# removal, so the tree is handed back to the user first.
 .PHONY: worktree-clean
 worktree-clean: ## Remove a worktree and the Docker images and volumes it built (N=name)
 	@test -n "$(N)" || { echo "usage: make worktree-clean N=name"; exit 2; }
 	@project=$$(bash scripts/compose_project.sh "../eternia-$(N)"); \
+	bash scripts/reclaim_worktree.sh "../eternia-$(N)" || exit 1; \
 	git worktree remove "../eternia-$(N)" || { \
 		echo "worktree $(N) was not removed; its .env and caches are untouched" >&2; \
 		exit 1; \

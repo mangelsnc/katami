@@ -1,0 +1,150 @@
+{
+  "id": "T-085",
+  "title": "Make the worktree teardown checks model what Compose and make worktree really leave, and let worktree-clean remove a real worktree",
+  "why": "make check fails in check-isolation on this machine, which blocks every task whose DoD ends in make check (T-084 today). Reproduced by the planner on 2026-11-07 with Docker Compose v5.7.0 (docker-compose-plugin upgraded from 5.6.1 on 2026-11-05 per apt history): scripts/check_compose_down_guarded.sh fails with 'accepted eternia-guardprobe-NNN but did not remove its volumes', and scripts/check_worktree_clean_removes_volumes.sh fails with all three eternia-cleancheck-NNN_{cargo-registry,npm-cache,target-cache} volumes left behind.\n\nThe cause is the checks' fixtures, not the teardown. Both create their volumes with a bare `docker volume create`. Compose 5.7.0's `down --volumes` now skips a volume it did not create: a bare volume prints 'Skipped Volume was not created by Docker Compose', a volume labelled for another project prints 'Skipped Volume belongs to project \"someoneelse\"', and the same volume carrying com.docker.compose.project=<project> and com.docker.compose.volume=<name> is removed. A volume Compose created itself in a real worktree (eternia-plvolprobe_npm-cache, created by `make worktree`'s web-install) was removed by the same `ETERNIA_PROJECT=<project> docker compose down --volumes --rmi local` that compose_down_isolated.sh runs. So worktree-clean does not leak volumes because of the Compose upgrade; the fixtures stopped resembling what Compose creates, and the new behaviour is a safety feature we want, not one to work around by deleting volumes by name.\n\nReproducing the real flow exposed a second defect the checks never saw, independent of the Compose version: `make worktree-clean` cannot remove a worktree made by `make worktree`. `make worktree` runs web-install and web-build in a container, which on this host writes web/node_modules and web/dist as root. `git worktree remove` then fails with 'Permission denied' part-way through: it has already deleted the tree's .git file and .env, so the worktree is unregistered and its .env gone, the tree directory survives with root-owned files the user cannot delete, worktree-clean prints 'its .env and caches are untouched' (false: the .env is gone), and the cache volumes and image are left behind. check_worktree_clean_removes_volumes.sh cannot see this because its worktree is made with a bare `git worktree add` and never has a file written from a container.\n\nThe same fixture weakness sits in scripts/check_worktree_clean_refusal.sh: it creates eternia_* with a bare `docker volume create` when the main tree's caches do not exist yet. On this machine they exist (created by Compose, labelled), so the check still has teeth here; on a fresh clone it would create bare volumes that Compose 5.7.0 refuses to remove, and the check would pass even against a worktree-clean that wrongly tore the main tree down.",
+  "scope": {
+    "in": [
+      "A helper scripts/compose_volume.sh <project> <name>... that creates each volume <project>_<name> carrying the labels Compose itself puts on a project volume (com.docker.compose.project=<project>, com.docker.compose.volume=<name>), so a fixture volume is one `docker compose down --volumes` for that project will remove under both the old and the new Compose behaviour",
+      "check_compose_down_guarded.sh, check_worktree_clean_removes_volumes.sh and check_worktree_clean_refusal.sh creating their fixture volumes only through that helper (or by having Compose itself create them), never with a bare `docker volume create`",
+      "A script scripts/reclaim_worktree.sh <tree> that gives every file under the tree back to the invoking user (uid and gid of whoever runs make) and deletes nothing. It may use a container to do so, but only with an image docker-compose.yml already pins (the web service's node image), never a new or unpinned image",
+      "worktree-clean calling it as `bash scripts/reclaim_worktree.sh \"<tree>\"` exactly once, before `git worktree remove`, after the project name has been read. Ownership changes do not alter what git decides: a tree with uncommitted work must still be refused and keep its .env and caches",
+      "check_worktree_clean_removes_volumes.sh modelling a real worktree: besides Compose-shaped volumes, its tree holds a file written from a container into an ignored path (for example web/node_modules), as `make worktree` leaves one. Its cleanup trap must leave no directory, volume, worktree registration or branch behind on any path, including when worktree-clean fails and the tree holds root-owned files"
+    ],
+    "out": [
+      "Changing scripts/compose_down_isolated.sh, its accepted names, or its `docker compose down --volumes --rmi local` invocation",
+      "Removing volumes by name (`docker volume rm`) from compose_down_isolated.sh or from worktree-clean to compensate for Compose skipping them: Compose's ownership check is the protection, and criteria 2 and 4 fail if either check stops depending on the real teardown",
+      "Running containers as the host user (a `user:` key in docker-compose.yml, or build args for uid): it changes every container and the ownership of the shared cargo-registry volume, and is a larger decision than this fix",
+      "Making `git worktree remove` failures honest in general (the 'its .env and caches are untouched' message is false whenever git fails part-way, for any reason). With reclaim in place the permission case stops happening; the general case is a separate task if wanted",
+      "The docker-stray checks (check_docker_stray_*.sh): they remove their fixture volumes by name and never through Compose, so the Compose change does not affect them",
+      "Removing stray volumes that already exist on any machine",
+      "Pinning or downgrading the Docker Compose version",
+      "T-084 and any change under crates/ or web/"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The guard check passes on this machine's Compose (v5.7.0): its probe volume is one Compose recognises and removes",
+      "verify": "bash scripts/check_compose_down_guarded.sh"
+    },
+    {
+      "check": "The guard check still catches a guard that accepts a throwaway project but no longer removes its volumes, and leaves no probe volume behind when it does",
+      "verify": "b=$(mktemp) && cp scripts/compose_down_isolated.sh \"$b\" && python3 -c \"p='scripts/compose_down_isolated.sh';s=open(p).read();old='down --volumes --rmi local >/dev/null';assert s.count(old)==1,'mutation did not apply: the guard no longer runs that teardown';m=s.replace(old,'down --rmi local >/dev/null',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(bash scripts/check_compose_down_guarded.sh 2>&1); rc=$?; cp \"$b\" scripts/compose_down_isolated.sh; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'did not remove its volumes' && test -z \"$(docker volume ls -q --filter name=eternia-guardprobe-)\"; }"
+    },
+    {
+      "check": "The worktree-clean check passes: worktree-clean removes the worktree and its Compose-shaped cache volumes",
+      "verify": "bash scripts/check_worktree_clean_removes_volumes.sh"
+    },
+    {
+      "check": "The worktree-clean check still catches a worktree-clean that removes the tree but no longer tears down its volumes, and cleans up after itself when it does",
+      "verify": "b=$(mktemp) && cp Makefile \"$b\" && python3 -c \"p='Makefile';s=open(p).read();old='bash scripts/compose_down_isolated.sh';assert s.count(old)==1,'mutation did not apply: worktree-clean no longer calls the guard exactly once';m=s.replace(old,'true',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(bash scripts/check_worktree_clean_removes_volumes.sh 2>&1); rc=$?; cp \"$b\" Makefile; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'left these volumes behind' && test -z \"$(docker volume ls -q --filter name=eternia-cleancheck-)\" && test -z \"$(ls -d ../eternia-cleancheck-* 2>/dev/null)\"; }"
+    },
+    {
+      "check": "The worktree-clean check models a real worktree: with the reclaim step removed from worktree-clean, the check fails (because its tree holds a container-written file git cannot delete), and still leaves no directory, volume, branch or worktree registration behind",
+      "verify": "b=$(mktemp) && cp Makefile \"$b\" && python3 -c \"p='Makefile';s=open(p).read();old='bash scripts/reclaim_worktree.sh';assert s.count(old)==1,'mutation did not apply: worktree-clean does not call scripts/reclaim_worktree.sh exactly once';m=s.replace(old,'true',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(bash scripts/check_worktree_clean_removes_volumes.sh 2>&1); rc=$?; cp \"$b\" Makefile; test $rc -ne 0 && test -z \"$(ls -d ../eternia-cleancheck-* 2>/dev/null)\" && test -z \"$(docker volume ls -q --filter name=eternia-cleancheck-)\" && test -z \"$(git branch --list 'cleancheck-*')\" && ! git worktree list | grep -q eternia-cleancheck-; }"
+    },
+    {
+      "check": "reclaim_worktree.sh returns every file of a tree, including one written by a container, to the invoking user, and deletes nothing: the container-written file, an uncommitted file and the .env all survive",
+      "verify": "n=dodreclaim$$; t=../eternia-$n; p=eternia-$n; ok=0; git worktree add -q \"$t\" -b $n >/dev/null 2>&1 && echo \"ETERNIA_PROJECT=$p\" > \"$t/.env\" && (cd \"$t\" && docker compose run --rm -T web sh -c 'mkdir -p /work/web/node_modules/dodprobe && echo x > /work/web/node_modules/dodprobe/f') >/dev/null 2>&1 && echo wip > \"$t/UNCOMMITTED-$n.txt\" && test -n \"$(find \"$t\" ! -user \"$(id -u)\")\" && bash scripts/reclaim_worktree.sh \"$t\" && test -f \"$t/web/node_modules/dodprobe/f\" && test -f \"$t/UNCOMMITTED-$n.txt\" && test -f \"$t/.env\" && test -z \"$(find \"$t\" ! -user \"$(id -u)\")\" && ok=1; test -e \"$t\" && docker run --rm -v \"$(cd \"$t\" && pwd)\":/x node:22.21.1-bookworm-slim@sha256:25b3eb23a00590b7499f2a2ce939322727fcce1b15fdd69754fcd09536a3ae2c rm -rf /x/web/node_modules >/dev/null 2>&1; git worktree remove --force \"$t\" >/dev/null 2>&1; rm -rf \"$t\"; git worktree prune; git branch -D $n >/dev/null 2>&1; bash scripts/compose_down_isolated.sh $p; test $ok = 1"
+    },
+    {
+      "check": "End to end on the real flow: a worktree made by `make worktree` (whose web/node_modules is not owned by the user) is removed by `make worktree-clean`, and no volume of its project remains",
+      "verify": "n=dode2e$$; t=../eternia-$n; p=eternia-$n; ok=0; make --no-print-directory worktree N=$n >/dev/null 2>&1 && test -n \"$(find \"$t/web/node_modules\" -maxdepth 0 ! -user \"$(id -u)\")\" && test -n \"$(docker volume ls -q --filter \"name=^${p}_npm-cache$\")\" && make --no-print-directory worktree-clean N=$n >/dev/null 2>&1 && test ! -e \"$t\" && test -z \"$(docker volume ls -q --filter \"name=^${p}_\")\" && ok=1; test -e \"$t\" && docker run --rm -v \"$(cd \"$t\" && pwd)\":/x node:22.21.1-bookworm-slim@sha256:25b3eb23a00590b7499f2a2ce939322727fcce1b15fdd69754fcd09536a3ae2c rm -rf /x/web/node_modules /x/web/dist >/dev/null 2>&1; rm -rf \"$t\"; git worktree prune; git branch -D $n >/dev/null 2>&1; bash scripts/compose_down_isolated.sh $p; test $ok = 1"
+    },
+    {
+      "check": "The three checks whose volumes are torn down through Compose create them only by invoking scripts/compose_volume.sh (a `bash ...scripts/compose_volume.sh` call outside a comment), never with a bare `docker volume create`",
+      "verify": "! grep -nE 'docker[[:space:]]+volume[[:space:]]+create' scripts/check_compose_down_guarded.sh scripts/check_worktree_clean_removes_volumes.sh scripts/check_worktree_clean_refusal.sh && grep -qE '^[^#]*bash[[:space:]]+[^#]*scripts/compose_volume\\.sh' scripts/check_compose_down_guarded.sh && grep -qE '^[^#]*bash[[:space:]]+[^#]*scripts/compose_volume\\.sh' scripts/check_worktree_clean_removes_volumes.sh && grep -qE '^[^#]*bash[[:space:]]+[^#]*scripts/compose_volume\\.sh' scripts/check_worktree_clean_refusal.sh"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness, task schema and every isolation check still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make check-isolation",
+      "expect": "nine OK lines, ending with 'a refused worktree-clean leaves the tree, its .env and the main tree's caches intact OK'; before this task it stops at 'FAIL: scripts/compose_down_isolated.sh accepted ... but did not remove its volumes'"
+    },
+    {
+      "step": "make worktree N=try && ls -ld ../eternia-try/web/node_modules && make worktree-clean N=try && git branch -D try",
+      "expect": "node_modules is listed as owned by root, then 'worktree try removed' and 'docker images and cache volumes for eternia-try removed'; before this task worktree-clean prints 'Permiso denegado' / 'Permission denied' and 'worktree try was not removed'"
+    },
+    {
+      "step": "ls -d ../eternia-try; docker volume ls | grep eternia-try",
+      "expect": "both print nothing: no directory and no volume left"
+    }
+  ],
+  "adr": [
+    "0003",
+    "0013"
+  ],
+  "estimate_h": 3,
+  "notes": "Reproduction, 2026-11-07, Docker Compose v5.7.0 (docker-ce 29.9.3), planner:\n\n  bare `docker volume create eternia-plbare_target-cache`, then `ETERNIA_PROJECT=eternia-plbare docker compose down --volumes` -> 'Skipped Volume was not created by Docker Compose', volume remains\n  same, created with --label com.docker.compose.project=eternia-pllabel --label com.docker.compose.volume=target-cache -> 'Removed'\n  same labels but project=someoneelse -> 'Skipped Volume belongs to project \"someoneelse\"'\n  real `make worktree N=plvolprobe` -> creates only eternia-plvolprobe_npm-cache, labelled by Compose 5.7.0; the guard's teardown removes it\n  `make worktree-clean N=plvolprobe` -> git: 'Permission denied' on the tree; worktree unregistered, .git and .env deleted, web/node_modules and web/dist root-owned, volume left; the leftovers were removed by hand afterwards\n  `docker volume create` with labels on an already existing unlabelled volume succeeds and changes nothing, so the helper never relabels the main tree's real volumes\n\nSo the defect is in both places: the checks' fixtures (bare volumes, no container-written files) and worktree-clean itself (it cannot remove any tree `make worktree` produces on a host where containers write as root). The volume leak the T-084 implementer suspected is not in worktree-clean; the permission failure is, and it also leaks volumes, by aborting before the teardown.\n\nOld and new Compose: labelled volumes are what Compose has always created, and the old behaviour removed the project's volumes by name regardless of labels, so the helper's volumes are removed under both. Only v5.7.0 is installed here, so the old behaviour is asserted from the T-084 implementer's report and Compose's documented semantics, not re-run. Criteria 1 and 3 are the ones that would fail under the new behaviour without this task; nothing in the DoD depends on the version beyond that.\n\nCriteria 2 and 4 pass before this task: they guard that the fix keeps the checks able to catch a broken teardown, which is the failure a 'fix' that deletes volumes by name would hide. Criteria 1, 3, 5, 6, 7, 8 and 9 fail today (planner ran make verify on 2026-11-07).\n\nCriteria 5, 6 and 7 rely on this host's Docker writing bind-mounted files as root; each asserts that precondition (a file not owned by the invoking user exists) rather than passing vacuously where it does not hold. On Docker Desktop or rootless Docker the precondition fails and those criteria fail loudly, not silently.\n\nThe mutations target `bash scripts/compose_down_isolated.sh` and `bash scripts/reclaim_worktree.sh` in the Makefile and `down --volumes --rmi local >/dev/null` in compose_down_isolated.sh; each asserts it matched exactly once. The second string does not exist yet: worktree-clean must call the script with exactly that spelling.\n\nRuns in the main tree, sequentially. It writes the Makefile and scripts/, and the isolation checks create sibling worktrees named ../eternia-*, so it must not run while another writer uses the main tree. When it is done, T-084 can be unblocked (its only failing criterion was make check).",
+  "log": [
+    {
+      "ts": "2026-11-07T09:58:13Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "check-isolation fails under Docker Compose 5.7.0 because two checks create bare volumes Compose now refuses to remove; reproducing the real flow also showed make worktree-clean cannot remove a tree made by make worktree (root-owned web/node_modules). Blocks T-075's make check"
+    },
+    {
+      "ts": "2026-11-07T10:06:00Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-07T11:42:16Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered from T-076 to T-085 on the owner's decision (2026-11-07): the unmerged branch harness-unblock already uses T-075, T-077, Q-042 and Q-043 for other work. Nothing of this task had been committed, so this is a rename, not a supersession; the id, file name and every field were updated. Earlier log entries are kept as written and still carry the old ids: read them through the map T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. An old T-075, T-077, Q-042 or Q-043 in those entries means this design and check-in work, never harness-unblock's tasks or questions."
+    },
+    {
+      "ts": "2026-11-07T11:51:46Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-07T11:58:54Z",
+      "agent": "implementer",
+      "action": "blocked",
+      "note": "Implementation complete; criteria 1-8 pass verbatim on Compose v5.7.0. Criterion 9 (make check) cannot go green for a reason outside this task: fmt-check, lint, test, web-test, test-harness and validate-tasks pass, then check-language fails on the owner's Spanish quotations in docs/adr/0021 (lines 110-112) and docs/adr/0025 (lines 16-17, 34), which stops make before check-isolation. Run separately, check-adr-index, check-install-path and check-isolation (all nine isolation checks) pass. The fix lives on unmerged branch origin/harness-unblock; once it is merged, rerun make check and submit. Added scripts/compose_volume.sh and scripts/reclaim_worktree.sh; worktree-clean calls reclaim once before git worktree remove; the three checks create volumes through the helper; check_worktree_clean_removes_volumes.sh writes web/node_modules from the web container and fails if that file is user-owned (it would fail on a host where containers write as the user, e.g. Docker Desktop)."
+    },
+    {
+      "ts": "2026-11-07T12:07:10Z",
+      "agent": "planner",
+      "action": "unblocked",
+      "note": "Blocker cleared: criterion 9 (make check) stopped at check-language on the owner's Spanish quotations in docs/adr/0021 and docs/adr/0025. Those quotations have since been translated at the owner's request; on 2026-11-07 make check-language ('No Spanish text outside task logs') and make check-adr-index both pass. The log records no other reason for the block. The implementer reruns make check and the other criteria before submitting."
+    },
+    {
+      "ts": "2026-11-07T12:07:30Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-07T12:13:39Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Re-ran every criterion verbatim after the unblock, on Docker Compose v5.7.0, with no change to the implementation. 1 guard check passes; 2 mutated guard (no --volumes) makes it fail with 'did not remove its volumes' and leaves no eternia-guardprobe- volume; 3 worktree-clean check passes; 4 Makefile mutated to skip compose_down_isolated.sh makes it fail with 'left these volumes behind' and leaves no cleancheck volume or directory; 5 Makefile mutated to skip reclaim_worktree.sh makes it fail and leaves no directory, volume, branch or worktree registration; 6 reclaim returns every file to the user and deletes nothing; 7 make worktree then make worktree-clean removes the tree and every volume of its project; 8 grep criterion passes; 9 make check exits 0 end to end (fmt, clippy, cargo tests, vitest 26/26, harness, validate-tasks, check-language, ADR index, install path, all isolation checks). Makefile restored by cp after each mutation and compared byte for byte. Afterwards make docker-stray reports nothing stray, make worktree-list shows only the main tree, and the named-volume list matches the one taken before the run. Nothing left undone. One limit, already logged: check_worktree_clean_removes_volumes.sh expects the container-written file not to be owned by the user, so on a host where containers write as the user (for example Docker Desktop) it would fail by design and not because of a teardown fault."
+    },
+    {
+      "ts": "2026-11-07T12:22:45Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T12:49:27Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "PR #22 review (2026-11-27): on Docker Desktop for macOS a container writes bind-mounted files as the host user, so the ownership precondition this task added to scripts/check_worktree_clean_removes_volumes.sh never holds there, and the check (with make check-isolation and make check) fails on the owner's Mac. T-097 widens the check to both host shapes; its criteria are written to pass here and on the Mac. After T-097, criteria 3 and 4 here pass on both hosts. Criteria 5, 6 and 7 assert a tree holding a file not owned by the invoking user, which Docker Desktop cannot produce, so they fail there by nature and stay Linux-host criteria: making them skip on such a host would let them pass without verifying anything. Nothing in this task's DoD is changed; its notes already said those criteria fail loudly on Docker Desktop."
+    },
+    {
+      "ts": "2026-11-27T12:49:33Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Correction to the previous note: not all of T-097's criteria pass on the Mac. Its criteria 1, 3, 4 and 6 are host-independent (1, 3 and 4 simulate the Mac on Linux); its criteria 2 and 5 hold the root-owned case on a Linux host and fail on Docker Desktop for the same reason as criteria 5-7 here. What T-097 makes pass on both hosts is the check script itself, and with it make check-isolation."
+    }
+  ]
+}

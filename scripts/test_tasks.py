@@ -445,6 +445,191 @@ def test_concurrent_validation_does_not_interfere():
     )
 
 
+OPEN_QUESTIONS_FIXTURE = """# Open questions
+
+| Id | Question | Blocks | State |
+|---|---|---|---|
+| Q-077 | Mentioned in the table only | nothing | open |
+
+### Q-076 A question with a heading
+"""
+
+WELL_FORMED_DESIGN = {
+    "boards": ["owner-console/Dashboard.dc.html", "heir-pages/Main.dc.html"],
+    "tokens": ["ink", "space-4", "title-2"],
+    "gaps": [{"what": "a state no board draws", "question": "Q-076"}],
+}
+
+
+def validate_design(state: str = "backlog", task_id: str = "T-980", adr=("0017",), **design):
+    """Validates one task under `adr` in a fixture tree with an OPEN-QUESTIONS.md.
+
+    With no `design` keyword the task carries no 'design' field at all. The
+    registry the rule reads is the repository's `docs/design/pins.json`.
+    """
+    overrides = {"adr": list(adr)}
+    if state == "retired":
+        overrides["log"] = fixture_task(task_id)["log"] + [
+            {"ts": "2026-09-10T12:00:00Z", "agent": "human", "action": "retired", "note": "fixture"}
+        ]
+    if "design" in design:
+        overrides["design"] = design["design"]
+    with fixture_tree() as tree:
+        (tree / "OPEN-QUESTIONS.md").write_text(OPEN_QUESTIONS_FIXTURE, encoding="utf-8")
+        write_task(tree, state, fixture_task(task_id, **overrides))
+        return validate_tree(tree)
+
+
+def test_an_open_frontend_task_without_a_design_blocks():
+    results = [validate_design(state) for state in tasks.OPEN_STATES]
+    check(
+        "an open frontend task without a design field blocks",
+        all(
+            rc != 0 and "T-980.json: has no 'design'" in out
+            for rc, out in results
+        ),
+        f"{[(rc, out.strip()[-200:]) for rc, out in results]}",
+    )
+
+
+def test_a_design_naming_an_unknown_artboard_blocks():
+    cases = [
+        "owner-console/Nowhere.dc.html",
+        "heir-pages/Dashboard.dc.html",
+        "no-such-canvas/Main.dc.html",
+        "design-system/Main.dc.html",
+        "Dashboard.dc.html",
+    ]
+    results = [
+        validate_design(design={**WELL_FORMED_DESIGN, "boards": [board]})
+        for board in cases
+    ]
+    check(
+        "a design naming an unknown artboard blocks",
+        all(
+            rc != 0 and f"unknown artboard '{board}'" in out
+            for board, (rc, out) in zip(cases, results)
+        ),
+        f"{[(rc, out.strip()[-200:]) for rc, out in results]}",
+    )
+
+
+def test_a_design_naming_an_unknown_token_blocks():
+    rc, out = validate_design(
+        design={**WELL_FORMED_DESIGN, "tokens": ["ink", "colour-brand"]}
+    )
+    check(
+        "a design naming an unknown token blocks",
+        rc != 0 and "unknown token 'colour-brand'" in out and "'ink'" not in out,
+        f"rc={rc} out={out.strip()[-300:]}",
+    )
+
+
+def test_a_design_gap_citing_no_open_question_blocks():
+    def gap(question):
+        return {**WELL_FORMED_DESIGN, "gaps": [{"what": "undrawn", "question": question}]}
+
+    unheaded = [validate_design(design=gap(q)) for q in ("Q-077", "Q-999", "")]
+    no_what = validate_design(design={**WELL_FORMED_DESIGN, "gaps": [{"question": "Q-076"}]})
+    check(
+        "a design gap citing no open question blocks",
+        all(rc != 0 and "T-980" in out and "gap 1" in out for rc, out in unheaded)
+        and no_what[0] != 0
+        and "gap 1" in no_what[1],
+        f"{[(rc, out.strip()[-200:]) for rc, out in unheaded + [no_what]]}",
+    )
+
+
+def test_a_design_with_no_board_and_no_reason_blocks():
+    nothing = validate_design(design={"tokens": ["ink"]})
+    empty_reason = validate_design(design={"boards": [], "no_board": "  ", "tokens": []})
+    no_tokens = validate_design(design={"boards": ["owner-console/Main.dc.html"]})
+    empty_tokens = validate_design(
+        design={"boards": ["owner-console/Main.dc.html"], "tokens": []}
+    )
+    both = validate_design(
+        design={**WELL_FORMED_DESIGN, "no_board": "and yet it names boards"}
+    )
+    check(
+        "a design with no board and no reason blocks",
+        all(
+            rc != 0 and "names no artboard and gives no 'no_board' reason" in out
+            for rc, out in (nothing, empty_reason)
+        )
+        and all(
+            rc != 0 and "names artboards but no tokens" in out
+            for rc, out in (no_tokens, empty_tokens)
+        )
+        and both[0] != 0
+        and "both 'boards' and 'no_board'" in both[1],
+        f"{[(rc, out.strip()[-200:]) for rc, out in (nothing, empty_reason, no_tokens, empty_tokens, both)]}",
+    )
+
+
+def test_a_design_board_that_is_not_a_string_blocks():
+    rc, out = validate_design(
+        design={
+            **WELL_FORMED_DESIGN,
+            "boards": [["owner-console/Dashboard.dc.html"], "owner-console/Nowhere.dc.html"],
+        }
+    )
+    check(
+        "a design board that is not a string blocks",
+        rc != 0
+        and "T-980.json: design board 1 must be a string" in out
+        and "unknown artboard 'owner-console/Nowhere.dc.html'" in out,
+        f"rc={rc} out={out.strip()[-300:]}",
+    )
+
+
+def test_a_design_token_that_is_not_a_string_blocks():
+    rc, out = validate_design(
+        design={**WELL_FORMED_DESIGN, "tokens": [["ink"], "colour-brand"]}
+    )
+    check(
+        "a design token that is not a string blocks",
+        rc != 0
+        and "T-980.json: design token 1 must be a string" in out
+        and "unknown token 'colour-brand'" in out,
+        f"rc={rc} out={out.strip()[-300:]}",
+    )
+
+
+def test_a_design_gap_question_that_is_not_a_string_blocks():
+    rc, out = validate_design(
+        design={
+            **WELL_FORMED_DESIGN,
+            "gaps": [
+                {"what": "undrawn", "question": ["Q-076"]},
+                {"what": "undrawn too", "question": "Q-999"},
+            ],
+        }
+    )
+    check(
+        "a design gap question that is not a string blocks",
+        rc != 0
+        and "T-980.json: design gap 1's question must be a string" in out
+        and "gap 2 cites 'Q-999'" in out,
+        f"rc={rc} out={out.strip()[-300:]}",
+    )
+
+
+def test_a_well_formed_design_and_the_exempt_tasks_raise_nothing():
+    results = {
+        "well-formed": validate_design(design=WELL_FORMED_DESIGN),
+        "no_board": validate_design(design={"no_board": "server only", "tokens": []}),
+        "done without design": validate_design(state="done"),
+        "retired without design": validate_design(state="retired"),
+        "grandfathered T-084": validate_design(state="review", task_id="T-084"),
+        "not under ADR 0017": validate_design(adr=("0006",)),
+    }
+    check(
+        "a well-formed design and the exempt tasks raise nothing",
+        all(rc == 0 and "problems" not in out for rc, out in results.values()),
+        f"{ {k: (rc, out.strip()[-200:]) for k, (rc, out) in results.items() if rc != 0} }",
+    )
+
+
 def _functions_reaching_the_live_tree(module: Path) -> set:
     """Names of top-level functions whose code reaches `docs/tasks/`.
 
@@ -996,6 +1181,17 @@ if __name__ == "__main__":
     test_a_note_timestamp_is_what_the_clock_returned()
     test_an_encoded_date_in_a_note_cannot_reach_the_timestamp()
     test_an_unknown_agent_is_rejected()
+
+    print("\nDesign field (ADR 0026)")
+    test_an_open_frontend_task_without_a_design_blocks()
+    test_a_design_naming_an_unknown_artboard_blocks()
+    test_a_design_naming_an_unknown_token_blocks()
+    test_a_design_gap_citing_no_open_question_blocks()
+    test_a_design_with_no_board_and_no_reason_blocks()
+    test_a_design_board_that_is_not_a_string_blocks()
+    test_a_design_token_that_is_not_a_string_blocks()
+    test_a_design_gap_question_that_is_not_a_string_blocks()
+    test_a_well_formed_design_and_the_exempt_tasks_raise_nothing()
 
     print("\nDependencies")
     test_a_dependency_in_review_does_not_block()

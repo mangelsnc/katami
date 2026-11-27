@@ -102,13 +102,15 @@
   "depends_on": [
     "T-066",
     "T-062",
-    "T-065"
+    "T-065",
+    "T-084"
   ],
   "adr": [
     "0016",
     "0017",
     "0023",
-    "0024"
+    "0024",
+    "0026"
   ],
   "estimate_h": 7,
   "notes": "Source: ADR 0023 clauses 7.2 and 7.5. Q-030 is answered (ADR 0023 accepted 2026-10-26) and Q-033 is answered (the owner configures the contact and its channel). Do not move to ready until Q-034 is answered: ADR 0024 changes what the PINs are. Criterion 3 counts comparisons through the pin type rather than timing the request, because a wall-clock assertion in CI is a flake, not a proof; the counter is the same shape as CheckInToken::characters_read in crates/server/src/check_in_token.rs. Criterion 1 compares the whole response and not chosen fields, because the defect that survives here is a header or a body byte that diverges after a later edit. Criterion 15's mutation adds a full stop to a message that exists in web/src/locales/en.json today as 'Thank you. Your check-in is recorded and the countdown starts again.'; that string moves into or beside crates/server/src/check_in_routes.rs when the route starts answering identically for both codes, so the implementer re-checks the mutation string against what they wrote. Criterion 11 pins literals, because a program cannot be asked to decide whether English prose hints at a second code. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: touches crates/server/src/check_in.rs, crates/server/src/check_in_routes.rs, web/src and both locale catalogues; it conflicts with T-066 and T-068 and must not run beside either. UPDATE 2026-10-26: ADR 0024 makes both PINs Argon2id hashes rather than cleartext configuration. For this task that RAISES the stakes of criterion 3 rather than changing its shape: each comparison is now an Argon2id verification costing tens of milliseconds, so a short-circuit that was previously a nanosecond-scale timing difference is now measurable with a stopwatch, and byte-identical responses would no longer hide it. The counter stays the way to assert it -- a wall-clock assertion in CI is a flake, not a proof. The cost is also why T-069 bounds how many verifications run at once; this task does not, and must not add its own limit (scope.out). Q-037 (2026-10-30): criterion 14 carries the single-rename mutation probe that made T-061's criterion 11 unsatisfiable -- it renames the first textual occurrence of the bare substring 'duress' in crates/server/src/check_in.rs, which could first match a comment, an import or a field name and then requires the test to fail with its own assertion and not a compile error. The first occurrence of an identifier is normally its declaration, so renaming only it severs every use and the probe dies on a compile error, which is the outcome the criterion excludes. DO NOT READY THIS TASK until that criterion is rewritten to key on behaviour rather than on a name, and the replacement is run against real code first. See T-061's fix for the shape of the correction.",
@@ -124,6 +126,63 @@
       "agent": "planner",
       "action": "note",
       "note": "ADR 0024 (2026-10-26) makes both PINs Argon2id hashes set from the interface, not cleartext configuration. Criterion 3 was sharpened rather than replaced: each comparison is now an Argon2id verification of tens of milliseconds, so a short-circuit becomes measurable by stopwatch and the both-verifications rule carries more weight than it did. Q-033 is answered, so the Q-033 caveat left scope.out and became a prohibition on inventing a provider interface. Depends on T-065 now, which owns the stored PINs."
+    },
+    {
+      "ts": "2026-11-07T09:24:07Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Depends on T-075 now. T-075 builds the check-in confirmation page itself (no PIN field); this task's code field is added to that page, so it cannot start before the page exists."
+    },
+    {
+      "ts": "2026-11-07T10:42:01Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "ADR 0026 (proposed): added a design field naming owner-console/CheckIn.dc.html with a gap, the code field is not drawn (Q-047), so T-077's validator rule finds it; adr gains 0026; DoD unchanged. One consequence for criterion 1: T-081 adds next_request_at to a successful confirmation's body, so the byte-identical duress answer must carry the date a confirmation at that instant would answer, although criterion 5 says no check-in happens."
+    },
+    {
+      "ts": "2026-11-07T11:05:07Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-047 answered 2026-11-07 by the owner: undrawn states are built now in the design system's vocabulary and redrawn later only if the owner dislikes them. design.gaps updated; DoD unchanged."
+    },
+    {
+      "ts": "2026-11-07T11:38:20Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered after merging upstream 6ec64b7, which took ADR 0025 (native binaries, rejected) and Q-038 to Q-041: the design ADR is now 0026 (docs/adr/0026-design-artifacts-are-the-visual-authority.md) and its questions Q-038..Q-045 are now Q-042..Q-049, in the adr list, notes, design gaps and log references alike. This change's earlier log entries were renumbered as well, since none of them had been committed."
+    },
+    {
+      "ts": "2026-11-07T11:42:20Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Ids renumbered on the owner's decision (2026-11-07) so they do not collide with the unmerged branch harness-unblock: T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. Every field of this task was updated; earlier log entries are kept as written and must be read through that map. An old T-075, T-077, Q-042 or Q-043 in them means the design and check-in work, never harness-unblock's tasks or questions."
     }
-  ]
+  ],
+  "design": {
+    "boards": [
+      "owner-console/CheckIn.dc.html"
+    ],
+    "tokens": [
+      "surface-sunken",
+      "border-strong",
+      "ink",
+      "ink-muted",
+      "danger-ink",
+      "space-2",
+      "space-4",
+      "radius-md",
+      "size-control",
+      "font-sans",
+      "font-mono",
+      "label",
+      "body-sm",
+      "secret"
+    ],
+    "gaps": [
+      {
+        "what": "The check-in code field is not drawn on the CheckIn board. Q-049 answered 2026-11-07: built now in the design system's vocabulary and judged through the manual criterion; the owner may ask for a board and a redraw afterwards, which would be a new task",
+        "question": "Q-049"
+      }
+    ]
+  }
 }

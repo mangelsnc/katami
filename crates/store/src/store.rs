@@ -76,7 +76,7 @@ impl Store {
     /// bundle opens with k shares and with nothing else.
     pub fn bundle(&self, id: &str) -> Result<Bundle> {
         let path = self.bundle_path_of(id);
-        if !path.is_file() {
+        if !is_vault_id(id) || !path.is_file() {
             return Err(Error::UnknownVault(id.to_string()));
         }
         let bytes = fs::read(path)?;
@@ -86,7 +86,7 @@ impl Store {
 
     pub fn record(&self, id: &str) -> Result<VaultRecord> {
         let path = self.path_of(id);
-        if !path.is_file() {
+        if !is_vault_id(id) || !path.is_file() {
             return Err(Error::UnknownVault(id.to_string()));
         }
         let bytes = fs::read(path)?;
@@ -140,35 +140,74 @@ impl Store {
         body: &str,
     ) -> Result<String> {
         let key = self.open_vault(id, password)?;
-        let mut bundle = self.bundle(id)?;
-        let document = Document {
-            id: random_id(),
-            title: title.to_string(),
-            body: body.to_string(),
-        };
-        document::put(&mut bundle, &key, &document)?;
-        self.write_bundle(&bundle)?;
-        Ok(document.id)
+        self.add_document_with(id, &key, title, body)
     }
 
     /// Lists a vault's documents. Titles are ciphertext on disk, so this
     /// needs the password as much as reading a body does.
     pub fn list_documents(&self, id: &str, password: &str) -> Result<Vec<DocumentSummary>> {
         let key = self.open_vault(id, password)?;
-        document::list(&self.bundle(id)?, &key)
+        self.list_documents_with(id, &key)
     }
 
     pub fn read_document(&self, id: &str, password: &str, document_id: &str) -> Result<Document> {
         let key = self.open_vault(id, password)?;
-        document::read(&self.bundle(id)?, &key, document_id)
+        self.read_document_with(id, &key, document_id)
     }
 
     /// Deletes one document, leaving the rest of the bundle as it was.
     pub fn delete_document(&self, id: &str, password: &str, document_id: &str) -> Result<()> {
-        self.open_vault(id, password)?;
+        let key = self.open_vault(id, password)?;
+        self.delete_document_with(id, &key, document_id)
+    }
+
+    /// The `_with` operations take a data key [`Store::open_vault`] already
+    /// returned for this same vault, so a key held for a session is used
+    /// without the password. They do not check that the key is this vault's:
+    /// a key of another vault would seal a document no one can open here.
+    pub fn add_document_with(
+        &self,
+        id: &str,
+        key: &DataKey,
+        title: &str,
+        body: &str,
+    ) -> Result<String> {
+        let mut bundle = self.bundle(id)?;
+        let document = Document {
+            id: random_id(),
+            title: title.to_string(),
+            body: body.to_string(),
+        };
+        document::put(&mut bundle, key, &document)?;
+        self.write_bundle(&bundle)?;
+        Ok(document.id)
+    }
+
+    pub fn list_documents_with(&self, id: &str, key: &DataKey) -> Result<Vec<DocumentSummary>> {
+        document::list(&self.bundle(id)?, key)
+    }
+
+    /// An id the bundle does not hold is [`Error::UnknownDocument`]; one that
+    /// is there and does not open is [`Error::Opaque`].
+    pub fn read_document_with(
+        &self,
+        id: &str,
+        key: &DataKey,
+        document_id: &str,
+    ) -> Result<Document> {
+        let bundle = self.bundle(id)?;
+        if !bundle.documents.iter().any(|d| d.id == document_id) {
+            return Err(Error::UnknownDocument(document_id.to_string()));
+        }
+        document::read(&bundle, key, document_id)
+    }
+
+    /// Removing a sealed entry needs no key, but asking for one keeps every
+    /// document operation behind an opened vault.
+    pub fn delete_document_with(&self, id: &str, _key: &DataKey, document_id: &str) -> Result<()> {
         let mut bundle = self.bundle(id)?;
         if !bundle.remove(document_id) {
-            return Err(Error::Opaque);
+            return Err(Error::UnknownDocument(document_id.to_string()));
         }
         self.write_bundle(&bundle)
     }
@@ -190,4 +229,10 @@ impl Store {
         }
         Ok(())
     }
+}
+
+/// An id reaches this crate from a URL, and it becomes part of a file path:
+/// anything but the hex [`random_id`] produces names no vault.
+fn is_vault_id(id: &str) -> bool {
+    !id.is_empty() && id.bytes().all(|b| b.is_ascii_hexdigit())
 }

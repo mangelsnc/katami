@@ -9,7 +9,7 @@ use axum::http::{header, Request, StatusCode};
 use axum::response::Response;
 use eternia_server::config::Config;
 use eternia_server::router::Instance;
-use eternia_server::throttle::{PinnedClock, WINDOW};
+use eternia_server::throttle::{PinnedClock, MAX_FAILURES, WINDOW};
 use eternia_server::{router, COOKIE_NAME};
 use http_body_util::BodyExt;
 use tower::ServiceExt;
@@ -210,7 +210,7 @@ async fn repeated_failed_logins_are_throttled() {
         Arc::clone(&clock) as Arc<_>,
     ));
 
-    for _ in 0..5 {
+    for _ in 0..MAX_FAILURES {
         let refused = send(&instance, login_request(USERNAME, "guessing")).await;
         assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
     }
@@ -218,7 +218,7 @@ async fn repeated_failed_logins_are_throttled() {
     let right_password = send(&instance, login_request(USERNAME, PASSWORD)).await;
     assert_eq!(
         right_password.status(),
-        StatusCode::UNAUTHORIZED,
+        StatusCode::TOO_MANY_REQUESTS,
         "the throttle must refuse even a correct password"
     );
     assert!(right_password.headers().get(header::SET_COOKIE).is_none());
@@ -227,6 +227,117 @@ async fn repeated_failed_logins_are_throttled() {
 
     let after_the_window = send(&instance, login_request(USERNAME, PASSWORD)).await;
     assert_eq!(after_the_window.status(), StatusCode::OK);
+}
+
+fn pinned_instance() -> (Arc<PinnedClock>, Arc<Instance>) {
+    let clock = Arc::new(PinnedClock::default());
+    let instance = Arc::new(Instance::with_clock(
+        Config::parse(&config_text()).expect("the fixture configuration is complete"),
+        Arc::clone(&clock) as Arc<_>,
+    ));
+    (clock, instance)
+}
+
+/// The limits a refused login reports, as (maxFailures, windowSeconds).
+fn limits_in(body: &str) -> (u64, u64) {
+    let body: serde_json::Value = serde_json::from_str(body).expect("a refusal is JSON");
+    let number = |key: &str| {
+        body[key]
+            .as_u64()
+            .unwrap_or_else(|| panic!("the refusal reports no {key}: {body}"))
+    };
+    (number("maxFailures"), number("windowSeconds"))
+}
+
+#[tokio::test]
+async fn refused_login_reports_the_limits_it_enforces() {
+    let probe = send(&instance(), login_request(USERNAME, "guessing")).await;
+    assert_eq!(probe.status(), StatusCode::UNAUTHORIZED);
+    let (max_failures, window_seconds) = limits_in(&body_of(probe).await);
+    assert!(max_failures > 0 && window_seconds > 0);
+
+    let (_, below_the_limit) = pinned_instance();
+    for _ in 1..max_failures {
+        let refused = send(&below_the_limit, login_request(USERNAME, "guessing")).await;
+        assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            limits_in(&body_of(refused).await),
+            (max_failures, window_seconds)
+        );
+    }
+    let admitted = send(&below_the_limit, login_request(USERNAME, PASSWORD)).await;
+    assert_eq!(
+        admitted.status(),
+        StatusCode::OK,
+        "{} failures are fewer than the {max_failures} reported",
+        max_failures - 1
+    );
+
+    let (clock, at_the_limit) = pinned_instance();
+    for _ in 0..max_failures {
+        let refused = send(&at_the_limit, login_request(USERNAME, "guessing")).await;
+        assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
+    }
+    let throttled = send(&at_the_limit, login_request(USERNAME, PASSWORD)).await;
+    assert_eq!(
+        throttled.status(),
+        StatusCode::TOO_MANY_REQUESTS,
+        "{max_failures} failures reach the reported limit"
+    );
+    assert!(throttled.headers().get(header::SET_COOKIE).is_none());
+
+    clock.advance(Duration::from_secs(window_seconds - 1));
+    let inside_the_window = send(&at_the_limit, login_request(USERNAME, PASSWORD)).await;
+    assert_eq!(
+        inside_the_window.status(),
+        StatusCode::TOO_MANY_REQUESTS,
+        "{} seconds is inside the reported {window_seconds}-second window",
+        window_seconds - 1
+    );
+    assert!(inside_the_window
+        .headers()
+        .get(header::SET_COOKIE)
+        .is_none());
+
+    clock.advance(Duration::from_secs(1));
+    let after_the_window = send(&at_the_limit, login_request(USERNAME, PASSWORD)).await;
+    assert_eq!(
+        after_the_window.status(),
+        StatusCode::OK,
+        "the reported {window_seconds}-second window has passed"
+    );
+}
+
+#[tokio::test]
+async fn a_throttled_login_answers_429_whatever_the_credentials() {
+    let (_, instance) = pinned_instance();
+
+    let wrong_user = send(&instance, login_request("intruder", PASSWORD)).await;
+    let wrong_password = send(&instance, login_request(USERNAME, "guessing")).await;
+    assert_eq!(wrong_user.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(wrong_password.status(), StatusCode::UNAUTHORIZED);
+    let wrong_user_body = body_of(wrong_user).await;
+    assert_eq!(wrong_user_body, body_of(wrong_password).await);
+    let limits = limits_in(&wrong_user_body);
+
+    for _ in 2..limits.0 {
+        let refused = send(&instance, login_request(USERNAME, "guessing")).await;
+        assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    let right = send(&instance, login_request(USERNAME, PASSWORD)).await;
+    let wrong = send(&instance, login_request(USERNAME, "guessing")).await;
+    for response in [&right, &wrong] {
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert!(response.headers().get(header::SET_COOKIE).is_none());
+    }
+    let right_body = body_of(right).await;
+    assert_eq!(
+        right_body,
+        body_of(wrong).await,
+        "a throttled answer must say nothing about the credentials"
+    );
+    assert_eq!(limits_in(&right_body), limits);
 }
 
 #[tokio::test]

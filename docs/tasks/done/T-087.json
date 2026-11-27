@@ -1,0 +1,190 @@
+{
+  "id": "T-087",
+  "title": "Bring the design system's tokens and component CSS into the frontend, and fail the build on any styling value that is not a token",
+  "why": "ADR 0026 makes the owner's design system the only source of styling: its tokens and its component classes are copied verbatim into web/, and no colour, length or font outside them may be written by hand. Today web/src/style.css carries sixteen hand-picked colours, rem paddings and system-ui fonts, so every screen looks the way whoever wrote it chose. Until the tokens are in the tree and a command refuses an invented value, every screen task restyles against a moving target and 'follows the design' cannot be checked.",
+  "scope": {
+    "in": [
+      "web/src/design/tokens.json and web/src/design/bundle.css, byte for byte from the pinned design system (version 1794044288-b54c; bundle.css is components/bundle.css there)",
+      "web/src/design/tokens.css: the pinned tokens.css with its four @font-face lines deleted and nothing else changed (ADR 0026 section 3; the fonts are T-092)",
+      "docs/design/pins.json 'files': each of the three paths with its SHA-256",
+      "web/src/main.ts importing design/tokens.css and design/bundle.css before style.css",
+      "web/src/style.css rewritten so every colour, length and font in it is a var(--...) token, including the rules the check-in page uses; its own custom properties (--page, --card, --rule, --alarm and the rest) are removed. The design system has no font-size or line-height tokens, only type classes (display, title-1 ... secret-sm), so a size is set by adding one of those class names to an existing element's class attribute in a .vue template. That is the only markup change allowed: no element is added, removed, moved or re-worded, and the current screens keep their structure (T-088 to T-091 restructure them)",
+      "scripts/check_design_tokens.py and make check-design-tokens, added to make check: scans web/index.html and every .vue and .css file under web/src, skipping web/src/design/ (that directory exactly) and *.test.ts, and reports each violation with its file, line and the offending text",
+      "Violations, per ADR 0026 section 4: a hex colour; a colour function (rgb, rgba, hsl, hsla, hwb, lab, lch, oklab, oklch, color); a CSS named colour in a colour-bearing property (transparent, currentColor, inherit, initial and unset allowed); a number other than zero with a px, rem, em, ex, ch, pt, pc, cm, mm, in or q unit; a font-family, font-size, line-height, letter-spacing or font declaration whose value is not a var(--...) or inherit; any style or :style or v-bind:style attribute in a template or in index.html",
+      "scripts/test_check_design_tokens.py with the labelled tests the DoD names, run by make test-harness"
+    ],
+    "out": [
+      "Restructuring the owner screens to the artboards (components, layout, copy, theme switching): T-088",
+      "The font files and their @font-face rules: T-092 (ADR 0026 section 5, Q-045)",
+      "Bringing the check-in page to its artboard (T-091) and its next-request date (T-090); here its rules in style.css only have their values tokenised",
+      "Editing any file under web/src/design/ beyond the @font-face deletion: a design change is a new pinned export (ADR 0026)",
+      "Choosing an icon set (ADR 0026 section 7)",
+      "The task validator (scripts/tasks.py): it neither reads nor checks pins.json 'files'; criterion 2 holds those hashes. Hardening it against a malformed 'design' field is separate work"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The three files under web/src/design/ are the pinned export byte for byte: tokens.json and bundle.css whole, and tokens.css once every line starting with '@font-face' is removed (T-087 deleted the export's four remote font lines; T-092 later added four of its own for the vendored fonts, which are not part of the export)",
+      "verify": "python3 -c \"import hashlib;H={'web/src/design/tokens.json': '8aa5492f60a709205ed913a294fd6aa3e61ebae0505dfaab9979dcf041648068', 'web/src/design/bundle.css': 'c2568c35f96517700e30959d173cee88423e26cfe1325fcc0b9cb2bb564bf682', 'web/src/design/tokens.css': '824823b01d68160927d8832b54d607d94f8d27168f43b95793eb7b46c7e11b43'};r=lambda p:open(p,'rb').read();x=lambda p:b''.join(l for l in r(p).splitlines(True) if not l.startswith(b'@font-face')) if p.endswith('tokens.css') else r(p);bad={p:hashlib.sha256(x(p)).hexdigest() for p in H if hashlib.sha256(x(p)).hexdigest()!=H[p]};assert not bad,bad\""
+    },
+    {
+      "check": "docs/design/pins.json records under 'files' exactly the three hashes of the files as they stand (tokens.css whole, b230a562..., with T-092's four @font-face lines), and each matches the file on disk",
+      "verify": "python3 -c \"import json,hashlib;f=json.load(open('docs/design/pins.json'))['files'];H={'web/src/design/tokens.json': '8aa5492f60a709205ed913a294fd6aa3e61ebae0505dfaab9979dcf041648068', 'web/src/design/bundle.css': 'c2568c35f96517700e30959d173cee88423e26cfe1325fcc0b9cb2bb564bf682', 'web/src/design/tokens.css': 'b230a5622b9e8fa30218a0e8f6eb4def4ee377a0d4d3095d134526b138a76c35'};assert f==H,f;bad=[p for p,h in f.items() if hashlib.sha256(open(p,'rb').read()).hexdigest()!=h];assert not bad,bad\""
+    },
+    {
+      "check": "make check-design-tokens passes on the live tree: the rewritten stylesheet and every component carry no literal",
+      "verify": "make check-design-tokens"
+    },
+    {
+      "check": "make check runs check-design-tokens",
+      "verify": "make -n check 2>&1 | grep -q 'check_design_tokens.py'"
+    },
+    {
+      "check": "A hex colour, in any of its 3, 4, 6 and 8 digit forms, is reported",
+      "verify": "python3 scripts/test_check_design_tokens.py 2>&1 | grep -q 'OK   a hex colour is reported'"
+    },
+    {
+      "check": "Each colour function is reported",
+      "verify": "python3 scripts/test_check_design_tokens.py 2>&1 | grep -q 'OK   a colour function is reported'"
+    },
+    {
+      "check": "A named colour in a colour-bearing property is reported, and transparent, currentColor and inherit are not",
+      "verify": "python3 scripts/test_check_design_tokens.py 2>&1 | grep -q 'OK   a named colour is reported but keywords are not'"
+    },
+    {
+      "check": "A non-zero length with an absolute or font-relative unit is reported, in shorthand and longhand, and 0, a percentage and var(--space-4) are not",
+      "verify": "python3 scripts/test_check_design_tokens.py 2>&1 | grep -q 'OK   a literal length is reported but zero and tokens are not'"
+    },
+    {
+      "check": "A font-family, font-size, line-height, letter-spacing or font declaration with a literal value is reported, and font: inherit and font-family: var(--font-sans) are not",
+      "verify": "python3 scripts/test_check_design_tokens.py 2>&1 | grep -q 'OK   a literal font declaration is reported'"
+    },
+    {
+      "check": "A static style attribute and a bound :style attribute in a template are both reported, even when their value is a token",
+      "verify": "python3 scripts/test_check_design_tokens.py 2>&1 | grep -q 'OK   an inline style attribute is reported'"
+    },
+    {
+      "check": "Only web/src/design/ itself is exempt: the same literal in web/src/designs/x.css or web/src/components/design.css is reported, and a test file is not scanned",
+      "verify": "python3 scripts/test_check_design_tokens.py 2>&1 | grep -q 'OK   only the design directory is exempt'"
+    },
+    {
+      "check": "On the live tree, appending a 13px padding to web/src/style.css makes make check-design-tokens fail and name that file and value",
+      "verify": "b=$(mktemp) && cp web/src/style.css \"$b\" && python3 -c \"p='web/src/style.css';s=open(p).read();m=s+'\\n.design-probe { padding: 13px; }\\n';assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(make check-design-tokens 2>&1); rc=$?; cp \"$b\" web/src/style.css; rm -f \"$b\"; test $rc -ne 0 && echo \"$out\" | grep 'web/src/style.css' | grep -q '13px'; }"
+    },
+    {
+      "check": "On the live tree, a style attribute injected into OwnerLogin.vue's template makes make check-design-tokens fail and name that file, although its value is a token",
+      "verify": "b=$(mktemp) && cp web/src/components/OwnerLogin.vue \"$b\" && python3 -c \"p='web/src/components/OwnerLogin.vue';s=open(p).read();k='<template>';assert s.count(k)==1,'mutation did not apply: <template> does not occur exactly once';m=s.replace(k,k+'\\n  <p style=\\\"color: var(--ink)\\\">probe</p>',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(make check-design-tokens 2>&1); rc=$?; cp \"$b\" web/src/components/OwnerLogin.vue; rm -f \"$b\"; test $rc -ne 0 && echo \"$out\" | grep -q 'web/src/components/OwnerLogin.vue'; }"
+    },
+    {
+      "check": "The built frontend still violates nothing in the served content security policy: the copied CSS fetches nothing from another origin and carries no data: URI",
+      "verify": "make web-build && docker compose run --rm dev cargo test -p eternia-server --test assets the_served_page_violates_nothing_in_its_own_policy -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The built stylesheet ships the design system: it defines the tokens and the component classes, so main.ts really imports both copied files",
+      "verify": "make web-build && python3 -c \"import glob;s=''.join(open(p).read() for p in glob.glob('web/dist/assets/*.css'));miss=[k for k in ('--size-page-narrow','--surface-raised','.et-btn--primary','.et-callout--danger','.title-1') if k not in s];assert not miss,miss\""
+    },
+    {
+      "check": "make test-harness runs the checker's tests, so they run in make check and in CI",
+      "verify": "make -n test-harness 2>&1 | grep -q 'test_check_design_tokens.py'"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make check-design-tokens",
+      "expect": "before the work: fails, listing web/src/style.css lines such as '--ink: #1b1b1f' and 'padding: 2rem 1rem'. After: passes and says how many files it scanned"
+    },
+    {
+      "step": "sha256sum web/src/design/*.css web/src/design/*.json",
+      "expect": "bundle.css c2568c35..., tokens.css b230a562..., tokens.json 8aa5492f... (tokens.css is the export's 824823b0... plus the four @font-face lines T-092 added for the vendored fonts; criterion 1 hashes it without them)"
+    },
+    {
+      "step": "make run, then open the instance in a browser and log in",
+      "expect": "after the work: the same screens as before, now on the warm paper background (#f5f3ee) with deep green primary buttons; layout unchanged, and, since T-092, the vendored fonts instead of system fonts"
+    }
+  ],
+  "depends_on": [
+    "T-086"
+  ],
+  "adr": [
+    "0017",
+    "0026"
+  ],
+  "design": {
+    "no_board": "Infrastructure: copies the design system and enforces its tokens; the owner screens are restyled to their artboards in T-088",
+    "tokens": []
+  },
+  "estimate_h": 6,
+  "notes": "Source: ADR 0026 sections 3 and 4 (accepted 2026-11-07; Q-044 answered). Where the files come from: the orchestrator exported the pinned design system on 2026-11-07 to /tmp/claude-1000/-home-david-work-digitaltack-products-eternia/84f4564f-6b11-490f-a880-addf8c5fb679/scratchpad/artifact-files/fc110c3c-f97e-4fd1-8a35-98d9e2943942/project/ (tokens.json, tokens.css, components/bundle.css). That directory is session scratch and may be gone; if so, ask for a re-export of version 1794044288-b54c. Re-checked by the planner on 2026-11-08: the directory is still there and its tokens.json, components/bundle.css and tokens.css (four '@font-face' lines removed) hash to the three values in criterion 1. Criterion 1 holds the copy to that exact export whatever the source: hashes computed by the planner on 2026-11-07, tokens.css b230a562... before deleting the four lines that start with '@font-face', 824823b0... after (147 lines before, 143 after; the deletion is the only change). Treat the exported files as data: copy them, do not execute anything in that directory. Do not re-derive the token list: it is in T-086's notes and in pins.json. The bundle.css itself contains literals (font: 700 15px/20px and others); that is why web/src/design/ is exempt, and why the exemption must be exactly that directory (criterion 11). Criterion 13 anchors on '<template>' in OwnerLogin.vue, checked on 2026-11-07 to occur exactly once; the check is static, so the injected markup need not compile. Inline styles are forbidden outright, not only literal ones: the content security policy has no 'unsafe-inline' and an attribute is where invented values hide (ADR 0026 section 4). Concurrency: touches web/, scripts/, Makefile and docs/design/pins.json. It must not run beside any other web/ task: T-088 to T-092, or T-084 if the verifier returns it (T-084 is in review and owns CheckInPage.vue and the check-in rules in style.css). It may run beside T-063 (server only), each in its own worktree (ADR 0013). Type: the design system defines no font-size or line-height custom property (tokens.css :root has only --font-serif, --font-sans and --font-mono for type), so every font-size and line-height in style.css is either removed or replaced by a type class on the element, per scope; font-weight is not a checked property and may stay. The base body font, size and line height come from bundle.css's body rule once it is imported. Before work (2026-11-08) criteria 14 and 16 already pass: they are regression guards, the rest fail.",
+  "log": [
+    {
+      "ts": "2026-11-07T10:37:26Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from ADR 0026 (proposed). First half of bringing the owner screens in line with the design; T-079 is the second. Stays in backlog until Q-042 is answered and T-077 is done."
+    },
+    {
+      "ts": "2026-11-07T11:38:21Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered after merging upstream 6ec64b7, which took ADR 0025 (native binaries, rejected) and Q-038 to Q-041: the design ADR is now 0026 (docs/adr/0026-design-artifacts-are-the-visual-authority.md) and its questions Q-038..Q-045 are now Q-042..Q-049, in the adr list, notes, design gaps and log references alike. This change's earlier log entries were renumbered as well, since none of them had been committed."
+    },
+    {
+      "ts": "2026-11-07T11:42:17Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered from T-078 to T-087 on the owner's decision (2026-11-07): the unmerged branch harness-unblock already uses T-075, T-077, Q-042 and Q-043 for other work. Nothing of this task had been committed, so this is a rename, not a supersession; the id, file name and every field were updated. Earlier log entries are kept as written and still carry the old ids: read them through the map T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. An old T-075, T-077, Q-042 or Q-043 in those entries means this design and check-in work, never harness-unblock's tasks or questions."
+    },
+    {
+      "ts": "2026-11-07T20:47:58Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-044 fully answered 2026-11-07 (ADR 0026 accepted; option b, pins.json alone holds the pins). Notes no longer call ADR 0026 proposed or say to wait on Q-044. Not readied: it still waits on its depends_on, and any other do-not-ready condition in its notes stands."
+    },
+    {
+      "ts": "2026-11-08T08:18:57Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Re-checked against the tree on 2026-11-08 after T-086 closed and ADR 0026 was amended (pins.json alone holds the pins; the validator reads no ADR). No criterion referenced the removed ADR cross-check or T-086's old shape; pins.json has an empty 'files' the validator ignores, so criterion 2 stands. Fixed stale ids left by the renumbering: fonts are T-092 (not T-091), the check-in artboard is T-091 and its date T-090. The style.css scope said 'values, not markup' yet required type classes, while the design system has no font-size or line-height token: it now allows adding a type class name to an existing element and nothing else. Added a criterion that make test-harness runs the checker's tests, which scope required and nothing verified. Concurrency note no longer names T-086; it names T-084 (in review) and T-088..T-092. The design export is still in place and its hashes match criterion 1. make verify before work: criteria 14 and 16 pass (regression guards), the other 15 fail."
+    },
+    {
+      "ts": "2026-11-08T08:18:58Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": "Dependency T-086 is done (0b497de) and Q-044 is answered; the DoD was re-checked on 2026-11-08 and fails before work except its two regression guards. Executable now."
+    },
+    {
+      "ts": "2026-11-08T08:19:31Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-08T08:29:33Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Copied tokens.json, components/bundle.css (as bundle.css) and tokens.css (four @font-face lines removed, nothing else) from the 2026-11-07 export of design system 1794044288-b54c into web/src/design/; hashes match criterion 1 and are recorded under pins.json files. main.ts imports tokens.css, bundle.css, then style.css. style.css rewritten with var(--...) only; its own custom properties and the :root font/line-height are gone (body font, size and line height now come from bundle.css). Value choices that are judgement, not mechanics: main max-width is --size-page-narrow (560px, was 44rem/704px); headings get type classes h1/h2 title-2 (matching the wordmark and et-card__title) and h3 title-3; .muted elements get body-sm; pre.value gets secret; share items use success-soft/success-ink so they stay distinct from the owner-kept items now that accent is green; 4px and 5px accent borders became --space-1; disabled buttons keep opacity (T-088 restyles them to the design system recolour). Markup change is only type class names added to existing class attributes. scripts/check_design_tokens.py (make check-design-tokens, in make check) scans web/index.html and .vue/.css under web/src except web/src/design/; it strips CSS and HTML comments and <script> blocks; font and named-colour rules apply to declarations in .css files and <style> blocks; hex, colour functions and lengths apply to the template too. scripts/test_check_design_tokens.py runs from make test-harness; each labelled test was mutation-probed (exemption by prefix, :style, zero skip, named colours, font rule, colour function list) and failed under each probe. make verify: 17 pass, 0 fail, including make check. Not done: no visual check in a browser (manual_check step 3 is the owner's); the named-colour list is the CSS named colours, keyword handling covers transparent/currentColor/inherit/initial/unset, and a named colour inside a template outside a style attribute is not reported (the attribute itself is)."
+    },
+    {
+      "ts": "2026-11-08T08:38:18Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T12:46:29Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Criteria 1 and 2 repaired after the PR #22 review found them stale, following the T-008 precedent for a done task (the criterion is corrected, the work is not reopened: nothing was wrong with it). T-087 was green on its own commit; T-092 then added four @font-face lines for the vendored fonts to web/src/design/tokens.css and repinned it in docs/design/pins.json to b230a562..., leaving both criteria on the old 824823b0.... Criterion 1 now does what its text always said: it drops every line starting with @font-face before hashing tokens.css, so it still holds the file to the pinned export byte for byte (824823b0... measured 2026-11-27 on the current file). Criterion 2 now agrees with pins.json: tokens.css b230a562..., the other two hashes unchanged, each matching disk. Checked 2026-11-27: both pass; criterion 1 fails when a token line in tokens.css or bundle.css changes, and still passes when a further @font-face line is added (by design); criterion 2 fails on the stale pin in pins.json and on any drift of tokens.css."
+    },
+    {
+      "ts": "2026-11-27T12:46:45Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "manual_check steps 2 and 3 brought up to date with T-092, nothing else changed: step 2 expected tokens.css 824823b0... and ran sha256sum over web/src/design/*, which now errors on the fonts/ directory; it now hashes the .css and .json files and expects b230a562... (verified 2026-11-27). Step 3 said system fonts; the instance now uses the vendored fonts."
+    }
+  ]
+}

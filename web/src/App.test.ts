@@ -15,6 +15,8 @@ vi.mock('./api', () => ({
   logout: () => logout(),
   login: vi.fn(),
   createVault: vi.fn(),
+  readSwitchState: vi.fn(async () => null),
+  ownerCheckIn: vi.fn(),
 }))
 
 async function mountApp(locale: Locale = 'en') {
@@ -57,7 +59,7 @@ describe('App', () => {
     const wrapper = await mountApp('en')
     expect(wrapper.text()).toContain(en.login.title)
 
-    await wrapper.get('[data-testid="language-switcher"]').setValue('es')
+    await wrapper.get('[data-testid="language-switcher"] button[lang="es"]').trigger('click')
 
     expect(wrapper.text()).toContain(es.login.title)
     expect(document.documentElement.lang).toBe('es')
