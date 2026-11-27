@@ -1,0 +1,95 @@
+{
+  "id": "T-097",
+  "title": "Make the teardown of a throwaway project remove its volumes by name, and make the probes model what `make worktree` really leaves behind",
+  "why": "`make check` is red on clean `main` at ab419e3. It fails in `check-isolation` with `FAIL: scripts/compose_down_isolated.sh accepted 'eternia-guardprobe-NNNNN' but did not remove its volumes`, emitted by the last stage of scripts/check_compose_down_guarded.sh. A second stage fails the same way: scripts/check_worktree_clean_removes_volumes.sh reports `FAIL: worktree-clean left these volumes behind:` with all three of `_cargo-registry`, `_npm-cache` and `_target-cache`. The cause is not in the repository: this machine now runs Docker Compose v5.7.0, where `docker compose down --volumes` no longer removes a volume that is not declared in the project's compose file. scripts/compose_down_isolated.sh has not changed since f51d529 (T-073, 2026-10-30). Both failing stages create their volumes with `docker volume create`, so under v5.7.0 those volumes have no project behind them and the teardown correctly ignores them: the probes stopped modelling the path they exist to protect. Measured on this machine on 2026-11-27, both before and after the version moved: a project whose volumes were materialised through Compose (`ETERNIA_PROJECT=$p docker compose up --no-start web dev`) has all three removed by scripts/compose_down_isolated.sh, so the real `make worktree-clean` path still works and nothing is leaking today. What is broken is the evidence, and that matters on its own: the probe is what would notice if teardown ever did start leaking. This is the third time Compose has moved under this harness -- v5.6.1 removed `--network`, which is why `make test-offline` exists -- so the task also removes the harness's dependence on the behaviour that keeps changing. A red `make check` on `main` blocks the `make check` criterion of every task in flight, including T-090, which is otherwise 6/7 green and whose own work is unrelated to this.",
+  "scope": {
+    "in": [
+      "In scripts/compose_down_isolated.sh, after the `docker compose down --volumes --rmi local`, remove any surviving volume whose name begins with the asserted project name followed by an underscore, so teardown no longer depends on Compose choosing to remove declared volumes",
+      "Keep that sweep behind the existing `eternia-?*` refusal, so the set of names it can ever touch is unchanged and the main tree's `eternia_*` volumes stay unreachable",
+      "In the last stage of scripts/check_compose_down_guarded.sh, materialise the probe's volumes through Compose under the probe project rather than with `docker volume create`, so the probe models a project the teardown owns",
+      "Give scripts/check_worktree_clean_removes_volumes.sh the same treatment, since it fails today for the identical reason",
+      "Leave both scripts failing when teardown stops removing volumes"
+    ],
+    "out": [
+      "crates/server/, which belongs to T-090 while that task is in flight",
+      "Any other crate, the frontend, or anything outside scripts/ and the Makefile's worktree targets",
+      "Pinning the Compose version, or adding a version check that refuses to run on an unexpected one: that is a separate question about how the harness tracks its platform, and it is not needed to make the property hold",
+      "The other seven scripts run by `check-isolation`, which pass today and were run individually while diagnosing this",
+      "scripts/compose_project.sh and docker-compose.yml, whose project-name resolution was exercised while reproducing this and is correct",
+      "The main-tree anchoring of the isolation checks, which is T-075's subject and independent of this"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A project whose volumes exist only as named Docker volumes, with no Compose project behind them, is fully torn down by scripts/compose_down_isolated.sh. This is the exact state that survives teardown today under Compose v5.7.0, and it is what the name-based sweep must close",
+      "verify": "cd /Users/mangelsanchez/Workspace/cryptografree/eternia && p=\"eternia-dodsweep-$$\" && for s in cargo-registry npm-cache target-cache; do docker volume create \"${p}_$s\" >/dev/null; done && bash scripts/compose_down_isolated.sh \"$p\" ; left=$(docker volume ls --format '{{.Name}}' | grep -E \"^${p}_\" || true) ; for s in cargo-registry npm-cache target-cache; do docker volume rm \"${p}_$s\" >/dev/null 2>&1 || true; done ; test -z \"$left\" || { echo \"FAIL: survived teardown: $left\"; exit 1; } ; echo 'unowned volumes of a throwaway project are torn down'"
+    },
+    {
+      "check": "That teardown has teeth rather than being satisfied by any no-op: removing the by-name sweep from scripts/compose_down_isolated.sh makes the previous criterion's scenario leak again. The probe runs the mutated copy from a scratch directory, never the repository's own script, and asserts the mutation applied, so a replacement matching nothing fails instead of silently passing",
+      "verify": "cd /Users/mangelsanchez/Workspace/cryptografree/eternia && d=$(mktemp -d) && cp scripts/compose_down_isolated.sh \"$d/m.sh\" && python3 -I -c \"import sys; p=sys.argv[1]; s=open(p).read(); m=s.replace('docker volume rm', 'true docker volume rm'); assert m!=s, 'mutation did not apply: the script never removes a volume by name, so there is no by-name sweep and this probe would verify nothing'; open(p,'w').write(m)\" \"$d/m.sh\" && p=\"eternia-dodmut-$$\" && for s in cargo-registry npm-cache target-cache; do docker volume create \"${p}_$s\" >/dev/null; done && bash \"$d/m.sh\" \"$p\" >/dev/null 2>&1 || true ; left=$(docker volume ls --format '{{.Name}}' | grep -E \"^${p}_\" || true) ; for s in cargo-registry npm-cache target-cache; do docker volume rm \"${p}_$s\" >/dev/null 2>&1 || true; done ; rm -rf \"$d\" ; test -n \"$left\" || { echo 'FAIL: volumes were removed with the by-name sweep disabled, so the sweep is not what removes them'; exit 1; } ; echo 'disabling the sweep makes the volumes leak, as it must'"
+    },
+    {
+      "check": "The sweep cannot reach outside the project name the guard already asserted. A volume named for the main tree survives an attempted teardown of a throwaway project whose name is a prefix of nothing relevant, and the main tree's own project is still refused outright before any docker call",
+      "verify": "cd /Users/mangelsanchez/Workspace/cryptografree/eternia && docker volume create 'eternia_dodbystander' >/dev/null && p=\"eternia-dodscope-$$\" && docker volume create \"${p}_target-cache\" >/dev/null && bash scripts/compose_down_isolated.sh \"$p\" >/dev/null 2>&1 || true ; survived=$(docker volume ls --format '{{.Name}}' | grep -cE '^eternia_dodbystander$' || true) ; st=0 ; bash scripts/compose_down_isolated.sh 'eternia' >/dev/null 2>&1 || st=$? ; still=$(docker volume ls --format '{{.Name}}' | grep -cE '^eternia_dodbystander$' || true) ; docker volume rm 'eternia_dodbystander' \"${p}_target-cache\" >/dev/null 2>&1 || true ; test \"$survived\" = \"1\" || { echo 'FAIL: tearing down a throwaway project destroyed a main-tree volume'; exit 1; } ; test \"$st\" = \"2\" || { echo \"FAIL: teardown of the main tree project was not refused with exit 2, got $st\"; exit 1; } ; test \"$still\" = \"1\" || { echo 'FAIL: the refused call still destroyed a main-tree volume'; exit 1; } ; echo 'the sweep stays inside the asserted project name'"
+    },
+    {
+      "check": "The guard stage models a project the teardown owns: scripts/check_compose_down_guarded.sh passes, and its probe's volumes are materialised through Compose rather than by `docker volume create`, so it tests the path `make worktree` really produces",
+      "verify": "cd /Users/mangelsanchez/Workspace/cryptografree/eternia && out=$(bash scripts/check_compose_down_guarded.sh 2>&1) || { printf '%s\\n' \"$out\"; exit 1; } ; printf '%s\\n' \"$out\" ; python3 -I -c \"import sys; s=open('scripts/check_compose_down_guarded.sh').read(); i=s.find('guardprobe'); assert i!=-1, 'the throwaway-teardown stage is gone: the guard no longer proves it tears anything down'; tail=s[i:]; assert 'docker compose' in tail and 'up' in tail, 'the probe does not bring the project up through Compose, so its volumes are not owned by the project'; assert 'docker volume create' not in tail, 'the probe still creates its volume by hand, which no longer models a project Compose owns'\""
+    },
+    {
+      "check": "That guard stage still fails when teardown stops removing volumes, so it has not been turned into a stage that passes whatever happens. A copy of the guard is pointed at a teardown script that refuses to remove anything, and must report the throwaway project's volumes surviving",
+      "verify": "cd /Users/mangelsanchez/Workspace/cryptografree/eternia && d=$(mktemp -d) && mkdir -p \"$d/scripts\" && cp -R scripts/. \"$d/scripts/\" && cp docker-compose.yml \"$d/\" && cp Makefile \"$d/\" 2>/dev/null || true ; python3 -I -c \"import sys; p=sys.argv[1]; s=open(p).read(); m=s.replace('set -euo pipefail', 'set -euo pipefail\\nexit 0', 1); assert m!=s, 'mutation did not apply: compose_down_isolated.sh does not start with set -euo pipefail, so this probe would verify nothing'; open(p,'w').write(m)\" \"$d/scripts/compose_down_isolated.sh\" ; st=0 ; out=$( (cd \"$d\" && bash scripts/check_compose_down_guarded.sh) 2>&1 ) || st=$? ; proj=$(printf '%s' \"$out\" | grep -oE 'eternia-guardprobe-[0-9]+' | head -1 || true) ; [ -n \"$proj\" ] && for s in cargo-registry npm-cache target-cache; do docker volume rm \"${proj}_$s\" >/dev/null 2>&1 || true; done ; rm -rf \"$d\" ; printf '%s\\n' \"$out\" ; test $st -ne 0 || { echo 'FAIL: the guard passed although teardown removed nothing'; exit 1; } ; printf '%s' \"$out\" | grep -q 'did not remove its volumes' || { echo 'FAIL: the guard failed, but not because volumes survived teardown'; exit 1; } ; echo 'the guard still dies when teardown stops removing volumes'"
+    },
+    {
+      "check": "The worktree-clean stage passes, and it too builds its volumes through the worktree's own Compose project instead of by hand, so it exercises what `make worktree` leaves behind",
+      "verify": "cd /Users/mangelsanchez/Workspace/cryptografree/eternia && out=$(bash scripts/check_worktree_clean_removes_volumes.sh 2>&1) || { printf '%s\\n' \"$out\"; exit 1; } ; printf '%s\\n' \"$out\" ; python3 -I -c \"import sys; s=open('scripts/check_worktree_clean_removes_volumes.sh').read(); assert 'worktree-clean' in s, 'the stage no longer runs worktree-clean'; import re; body=s[s.find('git worktree add'):]; assert 'docker compose' in body and 'up' in body, 'the stage does not materialise its volumes through Compose'; assert 'docker volume create' not in body, 'the stage still creates its volumes by hand, which no longer models a project Compose owns'\""
+    },
+    {
+      "check": "The whole isolation group is green from the main tree, which is the state that is red today",
+      "verify": "cd /Users/mangelsanchez/Workspace/cryptografree/eternia && make check-isolation"
+    },
+    {
+      "check": "Format, lint, tests, harness and task schema all green from the main tree",
+      "verify": "cd /Users/mangelsanchez/Workspace/cryptografree/eternia && make check"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0003",
+    "0013"
+  ],
+  "estimate_h": 4,
+  "manual_check": [
+    {
+      "step": "docker compose version",
+      "expect": "`Docker Compose version v5.7.0` or later. This task exists because v5.7.0 stopped removing volumes it does not find declared in the project's compose file; on v5.6.1 the old probes would pass and the change would look unnecessary."
+    },
+    {
+      "step": "p=\"eternia-eyeball-$$\"; docker volume create \"${p}_target-cache\"; bash scripts/compose_down_isolated.sh \"$p\"; docker volume ls | grep \"${p}_target-cache\" || echo gone",
+      "expect": "`gone`. Before the fix this prints the volume name, which is the leak the by-name sweep closes."
+    },
+    {
+      "step": "make check-isolation",
+      "expect": "All nine stages run and the target exits 0, ending with the guard's success line about tearing down a throwaway. On current `main` it stops at `FAIL: scripts/compose_down_isolated.sh accepted 'eternia-guardprobe-NNNNN' but did not remove its volumes`."
+    },
+    {
+      "step": "docker volume ls | grep -E 'guardprobe|cleancheck|dod' || echo clean",
+      "expect": "`clean`. The probes must not leave their own volumes behind; if any appear, a criterion's cleanup is not firing."
+    }
+  ],
+  "notes": "Observed facts, all measured on this machine on 2026-11-27, main at ab419e3, clean tree.\n\n1. `docker compose version` reports `Docker Compose version v5.7.0`. `make check` last ran green on 2026-11-11, under v5.6.1.\n2. `make check` stops in `check-isolation` at `FAIL: scripts/compose_down_isolated.sh accepted 'eternia-guardprobe-NNNNN' but did not remove its volumes`, then `make: *** [check-isolation] Error 1`.\n3. Running the nine stages individually, two fail and seven pass. The second failure is scripts/check_worktree_clean_removes_volumes.sh: `FAIL: worktree-clean left these volumes behind:` listing `_cargo-registry`, `_npm-cache` and `_target-cache`. The original diagnosis named only the first; both have the same cause and both are in scope, because fixing one leaves `make check` red on the other.\n4. Reproduction of the underlying behaviour, with a hand-created volume:\n     p=\"eternia-diag-$$\"\n     docker volume create \"${p}_target-cache\"\n     bash scripts/compose_down_isolated.sh \"$p\"\n     docker volume ls | grep \"${p}_target-cache\"   # still there under v5.7.0\n5. The contrasting case, with a volume Compose owns: `ETERNIA_PROJECT=$p docker compose up --no-start web dev` materialises all three volumes, and scripts/compose_down_isolated.sh then removes all three. So the real `make worktree-clean` path is not leaking today, and no stray volumes are accumulating; what broke is the evidence, not the behaviour.\n6. A detail worth knowing before changing the probes: `docker compose up --no-start` only materialises the volumes of the services it is given. `up --no-start web` creates `_npm-cache` alone; `up --no-start web dev` creates all three. A probe that brings up one service and then asserts over three suffixes will fail for the wrong reason.\n7. scripts/compose_down_isolated.sh has not changed since f51d529 (T-073, 2026-10-30). The script is not wrong; the platform moved underneath it.\n8. `make worktree-clean` runs `git worktree remove` before scripts/compose_down_isolated.sh, so the torn-down project's own tree and compose file are already gone when teardown runs. Teardown survives this only because it executes with the main tree as its working directory, which supplies an equivalent docker-compose.yml. Measured directly: running the same teardown from a directory containing no compose file leaves the volumes behind even when Compose created them. That is a second, independent way the current design depends on Compose's declaration lookup, and the by-name sweep closes it too.\n\nWhy the recommendation is to do both, with the sweep load-bearing.\n\nThe two options considered were (a) create the probe's volume through Compose so the project owns it, and (b) have scripts/compose_down_isolated.sh remove surviving volumes by name after the `down`. Taken alone, (a) restores the evidence and makes the probes model the real path again, but it leaves the harness resting on the same Compose behaviour that has now shifted twice, and fact 8 shows the real path already has a second dependency on it. Taken alone, (b) makes teardown correct and version-independent, but the probes would still be asserting over hand-made volumes that no longer resemble what `make worktree` produces, so they would pass without modelling anything. Both are therefore in scope: (b) is the fix to the property, (a) is the fix to the evidence. The sweep stays strictly inside the project name the existing `eternia-?*` clause already asserted, so it widens no blast radius -- the third criterion is what holds that, with a main-tree volume present as a bystander.\n\nNo ADR is proposed. The decision here is which mechanism makes an existing, already-decided property hold -- ADR 0013's requirement that a worktree has its own cache and that cleanup finds it. It changes no architecture, no interface and nothing a user sees, and the alternative considered was rejected on measurement rather than on judgement. Pinning or asserting the Compose version would be an architectural question about how the harness tracks its platform; it is deliberately out of scope here and would need its own ADR if it is ever wanted.\n\nConcurrency. This task needs its own worktree (ADR 0013) and must not run beside any task touching crates/server/: T-090 is in flight there. It must also not run beside T-075, which edits scripts/check_worktree_cache_isolation.sh and scripts/check_worktree_project_name.sh and is verified through the same `check-isolation` group. Beyond file overlap, every criterion here creates and destroys real Docker volumes and worktrees on the shared daemon, so a concurrent agent running `make check` can observe this task's probe volumes mid-flight.\n\nA caution for whoever implements it: the probes must clean up the volumes they create even when they fail, or a failing run seeds the next run's `docker volume ls` with names that make a later failure unreadable. The existing scripts do this with a `trap`; keep it.\n\nContext for sequencing: `make check` is red on `main`, so the `make check` criterion of every task in flight cannot pass, including T-090's, which is otherwise 6/7 green and whose own work is unrelated to this defect.",
+  "log": [
+    {
+      "ts": "2026-11-27T16:58:51Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "make check is red on clean main at ab419e3: check-isolation fails in scripts/check_compose_down_guarded.sh, and scripts/check_worktree_clean_removes_volumes.sh fails the same way. Docker Compose v5.7.0 no longer removes volumes it does not find declared in the project compose file, and both stages create their probe volumes with docker volume create. Measured here that a Compose-owned project is still torn down correctly, so the real worktree-clean path is sound and the evidence is what broke. Scope covers both stages and adds a by-name sweep to the teardown so the harness stops depending on that Compose behaviour."
+    },
+    {
+      "ts": "2026-11-27T17:03:24Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered from T-091 to T-097 on creation. T-091 is already taken by an unmerged branch (the frontend check-in page), and two branches cannot own one id (ADR 0006). make next-task proposed an id taken on another branch because it reads only the current branch's tree; that gap is T-044's subject. T-097 was confirmed free across main, the frontend branch, sandbox-scope and t090."
+    }
+  ]
+}
