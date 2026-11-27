@@ -82,6 +82,18 @@
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-11-27T23:15:55Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "branch_conflicts: when the merge base holds no version of the id, the contents the id had in base..HEAD and in base..branch (git log --raw over docs/tasks/*/T-NNN.json, any state directory, compared by blob content) are intersected; no report if either side's current content is in that shared set, otherwise the report stands. Choice: any shared content, not only the earliest. Four tests added under 'Cross-branch ids' with the exact names; the copy is two separate commits of the same file after the fork, no merge. Mutation probes (each restored with cp, file compared after): disabling the shared check or turning or into and fails the three copy tests; using the union, only HEAD's history, only the branch's, or always skipping fails 'moved on both branches' and 'two tasks added under one id'. A --no-renames flag survived its probe (a rename line carries the new blob in the same field) and was removed. Not covered: content introduced only by a merge commit's own diff is not listed by git log --raw; a copy brought in by merging lands its original commits in the range anyway. make verify T=T-104: 6 pass, 0 fail. make docker-stray clean; no branches created."
+    },
+    {
+      "ts": "2026-11-27T23:15:56Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": ""
     }
   ]
 }
