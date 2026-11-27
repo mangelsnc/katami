@@ -96,6 +96,18 @@
       "agent": "planner",
       "action": "readied",
       "note": ""
+    },
+    {
+      "ts": "2026-11-27T17:38:02Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T17:48:02Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "compose_down_isolated.sh now sweeps surviving volumes by name inside the already-asserted eternia-?* project, so teardown no longer depends on Compose finding the volume declared -- which also closes the case where worktree-clean runs after the worktree's compose file is gone. Both probes materialise their volumes through Compose (up --no-start --no-build web dev; both services, because the three caches are split across them) and assert all three appeared before asserting teardown removed them, so a failed materialisation cannot make a probe pass vacuously. check_compose_down_guarded.sh now records every broken property instead of exiting on the first: the refusal loop and the teardown stage are independent, and the first was hiding the second under criterion 5's mutation. Criteria 1-6 pass in this worktree with evidence. Criteria 7 and 8 specify the main tree and could not be run: writing the fixed scripts into the main tree was denied, and main does not carry this branch. In this worktree make check passes every target up to check-isolation (fmt-check, lint, test, web-test, test-harness, validate-tasks, check-language, check-adr-index, check-install-path all green) and 8 of the 9 isolation stages pass; the only failure is check_worktree_project_name.sh, which asserts the main tree resolves to exactly 'eternia' and so cannot pass in any worktree. That script is untouched by this branch."
     }
   ]
 }
