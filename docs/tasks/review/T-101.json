@@ -84,6 +84,18 @@
       "agent": "planner",
       "action": "unblocked",
       "note": "Blocker cleared on 2026-11-27: the diverging T-101.json came from the local branch heir-unlock, a copy of main pushed to origin for PR #24 and created from efe9bc2, which shares only 1d098a7 with main. The orchestrator deleted the local copy (origin/heir-unlock and PR #24 remain; the cross-branch check reads local branches only), and make validate-tasks now reports 96 valid tasks with no problems. No change to the task's DoD or code: rerun make verify T=T-101 and submit. The false positive itself is tracked as T-104."
+    },
+    {
+      "ts": "2026-11-27T22:14:34Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T22:21:28Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Rerun after the blocker cleared, no code change since a4846ac: make verify T=T-101 reports 4 pass, 0 fail, including make check (validate-tasks green now that the local heir-unlock copy is gone). Not done: nothing outstanding in scope; the cross-branch check's false positive is T-104."
     }
   ]
 }
