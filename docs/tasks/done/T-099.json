@@ -111,6 +111,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "share_from_text reads a share as the compact JSON a Share serialises to (input starting with '{' after trim) or as the ETERNIA-SHARE-1: line; unlock reads both through it, dedup by share data so one share in both forms counts once. Five new tests in crates/core/tests/recovery.rs. as_share_text and its Share/share_to_text imports removed from unlock_routes.rs; unlock_vault passes request.inputs as entered, anchor statement kept. UnlockFailed Display moved to line 66, accepted survivor re-pointed 62 -> 68. Own mutation probes in a scratch copy (own compose project, removed afterwards): JSON branch disabled (5 tests die), JSON branch on untrimmed input (k_json test dies), dedup disabled (both dedup tests die), every input read as JSON (10 die). make verify T=T-099: 10 pass, 0 fail. Not done: make mutants-gate (out of scope, ADR 0020 cadence); no official vectors exist for Eternia's own share encoding, so equivalence/round-trip tests are the check, as the task notes say."
+    },
+    {
+      "ts": "2026-11-27T20:45:29Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }
