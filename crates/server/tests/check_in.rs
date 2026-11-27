@@ -1048,3 +1048,235 @@ async fn reminders_already_sent_are_not_re_sent_after_a_reopen() {
         replay.sent().len()
     );
 }
+
+/// The instant at which a test's clock is pinned, so the date the answer
+/// carries can be written out in full rather than recomputed from the
+/// configuration the handler also reads.
+fn at(epoch_seconds: u64) -> Duration {
+    Duration::from_secs(epoch_seconds)
+}
+
+/// The value of `next_request_at` in a body, or `None` if the body has no
+/// such field.
+fn next_request_at(body: &str) -> Option<String> {
+    let parsed: serde_json::Value =
+        serde_json::from_str(body).expect("every answer of these endpoints is JSON");
+    parsed.get("next_request_at").map(|value| {
+        value
+            .as_str()
+            .expect("next_request_at is a string when present")
+            .to_string()
+    })
+}
+
+/// A confirmed check-in tells the owner when the next request goes out, so
+/// the page can say there is nothing more to do until then.
+///
+/// The clock is pinned to 2026-02-26T23:59:01Z and the fixture's first step
+/// has a 5-day frequency, so the answer is 2026-03-03T23:59:01Z: five days
+/// across a month boundary. The expected instant is written out rather than
+/// derived from the configuration, so no change that moves both the schedule
+/// and the fixture can keep this test passing.
+#[tokio::test]
+async fn token_check_in_reports_when_the_next_request_goes_out() {
+    let directory = tempfile::tempdir().expect("a temporary data directory");
+    let clock = Arc::new(PinnedClock::default());
+    clock.advance(at(1_772_150_341));
+    let instance = instance_with_switch(directory.path(), Arc::clone(&clock));
+    let switch = instance
+        .switch()
+        .expect("the fixture configures a pipeline");
+
+    let response = send(&instance, post(&check_in_path(&switch.token()))).await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let body = body_of(response).await;
+    assert_eq!(
+        next_request_at(&body).as_deref(),
+        Some("2026-03-03T23:59:01Z"),
+        "the confirmation carries the instant of the next request: {body}"
+    );
+}
+
+/// The dashboard check-in answers the same field as the token one: the owner
+/// learns the same thing whichever button they pressed.
+///
+/// Pinned to 2026-11-27T16:24:36Z, so the first step's 5-day frequency puts
+/// the next request at 2026-12-02T16:24:36Z.
+#[tokio::test]
+async fn owner_check_in_reports_when_the_next_request_goes_out() {
+    let directory = tempfile::tempdir().expect("a temporary data directory");
+    let clock = Arc::new(PinnedClock::default());
+    clock.advance(at(1_795_796_676));
+    let instance = instance_with_switch(directory.path(), Arc::clone(&clock));
+
+    let cookie = login(&instance).await;
+    let response = send(
+        &instance,
+        Request::builder()
+            .method("POST")
+            .uri("/api/owner/check-in")
+            .header(header::COOKIE, cookie)
+            .body(Body::empty())
+            .expect("the request is well formed"),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let body = body_of(response).await;
+    assert_eq!(
+        next_request_at(&body).as_deref(),
+        Some("2026-12-02T16:24:36Z"),
+        "the dashboard check-in carries the same field: {body}"
+    );
+}
+
+/// A check-in during the final grace period of ADR 0023 cancels it: what the
+/// owner is told is when the fresh cycle asks again, never the instant the
+/// grace would have run out at.
+///
+/// The check-in is pinned to 2026-12-29T07:05:09Z, so the fresh cycle's first
+/// request is 2027-01-03T07:05:09Z, across the end of the year.
+#[tokio::test]
+async fn a_check_in_during_the_final_grace_reports_the_fresh_cycle() {
+    let directory = tempfile::tempdir().expect("a temporary data directory");
+    let clock = Arc::new(PinnedClock::default());
+    clock.advance(at(1_798_527_909 - 24 * DAY));
+    let instance = instance_with_switch(directory.path(), Arc::clone(&clock));
+    let switch = instance
+        .switch()
+        .expect("the fixture configures a pipeline");
+
+    let started = clock.now();
+    clock.advance(days(24));
+    run_until(switch, started, clock.now());
+    let grace_since = switch
+        .state()
+        .final_grace_since_epoch_secs
+        .expect("the fixture exhausted every step and entered the final grace period");
+    let grace_ends_at = grace_since + 7 * DAY;
+    assert!(
+        grace_ends_at > clock.now().as_secs(),
+        "the final grace period is still running at the check-in"
+    );
+
+    assert_eq!(
+        clock.now(),
+        at(1_798_527_909),
+        "the check-in happens at the instant the expected date is written for"
+    );
+    let response = send(&instance, post(&check_in_path(&switch.token()))).await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let body = body_of(response).await;
+    assert_eq!(
+        next_request_at(&body).as_deref(),
+        Some("2027-01-03T07:05:09Z"),
+        "the answer is the fresh cycle's first request: {body}"
+    );
+    assert_ne!(
+        next_request_at(&body).as_deref(),
+        Some(eternia_server::timestamp::rfc3339_utc(at(grace_ends_at)).as_str()),
+        "the answer is not the instant the abandoned grace period would have ended at"
+    );
+    assert_eq!(
+        switch.state().final_grace_since_epoch_secs,
+        None,
+        "the check-in cancelled the final grace period"
+    );
+}
+
+/// A refusal carries no date. A spent link and a request with no session both
+/// tell their holder only that they cannot act, never where the cycle stands.
+#[tokio::test]
+async fn a_refused_check_in_reports_no_date() {
+    let directory = tempfile::tempdir().expect("a temporary data directory");
+    let clock = Arc::new(PinnedClock::default());
+    clock.advance(at(1_772_150_341));
+    let instance = instance_with_switch(directory.path(), Arc::clone(&clock));
+    let switch = instance
+        .switch()
+        .expect("the fixture configures a pipeline");
+
+    let token = switch.token();
+    let accepted = send(&instance, post(&check_in_path(&token))).await;
+    assert_eq!(accepted.status(), StatusCode::OK);
+    assert!(
+        next_request_at(&body_of(accepted).await).is_some(),
+        "the accepted check-in did carry a date, so its absence below is the refusal"
+    );
+
+    let spent = send(&instance, post(&check_in_path(&token))).await;
+    assert_eq!(spent.status(), StatusCode::GONE);
+    let body = body_of(spent).await;
+    assert_eq!(
+        next_request_at(&body),
+        None,
+        "a spent link is told nothing about the cycle: {body}"
+    );
+
+    let unauthorised = send(&instance, post("/api/owner/check-in")).await;
+    assert_eq!(unauthorised.status(), StatusCode::UNAUTHORIZED);
+    let body = body_of(unauthorised).await;
+    assert_eq!(
+        next_request_at(&body),
+        None,
+        "a request with no session is told nothing about the cycle: {body}"
+    );
+}
+
+/// Reading a link discloses nothing about the cycle. Whoever holds the URL —
+/// including a mail gateway that opened it on its own — learns only whether
+/// the link is still usable, so the body carries the message and nothing
+/// else.
+#[tokio::test]
+async fn reading_a_check_in_link_discloses_no_date() {
+    let directory = tempfile::tempdir().expect("a temporary data directory");
+    let clock = Arc::new(PinnedClock::default());
+    clock.advance(at(1_772_150_341));
+    let instance = instance_with_switch(directory.path(), Arc::clone(&clock));
+    let switch = instance
+        .switch()
+        .expect("the fixture configures a pipeline");
+
+    let token = switch.token();
+    let response = send(&instance, get(&check_in_path(&token))).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = body_of(response).await;
+    let parsed: serde_json::Value =
+        serde_json::from_str(&body).expect("the answer to a GET is JSON");
+    let fields: Vec<&String> = parsed
+        .as_object()
+        .expect("the answer is an object")
+        .keys()
+        .collect();
+    assert_eq!(
+        fields,
+        vec!["message"],
+        "the readable answer carries the message and no other field: {body}"
+    );
+
+    // Any of the shapes a date could take: the rendered instant, the calendar
+    // day alone, and the epoch seconds the instance stores.
+    let now = clock.now();
+    for forbidden in [
+        eternia_server::timestamp::rfc3339_utc(now),
+        eternia_server::timestamp::rfc3339_utc(now + days(5)),
+        eternia_server::timestamp::iso8601_day(now),
+        eternia_server::timestamp::iso8601_day(now + days(5)),
+        now.as_secs().to_string(),
+        (now + days(5)).as_secs().to_string(),
+    ] {
+        assert!(
+            !body.contains(&forbidden),
+            "the body discloses {forbidden}: {body}"
+        );
+    }
+
+    let after = send(&instance, get(&check_in_path(&token))).await;
+    assert_eq!(
+        after.status(),
+        StatusCode::OK,
+        "the link is still readable, so the checks above ran against a live answer"
+    );
+}
