@@ -24,8 +24,7 @@ use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use eternia_core::bundle::Document;
-use eternia_core::recovery::{share_to_text, unlock};
-use eternia_core::threshold::Share;
+use eternia_core::recovery::unlock;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 
@@ -138,10 +137,7 @@ pub async fn unlock_vault(
     };
     let opened = serde_json::from_slice::<UnlockRequest>(&body)
         .ok()
-        .and_then(|request| {
-            let inputs: Vec<String> = request.inputs.iter().map(|i| as_share_text(i)).collect();
-            unlock(&bundle, &inputs).ok()
-        })
+        .and_then(|request| unlock(&bundle, &request.inputs).ok())
         .and_then(|documents| archive(&documents));
     match opened {
         Some(zip) => {
@@ -167,17 +163,6 @@ pub async fn unlock_vault(
             unlock_failed()
         }
     }
-}
-
-/// The owner hands each heir their share as JSON (`vaults.rs`), while the
-/// unlock in `eternia-core` reads the one-line text form. An input that is a
-/// share in JSON is rewritten to that form; anything else goes through as
-/// entered, and the core alone judges whether it is usable.
-fn as_share_text(input: &str) -> String {
-    serde_json::from_str::<Share>(input.trim())
-        .ok()
-        .and_then(|share| share_to_text(&share).ok())
-        .unwrap_or_else(|| input.to_string())
 }
 
 /// Every document as one stored entry, in the vault's order.
