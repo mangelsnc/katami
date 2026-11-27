@@ -78,6 +78,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "Added unlock_failure_headers_match_the_closed_answer to crates/server/tests/unlock.rs; the four failure causes moved into a shared failures() helper so both tests use the same causes. Content-length is required to be present once and equal to the failure body's length (probed: the closed answer and the failures both carry it). The snapshot in unlock_writes_nothing_to_disk now records directories too, asserts vaults/ and bundles/ are in it, and compares directories ('no directory was added or removed') separately from files. No change to crates/server/src; every test passed against today's code. make verify T=T-100: 4 pass, 0 fail, 0 manual. Own probes in the main tree, src restored with cp: failure content-type changed to text/plain kills the header test with its own message (equality, not only subset); an empty directory created at vaults/opened kills the disk test with the directory message (the walk recurses). Not probed: a wrong content-length, which the server cannot produce without changing the body."
+    },
+    {
+      "ts": "2026-11-27T21:47:35Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }
