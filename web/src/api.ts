@@ -198,3 +198,34 @@ export async function readSwitchState(): Promise<SwitchState | null> {
     throw error
   }
 }
+
+function unlockPath(vault: string): string {
+  return `/api/unlock/${encodeURIComponent(vault)}`
+}
+
+// The instance answers 404 for an unknown id, a vault before activation and
+// one closed again by a check-in alike (ADR 0027), so all three read as closed.
+export async function readUnlock(vault: string): Promise<{ total: number } | 'closed'> {
+  try {
+    return (await send(unlockPath(vault))) as { total: number }
+  } catch (error) {
+    if (hasStatus(error, 404)) {
+      return 'closed'
+    }
+    throw error
+  }
+}
+
+// Every input goes as entered: the core alone judges what is a share (Q-057).
+// A 422 is the same answer for every cause, so it carries nothing to show.
+export async function unlockVault(vault: string, inputs: string[]): Promise<Blob> {
+  const response = await fetch(unlockPath(vault), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ inputs }),
+  })
+  if (!response.ok) {
+    throw new ApiError(response.status)
+  }
+  return response.blob()
+}

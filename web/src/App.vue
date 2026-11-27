@@ -10,12 +10,12 @@ import CreateVault from './components/CreateVault.vue'
 import VaultSecrets from './components/VaultSecrets.vue'
 import VaultScreen from './components/VaultScreen.vue'
 import CheckInPage from './components/CheckInPage.vue'
+import UnlockPage from './components/UnlockPage.vue'
 import SwitchPanel from './components/SwitchPanel.vue'
 import { hasSession, listVaults, logout, type CreatedVault, type Vault } from './api'
-import { useOwnerTheme } from './theme'
+import { useTheme } from './theme'
 
 const { t, locale } = useI18n()
-useOwnerTheme()
 
 const current = computed<Locale>({
   get: () => locale.value as Locale,
@@ -27,6 +27,13 @@ const current = computed<Locale>({
 // The check-in link is opened from an email, often without a session, and
 // must not trigger any owner request (ADR 0016).
 const checkInToken = window.location.pathname.match(/^\/check-in\/([^/]+)\/?$/)?.[1] ?? null
+
+// The address an activation notice links to (crates/server/src/activation.rs).
+// Heirs open it with no session, so it sends no owner request either.
+const unlockId = window.location.pathname.match(/^\/unlock\/([^/]+)\/?$/)?.[1] ?? null
+const standalone = checkInToken !== null || unlockId !== null
+
+useTheme(unlockId !== null ? 'heir' : 'owner')
 
 type Screen = 'loading' | 'login' | 'vaults' | 'create' | 'secrets' | 'vault'
 const screen = ref<Screen>('loading')
@@ -90,7 +97,7 @@ function guardUnload(event: BeforeUnloadEvent) {
 }
 
 onMounted(async () => {
-  if (checkInToken !== null) {
+  if (standalone) {
     return
   }
   window.addEventListener('beforeunload', guardUnload)
@@ -107,7 +114,7 @@ onUnmounted(() => {
 
 <template>
   <div class="shell">
-    <template v-if="checkInToken !== null || screen === 'loading' || screen === 'login'">
+    <template v-if="standalone || screen === 'loading' || screen === 'login'">
       <div class="corner">
         <LanguageSwitch v-model="current" :locales="SUPPORTED_LOCALES" />
       </div>
@@ -115,6 +122,8 @@ onUnmounted(() => {
         <p class="et-wordmark centred">{{ t('app.name') }}</p>
 
         <CheckInPage v-if="checkInToken !== null" :token="checkInToken" />
+
+        <UnlockPage v-else-if="unlockId !== null" :vault="unlockId" />
 
         <p v-else-if="screen === 'loading'" data-testid="loading">{{ t('app.loading') }}</p>
 

@@ -200,5 +200,29 @@
     "refusedNext": "The vault is unchanged. Check that you pasted the whole key.",
     "failed": "The vault could not be destroyed",
     "failedNext": "Try again in a moment."
+  },
+  "unlock": {
+    "loading": "Opening the page…",
+    "title": "Open what was left to you",
+    "intro": "Get together, and each of you paste your key into one of the boxes below, exactly as you received it: the whole text, from the first character to the last. Leave empty the box of anyone who is not here, then open it together.",
+    "keptTitle": "Your keys are used once",
+    "keptBody": "They are sent to this instance only to open what was left to you. Neither this page nor the instance keeps them.",
+    "key": "Key {number}",
+    "submit": "Open",
+    "opening": "Opening…",
+    "failedTitle": "These keys did not open it",
+    "failedBody": "Check that each key is pasted whole, exactly as it was received, and try again. If it still does not open, ask another person who holds a key to join you and add theirs.",
+    "unreachableTitle": "Eternia could not be reached",
+    "unreachableBody": "Your keys are still in their boxes. Wait a moment and try again.",
+    "unknown": "This page could not be loaded. Reload it in a moment.",
+    "openedTitle": "It is open",
+    "openedLead": "Everything that was left to you is ready",
+    "openedBody": "The documents are in one file, documents.zip, which you can download below.",
+    "plaintextTitle": "The download is not encrypted",
+    "plaintextBody": "Once it is downloaded, anyone who can use this device can read the documents. Keep the file somewhere safe, and delete it from this device when you no longer need it.",
+    "download": "Download documents.zip",
+    "closedTitle": "There is nothing to open here",
+    "closedBody": "This page is closed. Check that the address is exactly the one in the message you received.",
+    "closedNext": "If it is, there is nothing to do here for now."
   }
 }
