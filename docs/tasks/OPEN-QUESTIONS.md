@@ -88,8 +88,8 @@ Recommendations below are the planner's. They are not decisions.
 | Q-043 | How is a no-network test expressed, now Compose v5 removed `--network`? | T-063 criterion 5, and any later no-network guard | **answered 2026-11-07**: preinstall `rustfmt` and `clippy` in `docker/Dockerfile.dev` and use `docker run --network none`. Applied as `make test-offline` |
 | Q-054 | Do verbatim quotations of the owner's words belong in the repository at all? | ADRs 0010, 0015, 0016, 0017, 0021, 0023, 0024, 0025; this file; `scripts/check_language.py` | **answered 2026-11-07: no.** The decision and its reasoning are recorded in neutral English; the conversation is not. The quoted-speech exemption is withdrawn |
 | Q-055 | Should every task keep its own repo-wide `make check` criterion, or should that gate live once, at verification and merge? | nothing; new tasks keep the criterion meanwhile (T-097 does) | open |
-| Q-056 | Accept ADR 0027 (an opened vault does not stay open; a late check-in closes every vault; corrects 0023 clause 5)? | T-062's readiness; clause 5 of ADR 0023 | open |
-| Q-057 | Which form of a share is canonical: the compact JSON the owner hands out, or the core's `ETERNIA-SHARE-1:` line, and where is the other one translated? | nothing; T-098 and T-034 accept both forms meanwhile | open |
+| Q-056 | Accept ADR 0027 (an opened vault does not stay open; a late check-in closes every vault; corrects 0023 clause 5)? | T-062's readiness; clause 5 of ADR 0023 | **answered 2026-11-27**: accepted, option (a) |
+| Q-057 | Which form of a share is canonical: the compact JSON the owner hands out, or the core's `ETERNIA-SHARE-1:` line, and where is the other one translated? | nothing; T-098 and T-034 accept both forms meanwhile | **answered 2026-11-27**: (c), JSON canonical and read by the core; T-099 |
 
 ## ADRs awaiting acceptance
 
@@ -1821,7 +1821,17 @@ Recommendations below are the planner's. They are not decisions.
   2026-11-27 and the late veto chosen in ADR 0023; (b) would undo a choice the
   owner made and did not revisit.
 * **Blocks:** T-062 may not be readied until this is answered. Nothing else.
-* **Status:** open
+* **Answered 2026-11-27:** **(a), ADR 0027 accepted.** A check-in after
+  activation closes every vault, whether or not heirs have already unlocked it,
+  and the instance keeps no record of an unlock. It is the only reading that
+  keeps both the decision that an opened vault does not stay open and the late
+  veto ADR 0023 chose; withdrawing the veto (b) would undo a choice that was not
+  revisited. The costs ADR 0027 states are accepted with it: the owner cannot
+  learn whether heirs downloaded a vault, and heirs who lose the zip can unlock
+  again only while the activation stands. Applied: ADR 0027 `accepted`, its
+  index row and ADR 0023's index row and pointer paragraph updated; T-062's
+  condition on this question is met (it still depends on T-061 and T-098).
+* **Status:** **answered 2026-11-27**
 
 ### Q-057 Which form of a share is canonical, and who translates the other?
 
@@ -1869,4 +1879,15 @@ Recommendations below are the planner's. They are not decisions.
 * **Blocks:** nothing. T-098 ships the bridge as built; T-034 sends inputs as
   entered and must not filter by form (its scope and criterion 9). A task for
   (b) or (c) is written once this is answered.
-* **Status:** open
+* **Answered 2026-11-27:** **(c).** The compact JSON the owner hands out stays
+  the canonical form of a share, because it is the readable form accepted ADR
+  0026 and the `Share` rustdoc already describe, and a holder can read their
+  name, date and split from it without a tool. The core learns to read it:
+  `share_from_text`, and through it `recovery::unlock`, accepts both the JSON and
+  the `ETERNIA-SHARE-1:` line, with core tests for each form and for their
+  equivalence, so the share format is owned by the engine and not by the HTTP
+  layer. The server's bridge (`as_share_text` in
+  `crates/server/src/unlock_routes.rs`) is removed. No accepted ADR changes.
+  Applied as T-099, which depends on T-098; T-034's scope line is updated to
+  point at it.
+* **Status:** **answered 2026-11-27**

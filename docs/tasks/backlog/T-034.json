@@ -10,7 +10,7 @@
       "Frontend tests through make web-test-one",
       "The page per heir-pages/Main.dc.html, Unlock-failed.dc.html, Unlock-download.dc.html and Unlock-es-phone.dc.html (ADR 0026), from the design system's UnlockForm, Field, Callout and LanguageSwitch, on the heir theme only; no placeholder that implies a share format a share does not have (ADR 0026 row 11)",
       "The Spanish copy of the heir pages addresses the heirs as 'ustedes', never 'vosotros' (Q-050)",
-      "Each input is sent exactly as entered: the page neither trims, reformats nor filters by form. T-098 accepts a share as the compact JSON the owner hands out (vaults.rs encode_share, the downloaded .json file) and as the core's ETERNIA-SHARE-1: line, and the core alone judges what is usable; which form is canonical is Q-057"
+      "Each input is sent exactly as entered: the page neither trims, reformats nor filters by form. T-098 accepts a share as the compact JSON the owner hands out (vaults.rs encode_share, the downloaded .json file), which is the canonical form, and as the core's ETERNIA-SHARE-1: line, and the core alone judges what is usable (Q-057, answered 2026-11-27; T-099 moves the reading of both forms into the core)"
     ],
     "out": [
       "The unlock endpoint, the zip, the opaque failure, nothing on disk and nothing in the log: T-098",
@@ -137,6 +137,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Share format (Q-057, open): T-098 accepts a share both as the compact JSON the owner hands out (vaults.rs:179) and as the core's ETERNIA-SHARE-1: line (recovery.rs:14), bridged in unlock_routes.rs:176. Added a scope.in line that the page sends each input exactly as entered and filters by no form, and criterion 9 (unlock_page_sends_inputs_as_entered): a JSON share, the same share as a text line and unrelated text with surrounding spaces each reach the POST byte-identical, so a page that validated the prefix or trimmed would fail. make check moves from 9 to 10; manual_check now expects 8 pass, 2 manual. Q-057 blocks nothing here: either answer keeps both forms accepted."
+    },
+    {
+      "ts": "2026-11-27T18:43:37Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-057 answered 2026-11-27: option (c), the compact JSON stays the canonical share form and the core learns to read it; the server bridge goes in T-099. The scope.in line on sending inputs as entered now says so. DoD unchanged: the page still sends every input byte-identical, whichever form."
     }
   ],
   "design": {

@@ -16,11 +16,13 @@ in clear in the configuration file. Clause 7.5 records Q-033's answer.
 
 Clause 5's end point -- a check-in cancels only until a vault opens, and an
 opened vault stays open -- is corrected by
-[ADR 0027](0027-an-opened-vault-does-not-stay-open.md), **proposed**
-2026-11-27 on the owner's decision of that day: an opened vault does not stay
-open, every unlock needs the heirs' keys again, and the instance keeps no record
-that a vault was opened. Until 0027 is accepted (Q-056) clause 5 below is left
-as written, so the record of what was decided first survives.
+[ADR 0027](0027-an-opened-vault-does-not-stay-open.md), **accepted**
+2026-11-27 (Q-056): an opened vault does not stay open, every unlock needs the
+heirs' keys again, the instance keeps no record that a vault was opened, and a
+check-in after activation closes every vault whenever it arrives. Clause 5 below
+and its paragraph of `### Confirmation` are left as written, so the record of
+what was decided first survives; where they disagree with ADR 0027, ADR 0027
+governs.
 
 ## Context and Problem Statement
 

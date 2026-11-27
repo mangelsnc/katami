@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-27
 deciders: [mangel]
 consulted: []
@@ -7,6 +7,8 @@ informed: []
 ---
 
 # An opened vault does not stay open: every unlock needs the heirs' keys, and the instance keeps no record of one
+
+Accepted 2026-11-27 (Q-056), option O2.
 
 Corrects clause 5 of
 [ADR 0023](0023-final-grace-period-and-channel-diversity.md) (`### 5. Late
@@ -139,5 +141,5 @@ nothing to the data directory.
 
 ## More Information
 
-* **Q-056** — accept this ADR.
+* **Q-056** — answered 2026-11-27: accepted, O2.
 * Related: ADR 0015, ADR 0018, ADR 0023; T-062, T-098.
