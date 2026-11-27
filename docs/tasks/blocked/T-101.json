@@ -72,6 +72,12 @@
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-11-27T22:11:37Z",
+      "agent": "implementer",
+      "action": "blocked",
+      "note": "Code done; criteria 1, 2, 3 pass. Criterion 4 (make check) fails only on validate-tasks (also reached through test-harness 'the repo tasks validate'): local branch heir-unlock (open PR #24, created 2026-11-27 21:53 UTC from efe9bc2) holds its own docs/tasks/ready/T-101.json, added independently of main since their merge base 1d098a7, so any state change of T-101 on main reads as two branches owning one id (ADR 0006). The same will hit T-102 and T-103. fmt, lint, Rust and frontend tests, check-language, check-adr-index, check-install-path, check-isolation and check-design-tokens all pass. Deleting the local heir-unlock branch, reconciling PR #24 with main, or changing the cross-branch check in scripts/tasks.py is not this task's decision. Once resolved, rerun make verify T=T-101 and submit unchanged. Own probes: a spawned-thread debug event logging the login credentials makes request_bodies_never_reach_the_log fail with 'the log carries'; the unlock binary at --test-threads=32 passed 9/9 twice."
     }
   ]
 }
