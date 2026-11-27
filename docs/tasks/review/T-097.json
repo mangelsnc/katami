@@ -114,6 +114,18 @@
       "agent": "verifier",
       "action": "failed",
       "note": "Returned by the verifier: the by-name sweep escapes the project name it asserts. compose_down_isolated.sh interpolates the project name unescaped into an extended regular expression (the grep -E pattern is a caret, then the interpolated name, then an underscore), and the eternia-?* refusal is a shell glob that admits regex metacharacters. A name carrying | injects an alternation whose middle branches are bound by neither the ^ nor the trailing _, so the sweep reaches volumes the clause excludes. Reproduced on the committed code with a decoy named like a main-tree cache: the decoy was destroyed and teardown exited 0. The real caches were never targeted. This also makes the comment at compose_down_isolated.sh:32-34 false on both halves -- the reachable names are not exactly those under the asserted project, and check_compose_down_guarded.sh does not hold that claim, since every name it tries is benign. Fix direction: validate the project name against a literal character class before use, or match the prefix literally rather than through an interpolated ERE. Criterion 3 needs a metacharacter case so the hole cannot reopen. Everything else verified sound: the control-flow change to the guard is correct (no path prints FAIL and exits 0), criterion 2's mutation target is genuine, the anti-vacuity guards are real, and the --no-build premise holds."
+    },
+    {
+      "ts": "2026-11-27T18:06:06Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T18:13:12Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "The sweep no longer escapes the asserted project name. Two closures, each sufficient on its own and each separately mutated and caught: the refusal clause now rejects any name carrying a character outside [a-zA-Z0-9_.-], and the sweep matches the prefix with a quoted shell case pattern instead of interpolating the name into an ERE. Verified by removing each in a scratch copy: removing only the character class leaves the decoy intact (the literal match holds alone); removing both reaches the decoy and the guard catches it. check_compose_down_guarded.sh now carries four metacharacter names in its refusal loop, plus a live decoy probe that runs a real teardown driven by an injected alternation against a volume belonging to no project, so the comment's claim is held by a test rather than by the comment. Second finding also fixed: the sweep reported nothing when docker volume rm failed on an in-use volume; it now collects those, exits 1, and worktree-clean fails instead of printing its success line over them. A volume already gone stays a success. Criteria 1-6 pass in this worktree with evidence; criterion 2's mutation target and the created -eq 3 anti-vacuity guards survive unchanged. Criteria 7 and 8 specify the main tree and are blocked on merge: check_worktree_project_name.sh asserts the main tree resolves to exactly 'eternia' and so cannot pass in any worktree; it is untouched here. The other eight isolation stages pass individually, and make check is green through every target before check-isolation. Recommend to the planner: criterion 3 should gain a metacharacter case -- as written it passes on a benign name only, which is how the escape got through."
     }
   ]
 }
