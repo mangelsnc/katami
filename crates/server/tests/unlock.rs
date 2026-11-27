@@ -124,7 +124,7 @@ async fn body_bytes(response: Response) -> Vec<u8> {
 }
 
 /// Status, every header in a fixed order, and the body: all a caller sees.
-async fn observable(response: Response) -> (u16, Vec<(String, String)>, Vec<u8>) {
+async fn observable(response: Response) -> Observable {
     let status = response.status().as_u16();
     let mut headers: Vec<(String, String)> = response
         .headers()
@@ -533,13 +533,17 @@ async fn unlock_ignores_unusable_inputs_among_k_good_ones() {
     assert_eq!(bodies, sorted_bodies(&DOCUMENTS));
 }
 
-#[tokio::test]
-async fn unlock_failure_is_opaque() {
-    let fixture = Fixture::new().await;
-    let vault = fixture.vault("Papers").await;
-    fixture.add_documents(&vault, &DOCUMENTS);
-    fixture.activate();
+type Observable = (u16, Vec<(String, String)>, Vec<u8>);
 
+struct Failures {
+    too_few: Vec<String>,
+    stale: Vec<String>,
+    garbage: Vec<String>,
+    /// One answer per cause: too few, stale split, garbage, not JSON.
+    answers: Vec<Observable>,
+}
+
+async fn failures(fixture: &Fixture, vault: &Vault) -> Failures {
     let too_few = vec![vault.shares[0].clone(), vault.shares[0].clone()];
     let stale = vec![
         vault.shares[0].clone(),
@@ -567,6 +571,27 @@ async fn unlock_failure_is_opaque() {
     )
     .await;
     answers.push(not_json);
+    Failures {
+        too_few,
+        stale,
+        garbage,
+        answers,
+    }
+}
+
+#[tokio::test]
+async fn unlock_failure_is_opaque() {
+    let fixture = Fixture::new().await;
+    let vault = fixture.vault("Papers").await;
+    fixture.add_documents(&vault, &DOCUMENTS);
+    fixture.activate();
+
+    let Failures {
+        too_few,
+        stale,
+        garbage,
+        answers,
+    } = failures(&fixture, &vault).await;
 
     let first = &answers[0];
     assert_eq!(first.0, 422);
@@ -586,6 +611,48 @@ async fn unlock_failure_is_opaque() {
         if !input.is_empty() {
             assert!(!body.contains(input.as_str()), "the failure names an input");
         }
+    }
+}
+
+/// The closed answer carries only what the router's layers and `closed()`
+/// set, so a header a failure has beyond it was added for the attempt.
+#[tokio::test]
+async fn unlock_failure_headers_match_the_closed_answer() {
+    let fixture = Fixture::new().await;
+    let vault = fixture.vault("Papers").await;
+    fixture.add_documents(&vault, &DOCUMENTS);
+    fixture.activate();
+
+    let (_, closed_headers, _) =
+        observable(send(&fixture.instance, get(&format!("/api/unlock/{UNKNOWN_ID}"))).await).await;
+    let without_length = |headers: &[(String, String)]| -> Vec<(String, String)> {
+        headers
+            .iter()
+            .filter(|(name, _)| name != header::CONTENT_LENGTH.as_str())
+            .cloned()
+            .collect()
+    };
+    let expected = without_length(&closed_headers);
+
+    let answers = failures(&fixture, &vault).await.answers;
+    assert_eq!(answers.len(), 4, "one answer per failure cause");
+    for (status, headers, body) in &answers {
+        assert_eq!(*status, 422);
+        assert_eq!(
+            without_length(headers),
+            expected,
+            "a failed unlock carries a header the closed answer does not"
+        );
+        let lengths: Vec<&str> = headers
+            .iter()
+            .filter(|(name, _)| name == header::CONTENT_LENGTH.as_str())
+            .map(|(_, value)| value.as_str())
+            .collect();
+        assert_eq!(
+            lengths,
+            [body.len().to_string()],
+            "content-length is the failure body's length"
+        );
     }
 }
 
@@ -618,21 +685,30 @@ async fn unlock_post_before_activation_answers_as_unknown_id() {
     assert_eq!(real, get_closed, "and the POST says what the GET says");
 }
 
-fn snapshot(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+/// Every directory and every file under `root`, files with their bytes.
+struct Snapshot {
+    directories: BTreeSet<PathBuf>,
+    files: BTreeMap<PathBuf, Vec<u8>>,
+}
+
+fn snapshot(root: &Path) -> Snapshot {
+    let mut directories = BTreeSet::new();
     let mut files = BTreeMap::new();
     let mut pending = vec![root.to_path_buf()];
     while let Some(directory) = pending.pop() {
         for entry in std::fs::read_dir(&directory).expect("the directory reads") {
             let path = entry.expect("the entry reads").path();
+            let relative = path.strip_prefix(root).unwrap().to_path_buf();
             if path.is_dir() {
+                directories.insert(relative);
                 pending.push(path);
             } else {
                 let bytes = std::fs::read(&path).expect("the file reads");
-                files.insert(path.strip_prefix(root).unwrap().to_path_buf(), bytes);
+                files.insert(relative, bytes);
             }
         }
     }
-    files
+    Snapshot { directories, files }
 }
 
 #[tokio::test]
@@ -648,9 +724,16 @@ async fn unlock_writes_nothing_to_disk() {
         format!("bundles/{}.json", vault.id),
     ] {
         assert!(
-            before.contains_key(Path::new(&file)),
+            before.files.contains_key(Path::new(&file)),
             "the snapshot holds {file}, so an empty one cannot pass: {:?}",
-            before.keys().collect::<Vec<_>>()
+            before.files.keys().collect::<Vec<_>>()
+        );
+    }
+    for directory in ["vaults", "bundles"] {
+        assert!(
+            before.directories.contains(Path::new(directory)),
+            "the snapshot holds the {directory} directory, so an empty one cannot pass: {:?}",
+            before.directories
         );
     }
 
@@ -662,9 +745,13 @@ async fn unlock_writes_nothing_to_disk() {
     assert_eq!(response.status(), StatusCode::OK);
     body_bytes(response).await;
 
+    let after = snapshot(fixture.directory.path());
     assert_eq!(
-        snapshot(fixture.directory.path()),
-        before,
+        after.directories, before.directories,
+        "no directory was added or removed"
+    );
+    assert_eq!(
+        after.files, before.files,
         "every file is byte-identical and none was added"
     );
 }
