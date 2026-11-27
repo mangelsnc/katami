@@ -474,6 +474,7 @@ check-isolation: ## A worktree has its own build cache, and cleanup finds it
 	@bash scripts/check_docker_stray_anchoring.sh
 	@bash scripts/check_docker_stray_live_worktree.sh
 	@bash scripts/check_docker_stray_dead_worktree.sh
+	@bash scripts/check_docker_stray_images_only.sh
 	@bash scripts/check_worktree_clean_removes_volumes.sh
 	@bash scripts/check_worktree_clean_refusal.sh
 

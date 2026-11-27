@@ -16,9 +16,19 @@ cleanup() {
 }
 trap cleanup EXIT
 
+list_stray() {
+  local status=0
+  out=$(bash scripts/docker_stray.sh) || status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "FAIL: docker_stray.sh failed with status $status"
+    echo "$out"
+    exit 1
+  fi
+}
+
 docker volume create "$volume" >/dev/null
 
-out=$(bash scripts/docker_stray.sh)
+list_stray
 
 if ! echo "$out" | grep -q -- "$probe"; then
   echo "FAIL: '$probe' begins with the kept name 'eternia' and was not reported as stray"
