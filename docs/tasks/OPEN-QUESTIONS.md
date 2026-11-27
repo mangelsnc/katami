@@ -40,7 +40,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-005 | Accept ADR 0016 (check-in pipeline)? | T-030 to T-033, T-037; supersession of 0005 | open |
 | Q-006 | ADR 0015 assumption 1: the vault password is the owner's key to the contents | T-023's DoD | open |
 | Q-007 | ADR 0015 assumption 2: shares reach heirs by the owner's hand | T-023, T-028 | open |
-| Q-008 | ADR 0015 assumption 3: heirs unlock in one sitting | T-022, T-034 | open |
+| Q-008 | ADR 0015 assumption 3: heirs unlock in one sitting | T-022, T-034, T-098 | **answered 2026-11-27**: one sitting |
 | Q-009 | ADR 0016 assumption 1: the cycle restarts from the click | T-031 | open |
 | Q-010 | ADR 0016 assumption 2: meaning of `frequency` and `reminders` | T-030, T-031 | open |
 | Q-011 | ADR 0016 assumption 3: opening the link shows a confirmation button | T-032 | open |
@@ -64,7 +64,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-029 | Should ADR 0020 rule 3's sensitive-path list be a governed artefact (an ADR) rather than a tested list in a script? | T-043 criterion 15; any future engine file | **answered 2026-10-25**: (a), the tested list, plus a note in ADR 0020 |
 | Q-030 | Accept ADR 0023 (final grace period, two distinct channel types, late cancellation; supersedes 0016)? | T-060 to T-064; supersession of 0016 | **answered 2026-10-26**: accepted. 0023 is `accepted`, 0016 `superseded by 0023`; clause 7.3 then corrected by 0024 |
 | Q-031 | A duress signal: a second token that confirms life while freezing or silently activating? | T-065 to T-068; ADR 0023 clause 7 | **answered 2026-10-26**: a PIN that both freezes and alerts a third party; the freeze expires |
-| Q-032 | Does unlock accumulate shares across sittings, or stay one sitting (ADR 0015 assumption 3)? | The window late cancellation was reasoned about; T-034 scope; T-062 | open |
+| Q-032 | Does unlock accumulate shares across sittings, or stay one sitting (ADR 0015 assumption 3)? | The window late cancellation was reasoned about; T-034 scope; T-062 | **answered 2026-11-27**: (a), one sitting |
 | Q-033 | Which channel reaches the duress contact, and does it reuse a configured provider or need its own? | T-067; ADR 0023 clause 7.5 | **answered 2026-10-26**: the owner configures it; option (a), the configured providers of that channel |
 | Q-034 | Accept ADR 0024 (nothing comparable is stored in clear, and the owner sets it from the interface)? | T-065, T-069, T-070, T-071; corrects 0023 clause 7.3, amends 0015 | **answered 2026-10-27**: accepted |
 | Q-035 | Does the settings area replace hand-edited configuration entirely, and does it extend to the provider credentials? | T-070, T-071, David's settings pages, the install guide | **answered 2026-10-27**: (b), the credentials included |
@@ -191,7 +191,16 @@ Recommendations below are the planner's. They are not decisions.
   keeps shares off the instance's disk.
 * **Recorded in:** ADR 0015, `### Assumptions for the owner to confirm`, item 3.
 * **Blocks:** T-022 (unordered set of heir inputs), T-034 (unlock page).
-* **Status:** open
+* **Answered 2026-11-27:** **one sitting.** All heirs enter their shares on one
+  page and submit them together in one request; the instance never accumulates
+  shares across sittings and holds none between requests. The reason is the one
+  ADR 0023 section 5 records from 2026-10-26: the opening is an event the
+  shareholders, often including a notary, already hold in person, so a single
+  sitting costs them nothing, while accumulation would keep recovery material
+  on the instance for days for an owner who may be alive. ADR 0015 assumption 3
+  is confirmed as written; T-022's input model stands; the unlock is built as
+  T-098 (endpoint) and T-034 (page).
+* **Status:** **answered 2026-11-27**
 
 ### Q-009 The check-in cycle restarts from the click
 
@@ -884,7 +893,15 @@ Recommendations below are the planner's. They are not decisions.
   T-034 `scope.out`.
 * **Blocks:** nothing immediately. It decides whether T-034 and ADR 0015 need
   rewriting, and whether T-062 gains a criterion about held shares.
-* **Status:** open
+* **Answered 2026-11-27:** **(a), unlock stays one sitting**, decided together
+  with Q-008. Shares are submitted together in one request and never held
+  between requests, so ADR 0015 and the unlock tasks (T-098, T-034) keep the
+  one-sitting model, late cancellation covers the days between the heirs being
+  notified and their sitting, and T-062 criterion 6 keeps its present form: no
+  share is held after a cancellation because none is ever held between
+  requests. The accumulation branch of ADR 0023 section 5 stays recorded only
+  as what would have to be built if this is ever revisited.
+* **Status:** **answered 2026-11-27**
 
 ### Q-033 Which channel reaches the duress contact
 

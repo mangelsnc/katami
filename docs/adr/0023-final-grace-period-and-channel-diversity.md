@@ -972,5 +972,6 @@ shares already entered.
 * **Q-032** — whether unlock accumulates shares across sittings, which decides
   whether the window late cancellation was reasoned about exists. Depends on
   Q-008, ADR 0015 assumption 3.
+  **Answered 2026-11-27, with Q-008: one sitting**, as section 5 records.
 
 Related: ADR 0005, ADR 0015, ADR 0016, ADR 0018.

@@ -15,7 +15,7 @@
       "The dashboard panel for the final grace period: T-064",
       "Telling heirs that an activation was cancelled: ADR 0023 decides they are not told",
       "Any real provider: T-063. The notice is tested through recording providers",
-      "Changing whether unlock accumulates shares across sittings: that is Q-032 and ADR 0015's question"
+      "Accumulating shares across sittings: the owner settled one sitting on 2026-11-27 (Q-008, Q-032), so the instance never holds a share between requests"
     ]
   },
   "dod": [
@@ -72,7 +72,7 @@
   ],
   "depends_on": [
     "T-061",
-    "T-034"
+    "T-098"
   ],
   "adr": [
     "0015",
@@ -80,13 +80,25 @@
     "0023"
   ],
   "estimate_h": 6,
-  "notes": "Source: ADR 0023 sections 3 and 5. Do not move to ready until Q-030 is answered. Criterion 6 is written so it holds under ADR 0015's one-sitting unlock, where the honest reading is that the instance holds no share between requests and the test asserts exactly that; if Q-032 is ever answered in favour of accumulation, this criterion needs the stronger form and the task should be revisited rather than quietly reinterpreted. Criterion 5 presumes T-034's unlock exists; if T-034 is not done when this is picked up, the implementer blocks rather than weakening the criterion. Mutation string 'Event::FinalGraceBegins' is the variant T-061 adds. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: touches crates/server/src/runner.rs, activation.rs, unlock_routes.rs; it must not run beside T-061 or T-064.",
+  "notes": "Source: ADR 0023 sections 3 and 5. Do not move to ready until Q-030 is answered. Criterion 6 is written to ADR 0015's one-sitting unlock, confirmed by the owner on 2026-11-27 (Q-008, Q-032): the instance holds no share between requests and the test asserts exactly that. Criterion 5 presumes T-098's unlock endpoint exists (T-034 is only the page); if T-098 is not done when this is picked up, the implementer blocks rather than weakening the criterion. Criterion 5 also needs the instance to know a vault has opened; if that fact is persisted in the data directory, it collides with T-098's unlock_writes_nothing_to_disk, and the planner reconciles the two explicitly before this task is readied, never by weakening either. Mutation string 'Event::FinalGraceBegins' is the variant T-061 adds. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: touches crates/server/src/runner.rs, activation.rs, unlock_routes.rs; it must not run beside T-061 or T-064.",
   "log": [
     {
       "ts": "2026-10-25T19:50:30Z",
       "agent": "planner",
       "action": "created",
       "note": "ADR 0023 section 3 (the notice through every channel) and section 5 (late cancellation until a vault opens, and no share surviving it). Criterion 6 is deliberately written to the one-sitting unlock of ADR 0015, because Q-032 is open."
+    },
+    {
+      "ts": "2026-11-27T15:48:19Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Owner decision 2026-11-27 (Q-008, Q-032): heirs unlock in one sitting. All shares are entered on one page and submitted together in one request; shares are never accumulated across sittings and none is held between requests. ADR 0015 assumption 3 is confirmed as written. Criterion 6 keeps its one-sitting form."
+    },
+    {
+      "ts": "2026-11-27T15:48:20Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "depends_on T-034 -> T-098: criterion 5 needs the unlock endpoint, not the page, and T-034 is now only the page. scope.out and notes updated for the one-sitting answer; notes also flag that recording an opened vault on disk would collide with T-098's no-disk criterion and must be reconciled before readying."
     }
   ]
 }

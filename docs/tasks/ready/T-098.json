@@ -1,0 +1,100 @@
+{
+  "id": "T-098",
+  "title": "Serve the heirs' unlock: one request with every input returns a zip of the vault's documents, and fails opaquely",
+  "why": "Card 'App de desbloqueo' and the owner's answers: heirs get together, enter their keys, and download the decrypted vault as a zip; nothing is emailed. The owner confirmed on 2026-11-27 that this happens in one sitting (Q-008, Q-032): every input arrives in one request and nothing is held between requests. During unlock the instance holds shares and plaintext in memory (ADR 0018), so the tests pin that nothing of it reaches the disk or the log, that a failure says nothing about which input or how many were usable (ADR 0015), and that before activation the endpoint is as closed as the existing unlock address (ADR 0015, T-033). The heirs' page (T-034) is built on this contract.",
+  "scope": {
+    "in": [
+      "POST /api/unlock/{id} with a JSON body {\"inputs\": [string, ...]}: every input the heirs entered, blanks included, in one request, passed through T-022's eternia_core::recovery::unlock against the vault's stored bundle (T-024)",
+      "Success: 200, Content-Type application/zip, Content-Disposition attachment; one entry per document holding its body byte for byte, built in memory in crates/server with an established zip crate (no zip encryption, no hand-rolled archive format)",
+      "Zip entry names derived from document titles, flat (no directory component, no '..', no separator of either kind) and unique even when titles collide",
+      "Failure on an activated vault, whatever the cause: one constant status (422) and one constant JSON body naming no input and no count",
+      "Before activation, and for an id no vault has, the POST answers exactly as the existing GET does for a closed address (unlock_routes.rs closed()), so the POST reveals no more than the GET",
+      "Nothing written to the data directory and nothing about the inputs logged during unlock",
+      "Rust tests in crates/server/tests/unlock.rs"
+    ],
+    "out": [
+      "The heirs' page in web/: T-034, which depends on this task",
+      "Emailing the documents: dropped by the owner",
+      "Entering shares from separate devices over time, or holding any share between requests: ADR 0015 assumption 3, confirmed 2026-11-27 (Q-008, Q-032)",
+      "Recording that a vault has been opened, or late cancellation of an activation: T-062",
+      "Throttling unlock attempts: a share is not guessable, and no ADR asks for it",
+      "QR or camera input"
+    ]
+  },
+  "dod": [
+    {
+      "check": "k of n heir inputs posted in one request return 200 with an application/zip attachment whose entries, read back with the zip crate, hold every document of the vault byte for byte and nothing else",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_with_k_inputs_returns_zip_of_every_document -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Documents whose titles collide, or contain '/', '\\\\' or '..', each get their own zip entry, and no entry name has a directory component or a parent reference",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_zip_entry_names_are_flat_and_unique -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "k good inputs mixed with a blank, a garbage line, a share of another vault and a share of a stale split still unlock: one bad input does not fail an unlock that has enough good ones (ADR 0015, Confirmation)",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_ignores_unusable_inputs_among_k_good_ones -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Too few shares, a stale split and garbage all fail with the identical status, headers and body, and the body names no input and no count",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_failure_is_opaque -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Before the switch has activated, a POST to a real vault's unlock address with k valid shares answers byte-identically (status, every header, body) to a POST for an id no vault has, and both match the GET's closed answer",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_post_before_activation_answers_as_unknown_id -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A successful unlock leaves every file of the data directory byte-identical and adds none, where the directory demonstrably holds the vault's files before the unlock (an empty snapshot fails the test)",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_writes_nothing_to_disk -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "An unlock run with tracing captured at its most verbose level leaves no share text in the captured output, and the same capture contains an event the unlock request itself emits, so a capture that recorded nothing fails the test",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_inputs_never_reach_the_log -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-098",
+      "expect": "depends on T-022, T-024, T-026 and T-033, all done; the task is in ready; adr lists 0004, 0015, 0018 and 0023"
+    },
+    {
+      "step": "make verify T=T-098",
+      "expect": "before the work: criteria 1-7 fail (crates/server/tests/unlock.rs does not exist), 8 passes. After: 8 pass, 0 fail"
+    },
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-server --test unlock",
+      "expect": "after the work: 7 tests pass, 0 failures"
+    }
+  ],
+  "depends_on": [
+    "T-022",
+    "T-024",
+    "T-026",
+    "T-033"
+  ],
+  "adr": [
+    "0004",
+    "0015",
+    "0018",
+    "0023"
+  ],
+  "estimate_h": 4,
+  "notes": "Split from T-034 on 2026-11-27: this is its server half, and T-034 keeps the page. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Criteria 6 and 7 carry a positive control inside the test, because a snapshot of an empty directory and a capture that recorded nothing would both pass vacuously. The response contract in scope.in (route, body shape, 422 and its constant body) is what T-034's page calls; changing it means updating T-034 in the same change. T-062 (late cancellation) needs to know when a vault has opened; recording that is T-062's job, and if it writes to the data directory it must reconcile with criterion 6 explicitly rather than weaken it. The existing GET /api/unlock/{id} and closed() in crates/server/src/unlock_routes.rs are T-033's and must keep their tests green. Concurrency: touches crates/server (unlock_routes.rs, router.rs, Cargo.toml, tests/unlock.rs) and Cargo.lock; do not run it beside T-061, T-062 or T-064, which touch the same server files. May run in its own worktree beside a web/-only or docs-only task (ADR 0013).",
+  "log": [
+    {
+      "ts": "2026-11-27T15:47:48Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Split from T-034 on the owner's request of 2026-11-27: the unlock endpoint (crates/server) is this task; T-034 keeps the page in web/ and depends on this one. T-034's server criteria 1-4 moved here unchanged in substance, criteria 6 and 7 gaining a positive control; added the flat-and-unique entry names (titles are free text and become archive paths), the mixed-inputs unlock from ADR 0015's Confirmation, and the POST-before-activation closed answer, so the new route reveals no more than T-033's GET. Q-008 and Q-032 answered the same day: one sitting."
+    },
+    {
+      "ts": "2026-11-27T15:48:20Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    }
+  ]
+}

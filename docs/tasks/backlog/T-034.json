@@ -1,41 +1,24 @@
 {
   "id": "T-034",
-  "title": "Build the heirs' unlock page and the zip download",
-  "why": "Card 'App de desbloqueo' and the owner's answers: heirs get together, enter their keys in one input each, and download the decrypted vault as a zip; nothing is emailed. During unlock the instance holds shares and plaintext in memory (ADR 0018), so the tests pin that nothing of it reaches the disk or the log, and the page gives no per-input feedback and does not show k (ADR 0015).",
+  "title": "Build the heirs' unlock page: one input per heir, one submit, and the zip download behind its warning",
+  "why": "Card 'App de desbloqueo' and the owner's answers: heirs get together, enter their keys in one input each, and download the decrypted vault as a zip; nothing is emailed. The owner confirmed on 2026-11-27 that heirs unlock in one sitting (Q-008, Q-032), so the page collects every input and submits them together. The page gives no per-input feedback and does not show k (ADR 0015), and warns that the zip holds the documents unencrypted on the heir's device. The server side, which returns the zip and fails opaquely, is T-098.",
   "scope": {
     "in": [
-      "An unlock endpoint: raw inputs through T-022's recovery against the vault's stored bundle (T-024), returning a zip of every document",
-      "Nothing written to the data directory and nothing about the inputs logged during unlock",
-      "One opaque failure message whatever the cause",
-      "The page in web/, in both languages, reachable without login once T-033 has opened it: n inputs, no threshold shown, no per-input indicator, one submit",
+      "The page in web/, in both languages, reachable without login once T-033 has opened it: n inputs (from T-033's GET /api/unlock/{id}), no threshold shown, no per-input indicator, one submit",
+      "The submit: every input in one POST to T-098's /api/unlock/{id}; a zip answer is offered as a download, a 422 shows one failure message",
       "A warning before the download that the zip holds the documents unencrypted on this device",
-      "Rust tests in crates/server/tests/unlock.rs, frontend tests through make web-test-one",
+      "Frontend tests through make web-test-one",
       "The page per heir-pages/Main.dc.html, Unlock-failed.dc.html, Unlock-download.dc.html and Unlock-es-phone.dc.html (ADR 0026), from the design system's UnlockForm, Field, Callout and LanguageSwitch, on the heir theme only; no placeholder that implies a share format a share does not have (ADR 0026 row 11)",
       "The Spanish copy of the heir pages addresses the heirs as 'ustedes', never 'vosotros' (Q-050)"
     ],
     "out": [
+      "The unlock endpoint, the zip, the opaque failure, nothing on disk and nothing in the log: T-098",
       "Emailing the documents: dropped by the owner",
-      "Entering shares from separate devices over time: ADR 0015, assumption 3",
+      "Entering shares from separate devices over time: ADR 0015 assumption 3, confirmed 2026-11-27 (Q-008, Q-032)",
       "QR or camera input"
     ]
   },
   "dod": [
-    {
-      "check": "k of n heir inputs return a zip containing every document byte for byte",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_with_k_inputs_returns_zip_of_every_document -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
-    },
-    {
-      "check": "Too few shares, a stale split and garbage all fail with the identical response, naming no input",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_failure_is_opaque -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
-    },
-    {
-      "check": "A successful unlock leaves every file of the data directory byte-identical and adds none",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_writes_nothing_to_disk -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
-    },
-    {
-      "check": "An unlock run with tracing captured at its most verbose level leaves no share text in the captured output",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_inputs_never_reach_the_log -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
-    },
     {
       "check": "The page renders exactly one input per heir and no threshold",
       "verify": "make web-test-one T=unlock_page_renders_one_input_per_heir_without_threshold"
@@ -47,6 +30,10 @@
     {
       "check": "The download is preceded by the unencrypted-on-this-device warning",
       "verify": "make web-test-one T=download_warns_plaintext_on_device"
+    },
+    {
+      "check": "Submitting sends every input, blanks included, to POST /api/unlock/{id} in exactly one request in the shape T-098 accepts, and a 422 answer shows the one failure message without marking any input",
+      "verify": "make web-test-one T=unlock_page_submits_every_input_in_one_request"
     },
     {
       "check": "Owner judgement: acting as two of three heirs, in English and in Spanish, unlock a vault from the link in an outbox notice. Judge whether the page is understandable without the threshold on screen, and whether the failure message tells a non-technical heir what to try next without revealing which input was wrong. In Spanish, judge also whether the heirs are addressed as 'ustedes' throughout and naturally (Q-050)",
@@ -72,7 +59,7 @@
   "manual_check": [
     {
       "step": "make show T=T-034",
-      "expect": "depends on T-022, T-024, T-026 and T-033; stays in backlog until they are done"
+      "expect": "depends on T-098, T-026 and T-033; stays in backlog until T-098 is done"
     },
     {
       "step": "after an activation in the outbox setup of T-033, open a notice's link and paste two of three shares",
@@ -80,12 +67,11 @@
     },
     {
       "step": "make verify T=T-034",
-      "expect": "after the work: 10 pass, 0 fail, 2 manual awaiting the owner"
+      "expect": "after the work: 7 pass, 0 fail, 2 manual awaiting the owner"
     }
   ],
   "depends_on": [
-    "T-022",
-    "T-024",
+    "T-098",
     "T-026",
     "T-033"
   ],
@@ -96,8 +82,8 @@
     "0018",
     "0026"
   ],
-  "estimate_h": 7,
-  "notes": "Source: owner card 'App de desbloqueo' and the owner's answers of 2026-10-18 ('Just a download when the keys are inserted'). The zip is built in memory in crates/server, not in the core. Manual criterion 8 is the owner's (ADR 0014). Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Every frontend criterion goes through make web-test-one, which T-026 makes fail when nothing matches. Concurrency: touches crates/server and web/.",
+  "estimate_h": 4,
+  "notes": "Source: owner card 'App de desbloqueo' and the owner's answers of 2026-10-18 ('Just a download when the keys are inserted'). Split on 2026-11-27: the endpoint is T-098, whose scope.in fixes the request and response contract this page calls; the page's tests stub that endpoint rather than run the server. Manual criteria 5 and 7 are the owner's (ADR 0014). Every frontend criterion goes through make web-test-one, which T-026 makes fail when nothing matches. Concurrency: touches web/ only; it may run in its own worktree beside a crates/server task (ADR 0013), but not beside another task that edits web/src/i18n.ts or the locale catalogues.",
   "log": [
     {
       "ts": "2026-10-18T18:32:02Z",
@@ -128,6 +114,18 @@
       "agent": "planner",
       "action": "note",
       "note": "Ids renumbered on the owner's decision (2026-11-07) so they do not collide with the unmerged branch harness-unblock: T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. Every field of this task was updated; earlier log entries are kept as written and must be read through that map. An old T-075, T-077, Q-042 or Q-043 in them means the design and check-in work, never harness-unblock's tasks or questions."
+    },
+    {
+      "ts": "2026-11-27T15:48:19Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Owner decision 2026-11-27 (Q-008, Q-032): heirs unlock in one sitting. All shares are entered on one page and submitted together in one request; shares are never accumulated across sittings and none is held between requests. ADR 0015 assumption 3 is confirmed as written."
+    },
+    {
+      "ts": "2026-11-27T15:48:20Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Split on the owner's request: the server half is T-098 (unlock endpoint, crates/server), this task keeps the page in web/ and now depends on T-098, T-026 and T-033 (T-022 and T-024 are reached through T-098). Moved to T-098: old criteria 1 (zip of every document), 2 (opaque failure), 3 (nothing written to disk), 4 (inputs never logged), plus the endpoint scope lines. Kept here and renumbered: old 5->1 (one input per heir, no threshold), 6->2 (no per-input feedback), 7->3 (plaintext-on-device warning), 8->5 (owner judgement, manual), 9->6 (heir theme), 10->7 (owner visual comparison with the boards, manual), 11->8 (no vosotros), 12->9 (make check). Added 4: the page submits every input in one request to T-098's route and shows the one failure message on 422, so the one-sitting decision is executed by a test. design field, title, why, scope, manual_check, notes and estimate (7h -> 4h) updated; id kept because accepted ADRs 0021 and 0026 and T-040 name T-034 as the unlock page."
     }
   ],
   "design": {
