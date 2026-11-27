@@ -288,6 +288,9 @@ Standing decisions, in short:
   organisers' preference of 2026-11-03 -- that Docker preferably not be
   necessary -- is knowingly unmet: an accepted risk against eliminatory rule 2,
   not an open question
+- **0026** The owner's design artifacts (design system, owner console and heir
+  pages canvases) are the visual authority, and the design system's tokens are
+  the only source of styling; `docs/design/pins.json` holds the pins
 - **0027** An opened vault does not stay open: an unlock records nothing, every
   unlock needs the heirs' inputs again, and a check-in after activation closes
   every vault whenever it arrives (corrects 0023 clause 5)
