@@ -1,21 +1,24 @@
 {
   "id": "T-062",
-  "title": "Warn the owner through every channel when the final grace begins, and let a check-in cancel until a vault opens",
-  "why": "ADR 0023: the last channel has just failed, so the warning that the owner is about to be presumed dead cannot go through that channel alone. It goes through every configured provider, because the owner may have regained only one device. And the owner's veto does not end when the switch fires: it runs until a vault actually opens, which is the window in which a false positive can still be undone.",
+  "title": "Warn the owner through every channel when the final grace begins, and let a check-in cancel an activation at any time",
+  "why": "ADR 0023: the last channel has just failed, so the warning that the owner is about to be presumed dead cannot go through that channel alone. It goes through every configured provider, because the owner may have regained only one device. And the owner's veto does not end when the switch fires: a check-in cancels the activation and closes every vault again. ADR 0027 (accepted 2026-11-27, Q-056) removes the end ADR 0023 gave that veto: an opened vault does not stay open, every unlock needs the heirs' keys again, and the instance keeps no record that a vault was opened, so a late check-in closes every vault whether or not heirs have already unlocked it.",
   "scope": {
     "in": [
       "On T-061's FinalGraceBegins event: one notice through every configured provider, mail and SMS, not only the step that last failed",
       "The notice content: that the switch fires, when, and how to stop it. No vault name, no heir name, no unlock link",
-      "A check-in after activation closing every unlock address that has not opened, and starting a fresh cycle",
-      "A vault whose unlock has already completed staying open across a later check-in",
+      "A check-in after activation, at any time, closing every vault's unlock address and starting a fresh cycle (ADR 0027)",
+      "A vault the heirs have already unlocked closed by a later check-in like every other vault: the instance keeps no record of an unlock, on disk or in memory (ADR 0027)",
+      "An unlock leaving nothing behind that opens the vault without the heirs' inputs: no flag, session or cookie; a second unlock needs the inputs again (ADR 0027)",
       "Discarding any share the instance is holding for an incomplete unlock at a cancellation, and holding none afterwards",
-      "Tests in crates/server/tests/check_in.rs and crates/server/tests/activation.rs"
+      "Tests in crates/server/tests/check_in.rs, crates/server/tests/activation.rs and crates/server/tests/unlock.rs"
     ],
     "out": [
       "The dashboard panel for the final grace period: T-064",
       "Telling heirs that an activation was cancelled: ADR 0023 decides they are not told",
       "Any real provider: T-063. The notice is tested through recording providers",
-      "Changing whether unlock accumulates shares across sittings: that is Q-032 and ADR 0015's question"
+      "Accumulating shares across sittings: the owner settled one sitting on 2026-11-27 (Q-008, Q-032), so the instance never holds a share between requests",
+      "Recording that a vault has been unlocked, anywhere: ADR 0027 decides the instance keeps no such record, and T-098 criterion 6 holds the data directory unchanged by an unlock",
+      "Telling the owner whether heirs downloaded a vault: the instance cannot know (ADR 0027). What the dashboard says after a late cancellation is T-064's"
     ]
   },
   "dod": [
@@ -36,8 +39,12 @@
       "verify": "docker compose run --rm dev cargo test -p eternia-server --test activation a_late_check_in_closes_every_unopened_vault -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
-      "check": "A vault whose unlock has already completed is not closed by a later check-in: what was released cannot be unreleased",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test activation a_completed_unlock_survives_a_late_check_in -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "check": "A check-in after a successful unlock closes that vault too: its unlock address then answers byte-identically to an unknown id, and a POST with the very inputs that unlocked it gets the closed answer, not a zip (ADR 0027)",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test activation a_late_check_in_closes_a_vault_already_unlocked -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "An unlock leaves nothing that opens the vault without the inputs: after a successful unlock, a POST carrying every cookie and header the success response set, with an empty input list, gets the opaque failure, and the same k inputs then unlock it again with the same zip",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock a_second_unlock_needs_the_inputs_again -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "After a cancellation the instance holds no share for any vault, and a later activation presents an heir who had already submitted with an unlock that needs their share again",
@@ -59,34 +66,75 @@
   "manual_check": [
     {
       "step": "make show T=T-062",
-      "expect": "depends on T-061 and T-033; adr lists 0015, 0016 and 0023; it waits on Q-030 before moving to ready"
+      "expect": "depends on T-061 and T-098; adr lists 0015, 0016, 0023 and 0027; it waits on Q-056 before moving to ready"
     },
     {
       "step": "run the instance with two outbox providers and a short pipeline, let the last step expire, then read the outbox directory",
       "expect": "after the work: two files written at the same moment, one per provider, each saying the switch fires and when, and neither naming a vault or an heir"
     },
     {
+      "step": "on a running instance whose switch has activated, unlock a vault from its heir link with k shares and save the zip, then check in from the owner's link and open the heir link again",
+      "expect": "after the work: the zip downloads; after the check-in the heir link shows the same page an unknown vault address shows, and resubmitting the same shares downloads nothing"
+    },
+    {
       "step": "make verify T=T-062",
-      "expect": "before the work: 1-8 fail, 9 passes. After: 9 pass, 0 fail"
+      "expect": "before the work: 1-9 fail, 10 passes. After: 10 pass, 0 fail"
     }
   ],
   "depends_on": [
     "T-061",
-    "T-034"
+    "T-098"
   ],
   "adr": [
     "0015",
     "0016",
-    "0023"
+    "0023",
+    "0027"
   ],
   "estimate_h": 6,
-  "notes": "Source: ADR 0023 sections 3 and 5. Do not move to ready until Q-030 is answered. Criterion 6 is written so it holds under ADR 0015's one-sitting unlock, where the honest reading is that the instance holds no share between requests and the test asserts exactly that; if Q-032 is ever answered in favour of accumulation, this criterion needs the stronger form and the task should be revisited rather than quietly reinterpreted. Criterion 5 presumes T-034's unlock exists; if T-034 is not done when this is picked up, the implementer blocks rather than weakening the criterion. Mutation string 'Event::FinalGraceBegins' is the variant T-061 adds. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: touches crates/server/src/runner.rs, activation.rs, unlock_routes.rs; it must not run beside T-061 or T-064.",
+  "notes": "Source: ADR 0023 sections 3 and 5, with section 5's end point corrected by ADR 0027 (accepted 2026-11-27, Q-056). Q-056 no longer holds this task back; it is readied when T-061 and T-098 are done. Criterion 5 replaces the earlier 'a completed unlock survives a late check-in': the owner decided on 2026-11-27 that an opened vault does not stay open and that the instance keeps no record of an opening, which also resolves the collision that criterion had with T-098's unlock_writes_nothing_to_disk. Nothing in this task may record an unlock, in the data directory or in memory. Criterion 6 pins the other half of that decision, every unlock needs the heirs' keys again; it guards T-098's endpoint, so it may pass as soon as its test is written, and it must still die if an unlock ever sets a cookie or flag that grants later access. Criterion 7 is written to ADR 0015's one-sitting unlock, confirmed by the owner on 2026-11-27 (Q-008, Q-032): the instance holds no share between requests and the test asserts exactly that. Criteria 4 to 7 presume T-098's unlock endpoint exists (T-034 is only the page); if T-098 is not done when this is picked up, the implementer blocks rather than weakening a criterion. Mutation string 'Event::FinalGraceBegins' is the variant T-061 adds. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: touches crates/server/src/runner.rs, activation.rs, unlock_routes.rs and crates/server/tests/unlock.rs; it must not run beside T-061, T-064 or T-098.",
   "log": [
     {
       "ts": "2026-10-25T19:50:30Z",
       "agent": "planner",
       "action": "created",
       "note": "ADR 0023 section 3 (the notice through every channel) and section 5 (late cancellation until a vault opens, and no share surviving it). Criterion 6 is deliberately written to the one-sitting unlock of ADR 0015, because Q-032 is open."
+    },
+    {
+      "ts": "2026-11-27T15:48:19Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Owner decision 2026-11-27 (Q-008, Q-032): heirs unlock in one sitting. All shares are entered on one page and submitted together in one request; shares are never accumulated across sittings and none is held between requests. ADR 0015 assumption 3 is confirmed as written. Criterion 6 keeps its one-sitting form."
+    },
+    {
+      "ts": "2026-11-27T15:48:20Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "depends_on T-034 -> T-098: criterion 5 needs the unlock endpoint, not the page, and T-034 is now only the page. scope.out and notes updated for the one-sitting answer; notes also flag that recording an opened vault on disk would collide with T-098's no-disk criterion and must be reconciled before readying."
+    },
+    {
+      "ts": "2026-11-27T16:30:43Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Owner decision 2026-11-27: an opened vault does not stay open. Every unlock needs the heirs' keys again, and the instance keeps no record that a vault was opened, on disk or in memory. T-098 criterion 6 (an unlock writes nothing to the data directory) stands unchanged. This replaces criterion 5's premise that a vault already opened survives a late check-in."
+    },
+    {
+      "ts": "2026-11-27T16:30:43Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Rewritten for the owner's decision of 2026-11-27, recorded as proposed ADR 0027 (corrects ADR 0023 clause 5; acceptance is Q-056). Criterion 5 now requires a late check-in to close a vault the heirs have already unlocked, which also removes its collision with T-098's unlock_writes_nothing_to_disk. New criterion 6: an unlock leaves nothing that opens the vault without the inputs, and the same inputs unlock it again. Late cancellation follows directly: without a record the instance cannot tell an opened vault from an unopened one, so a check-in after activation closes every vault whenever it arrives; ADR 0027 states this and the cost that the owner cannot learn whether anything was downloaded. Title, why, scope, notes, adr and manual_check updated; DoD is now 10 criteria. Waits on Q-056 before ready."
+    },
+    {
+      "ts": "2026-11-27T18:38:24Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-056 answered 2026-11-27: ADR 0027 accepted (option a, O2), so a check-in after activation closes every vault, opened or not. The condition this task waited on is met; why and notes now cite 0027 as accepted. DoD unchanged. It stays in backlog because it depends on T-061 and T-098, neither done yet."
+    },
+    {
+      "ts": "2026-11-27T18:43:54Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Owner decision 2026-11-27 (Q-056): ADR 0027 accepted, option (a). A check-in after activation closes every vault, whether or not heirs have already unlocked it."
     }
   ]
 }

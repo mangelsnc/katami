@@ -123,6 +123,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": "Merged after the owner's approval"
+    },
+    {
+      "ts": "2026-11-27T15:48:19Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Owner decision 2026-11-27 (Q-008, Q-032): heirs unlock in one sitting. All shares are entered on one page and submitted together in one request; shares are never accumulated across sittings and none is held between requests. ADR 0015 assumption 3 is confirmed as written. T-022's unordered set of heir inputs, recovered in one call, stands as built."
     }
   ]
 }
