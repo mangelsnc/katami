@@ -80,6 +80,18 @@
       "agent": "planner",
       "action": "readied",
       "note": ""
+    },
+    {
+      "ts": "2026-11-27T12:50:40Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T12:59:10Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "scripts/check_worktree_clean_removes_volumes.sh: the ownership precondition is replaced by an existence check on web/node_modules/cleancheck/f ('FAIL: the container did not write ...'), and the check prints which case ran ('the container wrote as another user' / 'the container wrote as the invoking user') before worktree-clean. The container run now ends in '|| true' so a failed run reaches that FAIL line instead of exiting silently under set -e. Header comment updated for both host shapes. Criteria 1-7 all run here and pass (1, 3, 4 under the --user stub docker; 2 and 5 unstubbed, root-owned case). Not done: no run on real Docker Desktop for macOS; criterion 1 simulates it."
     }
   ]
 }

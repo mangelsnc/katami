@@ -6,8 +6,10 @@
 #
 # The tree is shaped like one `make worktree` leaves: its volumes are ones
 # Compose recognises as the project's, and it holds a file written from a
-# container, which on a Linux host is root-owned and stops `git worktree
-# remove` part-way through unless worktree-clean hands the tree back first.
+# container. On a Linux host that file is root-owned and stops `git worktree
+# remove` part-way through unless worktree-clean hands the tree back first; on
+# Docker Desktop it is owned by the user. Both are real shapes of
+# `make worktree`, so the check accepts either and says which one it ran.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -35,11 +37,17 @@ git worktree add -q "$tree" -b "$name" >/dev/null
 echo "ETERNIA_PROJECT=$project" > "$tree/.env"
 bash scripts/compose_volume.sh "$project" cargo-registry target-cache
 (cd "$tree" && docker compose run --rm -T web \
-  sh -c 'mkdir -p /work/web/node_modules/cleancheck && echo x > /work/web/node_modules/cleancheck/f') >/dev/null 2>&1
+  sh -c 'mkdir -p /work/web/node_modules/cleancheck && echo x > /work/web/node_modules/cleancheck/f') >/dev/null 2>&1 || true
 
-if [ -z "$(find "$tree/web/node_modules" ! -user "$(id -u)" -print -quit)" ]; then
-  echo "FAIL: the container-written file is owned by the user, so this tree does not model one 'make worktree' leaves"
+written="$tree/web/node_modules/cleancheck/f"
+if [ ! -f "$written" ]; then
+  echo "FAIL: the container did not write $written, so this tree does not model one 'make worktree' leaves"
   exit 1
+fi
+if [ -n "$(find "$written" ! -user "$(id -u)" -print -quit)" ]; then
+  echo "the container wrote as another user, so worktree-clean must hand the tree back"
+else
+  echo "the container wrote as the invoking user"
 fi
 
 status=0
