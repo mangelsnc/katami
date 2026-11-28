@@ -35,7 +35,7 @@
     "lead": "A vault holds the documents you want your heirs to have after you. You choose who they are and how many of them must come together to open it.",
     "name": "Vault name",
     "heirsTitle": "Heirs",
-    "heirsHelp": "Each heir gets one share. Their email and phone are how your instance will reach them; they are stored in clear and you can leave them empty for now.",
+    "heirsHelp": "Each heir gets one share. When the time comes, your instance tells each heir by email, so give an address they will read. The phone is optional. Both are stored in clear.",
     "heirNumber": "Heir {number}",
     "heirName": "Name",
     "heirEmail": "Email",

@@ -1,6 +1,6 @@
 //! The data key of a vault, as every caller reads it (ADR 0015).
 
-use eternia_store::{create, unwrap_data_key, Heir, NewVaultRequest};
+use eternia_store::{create, unwrap_data_key, Error, Heir, NewVaultRequest};
 
 const CREATED: &str = "2026-10-25T00:00:00Z";
 
@@ -91,4 +91,29 @@ fn a_data_key_renders_only_as_redacted() {
         !record.contains(&key_hex),
         "the stored record must not carry the data key"
     );
+}
+
+/// Heirs are told of an activation by email only, and no contact can be added
+/// once the vault exists, so an heir without one would never be told.
+#[test]
+fn an_heir_without_an_email_is_refused() {
+    fn request(heirs: &[Heir]) -> NewVaultRequest<'_> {
+        NewVaultRequest {
+            name: "Legacy",
+            threshold: 2,
+            heirs,
+            created: CREATED,
+        }
+    }
+
+    let mut people = heirs(2);
+    people[1].email = "  ".into();
+
+    assert!(
+        matches!(create(&request(&people)), Err(Error::InvalidVault(_))),
+        "a vault was created with an heir who has no email"
+    );
+
+    people[1].email = "heir1@example.org".into();
+    assert!(create(&request(&people)).is_ok());
 }

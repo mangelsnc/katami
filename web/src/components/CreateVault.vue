@@ -28,6 +28,7 @@ const failed = ref(false)
 const rows = computed(() => heirs.value.length)
 const tooFewHeirs = computed(() => rows.value < MINIMUM_THRESHOLD)
 const everyHeirNamed = computed(() => heirs.value.every((heir) => heir.name.trim() !== ''))
+const everyHeirReachable = computed(() => heirs.value.every((heir) => heir.email.trim() !== ''))
 
 const canSubmit = computed(
   () =>
@@ -35,6 +36,7 @@ const canSubmit = computed(
     name.value.trim() !== '' &&
     !tooFewHeirs.value &&
     everyHeirNamed.value &&
+    everyHeirReachable.value &&
     threshold.value >= MINIMUM_THRESHOLD &&
     threshold.value <= rows.value,
 )

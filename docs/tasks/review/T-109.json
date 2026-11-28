@@ -89,6 +89,24 @@
       "agent": "planner",
       "action": "readied",
       "note": ""
+    },
+    {
+      "ts": "2026-11-28T20:19:54Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-28T20:36:45Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "store create() refuses a blank heir email with InvalidVault (guard written once as heir.email.trim().is_empty()); store test an_heir_without_an_email_is_refused. CreateVault.vue gates submit on every heir's email being non-blank; phone stays optional. New frontend test create_vault_requires_every_heir_email; existing CreateVault tests that need an enabled submit now fill emails through a fillHeirs helper, and create_form_needs_a_name fills the added heir's email. create.heirsHelp rewritten in en and es. Outside scope.in but required for make check: T-108's fixture notify_vault_with_blank_heirs in crates/server/tests/activation.rs could no longer create blank-email heirs through the store, so it now creates the vault with addresses and blanks them in the stored record JSON, as a vault created before this rule holds; its two tests still pass. Mutation probe on the frontend gate (dropping everyHeirReachable from canSubmit) makes create_vault_requires_every_heir_email fail. Not done: criterion 5 is the owner's. The server route needs no change: InvalidVault already answers 400."
+    },
+    {
+      "ts": "2026-11-28T20:36:45Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": ""
     }
   ]
 }

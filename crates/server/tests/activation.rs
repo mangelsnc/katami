@@ -808,20 +808,20 @@ async fn notice_falls_back_to_next_mail_provider() {
 }
 
 /// One vault whose three heirs have the emails `ada@example.org`, `""` and
-/// `"   "`, written through the store rather than the creation endpoint
-/// because a vault created before the endpoint required an email can hold
-/// exactly that. Returns the vault id and the report of telling its heirs.
+/// `"   "`. Creation refuses a blank email, so the vault is created with
+/// addresses and they are blanked in the stored record, which is what a vault
+/// created before that rule holds. Returns the vault id and the report of
+/// telling its heirs.
 fn notify_vault_with_blank_heirs(
     directory: &std::path::Path,
     providers: &Providers,
 ) -> (String, Vec<Notified>) {
     let store = Store::open(directory).expect("the data directory opens");
-    let heirs: Vec<Heir> = ["ada@example.org", "", "   "]
-        .into_iter()
-        .enumerate()
-        .map(|(i, email)| Heir {
+    let emails = ["ada@example.org", "", "   "];
+    let heirs: Vec<Heir> = (0..emails.len())
+        .map(|i| Heir {
             name: format!("Heir {i}"),
-            email: email.to_string(),
+            email: format!("heir{i}@example.org"),
             phone: "+34600000000".to_string(),
         })
         .collect();
@@ -833,6 +833,23 @@ fn notify_vault_with_blank_heirs(
             created: "2026-11-28",
         })
         .expect("the store creates the vault");
+
+    let path = directory
+        .join("vaults")
+        .join(format!("{}.json", created.record.id));
+    let mut record: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).expect("the record is on disk"))
+            .expect("the record is JSON");
+    for (heir, email) in record["heirs"]
+        .as_array_mut()
+        .expect("the record lists its heirs")
+        .iter_mut()
+        .zip(emails)
+    {
+        heir["email"] = email.into();
+    }
+    std::fs::write(&path, serde_json::to_vec_pretty(&record).unwrap())
+        .expect("the record is rewritten");
     let report = activation::notify_heirs(
         &store,
         &pipeline(directory),

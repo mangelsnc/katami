@@ -184,6 +184,13 @@ pub fn create(request: &NewVaultRequest<'_>) -> Result<NewVault> {
     if request.name.trim().is_empty() {
         return Err(Error::InvalidVault("the name is empty".into()));
     }
+    if request
+        .heirs
+        .iter()
+        .any(|heir| heir.email.trim().is_empty())
+    {
+        return Err(Error::InvalidVault("an heir has no email".into()));
+    }
 
     let id = random_id();
     let password = GeneratedSecret::generate();

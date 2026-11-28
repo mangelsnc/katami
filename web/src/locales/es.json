@@ -35,7 +35,7 @@
     "lead": "Una bóveda guarda los documentos que quieres que tus herederos tengan cuando tú ya no estés. Tú eliges quiénes son y cuántos de ellos tienen que reunirse para abrirla.",
     "name": "Nombre de la bóveda",
     "heirsTitle": "Herederos",
-    "heirsHelp": "Cada heredero recibe un fragmento. Su correo y su teléfono son la forma en que tu instancia los avisará; se guardan sin cifrar y puedes dejarlos vacíos de momento.",
+    "heirsHelp": "Cada heredero recibe un fragmento. Llegado el momento, tu instancia avisará a cada heredero por correo, así que indica una dirección que vaya a leer. El teléfono es opcional. Ambos se guardan sin cifrar.",
     "heirNumber": "Heredero {number}",
     "heirName": "Nombre",
     "heirEmail": "Correo",

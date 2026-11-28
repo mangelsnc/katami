@@ -26,9 +26,17 @@ async function nameHeirs(wrapper: Form, names: string[]) {
   }
 }
 
+async function fillHeirs(wrapper: Form, names: string[]) {
+  await nameHeirs(wrapper, names)
+  for (const [index, name] of names.entries()) {
+    await email(wrapper, index).setValue(`${name.toLowerCase()}@example.org`)
+  }
+}
+
 const threshold = (wrapper: Form) => Number(wrapper.get('[data-testid="threshold"]').text())
 const fewer = (wrapper: Form) => wrapper.get('[data-testid="threshold-fewer"]')
 const more = (wrapper: Form) => wrapper.get('[data-testid="threshold-more"]')
+const email = (wrapper: Form, index: number) => wrapper.get(`[data-testid="heir-email-${index}"]`)
 const submit = (wrapper: Form) => wrapper.get('[data-testid="create-submit"]')
 const rowCount = (wrapper: Form) => wrapper.findAll('fieldset').length
 
@@ -36,7 +44,7 @@ describe('CreateVault', () => {
   it('create_form_rejects_invalid_threshold', async () => {
     const wrapper = mountForm()
     await wrapper.get('[data-testid="vault-name"]').setValue('Legacy')
-    await nameHeirs(wrapper, ['Ana', 'Bruno', 'Carla'])
+    await fillHeirs(wrapper, ['Ana', 'Bruno', 'Carla'])
 
     const enabledOnlyInRange = () => {
       const k = threshold(wrapper)
@@ -75,7 +83,7 @@ describe('CreateVault', () => {
 
   it('create_form_needs_a_name', async () => {
     const wrapper = mountForm()
-    await nameHeirs(wrapper, ['Ana', 'Bruno'])
+    await fillHeirs(wrapper, ['Ana', 'Bruno'])
 
     expect(submit(wrapper).attributes('disabled')).toBeDefined()
 
@@ -86,6 +94,30 @@ describe('CreateVault', () => {
     expect(submit(wrapper).attributes('disabled')).toBeDefined()
 
     await wrapper.get('[data-testid="heir-name-2"]').setValue('Carla')
+    await email(wrapper, 2).setValue('carla@example.org')
+    expect(submit(wrapper).attributes('disabled')).toBeUndefined()
+  })
+
+  it('create_vault_requires_every_heir_email', async () => {
+    const wrapper = mountForm()
+    await wrapper.get('[data-testid="vault-name"]').setValue('Legacy')
+    await nameHeirs(wrapper, ['Ana', 'Bruno'])
+
+    expect(submit(wrapper).attributes('disabled')).toBeDefined()
+
+    await email(wrapper, 0).setValue('ana@example.org')
+    expect(submit(wrapper).attributes('disabled')).toBeDefined()
+
+    await email(wrapper, 1).setValue('   ')
+    expect(submit(wrapper).attributes('disabled')).toBeDefined()
+
+    await email(wrapper, 1).setValue('bruno@example.org')
+    expect(submit(wrapper).attributes('disabled')).toBeUndefined()
+
+    await email(wrapper, 0).setValue('  ')
+    expect(submit(wrapper).attributes('disabled')).toBeDefined()
+
+    await email(wrapper, 0).setValue('ana@example.org')
     expect(submit(wrapper).attributes('disabled')).toBeUndefined()
   })
 
@@ -124,7 +156,7 @@ describe('CreateVault', () => {
   it('removing_an_heir_below_k_lowers_k_and_says_so', async () => {
     const wrapper = mountForm()
     await wrapper.get('[data-testid="vault-name"]').setValue('Legacy')
-    await nameHeirs(wrapper, ['Ana', 'Bruno', 'Carla'])
+    await fillHeirs(wrapper, ['Ana', 'Bruno', 'Carla'])
     await more(wrapper).trigger('click')
     expect(threshold(wrapper)).toBe(3)
     expect(wrapper.find('[data-testid="threshold-lowered"]').exists()).toBe(false)
