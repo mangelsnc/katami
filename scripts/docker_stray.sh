@@ -59,5 +59,9 @@ fi
 
 echo "These are build caches and rebuild on the next run. To remove them:"
 echo
-[ -n "$stray_images" ] && echo "  docker rmi $(for i in $stray_images; do printf '%s-dev ' "$i"; done)"
-[ -n "$stray_volumes" ] && echo "  docker volume rm \$(docker volume ls -q | grep -E '^($(echo "$stray_volumes" | paste -sd'|' -))_')"
+if [ -n "$stray_images" ]; then
+  echo "  docker rmi $(for i in $stray_images; do printf '%s-dev ' "$i"; done)"
+fi
+if [ -n "$stray_volumes" ]; then
+  echo "  docker volume rm \$(docker volume ls -q | grep -E '^($(echo "$stray_volumes" | paste -sd'|' -))_')"
+fi
