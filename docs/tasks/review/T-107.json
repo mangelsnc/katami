@@ -89,6 +89,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "Replaced switch.activated.checkIn in en.json and es.json with the proposed wording from scope (unchanged, pending the owner's criterion 6). Added switch_panel_activated_copy_closes_every_vault to web/src/switch-panel.test.ts and check_in_after_a_successful_unlock_closes_it_again to crates/server/tests/unlock.rs (Fixture: unlock 200, owner check-in 200, then the same POST compared with assert_eq! to the POST at UNKNOWN_ID). No server code changed. make verify T=T-107: 6 pass, 0 fail, 1 manual (criterion 6, the owner's). make check green. Not done: criterion 6 is open for the owner."
+    },
+    {
+      "ts": "2026-11-28T19:31:59Z",
+      "agent": "verifier",
+      "action": "note",
+      "note": "Verified at 1a40411: make verify T=T-107 gives 6 pass, 0 fail, 1 manual; criterion 7 (make check) green. The DoD is identical to the planner's (diff of every field but log against 5373c52). No server source changed (scope.out holds). Probes: the new server test asserts 200 on the first unlock, and unlock_vault answers 200 only with the zip (failure is 422, closed is 404), so it does exercise a successful unlock before the check-in; criterion 5 proves the check-in route reaches check_in_as_owner. No other catalogue string, server source or user-guide passage still states the opened-vault condition, in either locale. Every automated criterion passes. The task stays in review: criterion 6 is the owner's (ADR 0014)."
     }
   ]
 }
