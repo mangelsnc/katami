@@ -1,14 +1,14 @@
-Eternia: hay una caja fuerte lista para que la abras
+Eternia: hay una bóveda lista para que la abras
 ---
 Hola {heir}:
 
-La persona propietaria de Eternia creó una caja fuerte llamada «{vault}» y te nombró como una de las personas que pueden abrirla cuando ella ya no esté. La instancia lleva sin recibir noticias suyas el tiempo que ella misma configuró, así que ese momento ha llegado.
+La persona propietaria de Eternia creó una bóveda llamada «{vault}» y te nombró como una de las personas que pueden abrirla cuando ella ya no esté. La instancia lleva sin recibir noticias suyas el tiempo que ella misma configuró, así que ese momento ha llegado.
 
 Abre esta página para continuar:
 
 {link}
 
-La página por sí sola no abre nada. Tú y el resto de personas nombradas tenéis que introducir vuestras piezas de la llave a la vez, en esa misma página y de una sola vez. Tu pieza te la entregaron cuando se creó la caja fuerte; nadie más tiene una copia y este mensaje no la contiene.
+La página por sí sola no abre nada. Tú y el resto de personas nombradas tienen que introducir sus piezas de la llave a la vez, en esa misma página y de una sola vez. Tu pieza te la entregaron cuando se creó la bóveda; nadie más tiene una copia y este mensaje no la contiene.
 
 Si ya no conservas tu pieza, dilo al resto: puede que con las piezas que queden siga siendo suficiente.
 

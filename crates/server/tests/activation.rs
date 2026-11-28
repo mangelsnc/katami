@@ -1101,6 +1101,63 @@ fn heir_notice_subject_says_ready_not_opened() {
     }
 }
 
+/// The Spanish interface calls the vault 'bóveda' (ADR 0026: the design
+/// system's vocabulary); an heir moving from the notice to the unlock page
+/// must not meet a second word for it.
+#[test]
+fn spanish_notice_calls_the_vault_boveda() {
+    let link = format!("{BASE_URL}/unlock/vault");
+    let notice = activation::compose(
+        Language::Es,
+        "ada@example.org",
+        "Ada Lovelace",
+        "Papers",
+        &link,
+    );
+
+    for (part, text) in [("subject", &notice.subject), ("body", &notice.body)] {
+        assert!(
+            !text.to_lowercase().contains("caja fuerte"),
+            "the Spanish notice's {part} does not call the vault 'caja fuerte'"
+        );
+        assert!(
+            text.contains("bóveda"),
+            "the Spanish notice's {part} calls the vault 'bóveda'"
+        );
+    }
+}
+
+/// The heir pages address the group of heirs as 'ustedes' (Q-050, Q-061);
+/// the notice does too, and keeps 'tú' for the one heir it is written to.
+#[test]
+fn spanish_notice_addresses_the_heirs_as_ustedes() {
+    let link = format!("{BASE_URL}/unlock/vault");
+    let notice = activation::compose(
+        Language::Es,
+        "ada@example.org",
+        "Ada Lovelace",
+        "Papers",
+        &link,
+    );
+    let vosotros = [
+        "os", "vosotros", "vosotras", "vuestro", "vuestra", "vuestros", "vuestras", "tenéis",
+    ];
+
+    let text = format!("{}\n{}", notice.subject, notice.body).to_lowercase();
+    let words: BTreeSet<&str> = text
+        .split(|c: char| !c.is_alphabetic())
+        .filter(|word| !word.is_empty())
+        .collect();
+    let found: Vec<&str> = vosotros
+        .into_iter()
+        .filter(|form| words.contains(form))
+        .collect();
+    assert!(
+        found.is_empty(),
+        "the Spanish notice addresses the heirs as vosotros: {found:?}"
+    );
+}
+
 /// The heirs are told because the schedule said to activate, and for no other
 /// reason.
 ///

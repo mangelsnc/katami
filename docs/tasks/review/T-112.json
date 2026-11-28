@@ -95,6 +95,18 @@
       "agent": "planner",
       "action": "note",
       "note": "Q-061 answered 2026-11-28 (a): the notice addresses the group of heirs as ustedes and keeps tu for the one heir. Folded in here (same notice, fixture and test file): scope.in gains the sentence and test spanish_notice_addresses_the_heirs_as_ustedes; new criteria 6 (test), 7 (mutation) and 9 (owner's wording judgement); the earlier manual criterion is now 8."
+    },
+    {
+      "ts": "2026-11-28T19:59:02Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-28T20:08:40Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "The three 'caja fuerte' in notices/es.json and the es-notice fixture are now 'bóveda' (subject, 'creó una bóveda llamada', 'cuando se creó la bóveda'); the group sentence now reads 'tienen que introducir sus piezas', with every 'tú' to the one heir kept. Added spanish_notice_calls_the_vault_boveda and spanish_notice_addresses_the_heirs_as_ustedes to tests/activation.rs. make verify: 8 pass, 0 fail, 2 manual; make check green. Not done: criteria 8 and 9 are the owner's wording judgement and remain open."
     }
   ]
 }
