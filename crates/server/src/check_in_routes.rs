@@ -15,12 +15,23 @@ use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::Serialize;
 
-use crate::check_in::CheckInError;
+use crate::check_in::{CheckInError, Switch};
 use crate::router::{session_token, Instance};
+use crate::timestamp::rfc3339_utc;
 
 #[derive(Serialize)]
 struct Status {
     message: &'static str,
+}
+
+/// A check-in that was accepted, and when the cycle it started next asks.
+///
+/// Only an accepted check-in carries a date: every refusal answers a
+/// [`Status`], so a holder of an unusable link learns nothing about the cycle.
+#[derive(Serialize)]
+struct CheckedIn {
+    message: &'static str,
+    next_request_at: String,
 }
 
 /// One answer for every unusable token: spent, from an earlier cycle, or
@@ -64,7 +75,7 @@ pub async fn accept_check_in(
         return (StatusCode::NOT_FOUND, Json(NO_SWITCH)).into_response();
     };
     match switch.check_in_with_token(&token, instance.now()) {
-        Ok(()) => checked_in(),
+        Ok(()) => checked_in(switch),
         Err(CheckInError::UnknownToken) => (StatusCode::GONE, Json(UNUSABLE)).into_response(),
         Err(CheckInError::Storage) => (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -86,7 +97,7 @@ pub async fn owner_check_in(State(instance): State<Arc<Instance>>, headers: Head
         return (StatusCode::NOT_FOUND, Json(NO_SWITCH)).into_response();
     };
     match switch.check_in_as_owner(instance.now()) {
-        Ok(()) => checked_in(),
+        Ok(()) => checked_in(switch),
         Err(_) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(Status {
@@ -123,11 +134,24 @@ fn no_session() -> Response {
         .into_response()
 }
 
-fn checked_in() -> Response {
+/// The answer to an accepted check-in, read back out of the schedule rather
+/// than derived here: the date is whatever the switch now has due, which the
+/// check-in has already reset to a fresh cycle.
+fn checked_in(switch: &Switch) -> Response {
+    let Some(next_request_at) = switch.next_due_at() else {
+        return (
+            StatusCode::OK,
+            Json(Status {
+                message: "checked in",
+            }),
+        )
+            .into_response();
+    };
     (
         StatusCode::OK,
-        Json(Status {
+        Json(CheckedIn {
             message: "checked in",
+            next_request_at: rfc3339_utc(next_request_at),
         }),
     )
         .into_response()

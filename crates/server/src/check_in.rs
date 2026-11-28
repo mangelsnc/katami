@@ -226,8 +226,13 @@ impl Switch {
 
     /// When the next event is due, so the runner can sleep until then.
     pub fn next_due(&self, now: Duration) -> Option<Duration> {
+        self.next_due_at().map(|at| at.saturating_sub(now))
+    }
+
+    /// The absolute instant the schedule has next due, counted from the Unix
+    /// epoch. `None` means the switch has activated and nothing more is due.
+    pub fn next_due_at(&self) -> Option<Duration> {
         schedule::next_due(&self.config, &self.locked().to_switch())
-            .map(|at| at.saturating_sub(now))
     }
 
     /// Accepts a check-in presented with a token. The token must be the

@@ -24,6 +24,7 @@ cleanup() {
   for suffix in cargo-registry npm-cache target-cache; do
     docker volume rm "${project}_${suffix}" >/dev/null 2>&1 || true
   done
+  docker network rm "${project}_default" >/dev/null 2>&1 || true
   if [ -d "$tree" ]; then
     bash scripts/reclaim_worktree.sh "$tree" >/dev/null 2>&1 || true
     rm -rf "$tree"
@@ -35,7 +36,21 @@ trap cleanup EXIT
 
 git worktree add -q "$tree" -b "$name" >/dev/null
 echo "ETERNIA_PROJECT=$project" > "$tree/.env"
-bash scripts/compose_volume.sh "$project" cargo-registry target-cache
+# The volumes are materialised through the worktree's own Compose project, so
+# they are owned by it exactly as `make worktree` leaves them.
+# `--all-resources` creates every declared volume while naming only `dev`,
+# whose image is absent, so the run creates no container of its own.
+(cd "$tree" && ETERNIA_PROJECT="$project" docker compose --all-resources up --no-start --no-build dev >/dev/null 2>&1) || true
+
+created=$(docker volume ls --format '{{.Name}}' | grep -cE "^${project}_" || true)
+if [ "$created" -ne 3 ]; then
+  echo "FAIL: Compose materialised $created of the 3 cache volumes for $project; worktree-clean would have nothing to remove"
+  exit 1
+fi
+
+# A container must still write into the tree: what worktree-clean has to cope
+# with is a file it may not own. `run --rm` leaves nothing behind to hold a
+# volume once it exits.
 (cd "$tree" && docker compose run --rm -T web \
   sh -c 'mkdir -p /work/web/node_modules/cleancheck && echo x > /work/web/node_modules/cleancheck/f') >/dev/null 2>&1 || true
 

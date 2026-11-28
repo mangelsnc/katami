@@ -90,6 +90,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-055 | Should every task keep its own repo-wide `make check` criterion, or should that gate live once, at verification and merge? | nothing; new tasks keep the criterion meanwhile (T-097 does) | open |
 | Q-056 | Accept ADR 0027 (an opened vault does not stay open; a late check-in closes every vault; corrects 0023 clause 5)? | T-062's readiness; clause 5 of ADR 0023 | **answered 2026-11-27**: accepted, option (a) |
 | Q-057 | Which form of a share is canonical: the compact JSON the owner hands out, or the core's `ETERNIA-SHARE-1:` line, and where is the other one translated? | nothing; T-098 and T-034 accept both forms meanwhile | **answered 2026-11-27**: (c), JSON canonical and read by the core; T-099 |
+| Q-058 | A seven.io sandbox key delivers no message. Is a live key spent once to prove a text actually arrives on a phone? | T-076 proves the client against the live API but cannot prove delivery; nothing is blocked | open |
 
 ## ADRs awaiting acceptance
 
@@ -1047,6 +1048,24 @@ Recommendations below are the planner's. They are not decisions.
 * **Blocks:** nothing. It decides how many settings endpoints T-070 and T-071
   cover and how many pages David builds; both grow by the provider credentials.
 * **Status:** **closed 2026-10-27** -- (b)
+* **Applied to T-071 on 2026-11-07, eleven days late.** This answer was
+  recorded here and in ADR 0024 and **never reached the task that implements
+  it**. `docs/tasks/backlog/T-071.json` was written on 2026-10-26, the day
+  before the answer, and its `scope.out` deferred the provider credentials to
+  this question; `scope.in` listed only the PINs, the password, the duress
+  contact and the two periods. As it stood, T-071 could have been implemented
+  in full and the owner would still have been hand-editing the seven.io API
+  key into `deploy/eternia.toml` — the exact failure the owner's instruction
+  was about. Now fixed: `scope.in` carries the provider credentials, `scope.out`
+  keeps only the deployment settings this answer deliberately left in the file,
+  and three criteria cover the new surface. **The credentials are not treated
+  like the hashed secrets**: they are replayable, so they are stored in clear,
+  never hashed, never echoed back by the GET and never logged, and the task
+  says so rather than implying a uniform treatment. **T-070 was checked for the
+  same disconnect and does not have it** — it covers hashing the login password
+  and the first-start bootstrap, which this answer does not touch. Pipeline
+  *step* editing and validating a credential by sending a live test message
+  remain deferred to their own tasks.
 
 ### Q-036 Does ADR 0013 get amended in place, or superseded?
 
@@ -1891,3 +1910,34 @@ Recommendations below are the planner's. They are not decisions.
   Applied as T-099, which depends on T-098; T-034's scope line is updated to
   point at it.
 * **Status:** **answered 2026-11-27**
+### Q-058 A sandbox key proves the API, not delivery: is a live key spent on the phone?
+
+* **Question:** The owner holds a **seven.io sandbox API key**. T-076 spends it
+  on the question T-063's stub structurally cannot answer — whether the live
+  endpoint, the `X-Api-Key` header, the `to`/`text` form fields and the
+  success-code parsing really match what the client sends. It deliberately does
+  **not** claim to prove delivery, because seven.io's own help page states that
+  *"requests made with a sandbox API key don't send real messages and don't use
+  any paid products"* (read 2026-11-07). **No phone rings on a sandbox key.**
+  So: is a **live** key ever used, once, to confirm that a text message
+  actually arrives on the owner's phone?
+* **Why it is asked rather than decided:** it costs money and sends a real
+  message to a real number, and both are the owner's to authorise. It is also
+  the only way to close the gap, and this product's worst failure mode is
+  silence — a switch that never reaches its owner fails exactly like one that
+  was never configured.
+* **Options:** (a) leave it at the sandbox; the API is proven, delivery is
+  taken on the vendor's word · (b) one live send before 10 Feb 2027, as a task
+  with a `manual` criterion the owner closes by confirming the message arrived
+  on their phone · (c) a live send wired into the install flow, so every owner
+  proves their own delivery once at setup.
+  **Recommended: (b) for the entry, and (c) noted as the better product.**
+  (b) is cheap, bounded and the only thing that can honestly be claimed as
+  end-to-end delivery. (c) is what a non-technical owner actually needs — ADR
+  0024 already names "a page can validate them by sending a test message" as
+  the reason credentials are in the interface — but it is a larger surface and
+  needs its own task either way.
+* **Recorded in:** this entry; `docs/tasks/backlog/T-076.json` (`scope.out`
+  and the notes paragraph on the sandbox).
+* **Blocks:** nothing. T-076 is fully executable on the sandbox key.
+* **Status:** open
