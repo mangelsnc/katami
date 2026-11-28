@@ -270,6 +270,31 @@ pub fn next_due(config: &PipelineConfig, state: &SwitchState) -> Option<Duration
     .map(|(at, ())| at)
 }
 
+/// When the next request or reminder goes out if the owner does not check in
+/// first. `None` once nothing more will be sent to the owner.
+///
+/// Found by walking the schedule from one due instant to the next. No send is
+/// recorded as accepted on the way, which cannot change the answer: the walk
+/// stops at the first send, so no acceptance it skips could have happened.
+pub fn next_send(config: &PipelineConfig, state: &SwitchState) -> Option<Duration> {
+    let mut state = state.clone();
+    // A wake that sends nothing is a hand-over, the final grace beginning or
+    // activation, so the number of steps bounds the walk.
+    for _ in 0..config.steps_in_order().len() + 3 {
+        let due = next_due(config, &state)?;
+        let outcome = advance(config, &state, due);
+        let sent = outcome.events.iter().find_map(|event| match event {
+            Event::SendRequest { at, .. } | Event::SendReminder { at, .. } => Some(*at),
+            _ => None,
+        });
+        if sent.is_some() {
+            return sent;
+        }
+        state = outcome.state;
+    }
+    None
+}
+
 enum Due {
     Send,
     Reminder(Duration),

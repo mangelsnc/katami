@@ -61,7 +61,7 @@ done
 # leaving every throwaway project's volumes behind. A real teardown is run
 # here against a project that exists only for this check.
 probe="eternia-guardprobe-$$"
-docker volume create "${probe}_target-cache" >/dev/null
+bash scripts/compose_volume.sh "$probe" target-cache
 if ! bash "$guard" "$probe" >/dev/null 2>&1; then
   docker volume rm "${probe}_target-cache" >/dev/null 2>&1 || true
   echo "FAIL: $guard refused '$probe', a throwaway project it must accept"

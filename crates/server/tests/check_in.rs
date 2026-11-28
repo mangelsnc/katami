@@ -851,7 +851,8 @@ fn round_trip_switch(directory: &std::path::Path, started: Duration) -> Switch {
 
 /// Runs the switch the way the runner does — waking at each due instant
 /// rather than resolving a whole span in one call — up to and including
-/// `until`, and answers every send as accepted.
+/// `until`, and answers every send as accepted unless `run_until_with` is
+/// given other providers.
 ///
 /// The wake count is bounded because a switch that loses a field on every
 /// persist can stop making progress: `next_due` keeps naming an instant that
@@ -859,9 +860,17 @@ fn round_trip_switch(directory: &std::path::Path, started: Duration) -> Switch {
 /// failing. The bound is far above the fixture's dozen wakes, so reaching it
 /// means the schedule stalled.
 fn run_until(switch: &Switch, started: Duration, until: Duration) {
+    run_until_with(switch, started, until, &Recorder::default());
+}
+
+fn run_until_with(
+    switch: &Switch,
+    started: Duration,
+    until: Duration,
+    providers: &dyn ProviderSet,
+) {
     const MAX_WAKES: usize = 1_000;
 
-    let recorder = Recorder::default();
     let mut now = started;
     for wake in 0..=MAX_WAKES {
         assert!(
@@ -879,7 +888,20 @@ fn run_until(switch: &Switch, started: Duration, until: Duration) {
             break;
         }
         now = due;
-        switch.tick(&recorder, BASE_URL, now);
+        switch.tick(providers, BASE_URL, now);
+    }
+}
+
+/// Refuses every send through one provider and accepts the rest.
+struct RefusingOnly(&'static str);
+
+impl ProviderSet for RefusingOnly {
+    fn send(&self, provider_id: &str, _message: &Message) -> Delivery {
+        if provider_id == self.0 {
+            Delivery::Failed("no route".to_string())
+        } else {
+            Delivery::Accepted
+        }
     }
 }
 
@@ -893,7 +915,7 @@ const AFTER_ACTIVATION: Duration = Duration::from_secs(128 * DAY);
 /// Every field of `StoredState` crosses a restart, not only the ones some
 /// other test happens to read.
 ///
-/// The expected value is a struct literal naming all nine fields, and it must
+/// The expected value is a struct literal naming all eleven fields, and it must
 /// stay that way: **do not replace the named fields with a `..` rest
 /// pattern**, and do not compare field by field. A field added to
 /// `StoredState` then fails this test crate's build with E0063 until it is
@@ -903,8 +925,19 @@ const AFTER_ACTIVATION: Duration = Duration::from_secs(128 * DAY);
 async fn the_stored_state_survives_a_reopen_whole() {
     let directory = tempfile::tempdir().expect("a temporary data directory");
 
+    // A check-in at the start leaves the timeline as it was and gives the
+    // last check-in an instant; the refused first step leaves its provider
+    // recorded as undelivered while the second step still reaches the owner.
     let first = round_trip_switch(directory.path(), STARTED);
-    run_until(&first, STARTED, AFTER_ACTIVATION);
+    first
+        .check_in_as_owner(STARTED)
+        .expect("the fixture's check-in is stored");
+    run_until_with(
+        &first,
+        STARTED,
+        AFTER_ACTIVATION,
+        &RefusingOnly("primary-mail"),
+    );
     let before = first.state();
 
     // Each field differs from the value a fresh cycle would hold, so a field
@@ -944,6 +977,14 @@ async fn the_stored_state_survives_a_reopen_whole() {
         "the driven state must differ from a fresh one in activated"
     );
     assert_ne!(
+        before.last_check_in_epoch_secs, fresh.last_check_in_epoch_secs,
+        "the driven state must differ from a fresh one in last_check_in"
+    );
+    assert_ne!(
+        before.undelivered_providers, fresh.undelivered_providers,
+        "the driven state must differ from a fresh one in undelivered_providers"
+    );
+    assert_ne!(
         before.token, fresh.token,
         "two switches must not share a token"
     );
@@ -962,6 +1003,8 @@ async fn the_stored_state_survives_a_reopen_whole() {
             delivered_in_cycle: true,
             final_grace_since_epoch_secs: Some(121 * DAY),
             activated: true,
+            last_check_in_epoch_secs: Some(100 * DAY),
+            undelivered_providers: vec!["primary-mail".to_string()],
             token: before.token.clone(),
         },
         "a field of the switch's state did not survive the reopen"
@@ -1047,6 +1090,258 @@ async fn reminders_already_sent_are_not_re_sent_after_a_reopen() {
         "the reopen re-sent {} message(s) that had already gone out",
         replay.sent().len()
     );
+}
+
+fn get_with_cookie(uri: &str, cookie: &str) -> Request<Body> {
+    Request::builder()
+        .method("GET")
+        .uri(uri)
+        .header(header::COOKIE, cookie)
+        .body(Body::empty())
+        .expect("the request is well formed")
+}
+
+async fn switch_state(instance: &Arc<Instance>, cookie: &str) -> serde_json::Value {
+    let response = send(instance, get_with_cookie("/api/owner/switch", cookie)).await;
+    assert_eq!(
+        response.status(),
+        StatusCode::OK,
+        "the logged-in owner reads the switch's state"
+    );
+    serde_json::from_str(&body_of(response).await).expect("the switch's state is JSON")
+}
+
+/// A broken provider does not activate anything, so the dashboard is the only
+/// place the owner learns of it (ADR 0016 'Semantics', ADR 0023 section 4).
+#[tokio::test]
+async fn state_reports_undelivered_step() {
+    let directory = tempfile::tempdir().expect("a temporary data directory");
+    let clock = Arc::new(PinnedClock::default());
+    clock.advance(days(100));
+    let instance = instance_with_switch(directory.path(), Arc::clone(&clock));
+    let switch = instance
+        .switch()
+        .expect("the fixture configures a pipeline");
+    let cookie = login(&instance).await;
+    let refusing = Recorder::refusing();
+
+    // The first step first tries on day 105 and hands over one grace period
+    // later, on day 115.
+    clock.advance(days(14));
+    switch.tick(&refusing, BASE_URL, clock.now());
+    assert!(
+        !refusing.sent().is_empty(),
+        "the fixture's provider was asked and refused before the grace period ran out"
+    );
+    let state = switch_state(&instance, &cookie).await;
+    assert_eq!(
+        state["undelivered"], false,
+        "a failure inside the grace period is not yet an undelivered step: {state}"
+    );
+
+    clock.advance(days(1));
+    switch.tick(&refusing, BASE_URL, clock.now());
+    let state = switch_state(&instance, &cookie).await;
+    assert_eq!(
+        state["undelivered"], true,
+        "the first step ran a full grace period with no send accepted: {state}"
+    );
+    assert_eq!(
+        state["undeliveredProviders"],
+        serde_json::json!(["primary-mail"]),
+        "the warning names the provider that failed: {state}"
+    );
+    assert_eq!(state["activeStep"]["order"], 2, "the second step took over");
+    assert_eq!(state["activated"], false);
+
+    let reopened = instance_with_switch(directory.path(), Arc::clone(&clock));
+    let reopened_cookie = login(&reopened).await;
+    assert_eq!(
+        switch_state(&reopened, &reopened_cookie).await["undelivered"],
+        true,
+        "the failure survives a restart"
+    );
+
+    let response = send(
+        &instance,
+        Request::builder()
+            .method("POST")
+            .uri("/api/owner/check-in")
+            .header(header::COOKIE, &cookie)
+            .body(Body::empty())
+            .expect("the request is well formed"),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        switch_state(&instance, &cookie).await["undelivered"],
+        true,
+        "a check-in proves the owner is there, not that the provider works"
+    );
+
+    // The check-in on day 115 makes the first step's request due on day 120.
+    clock.advance(days(5));
+    switch.tick(&Recorder::default(), BASE_URL, clock.now());
+    assert_eq!(
+        switch_state(&instance, &cookie).await["undelivered"],
+        false,
+        "a send through the provider that failed was accepted, so it works again"
+    );
+}
+
+/// Whoever is not logged in learns nothing of the owner's schedule: when the
+/// next notice goes out says when the owner is expected to answer.
+#[tokio::test]
+async fn switch_state_requires_session() {
+    let directory = tempfile::tempdir().expect("a temporary data directory");
+    let clock = Arc::new(PinnedClock::default());
+    clock.advance(days(100));
+    let instance = instance_with_switch(directory.path(), Arc::clone(&clock));
+
+    let cookie = login(&instance).await;
+    let allowed = send(&instance, get_with_cookie("/api/owner/switch", &cookie)).await;
+    assert_eq!(
+        allowed.status(),
+        StatusCode::OK,
+        "the endpoint exists, so the refusals below are refusals and not a missing route"
+    );
+    let facts = body_of(allowed).await;
+    assert!(
+        facts.contains("nextSend"),
+        "the owner's answer has the facts: {facts}"
+    );
+
+    for (what, request) in [
+        ("no session", get("/api/owner/switch")),
+        (
+            "an invented session cookie",
+            get_with_cookie("/api/owner/switch", &format!("{COOKIE_NAME}=not-a-session")),
+        ),
+    ] {
+        let response = send(&instance, request).await;
+        assert_eq!(
+            response.status(),
+            StatusCode::UNAUTHORIZED,
+            "a request with {what} is refused"
+        );
+        let body = body_of(response).await;
+        for fact in [
+            "lastCheckIn",
+            "activeStep",
+            "nextSend",
+            "undelivered",
+            "activated",
+            "primary-mail",
+            &(105 * DAY).to_string(),
+        ] {
+            assert!(
+                !body.contains(fact),
+                "the refusal for {what} carries {fact:?}: {body}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn state_reports_last_check_in_next_send_and_activation() {
+    let directory = tempfile::tempdir().expect("a temporary data directory");
+    let clock = Arc::new(PinnedClock::default());
+    clock.advance(days(100));
+    let instance = instance_with_switch(directory.path(), Arc::clone(&clock));
+    let switch = instance
+        .switch()
+        .expect("the fixture configures a pipeline");
+    let cookie = login(&instance).await;
+
+    let state = switch_state(&instance, &cookie).await;
+    assert_eq!(
+        state["lastCheckIn"],
+        serde_json::Value::Null,
+        "no check-in has happened yet: {state}"
+    );
+
+    clock.advance(days(3));
+    let response = send(
+        &instance,
+        Request::builder()
+            .method("POST")
+            .uri("/api/owner/check-in")
+            .header(header::COOKIE, &cookie)
+            .body(Body::empty())
+            .expect("the request is well formed"),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let state = switch_state(&instance, &cookie).await;
+    assert_eq!(state["lastCheckIn"], 103 * DAY, "{state}");
+    assert_eq!(
+        state["nextSend"],
+        108 * DAY,
+        "the first step's request goes out one frequency after the check-in: {state}"
+    );
+    assert_eq!(state["activeStep"]["order"], 1);
+    assert_eq!(state["activeStep"]["channel"], "mail");
+    assert_eq!(state["activated"], false, "{state}");
+    assert_eq!(state["finalGraceEndsAt"], serde_json::Value::Null);
+
+    // Every send accepted: the request of day 108 starts a ten-day grace, the
+    // second step takes over on day 118 and runs out six days later, which
+    // opens the final grace on day 124; seven days after that it activates.
+    run_until(switch, days(103), days(124));
+    let state = switch_state(&instance, &cookie).await;
+    assert_eq!(state["activated"], false, "{state}");
+    assert_eq!(state["finalGraceEndsAt"], 131 * DAY, "{state}");
+
+    run_until(switch, days(124), days(131));
+    let state = switch_state(&instance, &cookie).await;
+    assert_eq!(state["activated"], true, "{state}");
+    assert_eq!(
+        state["lastCheckIn"],
+        103 * DAY,
+        "activation does not rewrite the last check-in: {state}"
+    );
+    assert_eq!(
+        state["nextSend"],
+        serde_json::Value::Null,
+        "nothing more is sent to the owner after activation: {state}"
+    );
+}
+
+/// A state file written before the switch recorded its last check-in and its
+/// undelivered providers still resumes its cycle instead of starting a fresh
+/// one, which would postpone activation by a whole cycle on an upgrade.
+#[tokio::test]
+async fn a_state_file_without_the_later_fields_still_resumes() {
+    let directory = tempfile::tempdir().expect("a temporary data directory");
+    let token = serde_json::to_string(&CheckInToken::generate()).expect("a token serialises");
+    let switch_directory = directory.path().join("switch");
+    std::fs::create_dir_all(&switch_directory).expect("the switch directory is created");
+    std::fs::write(
+        switch_directory.join("state.json"),
+        format!(
+            r#"{{
+  "activeStep": 1,
+  "stepSinceEpochSecs": {step_since},
+  "graceSinceEpochSecs": null,
+  "lastAttemptEpochSecs": {step_since},
+  "remindersSentSecs": [],
+  "deliveredInCycle": true,
+  "finalGraceSinceEpochSecs": null,
+  "activated": false,
+  "token": {token}
+}}"#,
+            step_since = 115 * DAY
+        ),
+    )
+    .expect("the older state file is written");
+
+    let resumed = switch(directory.path(), days(116));
+    let state = resumed.state();
+    assert_eq!(state.active_step, 1, "the stored cycle resumed: {state:?}");
+    assert_eq!(state.step_since_epoch_secs, 115 * DAY);
+    assert_eq!(state.last_check_in_epoch_secs, None);
+    assert!(state.undelivered_providers.is_empty());
 }
 
 /// The instant at which a test's clock is pinned, so the date the answer

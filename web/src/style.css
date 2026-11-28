@@ -1,221 +1,207 @@
-/* System fonts only: the policy forbids any remote origin (ADR 0019). */
-:root {
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
-  --ink: #1b1b1f;
-  --muted-ink: #55555f;
-  --rule: #d6d6de;
-  --page: #f7f7fa;
-  --card: #ffffff;
-  --accent: #28407a;
-  --alarm: #8a2b1f;
-  --alarm-tint: #fdf2f0;
-  --keep-tint: #f1f4fb;
-  --give-tint: #f2f7f1;
-  --give-edge: #39663a;
-  --done-tint: #eef3ee;
-}
-
-body {
-  margin: 0;
-  padding: 2rem 1rem;
-  background: var(--page);
-  color: var(--ink);
-}
-
-main {
-  max-width: 44rem;
+/* Every value is a design system token; type sizes come from its type classes
+   on the element (ADR 0026, section 4). */
+.page {
+  width: 100%;
+  max-width: var(--size-page);
   margin: 0 auto;
 }
 
-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-  margin-bottom: 1.5rem;
+.page--narrow {
+  max-width: var(--size-page-narrow);
 }
 
-h1 {
-  font-size: 1.5rem;
+main.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-7) var(--space-5) var(--space-8);
+}
+
+.corner {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-4) var(--space-5);
+}
+
+.header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.header-nav {
+  flex: 1 1 auto;
+  display: flex;
+  gap: var(--space-4);
+}
+
+.header-nav a {
+  color: var(--ink);
+}
+
+.header-nav a:not([aria-current]) {
+  text-decoration: none;
+}
+
+.centred {
+  text-align: center;
+}
+
+.stack,
+.stack-tight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.stack-tight {
+  gap: var(--space-2);
+}
+
+.stack-tight > h1,
+.stack-tight > h2,
+.stack-tight > p,
+.section-head > h1,
+.section-head > h2,
+.section-head > p {
   margin: 0;
 }
 
-h2 {
-  font-size: 1.25rem;
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.measure {
+  max-width: var(--size-measure);
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.et-onetime h2,
+.secret-purpose {
+  margin: 0;
+}
+
+.card {
+  background: var(--surface-raised);
+  border: var(--size-hairline) solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-raised);
+  padding: var(--space-6);
+}
+
+.et-wordmark {
+  margin: 0;
+}
+
+.panel h2 {
   margin-top: 0;
 }
 
-h3 {
-  font-size: 1rem;
-  margin-bottom: 0.25rem;
-}
-
 .panel {
-  background: var(--card);
-  border: 1px solid var(--rule);
-  border-radius: 0.5rem;
-  padding: 1.5rem;
+  background: var(--surface-raised);
+  border: var(--size-hairline) solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
 }
 
 .lead {
-  color: var(--muted-ink);
+  color: var(--ink-muted);
 }
 
 .muted {
-  color: var(--muted-ink);
-  font-size: 0.9rem;
+  color: var(--ink-muted);
 }
 
-label {
-  display: block;
-  margin: 0.75rem 0;
-  font-weight: 600;
-}
-
-input[type='text'],
-input[type='password'],
-input[type='email'],
-input[type='number'],
-input:not([type]) {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-  margin-top: 0.25rem;
-  padding: 0.5rem;
+.panel button:not(.et-btn) {
   font: inherit;
-  font-weight: 400;
-  border: 1px solid var(--rule);
-  border-radius: 0.25rem;
-  background: var(--card);
-  color: inherit;
-}
-
-label.stored-check,
-label.confirm {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  font-weight: 600;
-}
-
-label.stored-check input,
-label.confirm input {
-  width: auto;
-  margin-top: 0.3rem;
-  flex: none;
-}
-
-button {
-  font: inherit;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--accent);
-  border-radius: 0.25rem;
+  padding: var(--space-2) var(--space-4);
+  border: var(--size-hairline) solid var(--accent);
+  border-radius: var(--radius-sm);
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
   cursor: pointer;
 }
 
-button:disabled {
+.panel button:not(.et-btn):disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
-button.quiet {
-  background: transparent;
-  color: var(--accent);
-}
-
-.actions {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  margin: 0.75rem 0;
-}
-
 .error {
-  color: var(--alarm);
+  color: var(--danger-ink);
   font-weight: 600;
 }
 
 .warning {
-  background: var(--alarm-tint);
-  border-left: 4px solid var(--alarm);
-  padding: 0.75rem 1rem;
-  border-radius: 0.25rem;
+  background: var(--danger-soft);
+  border-left: var(--space-1) solid var(--danger);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
 }
 
 .warning.strong {
   font-weight: 600;
 }
 
-ul.vaults,
-ol.heirs,
-ol.items {
-  list-style: none;
-  padding: 0;
+.section-action {
+  padding-top: var(--space-2);
 }
 
-ul.vaults li {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--rule);
+.callout-content {
+  display: grid;
+  gap: var(--space-3);
 }
 
-ol.heirs li {
-  border: 1px solid var(--rule);
-  border-radius: 0.25rem;
-  padding: 0.75rem 1rem;
-  margin-bottom: 0.75rem;
-}
-
-/* Each kind of secret is tinted by who keeps it: the two the owner keeps read
-   as one group, every heir's share as another. */
-.item {
-  border: 1px solid var(--rule);
-  border-left-width: 5px;
-  border-radius: 0.25rem;
-  padding: 1rem;
-  margin-bottom: 1rem;
-}
-
-.item.password,
-.item.destruction {
-  border-left-color: var(--accent);
-  background: var(--keep-tint);
-}
-
-.item.share {
-  border-left-color: var(--give-edge);
-  background: var(--give-tint);
-}
-
-.item.stored {
-  background: var(--done-tint);
-}
-
-.item .purpose {
-  margin: 0.25rem 0;
-}
-
-.item .keeper {
-  margin: 0.25rem 0 0.75rem;
-  font-weight: 600;
-}
-
-pre.value {
-  font-family: ui-monospace, monospace;
-  font-size: 0.95rem;
-  white-space: pre-wrap;
-  word-break: break-all;
-  background: var(--card);
-  border: 1px solid var(--rule);
-  border-radius: 0.25rem;
-  padding: 0.75rem;
+.callout-content > p {
   margin: 0;
-  user-select: all;
+}
+
+.document-body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.dialog-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  overflow-y: auto;
+}
+
+.dialog-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  opacity: 0.4;
+}
+
+.dialog-frame {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.dialog-head {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.dialog-head > p,
+.dialog-text {
+  margin: 0;
 }

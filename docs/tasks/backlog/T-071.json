@@ -87,7 +87,8 @@
     "0017",
     "0019",
     "0023",
-    "0024"
+    "0024",
+    "0026"
   ],
   "estimate_h": 6,
   "notes": "Source: ADR 0024 clause 2, including its 'What the settings page must not do'. Do not move to ready until Q-034 is answered; read Q-035 before deciding how many settings the endpoints cover, and do not widen them past this task's scope.in on your own. This is the SERVER half only. The pages are David's -- the owner's split of 2026-10-24 is that the engine and the server are this side's work and the web portals are his -- and what he needs to know about these endpoints is in docs/notes/for-david-web-decisions.md. Criterion 4 exists because ADR 0024 decides one endpoint takes both PINs: separate endpoints would let a reverse proxy's access log say which PIN the owner changed, which is the same disclosure clause 7.2 spends the whole mechanism avoiding. Do not split them for tidiness. Criterion 3 asserts the hash does not leak either, not only the plaintext: a stored hash in a response body is an offline guessing target handed to anyone who sees the response. The names settings_routes.rs, is_set and validate are specified by criteria 8 and 9's mutations; if the implementation names them differently the task is blocked rather than the criteria adjusted. Concurrency: adds crates/server/src/settings_routes.rs and crates/server/tests/settings.rs, and touches crates/server/src/router.rs and crates/server/src/lib.rs. It conflicts with T-069 and T-070 on router.rs; run it after both. Q-037 (2026-10-30): criterion 8 and 9 carries the single-rename mutation probe that made T-061's criterion 11 unsatisfiable -- it renames the first textual occurrence of 'is_set' and 'validate' in crates/server/src/settings_routes.rs and then requires the test to fail with its own assertion and not a compile error. The first occurrence of an identifier is normally its declaration, so renaming only it severs every use and the probe dies on a compile error, which is the outcome the criterion excludes. DO NOT READY THIS TASK until that criterion is rewritten to key on behaviour rather than on a name, and the replacement is run against real code first. See T-061's fix for the shape of the correction.",
@@ -97,6 +98,28 @@
       "agent": "planner",
       "action": "created",
       "note": "Source: ADR 0024 clause 2, written 2026-10-26 after the owner rejected a make target for setting a PIN: 'I do not want a command, I want an interface -- all of that has to be configurable through the interface. Remember it has to be friendly for users of every level.' This is the server half; the pages are David's."
+    },
+    {
+      "ts": "2026-11-07T10:42:01Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "ADR 0026 (proposed): added a design field with no_board (server endpoints only; the settings pages are undrawn, Q-047) so T-077's validator rule finds it; adr gains 0026; DoD unchanged."
+    },
+    {
+      "ts": "2026-11-07T11:38:20Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered after merging upstream 6ec64b7, which took ADR 0025 (native binaries, rejected) and Q-038 to Q-041: the design ADR is now 0026 (docs/adr/0026-design-artifacts-are-the-visual-authority.md) and its questions Q-038..Q-045 are now Q-042..Q-049, in the adr list, notes, design gaps and log references alike. This change's earlier log entries were renumbered as well, since none of them had been committed."
+    },
+    {
+      "ts": "2026-11-07T11:42:20Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Ids renumbered on the owner's decision (2026-11-07) so they do not collide with the unmerged branch harness-unblock: T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. Every field of this task was updated; earlier log entries are kept as written and must be read through that map. An old T-075, T-077, Q-042 or Q-043 in them means the design and check-in work, never harness-unblock's tasks or questions."
     }
-  ]
+  ],
+  "design": {
+    "no_board": "Server endpoints only; the settings pages are David's and no artboard draws them (Q-049)",
+    "tokens": []
+  }
 }

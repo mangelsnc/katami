@@ -22,7 +22,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 pub use crate::check_in_token::CheckInToken;
-use crate::pipeline::{Delivery, Message, PipelineConfig, Provider};
+use crate::pipeline::{Channel, Delivery, Message, PipelineConfig, Provider};
 use crate::schedule::{self, Event, SwitchState};
 
 /// Subdirectory of the data directory holding the switch's state.
@@ -46,6 +46,17 @@ pub struct StoredState {
     #[serde(default)]
     pub final_grace_since_epoch_secs: Option<u64>,
     pub activated: bool,
+    /// `None` until the owner first checks in. Neither a hand-over nor a
+    /// restart after an undelivered cycle is a check-in, so this is kept
+    /// apart from the schedule's own instants.
+    #[serde(default)]
+    pub last_check_in_epoch_secs: Option<u64>,
+    /// Providers whose step handed over without a single accepted send. One
+    /// stays listed, across check-ins and restarts, until a send through it
+    /// is accepted: a check-in proves the owner is there, not that the
+    /// provider works.
+    #[serde(default)]
+    pub undelivered_providers: Vec<String>,
     pub token: CheckInToken,
 }
 
@@ -60,7 +71,27 @@ impl StoredState {
             delivered_in_cycle: state.delivered_in_cycle,
             final_grace_since_epoch_secs: state.final_grace_since.map(|at| at.as_secs()),
             activated: state.activated,
+            last_check_in_epoch_secs: None,
+            undelivered_providers: Vec::new(),
             token: token.clone(),
+        }
+    }
+
+    /// The schedule's new state, keeping what the schedule does not own.
+    fn advanced_to(&self, state: &SwitchState) -> Self {
+        Self {
+            last_check_in_epoch_secs: self.last_check_in_epoch_secs,
+            undelivered_providers: self.undelivered_providers.clone(),
+            ..Self::from_switch(state, &self.token)
+        }
+    }
+
+    /// A fresh cycle from a check-in at `now`, under a new token.
+    fn checked_in(&self, now: Duration) -> Self {
+        Self {
+            last_check_in_epoch_secs: Some(now.as_secs()),
+            undelivered_providers: self.undelivered_providers.clone(),
+            ..Self::from_switch(&SwitchState::after_check_in(now), &CheckInToken::generate())
         }
     }
 
@@ -159,10 +190,19 @@ impl Switch {
         state = outcome.state.clone();
 
         let steps = self.config.steps_in_order();
+        let mut undelivered = stored.undelivered_providers.clone();
         for event in &outcome.events {
             let (step, at, kind) = match event {
                 Event::SendRequest { step, at } => (*step, *at, Notice::Request),
                 Event::SendReminder { step, at, .. } => (*step, *at, Notice::Reminder),
+                Event::HandOverUndelivered { from, .. } => {
+                    if let Some(declared) = steps.get(*from) {
+                        if !undelivered.contains(&declared.provider) {
+                            undelivered.push(declared.provider.clone());
+                        }
+                    }
+                    continue;
+                }
                 _ => continue,
             };
             let Some(declared) = steps.get(step) else {
@@ -171,10 +211,14 @@ impl Switch {
             let message = self.compose(kind, base_url, &stored.token);
             if providers.send(&declared.provider, &message) == Delivery::Accepted {
                 schedule::record_accepted(&mut state, at);
+                undelivered.retain(|provider| *provider != declared.provider);
             }
         }
 
-        *stored = StoredState::from_switch(&state, &stored.token);
+        *stored = StoredState {
+            undelivered_providers: undelivered,
+            ..stored.advanced_to(&state)
+        };
         drop(stored);
         let _ = self.persist();
         outcome.events
@@ -199,8 +243,7 @@ impl Switch {
         if !stored.token.matches(offered) {
             return Err(CheckInError::UnknownToken);
         }
-        *stored =
-            StoredState::from_switch(&SwitchState::after_check_in(now), &CheckInToken::generate());
+        *stored = stored.checked_in(now);
         drop(stored);
         self.persist().map_err(|_| CheckInError::Storage)
     }
@@ -209,10 +252,40 @@ impl Switch {
     /// they are with the session.
     pub fn check_in_as_owner(&self, now: Duration) -> Result<(), CheckInError> {
         let mut stored = self.locked();
-        *stored =
-            StoredState::from_switch(&SwitchState::after_check_in(now), &CheckInToken::generate());
+        *stored = stored.checked_in(now);
         drop(stored);
         self.persist().map_err(|_| CheckInError::Storage)
+    }
+
+    /// What the owner's dashboard shows of the switch. Every instant comes
+    /// from the stored state or the schedule; nothing here reads a clock.
+    pub fn overview(&self) -> Overview {
+        let stored = self.state();
+        let state = stored.to_switch();
+        let steps = self.config.steps_in_order();
+        let active = steps.get(stored.active_step).map(|step| ActiveStep {
+            order: step.order,
+            provider: step.provider.clone(),
+            channel: self.config.channel_of(&step.provider).map(channel_name),
+        });
+        let undelivered: Vec<String> = stored
+            .undelivered_providers
+            .iter()
+            .filter(|provider| steps.iter().any(|step| step.provider == **provider))
+            .cloned()
+            .collect();
+        Overview {
+            last_check_in: stored.last_check_in_epoch_secs,
+            active_step: active,
+            next_send: schedule::next_send(&self.config, &state).map(|at| at.as_secs()),
+            undelivered: !undelivered.is_empty(),
+            undelivered_providers: undelivered,
+            final_grace_ends_at: state
+                .final_grace_since
+                .filter(|_| !state.activated)
+                .map(|since| since.as_secs() + self.config.final_grace_period().as_secs()),
+            activated: stored.activated,
+        }
     }
 
     fn compose(&self, kind: Notice, base_url: &str, token: &CheckInToken) -> Message {
@@ -254,6 +327,35 @@ impl Switch {
         self.state
             .lock()
             .expect("the switch state is never poisoned")
+    }
+}
+
+/// The switch as the owner's dashboard reads it. Instants are seconds since
+/// the Unix epoch.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Overview {
+    pub last_check_in: Option<u64>,
+    pub active_step: Option<ActiveStep>,
+    /// When the next notice goes out if the owner does not check in first.
+    pub next_send: Option<u64>,
+    pub undelivered: bool,
+    pub undelivered_providers: Vec<String>,
+    pub final_grace_ends_at: Option<u64>,
+    pub activated: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ActiveStep {
+    pub order: u32,
+    pub provider: String,
+    pub channel: Option<&'static str>,
+}
+
+fn channel_name(channel: Channel) -> &'static str {
+    match channel {
+        Channel::Mail => "mail",
+        Channel::Sms => "sms",
     }
 }
 

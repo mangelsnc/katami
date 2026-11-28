@@ -1,0 +1,180 @@
+{
+  "id": "T-094",
+  "title": "Serve a vault's documents to the owner's session once its password opens it, and destroy a vault with its destruction key",
+  "why": "ADR 0015 makes adding, listing, reading and deleting a vault's documents need the vault password, with the unwrapped data key held for the owner's session only and dropped on logout or after inactivity, and makes destruction need the login and the destruction key alone. The store does all of it (T-023, T-024), but nothing over HTTP reaches it, so the vault screens (T-029) have nothing to call.",
+  "scope": {
+    "in": [
+      "Owner endpoints, all behind the login session (401 'no session' without one, as /api/owner/vaults answers): POST /api/owner/vaults/{id}/open with {\"password\"} answers 204 and holds the vault's data key for that session; GET /api/owner/vaults/{id}/documents answers [{\"id\",\"title\"}]; POST /api/owner/vaults/{id}/documents with {\"title\",\"body\"} answers 201 {\"id\"}; GET /api/owner/vaults/{id}/documents/{document} answers {\"id\",\"title\",\"body\"}; DELETE /api/owner/vaults/{id}/documents/{document} answers 204; POST /api/owner/vaults/{id}/destroy with {\"destruction_key\"} answers 204. T-029 builds its api.ts on exactly these routes and shapes",
+      "One refusal for a vault that did not open: a wrong password, an altered wrapped key, and a document request on a vault this session has not opened (or whose key was dropped) all answer 403 with byte-identical bodies. An unknown vault id answers 404 as the vault endpoints already do; an unknown document id in an opened vault answers 404",
+      "The opened vaults live in a new module crates/server/src/open_vaults.rs, exported from lib.rs as eternia_server::open_vaults: the data key (eternia_store's DataKey, which zeroizes on drop) is held per session token and vault id, never the vault password, and is dropped on logout, on a successful destroy of that vault, and once VAULT_IDLE has passed since that vault's last document request in that session. The constant is declared exactly as 'pub const VAULT_IDLE: Duration = Duration::from_secs(900);' and the idle check reads the instance's Clock, so a test moves it with PinnedClock",
+      "Writes to a vault are serialised: adding and deleting a document and destroying a vault run under one lock held by the Instance, so two adds cannot overwrite each other's bundle and an add that loses the race to a destroy answers 404 instead of writing the bundle back. Open takes the same lock only to hold the key, and holds it only if the vault still exists at that moment, so a key unwrapped just before a destroy is not stored after it; the Argon2id unwrap itself stays outside the lock",
+      "Instance::open_vaults becomes pub, so the integration tests observe the map the router uses. The two calls that drop keys stay written exactly as 'instance.open_vaults.close_session(&token);' in logout in crates/server/src/router.rs and 'instance.open_vaults().close_vault(&id);' in destroy_vault in crates/server/src/vaults.rs, each once: criteria 3 and 9 remove them by that text",
+      "Store operations over an already unwrapped DataKey (list, read, add, delete) in crates/store, so a held key is used without the password; the password-taking functions stay, written on top of them",
+      "Destruction takes the login and the destruction key only: no vault password, and the vault need not be opened in the session (ADR 0015, 'Losing the vault password')",
+      "Rust tests in crates/server/tests/documents.rs"
+    ],
+    "out": [
+      "Screens, api.ts and catalogue strings: T-029",
+      "Recovering a lost vault password or destruction key",
+      "Editing a document in place, non-text files, a date on a document (a change to the sealed format in crates/core)",
+      "Throttling vault password or destruction key attempts: both are 175 random bits (ADR 0015), unlike the login a person chose",
+      "Expiring the login session itself, which never expires today: a separate concern from the vault key",
+      "A background sweep of expired keys: an expired key is refused at its next use, and removed whenever the map is next touched. Wiping it from memory at the exact moment it expires is not claimed",
+      "Unlock: T-034",
+      "Closing an already-open vault when a later open of it fails: a wrong password changes nothing for a session that already holds the key, since that session already reads the vault",
+      "Rewording store errors that repeat the id from the URL ('no vault with id ...'): the id is the caller's own input, behind the login, returned as a JSON string; T-029 renders it as text, never as HTML",
+      "Atomic file writes (temp file and rename) against a reader in another process: within the instance the lock is what serialises writers"
+    ]
+  },
+  "dod": [
+    {
+      "check": "Opening a vault with a wrong password, and opening one whose stored wrapped_data_key was altered with the right password, answer 403 with byte-identical bodies; after either, listing that vault's documents in the same session is refused with the same 403 and body",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents open_vault_with_wrong_password_fails_opaquely -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "In an opened vault, a document whose title is non-ASCII and whose body holds '\\n\\n', '\\r\\n' and trailing spaces is added (201 with an id), listed with that id and title, and read back with title and body byte for byte",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents add_then_read_document_unchanged -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Logging out through the router drops the held key: in logout_drops_the_vault_key, after a login, opening the vault and a read answering 200, eternia_server's Instance::open_vaults().key(token, vault id) is Some for that session's token (taken from its cookie); after POST /api/logout through the router it is None for that same token; a fresh login's read is refused with the not-opened 403, and succeeds after reopening with the password. The test fails when the logout handler no longer calls close_session (the line is removed from crates/server/src/router.rs and the test must fail, not fail to build; restored afterwards)",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents logout_drops_the_vault_key -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && b=$(mktemp) && cp crates/server/src/router.rs \"$b\" && python3 -c \"p='crates/server/src/router.rs';s=open(p).read();k='instance.open_vaults.close_session(&token);';assert s.count(k)==1,'mutation did not apply: the call is not written as specified';m=s.replace(k,'');assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test documents logout_drops_the_vault_key -- --exact 2>&1); cp \"$b\" crates/server/src/router.rs; rm -f \"$b\"; echo \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
+    },
+    {
+      "check": "The vault key slides on use and expires on idleness, read from VAULT_IDLE: with PinnedClock, a read after VAULT_IDLE minus one second succeeds, a second read VAULT_IDLE minus one second after that succeeds, and a read VAULT_IDLE after that is refused with the not-opened 403",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents an_opened_vault_closes_after_inactivity -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The inactivity test follows the constant rather than a number of its own: with VAULT_IDLE changed to 300 seconds in crates/server/src/open_vaults.rs it still passes (restored afterwards)",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents an_opened_vault_closes_after_inactivity -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && b=$(mktemp) && cp crates/server/src/open_vaults.rs \"$b\" && python3 -c \"p='crates/server/src/open_vaults.rs';s=open(p).read();k='pub const VAULT_IDLE: Duration = Duration::from_secs(900);';assert s.count(k)==1,'mutation did not apply: VAULT_IDLE is not declared as specified';m=s.replace(k,'pub const VAULT_IDLE: Duration = Duration::from_secs(300);');assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test documents an_opened_vault_closes_after_inactivity -- --exact 2>&1); cp \"$b\" crates/server/src/open_vaults.rs; rm -f \"$b\"; echo \"$out\" | grep -q 'test result: ok. 1 passed'; }"
+    },
+    {
+      "check": "A vault opened in one login session is not open in another: a second login's read of its document is refused with the not-opened 403 while the first session still reads it",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents an_opened_vault_is_open_only_in_its_session -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Without the vault opened in this session, listing, reading, adding and deleting are each refused with the same 403 and body as a wrong password; after the vault is opened the document is still there and is the only one, so the refused add added nothing",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents document_endpoints_need_the_open_vault -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Destroying with a wrong destruction key is refused and leaves the vault listed with its document readable after opening; the right key, in a session that never opened the vault and with no vault password sent, answers 204, removes the vault from the listing and leaves no file of it in the data directory",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents destroy_requires_destruction_key -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Destroying through the router drops the held key: in destroying_drops_the_held_key, a session opens the vault and Instance::open_vaults().key(token, vault id) is Some; after POST /api/owner/vaults/{id}/destroy with the right key answers 204 through the router, key(token, vault id) is None for that same token, a read answers 404 or 403 and never 200, and reopening answers 404. The test fails when destroy_vault no longer calls close_vault (the line is removed from crates/server/src/vaults.rs and the test must fail, not fail to build; restored afterwards)",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents destroying_drops_the_held_key -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && b=$(mktemp) && cp crates/server/src/vaults.rs \"$b\" && python3 -c \"p='crates/server/src/vaults.rs';s=open(p).read();k='instance.open_vaults().close_vault(&id);';assert s.count(k)==1,'mutation did not apply: the call is not written as specified';m=s.replace(k,'');assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test documents destroying_drops_the_held_key -- --exact 2>&1); cp \"$b\" crates/server/src/vaults.rs; rm -f \"$b\"; echo \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
+    },
+    {
+      "check": "Without a login session, each of the six new routes answers 401 with the same body as GET /api/owner/vaults without one, and none of them touches the data directory (the vault's files are byte-identical afterwards)",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents document_and_destroy_endpoints_require_session -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Concurrent adds to one vault lose nothing: on a multi-threaded runtime (#[tokio::test(flavor = \"multi_thread\", worker_threads = 4)]), at least 32 adds to one opened vault spawned at once each answer 201, and the listing afterwards holds exactly those ids, all distinct",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents concurrent_adds_lose_no_document -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "An add racing a destroy never brings the vault back: on a multi-threaded runtime, in each of at least 20 rounds a vault is created and opened, then at least 8 adds and its destroy are spawned at once; the destroy answers 204, every add answers 201 or 404, and afterwards no file whose path contains the vault's id is left in the data directory",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents an_add_racing_a_destroy_leaves_no_file -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make verify T=T-094",
+      "expect": "before the work: criteria 1-12 fail (crates/server/tests/documents.rs and open_vaults.rs do not exist), 13 passes. After: 13 pass, 0 fail"
+    },
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-server --test documents",
+      "expect": "after the work: every test of the file runs and passes; the run takes seconds, not minutes, because a held key spares an Argon2id derivation per request"
+    },
+    {
+      "step": "read crates/server/src/open_vaults.rs",
+      "expect": "after the work: the map holds DataKey values keyed by session and vault, with no field or argument that keeps a vault password"
+    }
+  ],
+  "depends_on": [
+    "T-024"
+  ],
+  "adr": [
+    "0015",
+    "0019"
+  ],
+  "estimate_h": 4,
+  "notes": "Split out of T-029 on 2026-11-09: the endpoints and the vault screens together no longer fit one session. T-029 keeps the screens and depends on this task.\n\nAssumption, not an owner decision: ADR 0015 says the key is dropped 'after inactivity' without a figure. 900 seconds is chosen as a sensible default, matching the login throttle's window; changing it is a one-line change to VAULT_IDLE, and criterion 5 makes sure the tests follow it.\n\nWhy 403 and not 401: the frontend has to tell 'log in again' (401, no session) from 'ask for the vault password again' (403, the vault is not open in this session). A wrong password and a not-opened vault share the 403 so that a caller learns nothing more than 'the vault did not open'.\n\nEvery cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Concurrency: touches crates/server and crates/store only; it can run beside a task confined to web/ in its own worktree (ADR 0013), but not beside T-029, which depends on it.\n\nCriteria 3 and 9 were rewritten after the first review (2026-11-09): through HTTP alone a dropped key cannot be told from a kept one, because a fresh login has a new token and a destroyed vault answers 404 before its key is looked up. So each test reads the instance's map after going through the router, and each criterion removes the one call that drops the key and requires the test to fail. A test that calls OpenVaults::close_session or close_vault directly does not satisfy them.\n\nCriteria 10 and 11 detect a missing lock with high probability, not with certainty: a race cannot be forced from outside the store. The verifier should probe them by removing the lock and running each test a few times. The open-versus-destroy window in the lock scope item is held by no criterion, because the Argon2id unwrap cannot be paused from a test; the verifier reads it in open_vault.",
+  "log": [
+    {
+      "ts": "2026-11-09T08:01:10Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Split from T-029 while preparing it: the endpoints, the session-held data key and the destroy route, with their Rust criteria (T-029's former 1-4 and 10, sharpened, plus inactivity, session binding, the key dropped on destroy and the login gate). T-029 keeps the screens."
+    },
+    {
+      "ts": "2026-11-09T08:17:12Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "make verify T=T-094 before the work: 1 pass (make check), 10 fail; crates/server/tests/documents.rs and open_vaults.rs do not exist. Readied: T-024 is done."
+    },
+    {
+      "ts": "2026-11-09T08:17:13Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-09T08:21:38Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-09T08:40:27Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "Implemented: crates/server/src/open_vaults.rs (OpenVaults, VAULT_IDLE=900s, keyed by session token and vault id, expired entries removed on every touch; logout and destroy drop keys), crates/server/src/documents.rs (list/add/read/delete over the held key), open and destroy in vaults.rs, an OwnerSession extractor that runs before the body so every owner route answers 401 first. Store: list/read/add/delete_document_with over a DataKey, password versions now delegate; new Error::UnknownDocument so an unknown document in an opened vault is 404 (password-path delete of a missing id now returns it instead of Opaque); Store::record and Store::bundle refuse an id that is not hex, since it becomes a file path (test an_id_that_is_not_a_vault_id_names_no_file). Wrong destruction key answers 403 with its own message. Not observable over HTTP, and the DoD as written cannot tell: after logout a new login is a new token, and after destroy the vault is unknown, so criteria 3 and 9 would pass even if the keys stayed in the map. Added closing_a_session_or_a_vault_drops_its_keys in tests/documents.rs, which drives OpenVaults directly. Mutation probes: dropping the last_used refresh and doubling the idle bound each fail an_opened_vault_closes_after_inactivity. The vault password in the open request body is a plain String and is not zeroized after use. make verify: 11/11 pass."
+    },
+    {
+      "ts": "2026-11-09T08:40:27Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-09T09:04:26Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "Criteria 3 (logout_drops_the_vault_key) and 9 (destroying_drops_the_held_key) cannot see whether the held key is dropped: after a fresh login the token is new, and a destroyed vault answers 404 from store.record before the key is looked up. Verifier mutations M1 (remove instance.open_vaults.close_session(&token) from logout in router.rs) and M2 (remove instance.open_vaults().close_vault(&id) from destroy_vault in vaults.rs) leave the whole eternia-server suite green. The implementer's extra test closing_a_session_or_a_vault_drops_its_keys only calls OpenVaults::close_session and close_vault directly, so it catches a broken method (M3, M4) but not a missing call. Everything else passed: 11 criteria, mutations M5-M12, path traversal blocked on every route, one identical 403 body, 401 before the body, no leak from UnknownDocument. Needed: a DoD that holds the property, e.g. log out or destroy through the router and then ask the instance's map directly (Instance::open_vaults is pub(crate) today) that key(old_token, id) and key(token, destroyed_id) are None."
+    },
+    {
+      "ts": "2026-11-09T09:15:35Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Criteria 3 and 9 rewritten after the verifier's return: each test now reads Instance::open_vaults() (to become pub) after logout or destroy through the router, and each criterion removes the dropping call by its exact text and requires the test to fail. Verifier findings: (a) unserialised add/delete/destroy is in scope now, with criteria 10 and 11 (concurrent adds lose nothing; an add racing a destroy leaves no file); (b) open-versus-destroy is covered by the same lock in scope, held by no criterion; (c) a wrong password leaving an already-open vault open, and (d) error messages repeating the URL id, are accepted and recorded in scope.out. make verify before the rework: 9 pass, 4 fail (3, 9, 10, 11)."
+    },
+    {
+      "ts": "2026-11-09T09:16:16Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-09T09:34:41Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "Rework after the return. Instance::open_vaults is pub; logout_drops_the_vault_key and destroying_drops_the_held_key now read Instance::open_vaults().key(token, id) after logout or destroy through the router (token taken from the cookie), and both dropping calls stay written exactly as the DoD quotes. The Instance holds a write lock (Instance::writes, a Mutex<()> that tolerates poisoning because it guards order, not data); add, delete and destroy run under it, and an add that loses to a destroy answers 404 from the record check. Open unwraps with Argon2id outside the lock, then takes the lock and holds the key only if the record still exists, otherwise 404. Removed closing_a_session_or_a_vault_drops_its_keys, which the router-level criteria now cover. Added concurrent_adds_lose_no_document (32 adds, multi_thread) and an_add_racing_a_destroy_leaves_no_file (20 rounds, 8 adds plus a destroy). Own mutation probes: removing the lock from add and delete fails both new tests; removing it from destroy alone fails the race test. Not done or not claimed: list and read take no lock, so a read concurrent with a write in the same instance could see a partly written bundle and answer 500 (only writers are serialised, as the scope says); no criterion holds the open-versus-destroy check, which no test exercises; the race test makes the documents suite slow (about 190 s in the debug profile, mostly Argon2id across 20 create+open rounds). make verify: 13/13 pass."
+    },
+    {
+      "ts": "2026-11-09T09:34:41Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-09T10:16:38Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
+    }
+  ]
+}

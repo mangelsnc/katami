@@ -28,10 +28,10 @@ echo "work in progress" > "$tree/UNCOMMITTED-$$.txt"
 
 # The main tree's caches must outlive the refusal, so they have to exist
 # before it. These are the real volumes: the check creates them only if a
-# previous build has not.
-for suffix in cargo-registry npm-cache target-cache; do
-  docker volume create "eternia_${suffix}" >/dev/null
-done
+# previous build has not, and labelled as Compose would, because Compose skips
+# an unlabelled volume and a teardown wrongly aimed at `eternia` would then
+# pass unnoticed.
+bash scripts/compose_volume.sh eternia cargo-registry npm-cache target-cache
 
 status=0
 make --no-print-directory worktree-clean "N=$name" >/dev/null 2>&1 || status=$?

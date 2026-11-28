@@ -97,6 +97,24 @@
       "agent": "planner",
       "action": "note",
       "note": "Flagged while applying the owner's standing rule of 2026-11-07 (Q-040, ADR 0021 amendment) that no DoD criterion asserts over documentation prose. This task carries a criterion that reads prose; the owner ruled only on T-063's and T-036's, so nothing here is changed. See the Q-040 SURVEY paragraph in notes for what the next planner must settle before readying it."
+    },
+    {
+      "ts": "2026-11-07T10:42:09Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "ADR 0026 (proposed), disagreement row 5: the owner-console login board (Main.dc.html) and the login copy T-079 adopts tell the owner the username and password are in the instance's configuration file, and to open that file if they forget. Both become false when this task makes the file's copy an initial credential replaced by a hash; revising those catalogue strings in both languages belongs here."
+    },
+    {
+      "ts": "2026-11-07T11:38:23Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered after merging upstream 6ec64b7, which took ADR 0025 (native binaries, rejected) and Q-038 to Q-041: the design ADR is now 0026 (docs/adr/0026-design-artifacts-are-the-visual-authority.md) and its questions Q-038..Q-045 are now Q-042..Q-049, in the adr list, notes, design gaps and log references alike. This change's earlier log entries were renumbered as well, since none of them had been committed. Merge with upstream: kept upstream's Q-040 SURVEY paragraph in notes and its log entry, and our log entry on disagreement row 5 (now ADR 0026). No criterion changed on either side."
+    },
+    {
+      "ts": "2026-11-07T11:42:20Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Ids renumbered on the owner's decision (2026-11-07) so they do not collide with the unmerged branch harness-unblock: T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. Every field of this task was updated; earlier log entries are kept as written and must be read through that map. An old T-075, T-077, Q-042 or Q-043 in them means the design and check-in work, never harness-unblock's tasks or questions."
     }
   ]
 }

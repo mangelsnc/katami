@@ -1,0 +1,77 @@
+{
+  "id": "T-095",
+  "title": "Make check-language green again: the documents test's non-ASCII title is Spanish prose",
+  "why": "make check is red on main since T-094 (6bd94d2): check-language (ADR 0010) flags crates/server/tests/documents.rs line 346, let title = \"Cuenta del banco — 漢字 ñ\", whose words are Spanish. The non-ASCII is deliberate (T-094 criterion 2 requires a non-ASCII title), the Spanish words are not. Every task's make check criterion fails until this is fixed, T-029's criterion 23 included.",
+  "scope": {
+    "in": [
+      "Replace the Spanish words of that title in crates/server/tests/documents.rs with English ones, keeping non-ASCII characters in it (for example 'Bank account — 漢字 ñ'), so add_then_read_document_unchanged still proves a non-ASCII title round-trips"
+    ],
+    "out": [
+      "Exempting the file or the line in scripts/check_language.py: the words are prose a newcomer reads, and an English title tests the same thing",
+      "Any other change to the documents test or to the server",
+      "Changes to scripts/check_language.py"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The language check passes on the tree: no Spanish text left in crates/server/tests/documents.rs",
+      "verify": "make check-language"
+    },
+    {
+      "check": "Regression guard: the title in add_then_read_document_unchanged still carries a non-ASCII character, and that test still passes",
+      "verify": "python3 -c \"import re;s=open('crates/server/tests/documents.rs',encoding='utf-8').read();m=re.search(r'let title = \\\"([^\\\"]*)\\\";',s);assert m,'no title literal';assert any(ord(c)>127 for c in m.group(1)),'title is ASCII only'\" && docker compose run --rm dev cargo test -p eternia-server --test documents add_then_read_document_unchanged -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness, design tokens, language and task schema all green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make check-language",
+      "expect": "before the work: 'Spanish text in 1 file(s)' naming documents.rs line 346 and an error. After: it passes silently or with OK"
+    },
+    {
+      "step": "make check",
+      "expect": "after the work: ends without an error"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0010"
+  ],
+  "estimate_h": 0.5,
+  "notes": "Found by the planner on 2026-11-09 while running make verify T=T-029: its make check criterion failed only on this. Small enough to run in the main tree before T-029; T-029 does not declare it as a dependency because only its last criterion needs it, but the implementer of T-029 should expect make check to be red until this lands. Can run concurrently with nothing else in the main tree; it touches one line.",
+  "log": [
+    {
+      "ts": "2026-11-09T11:01:47Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "make check is red on main: check-language flags the Spanish title T-094 added to crates/server/tests/documents.rs. Before the work: criterion 1 fails, criteria 2 (regression guard) passes, 3 fails."
+    },
+    {
+      "ts": "2026-11-09T11:08:43Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-09T11:09:19Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-09T11:16:34Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Replaced the Spanish words of the title in add_then_read_document_unchanged (crates/server/tests/documents.rs:346) with English: 'Bank account — 漢字 ñ', keeping the em dash, CJK and ñ as non-ASCII. No other change. Ran every verify: (1) make check-language prints 'no Spanish text outside task logs', rc 0; (2) the title regex/non-ASCII assertion passes and the exact test reports 'test result: ok. 1 passed'; (3) make check exits 0. Nothing left undone."
+    },
+    {
+      "ts": "2026-11-09T11:28:58Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
+    }
+  ]
+}
