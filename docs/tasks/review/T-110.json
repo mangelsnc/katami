@@ -83,6 +83,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "The unlock form carries its own class unlock-form (grid, gap var(--space-5), tokens only, in web/src/style.css) instead of et-unlock, so it no longer nests the page column's class and shrinks to an input's intrinsic width. bundle.css untouched. Added unlock_key_fields_span_the_column to web/src/unlock-page.test.ts; it failed before the fix. make verify: criteria 1, 2, 4 pass (make check green). Not done: criterion 3 is the owner's; jsdom computes no widths, so the rendered width at 1280px and phone, light and dark, has not been seen by me in a browser."
+    },
+    {
+      "ts": "2026-11-28T21:04:02Z",
+      "agent": "verifier",
+      "action": "note",
+      "note": "Verified: 3 pass, 0 fail, 1 manual open (criterion 3, the owner's; task stays in review). make verify T=T-110: 1 OK, 2 OK, 4 OK (make check green, design tokens OK). DoD identical to the planner's. Probes in a scratch worktree: restoring class=et-unlock statically on the form kills the test; dropping et-input from the inputs kills it. Two shrinkings survive it, as expected since it checks classes not widths: max-width plus margin 0 auto added to .unlock-form, and an inline justify-self center on the form. That gap is covered only by criterion 3. The new .unlock-form rule keeps display grid and gap var(--space-5) from the old .et-unlock rule, tokens only; bundle.css untouched; the only other et-unlock is the page section itself. Diff touches only UnlockPage.vue, style.css, the test and the task file."
     }
   ]
 }
