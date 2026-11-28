@@ -1,0 +1,124 @@
+{
+  "id": "T-090",
+  "title": "Answer a check-in with the date the next request goes out",
+  "why": "The CheckIn artboard and the Dashboard artboard both tell the owner, right after a check-in, when the next request goes out: it is what turns 'something happened' into 'nothing more to do until then'. The server cannot say it today: POST /api/check-in/{token} and POST /api/owner/check-in answer only a message. The schedule that knows the date already exists as a pure function (T-031, T-061); the answer just does not carry it.",
+  "scope": {
+    "in": [
+      "Both check-in POSTs, on success, carry next_request_at: the instant, in RFC 3339 UTC, at which the pure schedule sends the first step of the cycle the check-in just started",
+      "Computed by calling the existing schedule (schedule::next_due, or Switch::next_due) on the stored state after the check-in is recorded, never re-derived arithmetically in the handler",
+      "Refusals (410 for an unusable token, 401 without a session, 404 with no pipeline, 500 when the check-in could not be recorded) carry no date",
+      "GET /api/check-in/{token} unchanged: it discloses no date and no field but the message",
+      "Rust tests in crates/server/tests/check_in.rs under a pinned clock"
+    ],
+    "out": [
+      "Any frontend change: T-091 reads the field",
+      "Showing the last check-in anywhere on the token page",
+      "The owner state endpoint (last check-in, step, next send, undelivered): T-037",
+      "What a duress code answers: it must keep its answer identical to a confirmation's, next_request_at included (ADR 0023 clause 7.2)"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A token check-in at a pinned instant answers 200 with next_request_at equal to that instant plus the first step's configured frequency, pinned as a literal RFC 3339 string the test spells out rather than recomputed from the config",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in token_check_in_reports_when_the_next_request_goes_out -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The dashboard check-in answers the same field, computed the same way, pinned to its own literal instant",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in owner_check_in_reports_when_the_next_request_goes_out -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A check-in during a final grace period reports the next request of the fresh cycle it starts, not the end of the grace",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in a_check_in_during_the_final_grace_reports_the_fresh_cycle -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A refused check-in (spent token, no session) carries no next_request_at",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in a_refused_check_in_reports_no_date -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Reading a check-in link still answers only whether it is usable: its body has no date-shaped value and no field but the message, so a link holder learns nothing about the cycle from the GET",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in reading_a_check_in_link_discloses_no_date -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The date really comes through the schedule and is not re-derived in the handler: breaking the first-step arithmetic inside schedule::next_due moves what the token check-in reports, so criterion 1's test fails. A handler computing now + frequency on its own would survive this and must not",
+      "verify": "cp crates/server/src/schedule.rs /tmp/t90a.bak && python3 -c \"p='crates/server/src/schedule.rs';s=open(p).read();m=s.replace('let expiry = state.grace_since.map_or(first_attempt, |since| since) + grace;','let first_attempt = first_attempt + Duration::from_secs(86400);\\n    let expiry = state.grace_since.map_or(first_attempt, |since| since) + grace;',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-server --test check_in token_check_in_reports_when_the_next_request_goes_out -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t90a.bak crates/server/src/schedule.rs; test $rc -ne 0"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green. Run from the main tree: check-isolation asserts the main tree's Compose project is exactly 'eternia' and fails by construction inside a worktree",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make run with the outbox provider, open the newest check-in link from the outbox, then in another terminal: curl -s -X POST http://localhost:<port>/api/check-in/<token>",
+      "expect": "after the work: {\"message\":\"checked in\",\"next_request_at\":\"2026-...Z\"} with a date one first-step frequency ahead of now"
+    },
+    {
+      "step": "repeat the same curl",
+      "expect": "410 with the unusable message and no next_request_at"
+    },
+    {
+      "step": "curl -s http://localhost:<port>/api/check-in/<a fresh token>",
+      "expect": "only a message field: no date anywhere in the body"
+    },
+    {
+      "step": "make verify T=T-090, from the main tree",
+      "expect": "after the work: 7 pass, 0 fail"
+    }
+  ],
+  "adr": [
+    "0016",
+    "0023"
+  ],
+  "estimate_h": 3,
+  "notes": "Source: the CheckIn and Dashboard artboards both tell the owner when the next request goes out; the server's two check-in POSTs answer only a message. Confirmed against this tree on 2026-11-27 by reading crates/server/src/check_in_routes.rs: inspect_check_in, accept_check_in, owner_check_in and checked_in() all answer a Status carrying only `message`. The schedule is already there: schedule::next_due(config, state) and the thin wrapper Switch::next_due(now), with SwitchState::after_check_in(now) giving the post-check-in state. With the check_in.rs test fixture (step 1: frequency 5d, gracePeriod 10d, reminders [2d]) next_due right after a check-in is step_since + 5d: grace_since and last_attempt are both None, so no reminder is due and expiry sits at 15d. Pin that instant as a literal in the test rather than recomputing it from the config, so no refactor can move both sides together. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Criterion 6 mutates schedule.rs in place: run it in a scratch worktree, never a shared one, and never background a command while it is applied. Concurrency: crates/server only; it must not run beside any task that edits check_in.rs or schedule.rs.",
+  "log": [
+    {
+      "ts": "2026-11-07T10:40:10Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created after confirming the gap between the check-in artboards and the API: the confirmation returns no date. Server half only; T-082 shows it."
+    },
+    {
+      "ts": "2026-11-07T11:05:07Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-046 answered 2026-11-07 by the owner: the check-in page does not show the last check-in. scope.in and scope.out now state the decision; criterion 5's check names it as the guard of that decision. Commands unchanged."
+    },
+    {
+      "ts": "2026-11-07T11:38:22Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered after merging upstream 6ec64b7, which took ADR 0025 (native binaries, rejected) and Q-038 to Q-041: the design ADR is now 0026 (docs/adr/0026-design-artifacts-are-the-visual-authority.md) and its questions Q-038..Q-045 are now Q-042..Q-049, in the adr list, notes, design gaps and log references alike. This change's earlier log entries were renumbered as well, since none of them had been committed."
+    },
+    {
+      "ts": "2026-11-07T11:42:18Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered from T-081 to T-090 on the owner's decision (2026-11-07): the unmerged branch harness-unblock already uses T-075, T-077, Q-042 and Q-043 for other work. Nothing of this task had been committed, so this is a rename, not a supersession; the id, file name and every field were updated. Earlier log entries are kept as written and still carry the old ids: read them through the map T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. An old T-075, T-077, Q-042 or Q-043 in those entries means this design and check-in work, never harness-unblock's tasks or questions."
+    },
+    {
+      "ts": "2026-11-27T16:15:19Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Reviewed the DoD against this tree before readying it. The task was written against a branch that this tree does not contain, so three things were corrected. First, a mutation probe was added as criterion 6: nothing in the DoD forced the date to come through the schedule, and a handler hardcoding now + frequency would have passed all five tests while violating the scope line that forbids re-deriving it. The probe shifts the first-step arithmetic inside next_due by a day and requires criterion 1's test to fail; it carries the assert m != s guard, and its target string was checked to occur exactly once in crates/server/src/schedule.rs on this date. Second, criterion 5 cited a question id and a design ADR that do not exist here; the criterion keeps the same demand -- the GET discloses no date and no field but the message -- stated as the property itself instead of by reference, and the ADR list drops the one that is absent. Third, criteria 1 and 2 now require the expected instant to be pinned as a literal, because a test that recomputes the date from the configuration compares the implementation against itself and a relative guard like that has been walked through here before. No criterion asserts over documentation prose (ADR 0021). make verify was run before any of this and reported 0 pass, 6 fail, so the task is not stale. Criterion 7's make check cannot pass inside a worktree: check-isolation asserts the main tree's Compose project name is exactly 'eternia', which is false wherever ETERNIA_PROJECT is set; the criterion now says to run it from the main tree."
+    },
+    {
+      "ts": "2026-11-27T16:23:19Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T16:24:40Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T16:29:10Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": ""
+    }
+  ]
+}
