@@ -107,6 +107,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "The three 'caja fuerte' in notices/es.json and the es-notice fixture are now 'bóveda' (subject, 'creó una bóveda llamada', 'cuando se creó la bóveda'); the group sentence now reads 'tienen que introducir sus piezas', with every 'tú' to the one heir kept. Added spanish_notice_calls_the_vault_boveda and spanish_notice_addresses_the_heirs_as_ustedes to tests/activation.rs. make verify: 8 pass, 0 fail, 2 manual; make check green. Not done: criteria 8 and 9 are the owner's wording judgement and remain open."
+    },
+    {
+      "ts": "2026-11-28T20:19:24Z",
+      "agent": "verifier",
+      "action": "note",
+      "note": "Verified at c8ba666: make verify 8 pass, 0 fail, 2 manual; make check green (criterion 10). Every automated criterion passes; criteria 8 and 9 are the owner's and stay open, so the task stays in review. DoD unchanged since the planner's last edit (only the log was appended). Scope.out respected: en.json and docs/guia-usuario.html untouched. Probes in a scratch worktree: the pinned fixture fails heir_notice_uses_configured_language and heir_notice_subject_says_ready_not_opened when its subject alone says 'caja fuerte'; the register test catches 'vuestras'. Gap for the planner: the register test lists only the words of scope.in, so 'debéis introducir cada uno su pieza' plus 'decídselo al resto' passes it (both notice tests ok); only the word-for-word fixture pin stops that, and only if the fixture is not edited alongside. manual_check step 1 expects 'before 1 and 3' for caja fuerte; the actual before count for es.json is 2 (subject and body are separate lines), after is 0 and 0 as stated. Remaining 'caja fuerte' in the tree: only docs/guia-usuario.html:715 (a physical safe, out of scope). Remaining vosotros: docs/guia-usuario.html:728, a quoted line from the owner to her family in the guide, not heir-facing UI text."
     }
   ]
 }
