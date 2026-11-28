@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use axum::body::Body;
@@ -88,6 +88,7 @@ impl ProviderSet for AcceptAll {
 }
 
 async fn send(instance: &Arc<Instance>, request: Request<Body>) -> Response {
+    captured();
     router(Arc::clone(instance))
         .oneshot(request)
         .await
@@ -156,6 +157,7 @@ struct Fixture {
 
 impl Fixture {
     async fn new() -> Self {
+        captured();
         let directory = tempfile::tempdir().expect("a temporary data directory");
         let clock = Arc::new(PinnedClock::default());
         clock.advance(days(100));
@@ -788,19 +790,29 @@ impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Captured {
     }
 }
 
+/// Process-wide and installed before any request: a thread-scoped subscriber
+/// misses events emitted on other threads.
+fn captured() -> &'static Captured {
+    static CAPTURED: OnceLock<Captured> = OnceLock::new();
+    CAPTURED.get_or_init(|| {
+        let captured = Captured::default();
+        tracing::subscriber::set_global_default(
+            tracing_subscriber::fmt()
+                .with_max_level(tracing::Level::TRACE)
+                .with_writer(captured.clone())
+                .finish(),
+        )
+        .expect("no other subscriber is installed in this test binary");
+        captured
+    })
+}
+
 #[tokio::test]
 async fn unlock_inputs_never_reach_the_log() {
     let fixture = Fixture::new().await;
     let vault = fixture.vault("Papers").await;
     fixture.add_documents(&vault, &DOCUMENTS);
     fixture.activate();
-
-    let captured = Captured::default();
-    let subscriber = tracing_subscriber::fmt()
-        .with_max_level(tracing::Level::TRACE)
-        .with_writer(captured.clone())
-        .finish();
-    let _guard = tracing::subscriber::set_default(subscriber);
 
     let texts: Vec<String> = vault
         .shares
@@ -824,7 +836,7 @@ async fn unlock_inputs_never_reach_the_log() {
     .await;
     assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
 
-    let log = captured.text();
+    let log = captured().text();
     assert!(
         log.contains("unlock: a vault was opened"),
         "the capture holds the unlock's own event, so an empty one cannot pass:\n{log}"

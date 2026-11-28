@@ -66,6 +66,42 @@
       "agent": "planner",
       "action": "readied",
       "note": "Executable now: no dependencies. Criterion 3 probed on 2026-11-27 against today's code: the spawned-thread mutation compiles and unlock_inputs_never_reach_the_log passes under it; criterion 2 fails on the set_default calls. Run after T-100, both edit unlock.rs."
+    },
+    {
+      "ts": "2026-11-27T21:48:03Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T22:11:37Z",
+      "agent": "implementer",
+      "action": "blocked",
+      "note": "Code done; criteria 1, 2, 3 pass. Criterion 4 (make check) fails only on validate-tasks (also reached through test-harness 'the repo tasks validate'): local branch heir-unlock (open PR #24, created 2026-11-27 21:53 UTC from efe9bc2) holds its own docs/tasks/ready/T-101.json, added independently of main since their merge base 1d098a7, so any state change of T-101 on main reads as two branches owning one id (ADR 0006). The same will hit T-102 and T-103. fmt, lint, Rust and frontend tests, check-language, check-adr-index, check-install-path, check-isolation and check-design-tokens all pass. Deleting the local heir-unlock branch, reconciling PR #24 with main, or changing the cross-branch check in scripts/tasks.py is not this task's decision. Once resolved, rerun make verify T=T-101 and submit unchanged. Own probes: a spawned-thread debug event logging the login credentials makes request_bodies_never_reach_the_log fail with 'the log carries'; the unlock binary at --test-threads=32 passed 9/9 twice."
+    },
+    {
+      "ts": "2026-11-27T22:12:42Z",
+      "agent": "planner",
+      "action": "unblocked",
+      "note": "Blocker cleared on 2026-11-27: the diverging T-101.json came from the local branch heir-unlock, a copy of main pushed to origin for PR #24 and created from efe9bc2, which shares only 1d098a7 with main. The orchestrator deleted the local copy (origin/heir-unlock and PR #24 remain; the cross-branch check reads local branches only), and make validate-tasks now reports 96 valid tasks with no problems. No change to the task's DoD or code: rerun make verify T=T-101 and submit. The false positive itself is tracked as T-104."
+    },
+    {
+      "ts": "2026-11-27T22:14:34Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T22:21:28Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Rerun after the blocker cleared, no code change since a4846ac: make verify T=T-101 reports 4 pass, 0 fail, including make check (validate-tasks green now that the local heir-unlock copy is gone). Not done: nothing outstanding in scope; the cross-branch check's false positive is T-104."
+    },
+    {
+      "ts": "2026-11-27T22:33:12Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }
