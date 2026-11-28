@@ -1,5 +1,5 @@
 {
-  "id": "T-104",
+  "id": "T-106",
   "title": "The cross-branch id check treats a task copied to another branch as the same task, not as a reused id",
   "why": "branch_conflicts in scripts/tasks.py reports a T-NNN.json as two tasks under one id when both the working tree and a local branch changed it from the merge base's version. When the id did not exist at the merge base, the common version is empty, so any later difference reads as a conflict. That is exactly what a copy of main's history produces: a branch rebuilt from main's commits for a pull request (so it shares an older merge base with main) carries the same task file byte for byte, and the first state transition of that task on main makes make validate-tasks, and through it make check and the harness test 'the repo tasks validate', fail. On 2026-11-27 this blocked T-101 with all its own work done: the local branch heir-unlock, a copy pushed for PR #24 sharing only 1d098a7 with main, held the ready copy of T-101 while main moved it. The same would have hit T-102 and T-103, and recurs every time a pull-request branch is a copy rather than an ancestor. The check exists for a real hazard (ADR 0006: two different tasks behind one id), so the fix must keep reporting that while recognising a copy.",
   "scope": {
@@ -56,7 +56,7 @@
   ],
   "manual_check": [
     {
-      "step": "make verify T=T-104",
+      "step": "make verify T=T-106",
       "expect": "after the work: 9 pass, 0 fail; git status shows scripts/tasks.py unchanged by criteria 5 to 8, which mutate it and restore it"
     },
     {
@@ -137,6 +137,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-11-28T13:49:20Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered from T-104 to T-106. A different task, the teardown of a throwaway project's volumes, was published on origin/main as T-104 (renumbered there from T-097 in 4a038ea) while this one existed only on the local main and had never been pushed, so two tasks held one id (ADR 0006). The published id wins. T-106 was confirmed free in origin/main and in every local and remote branch at the time of renumbering; T-105 is the highest id locally and T-104 the highest on origin/main. Earlier log entries in this file and in T-101 that say T-104 refer to this task. Same root cause as before: make next-task reads only the current branch's tree (T-044)."
     }
   ]
 }
