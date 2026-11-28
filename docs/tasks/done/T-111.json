@@ -64,6 +64,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "Replaced the two heir-notice subject literals in crates/server/tests/pipeline_config.rs (outbox_provider_writes_one_file_per_message, the_outbox_is_readable_by_its_owner_alone) with the real English subject from crates/server/notices/en.json, 'Eternia: a vault is ready for you to open'. No assertions or catalogues touched. make verify: 4 pass, 0 fail, 0 manual (criterion 4 is make check, green). Nothing left undone."
+    },
+    {
+      "ts": "2026-11-28T21:21:18Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": "Verified at 49526f4: make verify 4 pass, 0 fail, 0 manual; criterion 4 (make check) green. DoD identical to the planner's (29bc0ef, every field but log). Diff touches only the two subject literals in crates/server/tests/pipeline_config.rs; assertions and notices/*.json untouched (scope.out holds). New literal equals en.json subject byte for byte. Probe in a scratch worktree (removed): restoring the old literal makes criterion 1 fail. Gaps for the planner: criterion 1's regex misses 'vault is now open for you', 'vault was opened for you' and double spaces; criteria 2 and 3 do not assert the subject at all (regression guards only), and the fixture copies the catalogue's subject rather than reading it, so it can drift from en.json silently. No other heir-facing claim that a vault is open found under crates/ or web/src in English or Spanish."
     }
   ]
 }
