@@ -44,33 +44,91 @@ echo "docker $*" >> "$STUB_LOG"
 STUB
 chmod +x "$stub/docker"
 
-for project in eternia "" cryptografree eternia_target-cache ETERNIA; do
+failed=0
+
+# The metacharacter names are the ones that matter most here. The refusal
+# clause is a shell glob, which admits regex metacharacters happily, so a name
+# carrying an alternation once reached volumes outside the asserted project.
+for project in eternia "" cryptografree eternia_target-cache ETERNIA \
+  'eternia-zz|^eternia_DECOY|^qq' 'eternia-.*' 'eternia-a$' 'eternia-[a-z]'; do
   : > "$stub/log"
   if STUB_LOG="$stub/log" PATH="$stub:$PATH" bash "$guard" "$project" >/dev/null 2>&1; then
     echo "FAIL: $guard accepted project '${project:-<empty>}', which is not a throwaway project"
-    exit 1
+    failed=1
   fi
   if [ -s "$stub/log" ]; then
     echo "FAIL: $guard reached docker for project '${project:-<empty>}':"
     cat "$stub/log"
-    exit 1
+    failed=1
   fi
 done
+
+# A volume named like one of the main tree's caches, standing where an
+# injected alternation would reach it. It deliberately belongs to no Compose
+# project: that is the state of the volumes the sweep must never touch.
+decoy="eternia_downguard-decoy-$$"
+trap 'docker volume rm "$decoy" >/dev/null 2>&1 || true; rm -rf "$stub"' EXIT
+docker volume create "$decoy" >/dev/null 2>&1 || true
 
 # ...and a guard that refused everything would pass the loop above while
 # leaving every throwaway project's volumes behind. A real teardown is run
 # here against a project that exists only for this check.
 probe="eternia-guardprobe-$$"
-bash scripts/compose_volume.sh "$probe" target-cache
+
+probe_cleanup() {
+  for suffix in cargo-registry npm-cache target-cache; do
+    docker volume rm "${probe}_${suffix}" >/dev/null 2>&1 || true
+  done
+  docker network rm "${probe}_default" >/dev/null 2>&1 || true
+  docker volume rm "eternia_downguard-decoy-$$" >/dev/null 2>&1 || true
+  rm -rf "$stub"
+}
+trap probe_cleanup EXIT
+
+# `--all-resources` materialises every volume the compose file declares, so all
+# three caches appear under the project and are owned by it -- the state
+# `make worktree` produces, which a volume made by hand does not reproduce.
+#
+# Only `dev` is named, and only its image is absent, so Compose creates no
+# container at all. That matters: a container left in `created` state holds a
+# cache volume and makes the teardown below fail for a reason that is not
+# teardown's. Removing such a container first is not a sound alternative,
+# because the daemon does not return a `created` container through a label
+# filter even though it carries the project label.
+ETERNIA_PROJECT="$probe" docker compose --all-resources up --no-start --no-build dev >/dev/null 2>&1 || true
+
+created=$(docker volume ls --format '{{.Name}}' | grep -cE "^${probe}_" || true)
+if [ "$created" -ne 3 ]; then
+  echo "FAIL: Compose materialised $created of the 3 cache volumes for '$probe'; the teardown below would prove nothing"
+  exit 1
+fi
+
 if ! bash "$guard" "$probe" >/dev/null 2>&1; then
-  docker volume rm "${probe}_target-cache" >/dev/null 2>&1 || true
   echo "FAIL: $guard refused '$probe', a throwaway project it must accept"
-  exit 1
+  failed=1
 fi
-if [ -n "$(docker volume ls -q --filter "name=^${probe}_target-cache$")" ]; then
-  docker volume rm "${probe}_target-cache" >/dev/null 2>&1 || true
-  echo "FAIL: $guard accepted '$probe' but did not remove its volumes"
-  exit 1
+remaining=$(docker volume ls --format '{{.Name}}' | grep -E "^${probe}_" || true)
+if [ -n "$remaining" ]; then
+  echo "FAIL: $guard accepted '$probe' but did not remove its volumes:"
+  echo "$remaining"
+  failed=1
 fi
+
+if ! docker volume ls --format '{{.Name}}' | grep -qxF "$decoy"; then
+  echo "FAIL: tearing down '$probe' destroyed '$decoy', which belongs to no throwaway project"
+  failed=1
+fi
+
+# Run for real, not through the stub: the question is whether a live sweep
+# driven by an injected alternation reaches the decoy. A sweep reduced to a
+# no-op would leave the decoy standing too, so this means something only
+# alongside the removal asserted above.
+bash "$guard" 'eternia-zz|^'"$decoy"'|^qq' >/dev/null 2>&1 || true
+if ! docker volume ls --format '{{.Name}}' | grep -qxF "$decoy"; then
+  echo "FAIL: $guard reached '$decoy' through a project name carrying an alternation"
+  failed=1
+fi
+
+test "$failed" -eq 0 || exit 1
 
 echo "every 'docker compose down' is guarded; the guard refuses the main tree and tears down a throwaway OK"
