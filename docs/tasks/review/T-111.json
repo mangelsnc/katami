@@ -52,6 +52,18 @@
       "agent": "planner",
       "action": "created",
       "note": "Requested by the owner: a stale test literal states the false 'vault is open' claim T-105 removed. Created in ready: no dependencies."
+    },
+    {
+      "ts": "2026-11-28T21:04:30Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-28T21:11:19Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Replaced the two heir-notice subject literals in crates/server/tests/pipeline_config.rs (outbox_provider_writes_one_file_per_message, the_outbox_is_readable_by_its_owner_alone) with the real English subject from crates/server/notices/en.json, 'Eternia: a vault is ready for you to open'. No assertions or catalogues touched. make verify: 4 pass, 0 fail, 0 manual (criterion 4 is make check, green). Nothing left undone."
     }
   ]
 }

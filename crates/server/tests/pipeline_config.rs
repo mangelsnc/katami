@@ -257,7 +257,7 @@ fn outbox_provider_writes_one_file_per_message() {
         },
         Message {
             recipient: "heir@example.org".to_string(),
-            subject: "An Eternia vault is open for you".to_string(),
+            subject: "Eternia: a vault is ready for you to open".to_string(),
             body: "https://eternia.example/unlock/fedcba9876543210".to_string(),
         },
     ];
@@ -299,7 +299,7 @@ fn the_outbox_is_readable_by_its_owner_alone() {
 
     outbox.send(&Message {
         recipient: "heir@example.org".to_string(),
-        subject: "An Eternia vault is open for you".to_string(),
+        subject: "Eternia: a vault is ready for you to open".to_string(),
         body: "https://eternia.example/unlock/fedcba9876543210".to_string(),
     });
 
