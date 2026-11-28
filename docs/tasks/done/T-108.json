@@ -85,6 +85,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "activation::notify_one returns early (heir.email.trim().is_empty(), once) with no provider called. Notified now carries outcome: Outcome { AcceptedBy(provider), RefusedByEveryProvider, NoAddress }; existing tests adapted to it with the same assertions. activation::log_line writes all three lines (accepted and refused texts unchanged); runner::notify logs through it at info/error/warn. New tests heir_without_an_email_is_sent_no_notice and an_heir_without_an_email_is_logged_as_not_notified create the three-heir vault through the store, not POST, so they survive T-109 rejecting blank emails at creation. make verify: 6 pass, 0 fail, 0 manual; make check green. Not done: nothing in scope left open."
+    },
+    {
+      "ts": "2026-11-28T19:58:38Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }
