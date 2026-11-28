@@ -1218,6 +1218,81 @@ def test_two_tasks_added_under_one_id_after_the_merge_base_are_reported():
     )
 
 
+def test_a_copied_task_whose_content_a_merge_produced_is_not_reported():
+    """The content 'sibling' copied exists on main only as a merge resolution."""
+    with fixture_repo() as repo:
+        run_git(repo, "branch", "sibling")
+        run_git(repo, "checkout", "-q", "-b", "side")
+        put(repo, "ready", fixture_task("T-060", title="the side branch's version"))
+        commit(repo, "side takes T-060")
+        run_git(repo, "checkout", "-q", "main")
+        put(repo, "ready", fixture_task("T-060", title="main's version"))
+        commit(repo, "main takes T-060")
+        merge = subprocess.run(
+            ["git", "-C", str(repo), "merge", "-q", "--no-edit", "side"],
+            capture_output=True, text=True,
+        )
+        resolved = put(repo, "ready", fixture_task("T-060", title="the resolution"))
+        commit(repo, "merge side, resolving T-060")
+        run_git(repo, "checkout", "-q", "sibling")
+        put(repo, "ready", fixture_task("T-060", title="the resolution"))
+        commit(repo, "sibling copies the resolved T-060")
+        run_git(repo, "checkout", "-q", "main")
+        merged = json.loads(resolved.read_text(encoding="utf-8"))
+        move(repo, merged, "ready", "in-progress", "main moves it")
+        commit(repo, "main moves T-060")
+        r = harness(repo, "validate")
+
+    check(
+        "a copied task whose content a merge produced is not reported",
+        merge.returncode != 0 and r.returncode == 0,
+        f"merge rc={merge.returncode} rc={r.returncode} out={r.stdout.strip()[:200]}",
+    )
+
+
+def test_a_task_copied_in_backlog_and_moved_on_main_is_not_reported():
+    with fixture_repo() as repo:
+        copy = fixture_task("T-065", title="the copied backlog task")
+        run_git(repo, "checkout", "-q", "-b", "sibling")
+        put(repo, "backlog", copy)
+        commit(repo, "sibling copies T-065")
+        run_git(repo, "checkout", "-q", "main")
+        put(repo, "backlog", copy)
+        commit(repo, "main holds T-065")
+        move(repo, copy, "backlog", "ready", "main readies it")
+        commit(repo, "main moves T-065")
+        r = harness(repo, "validate")
+
+    check(
+        "a task copied in backlog and moved on main is not reported",
+        r.returncode == 0,
+        f"rc={r.returncode} out={r.stdout.strip()[:200]}",
+    )
+
+
+def test_an_id_deleted_before_the_merge_base_and_taken_again_is_reported():
+    """A content the id had before the merge base is not a shared version."""
+    with fixture_repo() as repo:
+        old = fixture_task("T-070", title="a task later withdrawn")
+        path = put(repo, "backlog", old)
+        commit(repo, "T-070 created")
+        path.unlink()
+        commit(repo, "T-070 withdrawn")
+        run_git(repo, "checkout", "-q", "-b", "sibling")
+        put(repo, "backlog", fixture_task("T-070", title="a different task"))
+        commit(repo, "sibling takes T-070")
+        run_git(repo, "checkout", "-q", "main")
+        put(repo, "backlog", old)
+        commit(repo, "main restores T-070")
+        r = harness(repo, "validate")
+
+    check(
+        "an id deleted before the merge base and taken again on both sides is reported",
+        r.returncode != 0 and "T-070.json that diverged" in r.stdout,
+        f"rc={r.returncode} out={r.stdout.strip()[:200]}",
+    )
+
+
 def test_only_the_live_tree_test_reads_the_live_tree():
     reaching = _functions_reaching_the_live_tree(Path(__file__).resolve())
     check(
@@ -1297,6 +1372,9 @@ if __name__ == "__main__":
     test_a_copied_task_moved_on_the_branch_is_not_reported()
     test_a_copied_task_moved_on_both_branches_is_reported()
     test_two_tasks_added_under_one_id_after_the_merge_base_are_reported()
+    test_a_copied_task_whose_content_a_merge_produced_is_not_reported()
+    test_a_task_copied_in_backlog_and_moved_on_main_is_not_reported()
+    test_an_id_deleted_before_the_merge_base_and_taken_again_is_reported()
 
     print("\nFixture isolation")
     test_concurrent_validation_does_not_interfere()

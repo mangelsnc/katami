@@ -119,6 +119,18 @@
       "agent": "planner",
       "action": "note",
       "note": "Returned by the verifier: git log --raw without -m misses a content that only a conflict-resolving merge commit produced (as 0bbcacc did for T-098), and two mutants survived (history lookup narrowed to docs/tasks/ready/, base.. range dropped). With the owner's approval, scope now requires -m in the lookup and three more fixture tests; DoD gains criteria 6 to 8, each requiring its test's OK line on the real code and its FAIL line under one mutation of scripts/tasks.py (remove \"-m\", narrow to ready/, drop the range), restoring the file after. Scenarios were run on the returned code, with -m, and with -m plus each mutant; each discriminates as its criterion expects. make verify T=T-104: 1-5 and 9 pass, 6-8 fail (tests absent; criterion 6's mutation target also absent until -m lands). Estimate 3 h. Run alone in the main tree."
+    },
+    {
+      "ts": "2026-11-28T07:55:31Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-28T08:03:24Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "_contents_since now passes -m to git log, so a content that only a conflict-resolving merge commit produced counts as part of that side's history; docstring says why. Three fixture tests added under 'Cross-branch ids' with the exact names: merge-produced copy (main and side add T-060 differently, the merge conflicts and resolves to a third content, a branch forked at the base commits that content, main moves it), backlog copy moved on main to ready, and an id deleted before the merge base restored on main while the branch takes a different task. The merge test was written first and failed before -m with 'sibling holds a T-060.json that diverged'; it also asserts the merge really conflicted. make verify T=T-104: 9 pass, 0 fail, 0 manual; each mutation of criteria 5-8 turned its test to FAIL and the file was restored with cp (git diff of tasks.py shows only -m and the docstring). make check green. No branches created in this repository; fixture branches live in temporary repos. Not done: nothing outstanding in the DoD."
     }
   ]
 }

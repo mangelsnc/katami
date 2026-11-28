@@ -422,9 +422,12 @@ def _blob(ref: str, path: str) -> str:
 
 
 def _contents_since(base: str, ref: str, tid: str) -> set:
-    """Every content `tid` had, in any state directory, in base..ref."""
+    """Every content `tid` had, in any state directory, in base..ref.
+
+    `-m` diffs merges too: a conflict resolution is a content no parent has.
+    """
     r = git(
-        "log", "--raw", "--no-abbrev", "--format=", f"{base}..{ref}",
+        "log", "-m", "--raw", "--no-abbrev", "--format=", f"{base}..{ref}",
         "--", f"docs/tasks/*/{tid}.json",
     )
     blobs = {
