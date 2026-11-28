@@ -1,0 +1,57 @@
+{
+  "id": "T-111",
+  "title": "Stop the outbox tests using a heir-notice subject that says the vault is open",
+  "why": "crates/server/tests/pipeline_config.rs uses 'An Eternia vault is open for you' as the subject of a heir message in two outbox tests (lines 260 and 302 on 2026-11-28). It is only test data for the outbox provider, but it states the claim T-105 removed from the real notice: activation opens nothing, the heirs open a vault together on the unlock page (ADR 0027). Test data that models the product should model what it says, or the false line comes back the next time someone copies a fixture.",
+  "scope": {
+    "in": [
+      "The two subject literals in outbox_provider_writes_one_file_per_message and the_outbox_is_readable_by_its_owner_alone, replaced by the real English subject of the heir notice, 'Eternia: a vault is ready for you to open' (crates/server/notices/en.json, accepted by the owner in T-105)"
+    ],
+    "out": [
+      "What the outbox tests assert",
+      "The notice catalogues"
+    ]
+  },
+  "dod": [
+    {
+      "check": "Nothing under crates/ says a vault is or has been opened for an heir",
+      "verify": "! grep -rnEi 'vault (is|has been) open(ed)? for you' crates/"
+    },
+    {
+      "check": "The outbox still writes one file per message with the new subject",
+      "verify": "make test-offline A='-p eternia-server --test pipeline_config outbox_provider_writes_one_file_per_message -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The outbox is still readable by its owner alone with the new subject",
+      "verify": "make test-offline A='-p eternia-server --test pipeline_config the_outbox_is_readable_by_its_owner_alone -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness, language check and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "grep -rn 'open for you\\|ready for you to open' crates/server/tests/pipeline_config.rs",
+      "expect": "before the work two lines say 'An Eternia vault is open for you'; after, the same two lines say 'Eternia: a vault is ready for you to open'"
+    },
+    {
+      "step": "make verify T=T-111",
+      "expect": "before the work criterion 1 fails and 2 to 4 pass; after, 4 pass"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0027",
+    "0011"
+  ],
+  "estimate_h": 0.5,
+  "notes": "Checked on 2026-11-28: the phrase appears exactly twice under crates/, both in pipeline_config.rs; criterion 1's pattern also matches the old real subject 'a vault has been opened for you', which no longer exists anywhere. Criteria 2 and 3 pass before the work: they hold that the change breaks nothing, and the task is not decorative because criterion 1 fails before it. Concurrency: touches one test file; may run beside anything outside crates/server only in its own worktree (ADR 0013); prefer sequential.",
+  "log": [
+    {
+      "ts": "2026-11-28T15:03:14Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Requested by the owner: a stale test literal states the false 'vault is open' claim T-105 removed. Created in ready: no dependencies."
+    }
+  ]
+}

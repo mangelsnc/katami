@@ -91,6 +91,9 @@ Recommendations below are the planner's. They are not decisions.
 | Q-056 | Accept ADR 0027 (an opened vault does not stay open; a late check-in closes every vault; corrects 0023 clause 5)? | T-062's readiness; clause 5 of ADR 0023 | **answered 2026-11-27**: accepted, option (a) |
 | Q-057 | Which form of a share is canonical: the compact JSON the owner hands out, or the core's `ETERNIA-SHARE-1:` line, and where is the other one translated? | nothing; T-098 and T-034 accept both forms meanwhile | **answered 2026-11-27**: (c), JSON canonical and read by the core; T-099 |
 | Q-058 | A seven.io sandbox key delivers no message. Is a live key spent once to prove a text actually arrives on a phone? | T-076 proves the client against the live API but cannot prove delivery; nothing is blocked | open |
+| Q-059 | An heir with no email is never told the vault is ready. Require an email, warn the owner, or reach them another way? | T-109's readiness; T-108 proceeds under every answer | open |
+| Q-060 | The unlock page's key field: a full-width single line as the boards draw it, or a box that shows the whole key? | Nothing; T-110 makes the field full width meanwhile | open |
+| Q-061 | Does Q-050's 'ustedes' reach the Spanish heir notice, which addresses the heirs as 'vosotros'? | Nothing; T-112 changes only the vault's name | open |
 
 ## ADRs awaiting acceptance
 
@@ -1940,4 +1943,81 @@ Recommendations below are the planner's. They are not decisions.
 * **Recorded in:** this entry; `docs/tasks/backlog/T-076.json` (`scope.out`
   and the notes paragraph on the sandbox).
 * **Blocks:** nothing. T-076 is fully executable on the sandbox key.
+* **Status:** open
+
+### Q-059 An heir with no email is never told: what should the owner be asked for?
+
+* **Question:** The create-vault form says an heir's email and phone "can be
+  left empty for now". There is no way to add them later (no route edits an
+  heir), and heirs are told of an activation by mail only, so an heir created
+  without an email never learns the vault is ready, and nothing tells the
+  owner so. Testing a running instance, the owner saw such an heir "notified"
+  to an empty address and logged as accepted. T-108 stops that under every
+  answer: no notice goes to no address, and the log says the heir was not
+  notified. What should the owner be asked for at creation?
+* **Options:** (a) an email is required for every heir; the phone stays
+  optional · (b) the email stays optional, and the form, the vault and the
+  dashboard warn that an heir without one will not be told · (c) at least one
+  heir per vault must have an email, the others are warned about as in (b) ·
+  (d) heirs without an email are told by SMS through the configured SMS
+  providers.
+  **Recommended: (a).** Telling the heirs is the switch's whole purpose; an
+  heir who is not told depends on another heir to learn the vault is ready,
+  and under the one-sitting unlock (Q-032) every heir needed must be on the
+  page at once. With no way to add an email later, "for now" cannot be kept.
+  (b) and (c) leave the owner a trap with a warning on it; (d) is a larger
+  change, sending SMS to people who are not the owner, and needs its own
+  task. Under (a), vaults already created with a blank email stay as they
+  are: T-108 logs those heirs truthfully, and the owner would have to destroy
+  and recreate the vault to add one.
+* **Recorded in:** this entry; `docs/tasks/backlog/T-109.json` (written for
+  (a); its notes say to rewrite it for another answer);
+  `docs/tasks/ready/T-108.json` (`why` and `scope.out`).
+* **Blocks:** T-109's move to ready. T-108 is ready under every answer.
+* **Status:** open
+
+### Q-060 The unlock page's key field: a single line, or a box that shows the whole key?
+
+* **Question:** A key is one line of 300 or more characters. T-110 fixes a
+  layout bug that made each key field about 254px wide; once it fills the
+  column (about 500px) it shows roughly 45 characters, still not enough for an
+  heir to see that the whole key was pasted. Should the field go beyond what
+  the heir-pages boards draw (single-line design-system inputs, as the owner
+  confirmed in T-034 criterion 7)?
+* **Options:** (a) keep the full-width single line, as the boards draw it ·
+  (b) a multi-line box (the design system already styles `textarea.et-input`)
+  that wraps and shows the whole key · (c) the single line plus a read-only
+  echo of what was entered, wrapped below it.
+  **Recommended: (b),** with one caveat the owner should weigh: a single-line
+  input drops the line breaks an email client may insert into a long pasted
+  line, and a multi-line box keeps them. The core trims a key's ends but not
+  breaks inside it, so a key broken in the middle would fail the unlock
+  opaquely. (b) therefore needs a decision on whether the page may remove line
+  breaks before sending, which today's rule (T-034: each input is sent exactly
+  as entered) forbids. A character count or a "looks complete" hint is not
+  offered as an option: judging a key's form on the page is the per-input
+  feedback T-034 rules out.
+* **Recorded in:** this entry; `docs/tasks/ready/T-110.json` (`why`,
+  `scope.out`).
+* **Blocks:** nothing. T-110 makes the field full width under every answer;
+  (b) or (c) would be a new task, and (b) amends T-034's rule on sending
+  inputs as entered.
+* **Status:** open
+
+### Q-061 Does "ustedes" reach the Spanish heir notice?
+
+* **Question:** Q-050 settled that the heir pages address the heirs as
+  "ustedes". The Spanish heir notice (`crates/server/notices/es.json`) speaks
+  to one heir as "tú", which is fine, but to the group in the "vosotros" form
+  ("Tú y el resto de personas nombradas tenéis que introducir vuestras
+  piezas"). An heir reads the notice and then the page, in two registers.
+  Does Q-050's answer extend to the notice?
+* **Options:** (a) yes: the group is addressed as "ustedes" in the notice
+  too, keeping "tú" for the individual heir, and a test keeps the "vosotros"
+  forms out as T-034's does for the page · (b) no: the notice keeps its
+  register.
+  **Recommended: (a),** for one voice across everything an heir receives.
+* **Recorded in:** this entry; `docs/tasks/ready/T-112.json` (`scope.out`).
+* **Blocks:** nothing. T-112 changes only the vault's name; (a) would be a
+  small task on the same file after it.
 * **Status:** open

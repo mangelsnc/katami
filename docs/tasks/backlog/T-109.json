@@ -1,0 +1,82 @@
+{
+  "id": "T-109",
+  "title": "Require an email for every heir when a vault is created, and stop telling the owner they can leave it empty",
+  "why": "The create-vault form says an heir's email and phone 'can be left empty for now'. Checked on 2026-11-28: there is no route to add or change an heir's contact after creation (router.rs has create, open, destroy and documents only), so 'for now' is false, and heirs are told of an activation by mail only, so an heir with no email is never told the vault is ready. Nothing warns the owner. T-108 stops the instance sending to no address and logging it as delivered; what the owner should be asked for is a product decision, Q-059. This task is written for the planner's recommendation, option (a): an email is required for every heir, the phone stays optional. It stays in backlog until Q-059 is answered, and is rewritten if the answer is another option.",
+  "scope": {
+    "in": [
+      "crates/store/src/vault.rs create() refuses a request in which any heir's email is empty after trimming, with Error::InvalidVault, next to the existing empty-name check, the test written as `heir.email.trim().is_empty()` exactly once in that file. The route's answer to it is whatever InvalidVault already answers",
+      "Store test an_heir_without_an_email_is_refused in crates/store/tests/vault.rs: a request with two heirs, one with email '  ', is refused with InvalidVault, asserted with the message 'a vault was created with an heir who has no email'; the same request with both emails filled succeeds",
+      "web/src/components/CreateVault.vue: the create button stays disabled until every heir's email is non-blank, as it already does for every heir's name; the phone stays optional",
+      "Frontend test create_vault_requires_every_heir_email in web/src/components/CreateVault.test.ts, on the model of create_form_needs_a_name: with a name and two named heirs, the submit is disabled while either email is blank or only spaces, and enabled once both are filled",
+      "create.heirsHelp in en.json and es.json no longer says the contacts can be left empty: it says the instance tells each heir by email when the time comes, that the phone is optional, and that both are stored in clear"
+    ],
+    "out": [
+      "Editing an heir's contact after creation",
+      "Vaults already created with an empty email: T-108 logs them truthfully; a warning about them on the dashboard is not in this task",
+      "Telling heirs by SMS",
+      "Checking an address's syntax beyond non-blank (the field is already type=email)"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The store refuses an heir with no email and still accepts the same vault with both emails",
+      "verify": "make test-offline A='-p eternia-store --test vault an_heir_without_an_email_is_refused -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The store test dies if the check is removed: with heir.email.trim().is_empty() replaced by false, it fails on its own message",
+      "verify": "b=$(mktemp) && cp crates/store/src/vault.rs \"$b\" && python3 -c \"p='crates/store/src/vault.rs';s=open(p).read();t='heir.email.trim().is_empty()';assert s.count(t)==1,'the guard is not written as heir.email.trim().is_empty() exactly once: see scope.in';m=s.replace(t,'false',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(make test-offline A='-p eternia-store --test vault an_heir_without_an_email_is_refused -- --exact' 2>&1); cp \"$b\" crates/store/src/vault.rs; printf '%s' \"$out\" | grep -q 'a vault was created with an heir who has no email' && printf '%s' \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
+    },
+    {
+      "check": "The form cannot be submitted while any heir's email is blank",
+      "verify": "make web-test-one T=create_vault_requires_every_heir_email"
+    },
+    {
+      "check": "The English help text no longer offers to leave the contacts empty",
+      "verify": "python3 -c \"import json;v=json.load(open('web/src/locales/en.json',encoding='utf-8'))['create']['heirsHelp'];assert 'empty' not in v.lower(),'create.heirsHelp still says the contacts can be left empty'\""
+    },
+    {
+      "check": "Manual (owner): read create.heirsHelp in both catalogues, or the form at /, and judge whether a non-technical owner understands that each heir is told by email when the time comes, so the email must be one the heir will read, and that the phone is optional",
+      "verify": "manual"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness, language check and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make verify T=T-109",
+      "expect": "before the work: criteria 1 to 4 fail; after: 5 pass, 1 manual, vault.rs unchanged by criterion 2"
+    },
+    {
+      "step": "Open the create-vault form, name the vault and two heirs, fill one email only",
+      "expect": "the Create vault button stays disabled until the second email is filled; the help text above the heirs no longer offers to leave the contacts empty"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0015",
+    "0017",
+    "0026",
+    "0021"
+  ],
+  "design": {
+    "boards": [
+      "owner-console/CreateVault.dc.html"
+    ],
+    "tokens": [
+      "ink-muted",
+      "body-sm"
+    ]
+  },
+  "estimate_h": 3,
+  "notes": "Do not move to ready until Q-059 is answered; if the answer is not option (a), rewrite this task around it. Checked on 2026-11-28: vault.rs create() checks the name at line 184; CreateVault.vue's canSubmit already requires everyHeirNamed; no Rust or web fixture creates an heir with a blank email (grep of crates/ and web/src), so requiring one breaks no existing test. Criterion 4 reads a catalogue value; it is the one presence check on copy here, kept because the false 'for now' is the finding itself, and the wording's adequacy is criterion 5's. Concurrency: touches crates/store, web/src/components/CreateVault.* and the locale catalogues; not beside T-107 (catalogues).",
+  "log": [
+    {
+      "ts": "2026-11-28T15:03:14Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Requested by the owner after testing a running instance: heirs with no contact details are never told, and nothing warns the owner. Written for Q-059's recommended option (a); in backlog until the owner answers Q-059."
+    }
+  ]
+}

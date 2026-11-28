@@ -1,0 +1,80 @@
+{
+  "id": "T-112",
+  "title": "Call the vault 'bóveda' in the Spanish heir notice, as the Spanish interface does",
+  "why": "The Spanish heir notice (crates/server/notices/es.json) calls the vault 'caja fuerte' three times, subject included; the Spanish interface (web/src/locales/es.json) calls it 'bóveda' fifty times. An heir who reads the notice and then opens the unlock page meets two words for one thing. The word is already settled: T-088 moved every interface string to 'bóveda' on the owner's changes of 2026-11-08, following the design system's vocabulary table (ADR 0026 section 2: Spanish follows the design system's content rules and vocabulary), and T-088's criterion 14 keeps 'caja fuerte' out of es.json. The notice was simply never brought along; T-105's notes flagged it. So this is not an open question, but it does change the Spanish subject the owner accepted in T-105, which is why the wording comes back to the owner (criterion 6).",
+  "scope": {
+    "in": [
+      "The three 'caja fuerte' in crates/server/notices/es.json become 'bóveda', articles agreeing (both are feminine): subject 'Eternia: hay una bóveda lista para que la abras', 'creó una bóveda llamada', 'cuando se creó la bóveda'",
+      "The same three in crates/server/tests/fixtures/es-notice.txt, so the pinned Spanish notice matches word for word",
+      "Test spanish_notice_calls_the_vault_boveda in crates/server/tests/activation.rs: activation::compose with Language::Es; asserts that neither subject nor body contains 'caja fuerte' (case-insensitive) and that both contain 'bóveda'"
+    ],
+    "out": [
+      "The Spanish register of the notice ('tenéis', 'vuestras'), which addresses the heirs as vosotros while the heir pages use ustedes: Q-061",
+      "'caja fuerte' in docs/guia-usuario.html, which names a physical safe, not the vault",
+      "The English notice"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The Spanish notice calls the vault 'bóveda' in its subject and its body, and never 'caja fuerte'",
+      "verify": "make test-offline A='-p eternia-server --test activation spanish_notice_calls_the_vault_boveda -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The test dies if the subject goes back to 'caja fuerte': with only the subject restored in es.json, it fails",
+      "verify": "b=$(mktemp) && cp crates/server/notices/es.json \"$b\" && python3 -c \"import json;p='crates/server/notices/es.json';s=open(p,encoding='utf-8').read();d=json.loads(s);o='Eternia: hay una caja fuerte lista para que la abras';assert d['subject']!=o,'the old copy is still in the catalogue';d['subject']=o;m=json.dumps(d,ensure_ascii=False,indent=2)+chr(10);assert m!=s,'mutation did not apply';open(p,'w',encoding='utf-8').write(m)\" && { out=$(make test-offline A='-p eternia-server --test activation spanish_notice_calls_the_vault_boveda -- --exact' 2>&1); cp \"$b\" crates/server/notices/es.json; printf '%s' \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
+    },
+    {
+      "check": "The test dies if the body goes back to 'caja fuerte': with only the body's 'bóveda' replaced in es.json, it fails",
+      "verify": "b=$(mktemp) && cp crates/server/notices/es.json \"$b\" && python3 -c \"import json;p='crates/server/notices/es.json';s=open(p,encoding='utf-8').read();d=json.loads(s);assert 'caja fuerte' not in d['body'],'the body still says caja fuerte';n=d['body'].replace('bóveda','caja fuerte');assert n!=d['body'],'the body has no bóveda to mutate';d['body']=n;m=json.dumps(d,ensure_ascii=False,indent=2)+chr(10);assert m!=s,'mutation did not apply';open(p,'w',encoding='utf-8').write(m)\" && { out=$(make test-offline A='-p eternia-server --test activation spanish_notice_calls_the_vault_boveda -- --exact' 2>&1); cp \"$b\" crates/server/notices/es.json; printf '%s' \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
+    },
+    {
+      "check": "The pinned Spanish notice agrees with the catalogue word for word: heir_notice_uses_configured_language still passes",
+      "verify": "make test-offline A='-p eternia-server --test activation heir_notice_uses_configured_language -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The subject still says the vault is ready, not opened: heir_notice_subject_says_ready_not_opened still passes against the updated fixture",
+      "verify": "make test-offline A='-p eternia-server --test activation heir_notice_subject_says_ready_not_opened -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Manual (owner): read 'subject' and 'body' in crates/server/notices/es.json, or the Spanish notice in the outbox (manual_check step 2). Judge whether the subject and the two sentences that now say 'bóveda' read naturally to a Spanish-speaking heir and say the same as before; if not, give the wording to use",
+      "verify": "manual"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness, language check and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "grep -c 'caja fuerte' crates/server/notices/es.json crates/server/tests/fixtures/es-notice.txt",
+      "expect": "before the work 1 and 3 (the catalogue is one JSON line per key); after, 0 and 0"
+    },
+    {
+      "step": "Run an instance with language = \"es\" and the outbox mail provider, let the switch activate, and open a heir notice in the outbox",
+      "expect": "the subject reads 'Eternia: hay una bóveda lista para que la abras' and the body says 'bóveda' where it said 'caja fuerte'"
+    },
+    {
+      "step": "make verify T=T-112",
+      "expect": "before the work criteria 1 to 3 fail; after, 6 pass, 1 manual, and es.json unchanged by criteria 2 and 3"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0026",
+    "0017",
+    "0021"
+  ],
+  "design": {
+    "no_board": "Server-side notice text only: no page, markup or style; the Spanish notice is message content under ADR 0017's scoped exception"
+  },
+  "estimate_h": 1,
+  "notes": "Checked on 2026-11-28: es.json holds 'caja fuerte' in subject and twice in body; es-notice.txt on lines 1, 5 and 11. 'caja', 'fuerte' and 'bóveda' are not in scripts/check_language.py's word list, so the new test may hold them inline (the subject literal 'hay una ... para que la abras' may not: it contains 'una', 'para' and 'que'). Criterion 2 asserts the old subject is gone before mutating, criterion 3 that the body has no 'caja fuerte' and has a 'bóveda' to replace; both fail before the work for that reason. Concurrency: touches crates/server/notices/es.json, the Spanish fixture and tests/activation.rs; T-108 also edits tests/activation.rs, so run them one after the other.",
+  "log": [
+    {
+      "ts": "2026-11-28T15:03:14Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Requested by the owner: the Spanish heir notice says 'caja fuerte' while the Spanish interface says 'bóveda'. The word was settled in T-088 (owner's changes of 2026-11-08, design system vocabulary), so no question is opened for it. Created in ready."
+    }
+  ]
+}
