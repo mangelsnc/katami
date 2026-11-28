@@ -209,6 +209,12 @@
       "agent": "verifier",
       "action": "note",
       "note": "Verified in the main tree after the merge of unlock-page (HEAD ab352a0). make verify T=T-034: 11 pass, 0 fail, 2 manual; criterion 13 (make check) passes here, 92 frontend tests, the unlock.rs log test did not flake. Scope: the merge touches web/ and this task file only. DoD identical to the planner's readied version (cad6a73). Mutation probes in a scratch worktree, each run through make web-test-one and reported as '1 test(s) failed' (not a load error): 35 of 35 killed, covering criteria 1 (one input fewer, '2 of 3' in the intro, owner requests sent from /unlock/), 2 (inline hint, aria-invalid on typing), 3 (warning removed, warning after the link), 4 (blanks filtered, extra body field, reversed order, per-input requests, inputs marked on 422, 422 shown as unreachable), 6 (owner theme, dark ignored), 8 (vosotros forms in the empty, failed and opened states, pegad/abrid), 9 (trim, prefix filter, JSON reformatted, format placeholder), 10 (vault.zip, one byte dropped, warning removed, download attribute removed), 11 (POST 404 as failure, GET 404 as unknown, input in closed view, threshold words in closed view, failure text in closed view), 12 (sessionStorage, localStorage, cookie, answer bytes stored). One observation outside the DoD: removing both the sending guard and the disabled submit survives criterion 4, which submits once; a double submit is not tested. Scratch worktree and its volume and network removed, make docker-stray clean. Criteria 5 and 7 are manual and stay with the owner (ADR 0014): the task stays in review."
+    },
+    {
+      "ts": "2026-11-28T13:48:40Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ],
   "design": {
