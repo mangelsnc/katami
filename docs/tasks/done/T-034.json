@@ -41,7 +41,12 @@
     },
     {
       "check": "Owner judgement: acting as two of three heirs, in English and in Spanish, unlock a vault from the link in an outbox notice. Judge whether the page is understandable without the threshold on screen, and whether the failure message tells a non-technical heir what to try next without revealing which input was wrong. In Spanish, judge also whether the heirs are addressed as 'ustedes' throughout and naturally (Q-050)",
-      "verify": "manual"
+      "verify": "manual",
+      "resolved_by": {
+        "who": "owner",
+        "ts": "2026-11-28T13:40:15Z",
+        "why": "Confirmed by the owner in conversation on 2026-11-28: \"I confirm criteria 5 and 7\". Recorded by the implementer at the owner's instruction; the criterion's wording is unchanged."
+      }
     },
     {
       "check": "The unlock page sets data-theme to heir-light, or heir-dark when the colour scheme query matches dark, and never to an owner theme",
@@ -49,7 +54,12 @@
     },
     {
       "check": "Owner judgement, in a browser, light and dark, English and Spanish, on a desktop width and a phone width: compare the empty page, the failed unlock and the opened page with its download against heir-pages/Main.dc.html, Unlock-failed.dc.html, Unlock-download.dc.html and Unlock-es-phone.dc.html (version 1794044284-eb8e), and judge the closed view (no board draws it, Q-049) for whether it fits the same pages. Judge layout, the one primary action, the two callouts and the wording, and whether anything on screen reveals how many keys are needed",
-      "verify": "manual"
+      "verify": "manual",
+      "resolved_by": {
+        "who": "owner",
+        "ts": "2026-11-28T13:40:15Z",
+        "why": "Confirmed by the owner in conversation on 2026-11-28: \"I confirm criteria 5 and 7\". Recorded by the implementer at the owner's instruction; the criterion's wording is unchanged."
+      }
     },
     {
       "check": "Rendered in Spanish, in its empty, failed and opened states, the unlock page's text contains none of the 'vosotros' forms the board uses: the words os, vosotros, vosotras, any form of vuestro, nor the imperatives abrid, pegad or reuníos (Q-050: the heirs are addressed as 'ustedes')",
@@ -199,6 +209,12 @@
       "agent": "verifier",
       "action": "note",
       "note": "Verified in the main tree after the merge of unlock-page (HEAD ab352a0). make verify T=T-034: 11 pass, 0 fail, 2 manual; criterion 13 (make check) passes here, 92 frontend tests, the unlock.rs log test did not flake. Scope: the merge touches web/ and this task file only. DoD identical to the planner's readied version (cad6a73). Mutation probes in a scratch worktree, each run through make web-test-one and reported as '1 test(s) failed' (not a load error): 35 of 35 killed, covering criteria 1 (one input fewer, '2 of 3' in the intro, owner requests sent from /unlock/), 2 (inline hint, aria-invalid on typing), 3 (warning removed, warning after the link), 4 (blanks filtered, extra body field, reversed order, per-input requests, inputs marked on 422, 422 shown as unreachable), 6 (owner theme, dark ignored), 8 (vosotros forms in the empty, failed and opened states, pegad/abrid), 9 (trim, prefix filter, JSON reformatted, format placeholder), 10 (vault.zip, one byte dropped, warning removed, download attribute removed), 11 (POST 404 as failure, GET 404 as unknown, input in closed view, threshold words in closed view, failure text in closed view), 12 (sessionStorage, localStorage, cookie, answer bytes stored). One observation outside the DoD: removing both the sending guard and the disabled submit survives criterion 4, which submits once; a double submit is not tested. Scratch worktree and its volume and network removed, make docker-stray clean. Criteria 5 and 7 are manual and stay with the owner (ADR 0014): the task stays in review."
+    },
+    {
+      "ts": "2026-11-28T13:48:40Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ],
   "design": {
