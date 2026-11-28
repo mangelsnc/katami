@@ -205,3 +205,8 @@ main.column {
 .dialog-text {
   margin: 0;
 }
+
+.unlock-form {
+  display: grid;
+  gap: var(--space-5);
+}

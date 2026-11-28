@@ -148,6 +148,18 @@ describe('the unlock page', () => {
     }
   })
 
+  it('unlock_key_fields_span_the_column', async () => {
+    stubFetch()
+    const wrapper = await mountUnlock()
+
+    expect(wrapper.get('[data-testid="unlock-form"]').classes()).not.toContain('et-unlock')
+    expect(wrapper.findAll('.et-unlock .et-unlock')).toHaveLength(0)
+    expect(inputs(wrapper)).toHaveLength(3)
+    for (const field of inputs(wrapper)) {
+      expect(field.classes()).toContain('et-input')
+    }
+  })
+
   it('unlock_page_gives_no_per_input_feedback', async () => {
     const calls = stubFetch()
     const wrapper = await mountUnlock()

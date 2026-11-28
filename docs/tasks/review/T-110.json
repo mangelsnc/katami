@@ -71,6 +71,18 @@
       "agent": "planner",
       "action": "note",
       "note": "Q-060 answered 2026-11-28: a multi-line box that shows the whole key. That is T-114, which depends on this task; why, scope.out and notes updated, DoD unchanged."
+    },
+    {
+      "ts": "2026-11-28T20:48:41Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-28T20:55:48Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "The unlock form carries its own class unlock-form (grid, gap var(--space-5), tokens only, in web/src/style.css) instead of et-unlock, so it no longer nests the page column's class and shrinks to an input's intrinsic width. bundle.css untouched. Added unlock_key_fields_span_the_column to web/src/unlock-page.test.ts; it failed before the fix. make verify: criteria 1, 2, 4 pass (make check green). Not done: criterion 3 is the owner's; jsdom computes no widths, so the rendered width at 1280px and phone, light and dark, has not been seen by me in a browser."
     }
   ]
 }

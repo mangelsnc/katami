@@ -127,7 +127,7 @@ async function submit() {
         </template>
       </div>
 
-      <form class="et-unlock" data-testid="unlock-form" @submit.prevent="submit">
+      <form class="unlock-form" data-testid="unlock-form" @submit.prevent="submit">
         <div class="et-unlock__inputs">
           <div v-for="(_, index) in entries" :key="index" class="et-field">
             <label class="et-field__label" :for="`${baseId}-${index}`">
