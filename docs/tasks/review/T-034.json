@@ -41,7 +41,12 @@
     },
     {
       "check": "Owner judgement: acting as two of three heirs, in English and in Spanish, unlock a vault from the link in an outbox notice. Judge whether the page is understandable without the threshold on screen, and whether the failure message tells a non-technical heir what to try next without revealing which input was wrong. In Spanish, judge also whether the heirs are addressed as 'ustedes' throughout and naturally (Q-050)",
-      "verify": "manual"
+      "verify": "manual",
+      "resolved_by": {
+        "who": "owner",
+        "ts": "2026-11-28T13:40:15Z",
+        "why": "Confirmed by the owner in conversation on 2026-11-28: \"I confirm criteria 5 and 7\". Recorded by the implementer at the owner's instruction; the criterion's wording is unchanged."
+      }
     },
     {
       "check": "The unlock page sets data-theme to heir-light, or heir-dark when the colour scheme query matches dark, and never to an owner theme",
@@ -49,7 +54,12 @@
     },
     {
       "check": "Owner judgement, in a browser, light and dark, English and Spanish, on a desktop width and a phone width: compare the empty page, the failed unlock and the opened page with its download against heir-pages/Main.dc.html, Unlock-failed.dc.html, Unlock-download.dc.html and Unlock-es-phone.dc.html (version 1794044284-eb8e), and judge the closed view (no board draws it, Q-049) for whether it fits the same pages. Judge layout, the one primary action, the two callouts and the wording, and whether anything on screen reveals how many keys are needed",
-      "verify": "manual"
+      "verify": "manual",
+      "resolved_by": {
+        "who": "owner",
+        "ts": "2026-11-28T13:40:15Z",
+        "why": "Confirmed by the owner in conversation on 2026-11-28: \"I confirm criteria 5 and 7\". Recorded by the implementer at the owner's instruction; the criterion's wording is unchanged."
+      }
     },
     {
       "check": "Rendered in Spanish, in its empty, failed and opened states, the unlock page's text contains none of the 'vosotros' forms the board uses: the words os, vosotros, vosotras, any form of vuestro, nor the imperatives abrid, pegad or reuníos (Q-050: the heirs are addressed as 'ustedes')",
