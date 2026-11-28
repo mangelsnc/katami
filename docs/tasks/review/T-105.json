@@ -70,6 +70,18 @@
       "agent": "planner",
       "action": "created",
       "note": "Requested by the owner after testing a running instance: the heir notice's subject claims the vault has been opened at activation, which ADR 0027 contradicts. Created in ready: no dependencies."
+    },
+    {
+      "ts": "2026-11-28T13:11:48Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-28T13:18:50Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Subjects changed to the proposed wording: en 'Eternia: a vault is ready for you to open', es 'Eternia: hay una caja fuerte lista para que la abras' (catalogues, Spanish fixture first line, English literal in heir_notice_uses_configured_language). New test heir_notice_subject_says_ready_not_opened builds both notices with activation::compose, compares the English subject to an inline literal and the Spanish one to the fixture's subject line, and checks neither contains the 'opened' claims. make verify: 5 pass, 0 fail, 1 manual. Not done: criterion 5 is the owner's (wording judgement); the caja fuerte/boveda vocabulary mismatch is untouched, out of scope."
     }
   ]
 }

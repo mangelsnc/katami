@@ -1,5 +1,5 @@
 {
-  "subject": "Eternia: a vault has been opened for you",
+  "subject": "Eternia: a vault is ready for you to open",
   "greeting": "Hello {heir},",
   "body": "The owner of Eternia set up a vault called \"{vault}\" and named you as one of the people who can open it after they are gone. The instance has not heard from them for the period they configured, so that moment has arrived.\n\nOpen this page to continue:\n\n{link}\n\nThe page alone opens nothing. You and the other people named need to enter your own pieces of the key together, on that one page, in a single sitting. Your piece was given to you when the vault was created; nobody else holds a copy of it and this message does not contain it.\n\nIf you no longer have your piece, say so to the others: enough of the remaining pieces may still be enough.",
   "closing": "This message was sent by the owner's own Eternia instance. Nobody read it on the way."

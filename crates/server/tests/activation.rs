@@ -927,7 +927,7 @@ async fn heir_notice_uses_configured_language() {
         "and so is every word of the body, including the unlock link"
     );
     assert_eq!(
-        english_notice.subject, "Eternia: a vault has been opened for you",
+        english_notice.subject, "Eternia: a vault is ready for you to open",
         "and the English one is still the English one, so the two catalogues are not one"
     );
     assert_ne!(
@@ -938,6 +938,44 @@ async fn heir_notice_uses_configured_language() {
         assert!(
             !spanish_notice.body.contains(english_only),
             "no English is left in the Spanish notice: {english_only:?}"
+        );
+    }
+}
+
+/// Activation opens nothing: a vault is opened only when enough heirs bring
+/// their pieces together, every time (ADR 0027). The subject is the line every
+/// heir reads first, so it must not say otherwise.
+#[test]
+fn heir_notice_subject_says_ready_not_opened() {
+    let link = format!("{BASE_URL}/unlock/vault");
+    let english = activation::compose(
+        Language::En,
+        "ada@example.org",
+        "Ada Lovelace",
+        "Papers",
+        &link,
+    );
+    let spanish = activation::compose(
+        Language::Es,
+        "ada@example.org",
+        "Ada Lovelace",
+        "Papers",
+        &link,
+    );
+    let (spanish_subject, _) = expected_spanish_notice("Ada Lovelace", "Papers", &link);
+
+    assert_eq!(english.subject, "Eternia: a vault is ready for you to open");
+    assert_eq!(spanish.subject, spanish_subject);
+    for claim in ["opened", "has been open"] {
+        assert!(
+            !english.subject.contains(claim),
+            "the English subject does not say the vault was opened: {claim:?}"
+        );
+    }
+    for claim in ["abierto", "abierta"] {
+        assert!(
+            !spanish.subject.contains(claim),
+            "the Spanish subject does not say the vault was opened: {claim:?}"
         );
     }
 }
