@@ -55,6 +55,18 @@
       "agent": "planner",
       "action": "created",
       "note": "Requested by the owner: make verify shows manual criteria the owner already resolved (T-105, T-034) as still awaiting judgement. Created in ready: no dependencies."
+    },
+    {
+      "ts": "2026-11-28T21:21:37Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-28T21:43:11Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "cmd_verify takes an optional tasks_dir like find; a manual criterion with resolved_by prints 'MANUAL - resolved by {who} at {ts}', is not listed under 'Awaiting human judgement' and is counted apart; the summary appends ' · N resolved by the owner' only when N > 0. Two harness tests on a fixture tree (T-995) under 'Verify output'. make verify T=T-113: 4 pass · 0 fail · 0 manual (criterion 4 ran make check, green). T-105 now ends '5 pass · 0 fail · 0 manual · 1 resolved by the owner'; T-107 still ends '6 pass · 0 fail · 1 manual' with its criterion under Awaiting human judgement. Nothing left undone."
     }
   ]
 }
