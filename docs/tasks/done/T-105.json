@@ -93,6 +93,12 @@
       "agent": "verifier",
       "action": "note",
       "note": "Verified: criteria 1, 2, 3, 4, 6 pass via make verify (5 pass, 0 fail, 1 manual; make check green inside criterion 6); tree clean after criteria 2 and 3 restore the catalogues. DoD unchanged from the planner's commit 2c2793f. Scope respected: only both subjects, the Spanish fixture's first line, the English literal and the new test changed. Criterion 5 is the owner's (ADR 0014): task stays in review. Recommendation: both subjects are truthful; neither says the vault is open or that one heir opens it alone, though 'for you to open' read in isolation could suggest the heir alone -- the body corrects that in its first paragraph after the link. Outside scope, for the planner: web/src/locales/en.json activated.checkIn ('as long as no vault has been opened yet') and its es.json twin contradict ADR 0027 O2 (a late check-in closes every vault whenever it arrives)."
+    },
+    {
+      "ts": "2026-11-28T13:38:25Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }
