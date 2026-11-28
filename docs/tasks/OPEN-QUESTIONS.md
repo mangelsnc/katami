@@ -91,9 +91,9 @@ Recommendations below are the planner's. They are not decisions.
 | Q-056 | Accept ADR 0027 (an opened vault does not stay open; a late check-in closes every vault; corrects 0023 clause 5)? | T-062's readiness; clause 5 of ADR 0023 | **answered 2026-11-27**: accepted, option (a) |
 | Q-057 | Which form of a share is canonical: the compact JSON the owner hands out, or the core's `ETERNIA-SHARE-1:` line, and where is the other one translated? | nothing; T-098 and T-034 accept both forms meanwhile | **answered 2026-11-27**: (c), JSON canonical and read by the core; T-099 |
 | Q-058 | A seven.io sandbox key delivers no message. Is a live key spent once to prove a text actually arrives on a phone? | T-076 proves the client against the live API but cannot prove delivery; nothing is blocked | open |
-| Q-059 | An heir with no email is never told the vault is ready. Require an email, warn the owner, or reach them another way? | T-109's readiness; T-108 proceeds under every answer | open |
-| Q-060 | The unlock page's key field: a full-width single line as the boards draw it, or a box that shows the whole key? | Nothing; T-110 makes the field full width meanwhile | open |
-| Q-061 | Does Q-050's 'ustedes' reach the Spanish heir notice, which addresses the heirs as 'vosotros'? | Nothing; T-112 changes only the vault's name | open |
+| Q-059 | An heir with no email is never told the vault is ready. Require an email, warn the owner, or reach them another way? | T-109's readiness; T-108 proceeds under every answer | **answered 2026-11-28**: (a), an email is required for every heir; T-109 ready |
+| Q-060 | The unlock page's key field: a full-width single line as the boards draw it, or a box that shows the whole key? | Nothing; T-110 makes the field full width meanwhile | **answered 2026-11-28**: (b), a box that shows the whole key; T-114, after T-110 |
+| Q-061 | Does Q-050's 'ustedes' reach the Spanish heir notice, which addresses the heirs as 'vosotros'? | Nothing; T-112 changes only the vault's name | **answered 2026-11-28**: (a), 'ustedes' for the group, 'tú' for the one heir; folded into T-112 |
 
 ## ADRs awaiting acceptance
 
@@ -1974,7 +1974,17 @@ Recommendations below are the planner's. They are not decisions.
   (a); its notes say to rewrite it for another answer);
   `docs/tasks/ready/T-108.json` (`why` and `scope.out`).
 * **Blocks:** T-109's move to ready. T-108 is ready under every answer.
-* **Status:** open
+* **Answered 2026-11-28:** **(a).** Every heir must have an email when a vault
+  is created; the phone stays optional. Telling the heirs is what the switch is
+  for, an heir who is not told depends on another heir to learn the vault is
+  ready, and since no route edits an heir, an email left empty "for now" could
+  never be added. Vaults already created with a blank email stay as they are:
+  T-108 logs those heirs as not notified, and the owner would destroy and
+  recreate the vault to add one. Applied to T-109, which was written for this
+  option and is moved to ready with its DoD unchanged. T-108 still stands
+  beside it, because it guards vaults that already exist and the activation
+  path itself; its `why`, `scope.out` and second manual step were updated.
+* **Status:** **answered 2026-11-28**
 
 ### Q-060 The unlock page's key field: a single line, or a box that shows the whole key?
 
@@ -2002,7 +2012,24 @@ Recommendations below are the planner's. They are not decisions.
 * **Blocks:** nothing. T-110 makes the field full width under every answer;
   (b) or (c) would be a new task, and (b) amends T-034's rule on sending
   inputs as entered.
-* **Status:** open
+* **Answered 2026-11-28:** **(b).** Each key field on the unlock page becomes
+  a multi-line box, styled by the design system's `textarea.et-input`, that
+  wraps and shows the whole key, so that an heir can see the whole key was
+  pasted, which no single line in the page's column allows. This is a
+  deliberate departure from the heir-pages boards, which draw single-line
+  inputs. The line-break caveat above was settled by the planner without
+  amending T-034's rule, and without an ADR: the page still sends each input
+  exactly as entered and gives no per-input feedback, and the core's
+  `share_from_text` removes every carriage return and line feed before
+  reading either form of a share. A single-line input never held a line break
+  (browsers strip or replace them), so a key broken across lines keeps
+  opening a vault as it did; the server's answer stays one of two, so no
+  oracle is added; and the share format stays owned by the engine (Q-057).
+  Spaces and tabs inside a share stay refused. Applied as T-114, which depends
+  on T-110 (the field must first fill its column); T-110's DoD is unchanged.
+  If the owner would rather the page removed the breaks, that is an amendment
+  of T-034's rule and T-114 is rewritten.
+* **Status:** **answered 2026-11-28**
 
 ### Q-061 Does "ustedes" reach the Spanish heir notice?
 
@@ -2020,4 +2047,11 @@ Recommendations below are the planner's. They are not decisions.
 * **Recorded in:** this entry; `docs/tasks/ready/T-112.json` (`scope.out`).
 * **Blocks:** nothing. T-112 changes only the vault's name; (a) would be a
   small task on the same file after it.
-* **Status:** open
+* **Answered 2026-11-28:** **(a).** The Spanish heir notice follows the rest of
+  the tool: the group of heirs is addressed as "ustedes", as the heir pages
+  are (Q-050), and the one heir the notice is written to keeps "tú", so that
+  everything an heir receives speaks in one voice. Folded into T-112, which
+  already edits the same notice, its pinned fixture and test file: a test
+  keeps the "vosotros" forms out of the notice with a mutation criterion, and
+  a separate manual criterion gives the owner the changed sentence to judge.
+* **Status:** **answered 2026-11-28**

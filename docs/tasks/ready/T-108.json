@@ -1,7 +1,7 @@
 {
   "id": "T-108",
   "title": "Send no heir notice to an empty address, and log that heir as not notified instead of as delivered",
-  "why": "The create-vault form lets the owner leave an heir's email empty. On activation the instance still composed a notice for that heir, handed it to the first mail provider with an empty recipient, and the outbox provider accepted it: the owner found an heir notice with an empty To: in the outbox and the log line 'activation: vault ... heir ... accepted by my-mail'. Checked against the code on 2026-11-28: activation::notify_one composes and sends for every heir with no look at heir.email, and runner::notify logs any Some(provider) as 'accepted by'. A real provider would refuse or bounce the message, or worse accept it and drop it; either way the log tells whoever reads it that the heir was told when nobody was. Heirs are told by mail only (activation::notify_heirs; SMS providers are not used for heirs), so an heir with a phone and no email is not reached either. What the owner should be told, and whether an empty email should be allowed at all, is Q-059 and T-109; this task fixes what is wrong under every answer: never send to no address, and say so truthfully.",
+  "why": "The create-vault form lets the owner leave an heir's email empty. On activation the instance still composed a notice for that heir, handed it to the first mail provider with an empty recipient, and the outbox provider accepted it: the owner found an heir notice with an empty To: in the outbox and the log line 'activation: vault ... heir ... accepted by my-mail'. Checked against the code on 2026-11-28: activation::notify_one composes and sends for every heir with no look at heir.email, and runner::notify logs any Some(provider) as 'accepted by'. A real provider would refuse or bounce the message, or worse accept it and drop it; either way the log tells whoever reads it that the heir was told when nobody was. Heirs are told by mail only (activation::notify_heirs; SMS providers are not used for heirs), so an heir with a phone and no email is not reached either. Q-059 was answered on 2026-11-28: every heir must have an email, which T-109 enforces when a vault is created. This task is still needed beside it: vaults created before T-109 can hold heirs with a blank email, no route edits an heir, and the activation path must not depend on the creation form having been right. So the instance must still never send to no address, and must say so truthfully.",
   "scope": {
     "in": [
       "In crates/server/src/activation.rs, notify_one sends nothing for an heir whose email is empty after trimming: no provider is called for them. The test written as `heir.email.trim().is_empty()`, exactly once in that file (criterion 3 mutates that expression)",
@@ -11,7 +11,7 @@
       "Test an_heir_without_an_email_is_logged_as_not_notified in the same file: for the two blank heirs of such a report, activation::log_line equals exactly 'activation: vault {vault_id} heir {heir_id} has no email address and was not notified', and for the third it equals 'activation: vault {vault_id} heir {heir_id} accepted by primary-mail'"
     ],
     "out": [
-      "Whether an empty email is allowed at creation, and any warning to the owner on the form, the vault page or the dashboard: Q-059 and T-109",
+      "Requiring an email at creation and any copy on the form: T-109 (Q-059, answered 2026-11-28). A warning on the vault page or the dashboard about existing heirs with a blank email is not in this task",
       "Telling heirs by SMS",
       "Validating the syntax of an address that is not empty",
       "The heir notice's wording"
@@ -49,7 +49,7 @@
       "expect": "before the work: criteria 1 to 4 fail (no such tests, no guard, no log_line); 5 and 6 pass. After: 6 pass, 0 fail, and activation.rs unchanged by criterion 3"
     },
     {
-      "step": "Run an instance with the outbox mail provider, create a vault with one heir whose email is left empty, let the switch activate, then list the outbox and read the instance log",
+      "step": "Run an instance with the outbox mail provider and a vault with one heir whose email is empty (create it through the form on a commit before T-109, which makes the form refuse a blank email), let the switch activate, then list the outbox and read the instance log",
       "expect": "no outbox file has an empty To:; the log says that heir has no email address and was not notified, and the heirs with an address are logged as accepted by the provider"
     }
   ],
@@ -60,13 +60,19 @@
     "0011"
   ],
   "estimate_h": 2,
-  "notes": "Checked on 2026-11-28: notify_one is at activation.rs:135, the runner's two log lines at runner.rs:97-106, and tests/activation.rs's Providers fixture records every send with its recipient (Message.recipient), which is what the first assertion reads. Criterion 3's mutation requires the guard expression verbatim: if the implementer writes it otherwise the criterion fails loudly on its count assertion, which is a reason to keep the expression, not to change the criterion. Criterion 4 is a structural check (ADR 0021: whether the code still has a call), comment lines excluded so a comment cannot satisfy it. Concurrency: touches crates/server/src/activation.rs, runner.rs and tests/activation.rs; T-112 also edits tests/activation.rs, so run them one after the other.",
+  "notes": "Checked on 2026-11-28: notify_one is at activation.rs:135, the runner's two log lines at runner.rs:97-106, and tests/activation.rs's Providers fixture records every send with its recipient (Message.recipient), which is what the first assertion reads. Criterion 3's mutation requires the guard expression verbatim: if the implementer writes it otherwise the criterion fails loudly on its count assertion, which is a reason to keep the expression, not to change the criterion. Criterion 4 is a structural check (ADR 0021: whether the code still has a call), comment lines excluded so a comment cannot satisfy it. Concurrency: touches crates/server/src/activation.rs, runner.rs and tests/activation.rs; T-112 also edits tests/activation.rs, so run them one after the other. Re-read on 2026-11-28 after Q-059 was answered (a): the DoD stands, because it guards vaults that already exist and the activation path itself; only the why, scope.out and manual_check step 2 were updated.",
   "log": [
     {
       "ts": "2026-11-28T15:03:14Z",
       "agent": "planner",
       "action": "created",
       "note": "Requested by the owner after testing a running instance: a heir with no email was sent a notice with an empty To: and logged as accepted. Created in ready: no dependencies; what the owner is told about such heirs is Q-059 and T-109."
+    },
+    {
+      "ts": "2026-11-28T19:12:46Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-059 answered 2026-11-28 (a): T-109 now requires an email at creation. This task still stands, guarding vaults created before T-109 and the activation path itself; why, scope.out and manual_check step 2 updated, DoD unchanged."
     }
   ]
 }

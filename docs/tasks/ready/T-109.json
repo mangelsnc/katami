@@ -1,7 +1,7 @@
 {
   "id": "T-109",
   "title": "Require an email for every heir when a vault is created, and stop telling the owner they can leave it empty",
-  "why": "The create-vault form says an heir's email and phone 'can be left empty for now'. Checked on 2026-11-28: there is no route to add or change an heir's contact after creation (router.rs has create, open, destroy and documents only), so 'for now' is false, and heirs are told of an activation by mail only, so an heir with no email is never told the vault is ready. Nothing warns the owner. T-108 stops the instance sending to no address and logging it as delivered; what the owner should be asked for is a product decision, Q-059. This task is written for the planner's recommendation, option (a): an email is required for every heir, the phone stays optional. It stays in backlog until Q-059 is answered, and is rewritten if the answer is another option.",
+  "why": "The create-vault form says an heir's email and phone 'can be left empty for now'. Checked on 2026-11-28: there is no route to add or change an heir's contact after creation (router.rs has create, open, destroy and documents only), so 'for now' is false, and heirs are told of an activation by mail only, so an heir with no email is never told the vault is ready. Nothing warns the owner. T-108 stops the instance sending to no address and logging it as delivered; what the owner should be asked for is a product decision, Q-059. Q-059 was answered on 2026-11-28 with option (a): an email is required for every heir, because telling the heirs is what the switch is for and a contact cannot be added later; the phone stays optional. This task applies it.",
   "scope": {
     "in": [
       "crates/store/src/vault.rs create() refuses a request in which any heir's email is empty after trimming, with Error::InvalidVault, next to the existing empty-name check, the test written as `heir.email.trim().is_empty()` exactly once in that file. The route's answer to it is whatever InvalidVault already answers",
@@ -70,13 +70,25 @@
     ]
   },
   "estimate_h": 3,
-  "notes": "Do not move to ready until Q-059 is answered; if the answer is not option (a), rewrite this task around it. Checked on 2026-11-28: vault.rs create() checks the name at line 184; CreateVault.vue's canSubmit already requires everyHeirNamed; no Rust or web fixture creates an heir with a blank email (grep of crates/ and web/src), so requiring one breaks no existing test. Criterion 4 reads a catalogue value; it is the one presence check on copy here, kept because the false 'for now' is the finding itself, and the wording's adequacy is criterion 5's. Concurrency: touches crates/store, web/src/components/CreateVault.* and the locale catalogues; not beside T-107 (catalogues).",
+  "notes": "Q-059 answered 2026-11-28 with option (a), the option this task was written for, so its DoD stands unchanged. Checked on 2026-11-28: vault.rs create() checks the name at line 184; CreateVault.vue's canSubmit already requires everyHeirNamed; no Rust or web fixture creates an heir with a blank email (grep of crates/ and web/src), so requiring one breaks no existing test. Criterion 4 reads a catalogue value; it is the one presence check on copy here, kept because the false 'for now' is the finding itself, and the wording's adequacy is criterion 5's. Concurrency: touches crates/store, web/src/components/CreateVault.* and the locale catalogues; not beside T-107 (catalogues).",
   "log": [
     {
       "ts": "2026-11-28T15:03:14Z",
       "agent": "planner",
       "action": "created",
       "note": "Requested by the owner after testing a running instance: heirs with no contact details are never told, and nothing warns the owner. Written for Q-059's recommended option (a); in backlog until the owner answers Q-059."
+    },
+    {
+      "ts": "2026-11-28T19:12:46Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-059 answered 2026-11-28 with option (a), the one this task was written for: an email is required for every heir. DoD unchanged; why and notes updated. Moved to ready: no dependencies."
+    },
+    {
+      "ts": "2026-11-28T19:12:46Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
     }
   ]
 }

@@ -1,14 +1,14 @@
 {
   "id": "T-110",
   "title": "Make the unlock page's key fields as wide as the column they sit in",
-  "why": "On the heirs' unlock page the key fields render about 254px wide (x 513-767 at a 1280px viewport) inside a text column about twice that. A key is a single line of 300 or more characters, so an heir sees about fifteen of them and cannot tell whether they pasted all of it. Checked on 2026-11-28: the form in web/src/components/UnlockPage.vue carries the class et-unlock, the page column's own class from the pinned design system bundle (max-width size-page-narrow, margin 0 auto, display grid), while it sits inside the section that already carries it. A grid item with auto inline margins is sized to its content, so the form shrinks to the intrinsic width of an input (about twenty characters) instead of filling the column; .et-input itself is width: 100% of that shrunken form. This is a layout bug, not a design choice: the owner confirmed the page against the heir-pages boards (T-034 criterion 7), whose fields are drawn as design-system inputs, which fill their column. Whether a wider single line is enough, or the field should become a multi-line box that shows the whole key, departs from the boards and is the owner's call: Q-060.",
+  "why": "On the heirs' unlock page the key fields render about 254px wide (x 513-767 at a 1280px viewport) inside a text column about twice that. A key is a single line of 300 or more characters, so an heir sees about fifteen of them and cannot tell whether they pasted all of it. Checked on 2026-11-28: the form in web/src/components/UnlockPage.vue carries the class et-unlock, the page column's own class from the pinned design system bundle (max-width size-page-narrow, margin 0 auto, display grid), while it sits inside the section that already carries it. A grid item with auto inline margins is sized to its content, so the form shrinks to the intrinsic width of an input (about twenty characters) instead of filling the column; .et-input itself is width: 100% of that shrunken form. This is a layout bug, not a design choice: the owner confirmed the page against the heir-pages boards (T-034 criterion 7), whose fields are drawn as design-system inputs, which fill their column. Q-060 was answered on 2026-11-28: the field becomes a multi-line box that shows the whole key. That is T-114, which builds on this fix: a box inside the shrunken form would be just as narrow.",
   "scope": {
     "in": [
       "The unlock form in UnlockPage.vue stops carrying the class et-unlock; any spacing it needs (the gap var(--space-5) it had) comes from a class of its own in web/src/style.css written with tokens only. web/src/design/bundle.css is pinned and not edited (ADR 0026)",
       "Frontend test unlock_key_fields_span_the_column in web/src/unlock-page.test.ts: in the form state, the element with data-testid unlock-form does not have the class et-unlock, no .et-unlock element is inside another .et-unlock, and every unlock-input carries et-input"
     ],
     "out": [
-      "Changing the key field into a multi-line box, a character count or a completeness hint: Q-060. A hint that judged a key's form would also contradict T-034's rule that the page gives no per-input feedback and sends each input as entered",
+      "Changing the key field into a multi-line box: T-114 (Q-060, answered 2026-11-28). A character count or completeness hint stays out everywhere: it would contradict T-034's rule that the page gives no per-input feedback and sends each input as entered",
       "Any other state of the page (closed, failed, opened)",
       "A browser-based layout test in the toolchain: jsdom computes no widths, so the rendered width is the owner's to see (criterion 3)"
     ]
@@ -58,13 +58,19 @@
     ]
   },
   "estimate_h": 1,
-  "notes": "The canvases are private artifacts and are not in the repository (Q-046), so the planner could not read the boards; the fields-as-inputs reading comes from the design system's bundle (.et-input is width: 100%, textarea.et-input is styled but the page uses input) and from the owner's confirmation of T-034 criterion 7. Checked on 2026-11-28: UnlockPage.vue line 130 is <form class=\"et-unlock\" data-testid=\"unlock-form\" ...>, and the section at line 66 carries et-unlock too; bundle.css line 158 holds the .et-unlock rule. Criterion 2's mutation adds a :class binding next to data-testid=\"unlock-form\", which Vue merges with any static class, so it compiles whatever class the form ends with. Concurrency: touches web/src/components/UnlockPage.vue, web/src/style.css and web/src/unlock-page.test.ts; T-103 also edits unlock-page.test.ts, so not beside it.",
+  "notes": "The canvases are private artifacts and are not in the repository (Q-046), so the planner could not read the boards; the fields-as-inputs reading comes from the design system's bundle (.et-input is width: 100%, textarea.et-input is styled but the page uses input) and from the owner's confirmation of T-034 criterion 7. Checked on 2026-11-28: UnlockPage.vue line 130 is <form class=\"et-unlock\" data-testid=\"unlock-form\" ...>, and the section at line 66 carries et-unlock too; bundle.css line 158 holds the .et-unlock rule. Criterion 2's mutation adds a :class binding next to data-testid=\"unlock-form\", which Vue merges with any static class, so it compiles whatever class the form ends with. Concurrency: touches web/src/components/UnlockPage.vue, web/src/style.css and web/src/unlock-page.test.ts; T-103 also edits unlock-page.test.ts, so not beside it. Q-060 answered 2026-11-28 (a multi-line box): this task's DoD is unchanged, and T-114 depends on it.",
   "log": [
     {
       "ts": "2026-11-28T15:03:14Z",
       "agent": "planner",
       "action": "created",
       "note": "Requested by the owner after testing a running instance: the unlock page's key fields are about 254px wide in a column twice that. Cause found in the markup (the form nests the column class). Created in ready; the shape of the field beyond full width is Q-060."
+    },
+    {
+      "ts": "2026-11-28T19:12:46Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-060 answered 2026-11-28: a multi-line box that shows the whole key. That is T-114, which depends on this task; why, scope.out and notes updated, DoD unchanged."
     }
   ]
 }
