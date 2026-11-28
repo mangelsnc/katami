@@ -131,6 +131,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "_contents_since now passes -m to git log, so a content that only a conflict-resolving merge commit produced counts as part of that side's history; docstring says why. Three fixture tests added under 'Cross-branch ids' with the exact names: merge-produced copy (main and side add T-060 differently, the merge conflicts and resolves to a third content, a branch forked at the base commits that content, main moves it), backlog copy moved on main to ready, and an id deleted before the merge base restored on main while the branch takes a different task. The merge test was written first and failed before -m with 'sibling holds a T-060.json that diverged'; it also asserts the merge really conflicted. make verify T=T-104: 9 pass, 0 fail, 0 manual; each mutation of criteria 5-8 turned its test to FAIL and the file was restored with cp (git diff of tasks.py shows only -m and the docstring). make check green. No branches created in this repository; fixture branches live in temporary repos. Not done: nothing outstanding in the DoD."
+    },
+    {
+      "ts": "2026-11-28T08:12:16Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
     }
   ]
 }
