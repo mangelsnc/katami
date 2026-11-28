@@ -107,6 +107,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": ""
+    },
+    {
+      "ts": "2026-11-28T20:48:12Z",
+      "agent": "verifier",
+      "action": "note",
+      "note": "Verified: 5 pass, 1 manual open (criterion 5, owner's per ADR 0014); task stays in review. make verify T=T-109: 1-4 and 6 OK, make check green. DoD unchanged since planning (29bc0ef). Probes in a scratch worktree, all reverted: HTTP POST /api/owner/vaults with an heir email of '' or '   ' answers 400 {the vault cannot be created: an heir has no email} and writes nothing; a filled pair answers 201. T-108 guard in crates/server/src/activation.rs replaced by false makes both heir_without_an_email_is_sent_no_notice and an_heir_without_an_email_is_logged_as_not_notified fail, so the rewritten fixture still stores blank emails. Frontend gate dropped, or every->some, makes create_vault_requires_every_heir_email fail; dropping the frontend trim survives because type=email inputs strip surrounding whitespace from their value (equivalent mutant). es heirsHelp says the same as en. No other locale string or doc says heir contacts can be left empty. activation.rs edit is outside scope.in but test-only and forced by the new rule."
     }
   ]
 }
