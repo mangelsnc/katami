@@ -361,4 +361,23 @@ describe('the switch panel against the app stylesheet', () => {
     expect([...rendered].sort()).toEqual(['et-btn', 'et-callout', 'et-facts', 'et-switch'])
     expect(found).toEqual([])
   })
+
+  // ADR 0027: a check-in after activation closes every vault, opened or not,
+  // because the instance keeps no record of an unlock.
+  it('switch_panel_activated_copy_closes_every_vault', async () => {
+    for (const [locale, catalogue] of CATALOGUES) {
+      const { wrapper } = await mountPanel(ACTIVATED, locale)
+      expect(wrapper.get('[data-testid="switch-activated"]').text()).toContain(
+        catalogue.switch.activated.checkIn,
+      )
+    }
+
+    expect(en.switch.activated.checkIn).toBe(
+      'Checking in now closes the unlock page of every vault again, including any your heirs have already opened. It cannot take back the message your heirs received, or anything they have already downloaded.',
+    )
+    expect(en.switch.activated.checkIn).not.toContain('as long as')
+    expect(en.switch.activated.checkIn).not.toContain('opened yet')
+    expect(es.switch.activated.checkIn).not.toContain('se haya abierto')
+    expect(es.switch.activated.checkIn).not.toContain('ninguna bóveda')
+  })
 })

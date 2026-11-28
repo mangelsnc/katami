@@ -112,7 +112,7 @@
     },
     "activated": {
       "what": "You did not check in in time, so Eternia has notified your heirs and their unlock pages are open.",
-      "checkIn": "Checking in now closes the unlock pages again, as long as no vault has been opened yet. It cannot take back the message your heirs have already received."
+      "checkIn": "Checking in now closes the unlock page of every vault again, including any your heirs have already opened. It cannot take back the message your heirs received, or anything they have already downloaded."
     },
     "undelivered": {
       "title": "Eternia cannot reach you through {providers}.",

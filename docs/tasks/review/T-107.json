@@ -77,6 +77,18 @@
       "agent": "planner",
       "action": "created",
       "note": "Requested by the owner after testing a running instance, and reported by T-105's verifier: the activated dashboard conditions the late check-in on no vault having been opened, which ADR 0027 (O2) contradicts. Created in ready: no dependencies."
+    },
+    {
+      "ts": "2026-11-28T19:13:43Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-28T19:21:35Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Replaced switch.activated.checkIn in en.json and es.json with the proposed wording from scope (unchanged, pending the owner's criterion 6). Added switch_panel_activated_copy_closes_every_vault to web/src/switch-panel.test.ts and check_in_after_a_successful_unlock_closes_it_again to crates/server/tests/unlock.rs (Fixture: unlock 200, owner check-in 200, then the same POST compared with assert_eq! to the POST at UNKNOWN_ID). No server code changed. make verify T=T-107: 6 pass, 0 fail, 1 manual (criterion 6, the owner's). make check green. Not done: criterion 6 is open for the owner."
     }
   ]
 }

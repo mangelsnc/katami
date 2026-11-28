@@ -687,6 +687,39 @@ async fn unlock_post_before_activation_answers_as_unknown_id() {
     assert_eq!(real, get_closed, "and the POST says what the GET says");
 }
 
+/// ADR 0027: the instance keeps no record of an unlock, so a check-in closes
+/// a vault the heirs already opened exactly as it closes one they did not.
+#[tokio::test]
+async fn check_in_after_a_successful_unlock_closes_it_again() {
+    let fixture = Fixture::new().await;
+    let vault = fixture.vault("Papers").await;
+    fixture.add_documents(&vault, &DOCUMENTS);
+    fixture.activate();
+    let shares = vault.shares[..2].to_vec();
+
+    let opened = send(&fixture.instance, post_unlock(&vault.id, &shares)).await;
+    assert_eq!(opened.status(), StatusCode::OK, "the heirs open the vault");
+
+    let checked_in = send(
+        &fixture.instance,
+        Request::builder()
+            .method("POST")
+            .uri("/api/owner/check-in")
+            .header(header::COOKIE, &fixture.cookie)
+            .body(Body::empty())
+            .expect("the check-in request is well formed"),
+    )
+    .await;
+    assert_eq!(checked_in.status(), StatusCode::OK, "the owner checks in");
+
+    let real = observable(send(&fixture.instance, post_unlock(&vault.id, &shares)).await).await;
+    let absent = observable(send(&fixture.instance, post_unlock(UNKNOWN_ID, &shares)).await).await;
+    assert_eq!(
+        real, absent,
+        "a check-in after a successful unlock did not close the vault"
+    );
+}
+
 /// Every directory and every file under `root`, files with their bytes.
 struct Snapshot {
     directories: BTreeSet<PathBuf>,

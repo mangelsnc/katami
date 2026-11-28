@@ -112,7 +112,7 @@
     },
     "activated": {
       "what": "No confirmaste a tiempo, así que Eternia ha avisado a tus herederos y las páginas desde las que pueden abrir tus bóvedas están disponibles.",
-      "checkIn": "Si confirmas ahora, esas páginas vuelven a cerrarse, siempre que todavía no se haya abierto ninguna bóveda. Confirmar no deshace el mensaje que tus herederos ya han recibido."
+      "checkIn": "Si confirmas ahora, las páginas de desbloqueo de todas tus bóvedas vuelven a cerrarse, también las que tus herederos ya hayan abierto. Confirmar no deshace el mensaje que tus herederos ya han recibido ni lo que ya hayan descargado."
     },
     "undelivered": {
       "title": "Eternia no consigue llegar a ti a través de {providers}.",
