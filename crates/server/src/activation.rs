@@ -102,8 +102,33 @@ pub fn compose(
 pub struct Notified {
     pub vault_id: String,
     pub heir_id: String,
-    /// The provider that accepted, or `None` when every one of them refused.
-    pub accepted_by: Option<String>,
+    pub outcome: Outcome,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Outcome {
+    AcceptedBy(String),
+    RefusedByEveryProvider,
+    /// No provider was called: the heir has no email to send to.
+    NoAddress,
+}
+
+/// The line the runner logs for one heir. It names the vault and the heir by
+/// id, never by address: a log line is the one place a notice could leak who
+/// the heirs are.
+pub fn log_line(notified: &Notified) -> String {
+    let (vault, heir) = (&notified.vault_id, &notified.heir_id);
+    match &notified.outcome {
+        Outcome::AcceptedBy(provider) => {
+            format!("activation: vault {vault} heir {heir} accepted by {provider}")
+        }
+        Outcome::RefusedByEveryProvider => {
+            format!("activation: vault {vault} heir {heir} reached no provider")
+        }
+        Outcome::NoAddress => format!(
+            "activation: vault {vault} heir {heir} has no email address and was not notified"
+        ),
+    }
 }
 
 /// Tells every heir of every vault, once each.
@@ -111,7 +136,8 @@ pub struct Notified {
 /// The mail providers are tried in their configured order and the first to
 /// accept ends that heir's notice; an heir no provider accepted is reported
 /// and the next heir is still attempted, because one broken address must not
-/// silence the rest.
+/// silence the rest. An heir with no email is reported without any provider
+/// being called, so no notice is ever handed over with an empty recipient.
 ///
 /// SMS providers are not used: ADR 0016's activation is mail only.
 pub fn notify_heirs(
@@ -140,6 +166,14 @@ fn notify_one(
     record: &VaultRecord,
     heir: &RecordedHeir,
 ) -> Notified {
+    let report = |outcome| Notified {
+        vault_id: record.id.clone(),
+        heir_id: heir.id.clone(),
+        outcome,
+    };
+    if heir.email.trim().is_empty() {
+        return report(Outcome::NoAddress);
+    }
     let message = compose(
         language,
         &heir.email,
@@ -150,11 +184,9 @@ fn notify_one(
     let accepted_by = pipeline
         .mail_providers
         .iter()
-        .find(|provider| providers.send(&provider.id, &message) == Delivery::Accepted)
-        .map(|provider| provider.id.clone());
-    Notified {
-        vault_id: record.id.clone(),
-        heir_id: heir.id.clone(),
-        accepted_by,
-    }
+        .find(|provider| providers.send(&provider.id, &message) == Delivery::Accepted);
+    report(match accepted_by {
+        Some(provider) => Outcome::AcceptedBy(provider.id.clone()),
+        None => Outcome::RefusedByEveryProvider,
+    })
 }

@@ -14,7 +14,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::activation;
+use crate::activation::{self, Outcome};
 use crate::check_in::{ProviderSet, Switch};
 use crate::config::Language;
 use crate::schedule::Event;
@@ -79,9 +79,7 @@ pub fn on_events(
     activations
 }
 
-/// Tells every heir, and records what happened without acting on it. An heir
-/// no provider accepted is logged by vault and heir id, never by address: a
-/// log line is the one place a notice could leak who the heirs are.
+/// Tells every heir, and records what happened without acting on it.
 fn notify(heirs: &Heirs, providers: &dyn ProviderSet, base_url: &str) {
     let store = match Store::open(&heirs.data_directory) {
         Ok(store) => store,
@@ -93,17 +91,11 @@ fn notify(heirs: &Heirs, providers: &dyn ProviderSet, base_url: &str) {
     match activation::notify_heirs(&store, &heirs.pipeline, providers, base_url, heirs.language) {
         Ok(report) => {
             for notified in report {
-                match notified.accepted_by {
-                    Some(provider) => tracing::info!(
-                        "activation: vault {} heir {} accepted by {provider}",
-                        notified.vault_id,
-                        notified.heir_id
-                    ),
-                    None => tracing::error!(
-                        "activation: vault {} heir {} reached no provider",
-                        notified.vault_id,
-                        notified.heir_id
-                    ),
+                let line = activation::log_line(&notified);
+                match notified.outcome {
+                    Outcome::AcceptedBy(_) => tracing::info!("{line}"),
+                    Outcome::RefusedByEveryProvider => tracing::error!("{line}"),
+                    Outcome::NoAddress => tracing::warn!("{line}"),
                 }
             }
         }

@@ -73,6 +73,18 @@
       "agent": "planner",
       "action": "note",
       "note": "Q-059 answered 2026-11-28 (a): T-109 now requires an email at creation. This task still stands, guarding vaults created before T-109 and the activation path itself; why, scope.out and manual_check step 2 updated, DoD unchanged."
+    },
+    {
+      "ts": "2026-11-28T19:32:26Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-28T19:50:25Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "activation::notify_one returns early (heir.email.trim().is_empty(), once) with no provider called. Notified now carries outcome: Outcome { AcceptedBy(provider), RefusedByEveryProvider, NoAddress }; existing tests adapted to it with the same assertions. activation::log_line writes all three lines (accepted and refused texts unchanged); runner::notify logs through it at info/error/warn. New tests heir_without_an_email_is_sent_no_notice and an_heir_without_an_email_is_logged_as_not_notified create the three-heir vault through the store, not POST, so they survive T-109 rejecting blank emails at creation. make verify: 6 pass, 0 fail, 0 manual; make check green. Not done: nothing in scope left open."
     }
   ]
 }

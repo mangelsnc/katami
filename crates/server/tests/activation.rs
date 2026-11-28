@@ -15,7 +15,7 @@ use std::time::Duration;
 use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
 use axum::response::Response;
-use eternia_server::activation;
+use eternia_server::activation::{self, Notified, Outcome};
 use eternia_server::check_in::{ProviderSet, Switch};
 use eternia_server::config::{Config, Language};
 use eternia_server::pipeline::{Delivery, Message, PipelineConfig};
@@ -23,7 +23,7 @@ use eternia_server::router;
 use eternia_server::router::Instance;
 use eternia_server::schedule::Event;
 use eternia_server::throttle::{Clock, PinnedClock};
-use eternia_store::Store;
+use eternia_store::{Heir, NewVaultRequest, Store};
 use http_body_util::BodyExt;
 use tower::ServiceExt;
 
@@ -460,7 +460,9 @@ async fn every_heir_receives_one_notice() {
         "two vaults of two heirs each is four notices, no more and no fewer"
     );
     assert!(
-        report.iter().all(|n| n.accepted_by.is_some()),
+        report
+            .iter()
+            .all(|n| matches!(n.outcome, Outcome::AcceptedBy(_))),
         "every notice was accepted by a provider"
     );
 
@@ -760,8 +762,8 @@ async fn notice_falls_back_to_next_mail_provider() {
     assert_eq!(report.len(), 2, "both heirs were attempted");
     for notified in &report {
         assert_eq!(
-            notified.accepted_by.as_deref(),
-            Some("backup-mail"),
+            notified.outcome,
+            Outcome::AcceptedBy("backup-mail".to_string()),
             "the second provider is the one that accepted"
         );
     }
@@ -794,13 +796,132 @@ async fn notice_falls_back_to_next_mail_provider() {
     )
     .expect("the vaults are readable");
     assert!(
-        lost.iter().all(|n| n.accepted_by.is_none()),
+        lost.iter()
+            .all(|n| n.outcome == Outcome::RefusedByEveryProvider),
         "with every provider down each heir is reported unreached"
     );
     assert_eq!(
         refusing.sent().len(),
         4,
         "and both providers were tried for each of the two heirs before giving up"
+    );
+}
+
+/// One vault whose three heirs have the emails `ada@example.org`, `""` and
+/// `"   "`, written through the store rather than the creation endpoint
+/// because a vault created before the endpoint required an email can hold
+/// exactly that. Returns the vault id and the report of telling its heirs.
+fn notify_vault_with_blank_heirs(
+    directory: &std::path::Path,
+    providers: &Providers,
+) -> (String, Vec<Notified>) {
+    let store = Store::open(directory).expect("the data directory opens");
+    let heirs: Vec<Heir> = ["ada@example.org", "", "   "]
+        .into_iter()
+        .enumerate()
+        .map(|(i, email)| Heir {
+            name: format!("Heir {i}"),
+            email: email.to_string(),
+            phone: "+34600000000".to_string(),
+        })
+        .collect();
+    let created = store
+        .create_vault(&NewVaultRequest {
+            name: "Papers",
+            threshold: 2,
+            heirs: &heirs,
+            created: "2026-11-28",
+        })
+        .expect("the store creates the vault");
+    let report = activation::notify_heirs(
+        &store,
+        &pipeline(directory),
+        providers,
+        BASE_URL,
+        Language::En,
+    )
+    .expect("the vaults are readable");
+    (created.record.id, report)
+}
+
+fn heir_id_by_email(directory: &std::path::Path, vault_id: &str, email: &str) -> String {
+    Store::open(directory)
+        .expect("the data directory opens")
+        .record(vault_id)
+        .expect("the vault is readable")
+        .heirs
+        .into_iter()
+        .find(|heir| heir.email == email)
+        .expect("the fixture wrote this heir")
+        .id
+}
+
+/// An heir with no email is handed to no provider, and the report says so
+/// rather than claiming a provider accepted or refused them. The heir with
+/// an address is still told.
+#[tokio::test]
+async fn heir_without_an_email_is_sent_no_notice() {
+    let directory = tempfile::tempdir().expect("a temporary data directory");
+    let providers = Providers::accepting_all();
+    let (vault_id, report) = notify_vault_with_blank_heirs(directory.path(), &providers);
+
+    let sent = providers.sent();
+    assert!(
+        sent.iter().all(|(_, m)| !m.recipient.trim().is_empty()),
+        "a notice was handed to a provider with no address"
+    );
+    assert_eq!(
+        sent.len(),
+        1,
+        "only the heir with an address was sent a notice"
+    );
+    assert_eq!(sent[0].1.recipient, "ada@example.org");
+
+    assert_eq!(report.len(), 3, "every heir is reported, told or not");
+    for email in ["", "   "] {
+        let heir_id = heir_id_by_email(directory.path(), &vault_id, email);
+        let outcomes: Vec<&Outcome> = report
+            .iter()
+            .filter(|n| n.heir_id == heir_id)
+            .map(|n| &n.outcome)
+            .collect();
+        assert_eq!(
+            outcomes,
+            vec![&Outcome::NoAddress],
+            "the heir with email {email:?} is reported as not sent for lack of an address"
+        );
+    }
+}
+
+/// The line logged for an heir with no email says they were not notified,
+/// and the line for an heir a provider accepted is the one it always was.
+#[tokio::test]
+async fn an_heir_without_an_email_is_logged_as_not_notified() {
+    let directory = tempfile::tempdir().expect("a temporary data directory");
+    let (vault_id, report) =
+        notify_vault_with_blank_heirs(directory.path(), &Providers::accepting_all());
+    let line_for = |email: &str| {
+        let heir_id = heir_id_by_email(directory.path(), &vault_id, email);
+        let notified = report
+            .iter()
+            .find(|n| n.heir_id == heir_id)
+            .expect("every heir is reported");
+        (heir_id, activation::log_line(notified))
+    };
+
+    for email in ["", "   "] {
+        let (heir_id, line) = line_for(email);
+        assert_eq!(
+            line,
+            format!(
+                "activation: vault {vault_id} heir {heir_id} has no email address and was not notified"
+            )
+        );
+    }
+    let (heir_id, line) = line_for("ada@example.org");
+    assert_eq!(
+        line,
+        format!("activation: vault {vault_id} heir {heir_id} accepted by primary-mail")
     );
 }
 
