@@ -82,6 +82,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "Subjects changed to the proposed wording: en 'Eternia: a vault is ready for you to open', es 'Eternia: hay una caja fuerte lista para que la abras' (catalogues, Spanish fixture first line, English literal in heir_notice_uses_configured_language). New test heir_notice_subject_says_ready_not_opened builds both notices with activation::compose, compares the English subject to an inline literal and the Spanish one to the fixture's subject line, and checks neither contains the 'opened' claims. make verify: 5 pass, 0 fail, 1 manual. Not done: criterion 5 is the owner's (wording judgement); the caja fuerte/boveda vocabulary mismatch is untouched, out of scope."
+    },
+    {
+      "ts": "2026-11-28T13:28:26Z",
+      "agent": "verifier",
+      "action": "note",
+      "note": "Verified: criteria 1, 2, 3, 4, 6 pass via make verify (5 pass, 0 fail, 1 manual; make check green inside criterion 6); tree clean after criteria 2 and 3 restore the catalogues. DoD unchanged from the planner's commit 2c2793f. Scope respected: only both subjects, the Spanish fixture's first line, the English literal and the new test changed. Criterion 5 is the owner's (ADR 0014): task stays in review. Recommendation: both subjects are truthful; neither says the vault is open or that one heir opens it alone, though 'for you to open' read in isolation could suggest the heir alone -- the body corrects that in its first paragraph after the link. Outside scope, for the planner: web/src/locales/en.json activated.checkIn ('as long as no vault has been opened yet') and its es.json twin contradict ADR 0027 O2 (a late check-in closes every vault whenever it arrives)."
     }
   ]
 }
