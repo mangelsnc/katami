@@ -35,7 +35,12 @@
     },
     {
       "check": "Manual (owner): the two subjects read naturally and truthfully to an heir. Read 'subject' in crates/server/notices/en.json and crates/server/notices/es.json, or run the manual_check to see them as sent. Judge whether each says that the vault is now ready for the heirs to open together, without suggesting it is already open or that the heir can open it alone; if not, give the wording to use",
-      "verify": "manual"
+      "verify": "manual",
+      "resolved_by": {
+        "who": "owner",
+        "ts": "2026-11-28T13:31:15Z",
+        "why": "Accepted by the owner in conversation on 2026-11-28: \"Accepted\", in reply to the subjects \"Eternia: a vault is ready for you to open\" and \"Eternia: hay una caja fuerte lista para que la abras\". Recorded by the implementer at the owner's instruction; the criterion's wording is unchanged."
+      }
     },
     {
       "check": "Format, lint, Rust and frontend tests, harness, language check and task schema still green",
