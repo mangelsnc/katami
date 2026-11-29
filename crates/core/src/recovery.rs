@@ -15,9 +15,9 @@ const SHARE_TEXT_PREFIX: &str = "ETERNIA-SHARE-1:";
 
 /// A share as one line of text, for a person to copy and paste.
 ///
-/// Base64url without padding: no whitespace and no `=` in the alphabet, so
-/// the line survives an email client and a printed sheet without a break
-/// being introduced or silently absorbed.
+/// Base64url without padding: no whitespace and no `=` in the alphabet. An
+/// email client or a printed sheet may still break the line;
+/// [`share_from_text`] removes those breaks when it reads the share back.
 pub fn share_to_text(share: &Share) -> Result<String> {
     use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
     use base64::Engine;
@@ -29,13 +29,16 @@ pub fn share_to_text(share: &Share) -> Result<String> {
 
 /// Reads back a share from either form an heir may hold: the compact JSON a
 /// [`Share`] serialises to, which is what the owner hands out, or the
-/// one-line text form of [`share_to_text`]. Surrounding whitespace is
-/// trimmed, because a copy from an email almost always carries some.
+/// one-line text form of [`share_to_text`]. Every carriage return and line
+/// feed is removed, wherever it falls, because an email client or a printout
+/// may break a long key across lines; then surrounding whitespace is trimmed.
+/// Any other whitespace inside a text-form share is refused.
 pub fn share_from_text(text: &str) -> Result<Share> {
     use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
     use base64::Engine;
 
-    let line = text.trim();
+    let joined = without_line_breaks(text);
+    let line = joined.trim();
     if line.starts_with('{') {
         return serde_json::from_str(line)
             .map_err(|e| Error::Format(format!("unreadable share: {e}")));
@@ -54,6 +57,10 @@ pub fn share_from_text(text: &str) -> Result<Share> {
         .decode(body)
         .map_err(|e| Error::Format(format!("unreadable share: {e}")))?;
     serde_json::from_slice(&bytes).map_err(|e| Error::Format(format!("unreadable share: {e}")))
+}
+
+fn without_line_breaks(text: &str) -> String {
+    text.chars().filter(|c| !matches!(c, '\r' | '\n')).collect()
 }
 
 /// The outcome of an unlock attempt.

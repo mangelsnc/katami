@@ -160,6 +160,32 @@ describe('the unlock page', () => {
     }
   })
 
+  it('unlock_key_fields_are_boxes_that_wrap', async () => {
+    stubFetch()
+    const wrapper = await mountUnlock()
+
+    expect(inputs(wrapper)).toHaveLength(3)
+    for (const field of inputs(wrapper)) {
+      expect(field.element.tagName).toBe('TEXTAREA')
+      expect(field.classes()).toContain('et-input')
+      expect(field.classes()).toContain('et-input--mono')
+    }
+    expect(wrapper.get('[data-testid="unlock-form"]').findAll('input')).toHaveLength(0)
+  })
+
+  it('unlock_page_sends_line_breaks_as_entered', async () => {
+    const calls = stubFetch()
+    const wrapper = await mountUnlock()
+    const brokenLine = `${SHARE_LINE.slice(0, 12)}\n${SHARE_LINE.slice(12, 30)}\n${SHARE_LINE.slice(30)}`
+    const brokenJson = `${SHARE_JSON.slice(0, 40)}\n${SHARE_JSON.slice(40)}`
+
+    await fill(wrapper, [brokenLine, brokenJson])
+    await submit(wrapper)
+
+    const [post] = posts(calls)
+    expect(post.body).toEqual({ inputs: [brokenLine, brokenJson, ''] })
+  })
+
   it('unlock_page_gives_no_per_input_feedback', async () => {
     const calls = stubFetch()
     const wrapper = await mountUnlock()

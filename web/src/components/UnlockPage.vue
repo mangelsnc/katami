@@ -133,11 +133,10 @@ async function submit() {
             <label class="et-field__label" :for="`${baseId}-${index}`">
               {{ t('unlock.key', { number: index + 1 }) }}
             </label>
-            <input
+            <textarea
               :id="`${baseId}-${index}`"
               v-model="entries[index]"
-              class="et-input et-input--mono"
-              type="text"
+              class="et-input et-input--mono unlock-key"
               autocomplete="off"
               autocapitalize="off"
               autocorrect="off"

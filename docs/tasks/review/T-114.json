@@ -117,6 +117,18 @@
       "agent": "planner",
       "action": "readied",
       "note": ""
+    },
+    {
+      "ts": "2026-11-29T11:22:19Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-29T11:42:17Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Core: share_from_text removes every CR and LF through without_line_breaks(text) before trimming and reading either form; spaces and tabs inside a share stay refused; rustdoc of share_to_text and share_from_text updated. Test a_share_broken_across_lines_is_read in crates/core/tests/recovery.rs. Page: each key field is one self-closing textarea with et-input et-input--mono plus a style.css class unlock-key (overflow-wrap: anywhere, field-sizing: content, no lengths); bundle.css untouched. Tests unlock_key_fields_are_boxes_that_wrap and unlock_page_sends_line_breaks_as_entered. make verify: 9 pass, 0 fail, 1 manual (criterion 9, the owner's); no new /tmp/tmp.* files after the run. Not done: the manual criterion; I did not look at the page in a browser. field-sizing: content grows the box to the key in Chromium and recent Safari; Firefox does not support it yet and falls back to the bundle's 180px min-height, so on a phone a long JSON key may scroll inside the box there -- relevant to the owner's judgement on criterion 9."
     }
   ]
 }

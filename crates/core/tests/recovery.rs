@@ -320,6 +320,54 @@ fn surrounding_whitespace_is_tolerated() {
     assert_eq!(unlock(&bundle, &inputs).unwrap(), documents());
 }
 
+/// Inserts `\n` after every `every` characters, as an email client or a
+/// printout wrapping a long key would.
+fn wrapped(input: &str, every: usize) -> String {
+    let chars: Vec<char> = input.chars().collect();
+    chars
+        .chunks(every)
+        .map(|chunk| chunk.iter().collect::<String>())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn a_share_broken_across_lines_is_read() {
+    let people = heirs(&["Ana", "Bruno", "Carla", "Diego", "Elena"]);
+    let (bundle, shares) = sealed_vault("vault-wrapped", &people, 3);
+
+    let whole_json = json(&shares[1]);
+    let data_at = whole_json.find(&shares[1].data).unwrap() + shares[1].data.len() / 2;
+    let broken_json = wrapped(
+        &format!("{}\r\n{}", &whole_json[..data_at], &whole_json[data_at..]),
+        37,
+    );
+
+    let broken_text = |share: &Share| {
+        let line = text(share);
+        let middle = "ETERNIA-SHARE-1:".len() + (line.len() - "ETERNIA-SHARE-1:".len()) / 2;
+        wrapped(&format!("{}\r\n{}", &line[..middle], &line[middle..]), 40)
+    };
+
+    let inputs = vec![
+        broken_json,
+        broken_text(&shares[3]),
+        broken_text(&shares[4]),
+    ];
+    let originals = [&shares[1], &shares[3], &shares[4]];
+
+    for (input, original) in inputs.iter().zip(originals) {
+        assert!(input.contains('\n'), "the input must be broken: {input:?}");
+        assert_eq!(
+            share_from_text(input).ok().as_ref(),
+            Some(original),
+            "a share broken across lines was not read"
+        );
+    }
+
+    assert_eq!(unlock(&bundle, &inputs).unwrap(), documents());
+}
+
 #[test]
 fn duplicate_input_does_not_count_twice() {
     let people = heirs(&["Ana", "Bruno", "Carla", "Diego", "Elena"]);
