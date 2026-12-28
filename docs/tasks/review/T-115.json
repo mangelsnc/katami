@@ -135,6 +135,12 @@
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:24:08Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Renamed Eternia to Katami in code, tooling, persistent formats, living documents and the commands of 71 other tasks, each with a note. Added four tests that pin the labels from literals. make verify ran in full: 14 pass, 0 fail, make check included. Not done: none of the manual_check steps was run, make run was not used, deploy/data was not touched, no share or vault made under the old labels was tried, and the other tasks' renamed commands were compared with the originals but not executed."
     }
   ]
 }
