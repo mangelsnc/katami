@@ -15,7 +15,7 @@ const ZIP = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x00, 0xff, 0x10, 0x7f, 0x80
 // neither, with the spaces a careless paste brings.
 const SHARE_JSON =
   '{"v":1,"package":"pkg-41","custodian":"Ana","threshold":2,"total":3,"index":1,"value":"9f3a01c2"}'
-const SHARE_LINE = 'ETERNIA-SHARE-1:eyJ2IjoxLCJwYWNrYWdlIjoicGtnLTQxIn0'
+const SHARE_LINE = 'KATAMI-SHARE-1:eyJ2IjoxLCJwYWNrYWdlIjoicGtnLTQxIn0'
 const UNRELATED = '  not a key at all  '
 
 function json(status: number, body: unknown): Response {
@@ -380,7 +380,7 @@ describe('the unlock page', () => {
     expect(wrapper.find('[data-testid="unlock-download"]').exists()).toBe(true)
 
     const kept = stored()
-    for (const value of [...entered, 'pkg-41', 'ETERNIA-SHARE-1', new TextDecoder().decode(ZIP)]) {
+    for (const value of [...entered, 'pkg-41', 'KATAMI-SHARE-1', new TextDecoder().decode(ZIP)]) {
       expect(kept).not.toContain(value)
     }
     expect(localStorage.length + sessionStorage.length).toBe(0)

@@ -4,7 +4,7 @@
 #
 # The other isolation checks copy the working-tree file into their probe
 # worktree, so that a fix can be validated before it is committed. That alone
-# leaves them blind to what is committed: with `name: eternia` in HEAD and a
+# leaves them blind to what is committed: with `name: katami` in HEAD and a
 # correct working-tree file, every one of them passes while a real worktree
 # created from that commit shares the main tree's cache. This check reads both.
 set -euo pipefail
@@ -12,13 +12,13 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
-probe_project="eternia-committedprobe"
+probe_project="katami-committedprobe"
 
 resolves_isolated() {
   local file="$1" label="$2" dir name
   dir=$(mktemp -d)
   cp "$file" "$dir/docker-compose.yml"
-  echo "ETERNIA_PROJECT=$probe_project" > "$dir/.env"
+  echo "KATAMI_PROJECT=$probe_project" > "$dir/.env"
   name=$( (cd "$dir" && docker compose config --format json) \
     | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"])' )
   rm -rf "$dir"

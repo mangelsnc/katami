@@ -1,9 +1,9 @@
-//! The owner's instance: the HTTP boundary of a self-hosted Eternia
+//! The owner's instance: the HTTP boundary of a self-hosted Katami
 //! (ADR 0018, ADR 0019).
 //!
 //! This is the only crate with network dependencies, which `make
 //! check-no-network` enforces. It implements no cryptography (ADR 0004): the
-//! primitives it needs come from `eternia-core`.
+//! primitives it needs come from `katami-core`.
 //!
 //! No request body is ever logged, at any level. Unlock requests will carry
 //! the heirs' shares, so the rule is a property of the boundary rather than a

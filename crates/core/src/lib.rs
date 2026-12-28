@@ -1,4 +1,4 @@
-//! Eternia cryptographic core.
+//! Katami cryptographic core.
 //!
 //! Local encrypted vault and threshold sharing among custodians. No
 //! cryptography is implemented here: audited primitives are orchestrated

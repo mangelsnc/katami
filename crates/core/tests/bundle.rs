@@ -1,4 +1,4 @@
-use eternia_core::{Bundle, DataKey, Document, Error, Share, SplitParams};
+use katami_core::{Bundle, DataKey, Document, Error, Share, SplitParams};
 
 const CREATED: &str = "2026-10-19T12:00:00Z";
 
@@ -34,7 +34,7 @@ fn sealed_vault(vault_id: &str, people: &[String], threshold: u8) -> (Bundle, Ve
         threshold,
         created: CREATED,
     };
-    let shares = eternia_core::split(key.as_bytes(), &params).unwrap();
+    let shares = katami_core::split(key.as_bytes(), &params).unwrap();
     let bundle = Bundle::seal(vault_id, &key, &documents(), &shares).unwrap();
     (bundle, shares)
 }
@@ -95,8 +95,8 @@ fn document_moved_to_another_vault_fails() {
         threshold: 2,
         created: CREATED,
     };
-    let shares_a = eternia_core::split(key.as_bytes(), &params("vault-a")).unwrap();
-    let shares_b = eternia_core::split(key.as_bytes(), &params("vault-b")).unwrap();
+    let shares_a = katami_core::split(key.as_bytes(), &params("vault-a")).unwrap();
+    let shares_b = katami_core::split(key.as_bytes(), &params("vault-b")).unwrap();
 
     let a = Bundle::seal("vault-a", &key, &documents, &shares_a).unwrap();
     let mut b = Bundle::seal("vault-b", &key, &documents, &shares_b).unwrap();
@@ -185,8 +185,8 @@ fn shares_of_another_vault_fail() {
         threshold: 2,
         created: CREATED,
     };
-    let shares_c = eternia_core::split(key.as_bytes(), &params("vault-c")).unwrap();
-    let shares_d = eternia_core::split(key.as_bytes(), &params("vault-d")).unwrap();
+    let shares_c = katami_core::split(key.as_bytes(), &params("vault-c")).unwrap();
+    let shares_d = katami_core::split(key.as_bytes(), &params("vault-d")).unwrap();
     let bundle_c = Bundle::seal("vault-c", &key, &documents(), &shares_c).unwrap();
 
     assert_eq!(bundle_c.recover(&shares_c[..2]).unwrap(), documents());

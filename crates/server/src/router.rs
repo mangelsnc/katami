@@ -11,7 +11,7 @@ use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use eternia_store::Store;
+use katami_store::Store;
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 
@@ -107,7 +107,7 @@ impl Instance {
     /// Opening it here is what makes a directory that disappears under a
     /// running instance a failed request instead of a handle onto a path that
     /// no longer exists.
-    pub(crate) fn store(&self) -> eternia_store::Result<Store> {
+    pub(crate) fn store(&self) -> katami_store::Result<Store> {
         Store::open(&self.config.data_directory)
     }
 }

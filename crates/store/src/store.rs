@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use eternia_core::bundle::{Bundle, Document};
+use katami_core::bundle::{Bundle, Document};
 
 use crate::document::{self, DocumentSummary};
 use crate::error::{Error, Result};

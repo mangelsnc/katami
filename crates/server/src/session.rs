@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use rand::Rng;
 use subtle::ConstantTimeEq;
 
-pub const COOKIE_NAME: &str = "eternia_session";
+pub const COOKIE_NAME: &str = "katami_session";
 
 /// 256 bits from the operating system's CSPRNG, hex encoded.
 const TOKEN_BYTES: usize = 32;

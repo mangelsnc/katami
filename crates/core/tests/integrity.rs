@@ -7,8 +7,8 @@
 
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
-use eternia_core::integrity::{commit, material_digest, split_id};
-use eternia_core::{split, verify, Digest32, Share, SplitParams, COMMITMENT_LEN};
+use katami_core::integrity::{commit, material_digest, split_id};
+use katami_core::{split, verify, Digest32, Share, SplitParams, COMMITMENT_LEN};
 
 const CREATED: &str = "2026-09-09T12:00:00Z";
 
@@ -147,7 +147,7 @@ fn verification_works_below_the_threshold() {
 
     verify(&alone).unwrap();
     assert!(
-        eternia_core::combine(std::slice::from_ref(&alone)).is_err(),
+        katami_core::combine(std::slice::from_ref(&alone)).is_err(),
         "the threshold is not reachable, which is the point of this test"
     );
 }

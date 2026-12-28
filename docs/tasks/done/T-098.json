@@ -27,39 +27,39 @@
   "dod": [
     {
       "check": "k of n heir inputs posted in one request return 200 with an application/zip attachment whose entries, read back with the zip crate, hold every document of the vault byte for byte and nothing else",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_with_k_inputs_returns_zip_of_every_document -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test unlock unlock_with_k_inputs_returns_zip_of_every_document -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Documents whose titles collide, or contain '/', '\\\\' or '..', each get their own zip entry, and no entry name has a directory component or a parent reference",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_zip_entry_names_are_flat_and_unique -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test unlock unlock_zip_entry_names_are_flat_and_unique -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "k good inputs mixed with a blank, a garbage line, a share of another vault and a share of a stale split still unlock: one bad input does not fail an unlock that has enough good ones (ADR 0015, Confirmation)",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_ignores_unusable_inputs_among_k_good_ones -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test unlock unlock_ignores_unusable_inputs_among_k_good_ones -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Too few shares, a stale split and garbage all fail with the identical status, headers and body, and the body names no input and no count",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_failure_is_opaque -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test unlock unlock_failure_is_opaque -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Before the switch has activated, a POST to a real vault's unlock address with k valid shares answers byte-identically (status, every header, body) to a POST for an id no vault has, and both match the GET's closed answer",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_post_before_activation_answers_as_unknown_id -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test unlock unlock_post_before_activation_answers_as_unknown_id -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A successful unlock leaves every file of the data directory byte-identical and adds none, where the directory demonstrably holds the vault's files before the unlock (an empty snapshot fails the test)",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_writes_nothing_to_disk -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test unlock unlock_writes_nothing_to_disk -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
-      "check": "An unlock run with tracing captured at its most verbose level, with the shares posted in both forms (at least one as compact JSON and at least one as its ETERNIA-SHARE-1: line), leaves no share in the captured output in either form: not its compact JSON, not its data field, and not share_to_text of it. The same capture contains an event the unlock request itself emits, so a capture that recorded nothing fails the test",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_inputs_never_reach_the_log -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "check": "An unlock run with tracing captured at its most verbose level, with the shares posted in both forms (at least one as compact JSON and at least one as its KATAMI-SHARE-1: line), leaves no share in the captured output in either form: not its compact JSON, not its data field, and not share_to_text of it. The same capture contains an event the unlock request itself emits, so a capture that recorded nothing fails the test",
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test unlock unlock_inputs_never_reach_the_log -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Documents titled with each of * ? \" < > |, with a reserved device name alone or before an extension in any case and with trailing spaces (at least CON, prn, Aux.txt, nul.tar, COM1, com9.log, LPT1, lpt9, 'Con ' and 'CON .txt'), and with trailing dots or spaces each get their own zip entry, and no entry name contains any of * ? \" < > |, has a reserved device name (CON, PRN, AUX, NUL, COM0-COM9, LPT0-LPT9, COM/LPT plus superscript 1-3) as its part before the first dot compared without case after trimming trailing spaces, or ends in a dot or a space",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_zip_entry_names_are_safe_on_windows -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test unlock unlock_zip_entry_names_are_safe_on_windows -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Criterion 7's test dies when the handler logs the inputs it passes to the core: adding a debug event that prints them inside unlock_vault makes unlock_inputs_never_reach_the_log fail with its own assertion, not a compile error",
-      "verify": "b=$(mktemp) && cp crates/server/src/unlock_routes.rs \"$b\" && python3 -c \"p='crates/server/src/unlock_routes.rs';s=open(p).read();t='unlock(&bundle, &inputs).ok()';assert s.count(t)==1,'mutation target not found in unlock_vault: re-point this criterion';m=s.replace(t,'{ tracing::debug!(\\\"inputs {:?}\\\", inputs); '+t+' }',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_inputs_never_reach_the_log -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/unlock_routes.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
+      "verify": "b=$(mktemp) && cp crates/server/src/unlock_routes.rs \"$b\" && python3 -c \"p='crates/server/src/unlock_routes.rs';s=open(p).read();t='unlock(&bundle, &inputs).ok()';assert s.count(t)==1,'mutation target not found in unlock_vault: re-point this criterion';m=s.replace(t,'{ tracing::debug!(\\\"inputs {:?}\\\", inputs); '+t+' }',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-server --test unlock unlock_inputs_never_reach_the_log -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/unlock_routes.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
     },
     {
       "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
@@ -76,11 +76,11 @@
       "expect": "10 pass, 0 fail, 0 manual. Criterion 9 edits unlock_routes.rs temporarily and restores it: git status shows the file unchanged afterwards"
     },
     {
-      "step": "docker compose run --rm dev cargo test -p eternia-server --test unlock",
+      "step": "docker compose run --rm dev cargo test -p katami-server --test unlock",
       "expect": "8 tests pass, 0 failures"
     },
     {
-      "step": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_zip_entry_names_are_safe_on_windows -- --exact --nocapture",
+      "step": "docker compose run --rm dev cargo test -p katami-server --test unlock unlock_zip_entry_names_are_safe_on_windows -- --exact --nocapture",
       "expect": "1 passed; open the test and see that CON, nul.tar and a title with * ? < > | are among the titles it posts"
     }
   ],
@@ -213,6 +213,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Planner 2026-11-27, after the pass: the first manual_check step's expectation was stale (it said the task was in ready and listed the adr field without 0027); rewritten to what make show prints today. DoD untouched. The verifier's two observations went out: criterion 4's gap (a header added to every failure alike) and criterion 6's (directories outside the snapshot) are T-100; criterion 9's acceptance of any panic is closed in T-099 criterion 9, which re-points this task's criterion 9 because T-099 removes the line it mutates. Unicode case folding in entry names is deferred, with its reason, in T-100 scope.out."
+    },
+    {
+      "ts": "2026-12-28T10:08:36Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

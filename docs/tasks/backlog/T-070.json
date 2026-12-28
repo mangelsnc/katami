@@ -22,35 +22,35 @@
   "dod": [
     {
       "check": "A login with the correct username and password succeeds against a stored Argon2id hash with no plaintext password anywhere in the instance's state, and a wrong password is refused with the same response as a wrong username",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http the_login_authenticates_against_a_stored_hash -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test http the_login_authenticates_against_a_stored_hash -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A wrong username costs exactly one hash verification, the same as a wrong password does, counted from inside the verification: otherwise an attacker learns the username by timing",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http a_wrong_username_costs_the_same_verification_as_a_wrong_password -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test http a_wrong_username_costs_the_same_verification_as_a_wrong_password -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "On first start with a plaintext ownerPassword and no stored hash, the instance writes a hash of it to the settings record and the plaintext appears nowhere in that record, read back from disk",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http the_first_start_hashes_the_initial_password_into_the_settings -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test http the_first_start_hashes_the_initial_password_into_the_settings -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "On every start while a plaintext ownerPassword remains in the configuration file, the instance emits a warning that names the configuration file and says to delete the field, and it still emits it on the second start when the hash already exists",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http the_initial_password_is_warned_about_on_every_start -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test http the_initial_password_is_warned_about_on_every_start -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Once a hash is stored, a changed plaintext ownerPassword in the configuration file does NOT become the login password, so the file cannot be used to reset the credential by whoever can write it",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http the_configuration_file_cannot_reset_a_stored_password -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test http the_configuration_file_cannot_reset_a_stored_password -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "config.rs's module documentation no longer states that hashing the password would buy nothing: the exact sentences carrying that reasoning are gone, pinned as literals so any return of them fails",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http the_cleartext_justification_is_gone_from_the_configuration_module -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test http the_cleartext_justification_is_gone_from_the_configuration_module -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Letting the configuration file's plaintext override a stored hash makes the no-reset test fail with its own assertion, not with a compile error",
-      "verify": "b=$(mktemp) && cp crates/server/src/router.rs \"$b\" && python3 -c \"p='crates/server/src/router.rs';s=open(p).read();assert 'stored_password_hash' in s,'mutation did not apply: stored_password_hash is not in crates/server/src/router.rs';m=s.replace('stored_password_hash','config_password_fallback',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test http the_configuration_file_cannot_reset_a_stored_password -- --exact 2>&1); }; cp \"$b\" crates/server/src/router.rs; echo \"$out\" | grep -q 'panicked at' && echo \"$out\" | grep -q 'stored password'"
+      "verify": "b=$(mktemp) && cp crates/server/src/router.rs \"$b\" && python3 -c \"p='crates/server/src/router.rs';s=open(p).read();assert 'stored_password_hash' in s,'mutation did not apply: stored_password_hash is not in crates/server/src/router.rs';m=s.replace('stored_password_hash','config_password_fallback',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-server --test http the_configuration_file_cannot_reset_a_stored_password -- --exact 2>&1); }; cp \"$b\" crates/server/src/router.rs; echo \"$out\" | grep -q 'panicked at' && echo \"$out\" | grep -q 'stored password'"
     },
     {
       "check": "Skipping the verification when the username does not match makes the equal-cost test fail with its own assertion naming the verification count, not with a compile error",
-      "verify": "b=$(mktemp) && cp crates/server/src/router.rs \"$b\" && python3 -c \"p='crates/server/src/router.rs';s=open(p).read();assert 'fn credentials_match' in s,'mutation did not apply: credentials_match is not in crates/server/src/router.rs';i=s.index('fn credentials_match');j=s.index('{',i)+1;m=s[:j]+'\\n    if config.owner_username != offered.username { return false; }\\n'+s[j:];assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test http a_wrong_username_costs_the_same_verification_as_a_wrong_password -- --exact 2>&1); }; cp \"$b\" crates/server/src/router.rs; echo \"$out\" | grep -q 'panicked at' && echo \"$out\" | grep -q 'verification'"
+      "verify": "b=$(mktemp) && cp crates/server/src/router.rs \"$b\" && python3 -c \"p='crates/server/src/router.rs';s=open(p).read();assert 'fn credentials_match' in s,'mutation did not apply: credentials_match is not in crates/server/src/router.rs';i=s.index('fn credentials_match');j=s.index('{',i)+1;m=s[:j]+'\\n    if config.owner_username != offered.username { return false; }\\n'+s[j:];assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-server --test http a_wrong_username_costs_the_same_verification_as_a_wrong_password -- --exact 2>&1); }; cp \"$b\" crates/server/src/router.rs; echo \"$out\" | grep -q 'panicked at' && echo \"$out\" | grep -q 'verification'"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -59,15 +59,15 @@
   ],
   "manual_check": [
     {
-      "step": "make install && make run, then log in at http://localhost:5000 with the credentials in deploy/eternia.toml",
+      "step": "make install && make run, then log in at http://localhost:5000 with the credentials in deploy/katami.toml",
       "expect": "the login still works exactly as before; the owner notices no difference"
     },
     {
       "step": "read the instance's start-up output",
-      "expect": "after the work: a warning naming deploy/eternia.toml and telling the owner to delete the ownerPassword field now that it has been hashed"
+      "expect": "after the work: a warning naming deploy/katami.toml and telling the owner to delete the ownerPassword field now that it has been hashed"
     },
     {
-      "step": "change ownerPassword in deploy/eternia.toml to something else, restart, and try to log in with the new value",
+      "step": "change ownerPassword in deploy/katami.toml to something else, restart, and try to log in with the new value",
       "expect": "after the work: the new value is refused and the original one still works, because the stored hash is what authenticates"
     },
     {
@@ -115,6 +115,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Ids renumbered on the owner's decision (2026-11-07) so they do not collide with the unmerged branch harness-unblock: T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. Every field of this task was updated; earlier log entries are kept as written and must be read through that map. An old T-075, T-077, Q-042 or Q-043 in them means the design and check-in work, never harness-unblock's tasks or questions."
+    },
+    {
+      "ts": "2026-12-28T10:08:29Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

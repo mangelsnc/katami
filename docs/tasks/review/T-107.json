@@ -30,11 +30,11 @@
     },
     {
       "check": "What the corrected copy claims is what the server does: after a successful unlock, an owner's check-in makes the same unlock answer exactly as an unknown id does",
-      "verify": "make test-offline A='-p eternia-server --test unlock check_in_after_a_successful_unlock_closes_it_again -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "make test-offline A='-p katami-server --test unlock check_in_after_a_successful_unlock_closes_it_again -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The server test dies if a check-in stops clearing an activation: with check_in_as_owner keeping the activated flag across the check-in, it fails on its own assertion message",
-      "verify": "b=$(mktemp) && cp crates/server/src/check_in.rs \"$b\" && python3 -c \"p='crates/server/src/check_in.rs';s=open(p).read();t='    pub fn check_in_as_owner(&self, now: Duration) -> Result<(), CheckInError> {\\n        let mut stored = self.locked();\\n        *stored = stored.checked_in(now);\\n';r='    pub fn check_in_as_owner(&self, now: Duration) -> Result<(), CheckInError> {\\n        let mut stored = self.locked();\\n        let kept = stored.activated;\\n        *stored = stored.checked_in(now);\\n        stored.activated = kept;\\n';assert s.count(t)==1,'mutation target not found in check_in.rs: re-point this criterion';m=s.replace(t,r,1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(make test-offline A='-p eternia-server --test unlock check_in_after_a_successful_unlock_closes_it_again -- --exact' 2>&1); cp \"$b\" crates/server/src/check_in.rs; printf '%s' \"$out\" | grep -q 'a check-in after a successful unlock did not close the vault' && printf '%s' \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
+      "verify": "b=$(mktemp) && cp crates/server/src/check_in.rs \"$b\" && python3 -c \"p='crates/server/src/check_in.rs';s=open(p).read();t='    pub fn check_in_as_owner(&self, now: Duration) -> Result<(), CheckInError> {\\n        let mut stored = self.locked();\\n        *stored = stored.checked_in(now);\\n';r='    pub fn check_in_as_owner(&self, now: Duration) -> Result<(), CheckInError> {\\n        let mut stored = self.locked();\\n        let kept = stored.activated;\\n        *stored = stored.checked_in(now);\\n        stored.activated = kept;\\n';assert s.count(t)==1,'mutation target not found in check_in.rs: re-point this criterion';m=s.replace(t,r,1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(make test-offline A='-p katami-server --test unlock check_in_after_a_successful_unlock_closes_it_again -- --exact' 2>&1); cp \"$b\" crates/server/src/check_in.rs; printf '%s' \"$out\" | grep -q 'a check-in after a successful unlock did not close the vault' && printf '%s' \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
     },
     {
       "check": "Manual (owner): read switch.activated.checkIn in web/src/locales/en.json and web/src/locales/es.json, or see it on the dashboard after activation (manual_check step 3). Judge whether a non-technical owner understands from it that checking in now closes every vault's unlock page again, even one the heirs have already opened, and that it cannot undo the heirs' message or a download they already made. If not, give the wording to use",
@@ -95,6 +95,12 @@
       "agent": "verifier",
       "action": "note",
       "note": "Verified at 1a40411: make verify T=T-107 gives 6 pass, 0 fail, 1 manual; criterion 7 (make check) green. The DoD is identical to the planner's (diff of every field but log against 5373c52). No server source changed (scope.out holds). Probes: the new server test asserts 200 on the first unlock, and unlock_vault answers 200 only with the zip (failure is 422, closed is 404), so it does exercise a successful unlock before the check-in; criterion 5 proves the check-in route reaches check_in_as_owner. No other catalogue string, server source or user-guide passage still states the opened-vault condition, in either locale. Every automated criterion passes. The task stays in review: criterion 6 is the owner's (ADR 0014)."
+    },
+    {
+      "ts": "2026-12-28T10:08:37Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

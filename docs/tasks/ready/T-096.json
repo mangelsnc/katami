@@ -11,7 +11,7 @@
       "Tests in web/src (Vitest) that drive App.vue against the in-memory instance used by vault-screens.test.ts, or an equivalent fetch fake"
     ],
     "out": [
-      "Interface language selection: ADR 0017 (accepted) makes it follow the browser's preference, defaulting to English; the configuration file's `language` governs only the messages the instance sends (deploy/eternia.toml says so). Spanish on first load in a Spanish-locale browser is the decided behaviour, not a defect",
+      "Interface language selection: ADR 0017 (accepted) makes it follow the browser's preference, defaulting to English; the configuration file's `language` governs only the messages the instance sends (deploy/katami.toml says so). Spanish on first load in a Spanish-locale browser is the decided behaviour, not a defect",
       "A scroll policy for every other screen change. Resetting scroll on every change of App.vue's screen is acceptable, but only the two transitions above are verified",
       "A dismiss button on the notice, a timed auto-hide, or a notice for document deletion or vault creation",
       "Any server change: the destroy endpoint and its answers stay as T-094 delivered them",
@@ -112,6 +112,12 @@
       "agent": "planner",
       "action": "readied",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:08:37Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

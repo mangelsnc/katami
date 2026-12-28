@@ -19,35 +19,35 @@
   "dod": [
     {
       "check": "A pipeline whose every step is a mail step is rejected with SingleChannelType, and the error text names SMS as what is missing",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config mail_only_pipeline_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_config mail_only_pipeline_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A pipeline whose every step is an SMS step is rejected with SingleChannelType, and the error text names mail as what is missing",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config sms_only_pipeline_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_config sms_only_pipeline_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A pipeline with one mail step and one SMS step validates, and two mail steps to two different providers still do not: the rule counts channel types, not steps",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config two_steps_of_one_type_do_not_satisfy_the_minimum -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_config two_steps_of_one_type_do_not_satisfy_the_minimum -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A configuration that omits finalGracePeriod reads as 7 days, asserted against 7*86400 computed in the test, not against a literal copied from the source",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config absent_final_grace_defaults_to_seven_days -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_config absent_final_grace_defaults_to_seven_days -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "An explicit finalGracePeriod of 0s parses and is kept as zero, so ADR 0016's timing stays expressible",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config explicit_zero_final_grace_is_kept -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_config explicit_zero_final_grace_is_kept -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The channel-type rule is ordered after the per-step rules: a mail-only pipeline that also has a duplicate order reports the duplicate order, not SingleChannelType",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config a_worse_problem_is_reported_before_the_channel_minimum -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_config a_worse_problem_is_reported_before_the_channel_minimum -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "ADR 0023 section 1 gives validate() ONE rejection for this rule, whose message names the missing channel. The test executes that shape rather than reading it: it provokes the mail-only and the SMS-only rejection, asserts both are the same PipelineError discriminant via std::mem::discriminant, asserts the two errors are nevertheless unequal so the missing channel is carried rather than dropped, and asserts each rendered message names the channel to add and not the one already present. Two sibling unit variants fail the discriminant assertion; a single payload-free variant fails the inequality assertion.",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config one_rejection_carries_the_missing_channel -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_config one_rejection_carries_the_missing_channel -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
-      "check": "The shipped deploy/eternia.toml validates under the new rule",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config the_shipped_examples_pipeline_parses_when_uncommented -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "check": "The shipped deploy/katami.toml validates under the new rule",
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_config the_shipped_examples_pipeline_parses_when_uncommented -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -60,11 +60,11 @@
       "expect": "depends on nothing; adr lists 0023; nine criteria, the seventh pinning ADR 0023 section 1's single rejection"
     },
     {
-      "step": "edit a copy of deploy/eternia.toml to leave only mail steps and start the instance against it",
+      "step": "edit a copy of deploy/katami.toml to leave only mail steps and start the instance against it",
       "expect": "the instance refuses to start and says the pipeline needs an SMS step as well"
     },
     {
-      "step": "grep -n 'finalGracePeriod' -A3 deploy/eternia.toml",
+      "step": "grep -n 'finalGracePeriod' -A3 deploy/katami.toml",
       "expect": "the prose says the field defaults to 7 days when absent and that 0s switches it off. Criteria 4 and 5 prove both halves of that sentence against the code, so read it only for whether an owner would understand it"
     },
     {
@@ -139,6 +139,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:08:33Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

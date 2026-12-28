@@ -21,7 +21,7 @@
     },
     {
       "check": "Emitting standard base64 where url-safe is named fails the pinned literal on the alphabet",
-      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();m=s.replace('URL_SAFE_NO_PAD','STANDARD_NO_PAD',1);assert m!=s,'mutation did not apply: the url-safe engine moved';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-store --test store forms_match_their_literal_encodings -- --exact 2>&1); rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
+      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();m=s.replace('URL_SAFE_NO_PAD','STANDARD_NO_PAD',1);assert m!=s,'mutation did not apply: the url-safe engine moved';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-store --test store forms_match_their_literal_encodings -- --exact 2>&1); rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -35,7 +35,7 @@
   "estimate_h": 1,
   "manual_check": [
     {
-      "step": "docker compose run --rm dev cargo test -p eternia-store --test store",
+      "step": "docker compose run --rm dev cargo test -p katami-store --test store",
       "expect": "20 tests pass"
     },
     {
@@ -84,6 +84,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:08:33Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

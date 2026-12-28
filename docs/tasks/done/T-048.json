@@ -22,15 +22,15 @@
   "dod": [
     {
       "check": "Every bit/entropy figure claimed in a doc comment of crates/core/src and crates/store/src is derived from the constant that produces it, and a claim the test cannot derive fails rather than being skipped",
-      "verify": "docker compose run --rm dev cargo test -p eternia-store --test claims every_entropy_claim_matches_the_constant_behind_it -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-store --test claims every_entropy_claim_matches_the_constant_behind_it -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Overstating a claimed entropy figure in a doc comment makes that test fail",
-      "verify": "b=$(mktemp) && cp crates/store/src/secret.rs \"$b\" && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();m=s.replace('35 x 5 = 175 bits','35 x 5 = 275 bits',1);assert m!=s,'mutation did not apply: the entropy claim in secret.rs was reworded';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test claims every_entropy_claim_matches_the_constant_behind_it -- --exact 2>&1 | grep -q 'test result: FAILED'; r=$?; cp \"$b\" crates/store/src/secret.rs; exit $r; }"
+      "verify": "b=$(mktemp) && cp crates/store/src/secret.rs \"$b\" && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();m=s.replace('35 x 5 = 175 bits','35 x 5 = 275 bits',1);assert m!=s,'mutation did not apply: the entropy claim in secret.rs was reworded';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p katami-store --test claims every_entropy_claim_matches_the_constant_behind_it -- --exact 2>&1 | grep -q 'test result: FAILED'; r=$?; cp \"$b\" crates/store/src/secret.rs; exit $r; }"
     },
     {
       "check": "A figure qualified by a comparative is refused rather than guessed at, and the failure names the qualifier it will not read, so a panic for any other reason does not satisfy this criterion",
-      "verify": "b=$(mktemp) && cp crates/store/src/secret.rs \"$b\" && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();m=s.replace('secret is drawn uniformly, not chosen by a person.','secret carries not more than 160 random bits.',1);assert m!=s,'mutation did not apply: the Verifier rustdoc in secret.rs was reworded';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-store --test claims every_entropy_claim_matches_the_constant_behind_it -- --exact 2>&1); cp \"$b\" crates/store/src/secret.rs; printf '%s' \"$out\" | grep -q 'test result: FAILED' && printf '%s' \"$out\" | grep -q 'qualifies 160 bits with `not more`' && printf '%s' \"$out\" | grep -q 'it refuses the claim'; }"
+      "verify": "b=$(mktemp) && cp crates/store/src/secret.rs \"$b\" && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();m=s.replace('secret is drawn uniformly, not chosen by a person.','secret carries not more than 160 random bits.',1);assert m!=s,'mutation did not apply: the Verifier rustdoc in secret.rs was reworded';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-store --test claims every_entropy_claim_matches_the_constant_behind_it -- --exact 2>&1); cp \"$b\" crates/store/src/secret.rs; printf '%s' \"$out\" | grep -q 'test result: FAILED' && printf '%s' \"$out\" | grep -q 'qualifies 160 bits with `not more`' && printf '%s' \"$out\" | grep -q 'it refuses the claim'; }"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -39,15 +39,15 @@
   ],
   "manual_check": [
     {
-      "step": "docker compose run --rm dev cargo test -p eternia-store --test claims every_entropy_claim_matches_the_constant_behind_it -- --exact --nocapture",
+      "step": "docker compose run --rm dev cargo test -p katami-store --test claims every_entropy_claim_matches_the_constant_behind_it -- --exact --nocapture",
       "expect": "the test names each bit claim it found in crates/core/src and crates/store/src with the constant it derived it from; five plain claims are present today, across store/secret.rs:12, store/vault.rs:20, core/keys.rs (two) and core/vault.rs:13"
     },
     {
-      "step": "sed -i.bak 's/35 x 5 = 175 bits/35 x 5 = 275 bits/' crates/store/src/secret.rs && docker compose run --rm dev cargo test -p eternia-store --test claims every_entropy_claim_matches_the_constant_behind_it -- --exact; mv crates/store/src/secret.rs.bak crates/store/src/secret.rs",
+      "step": "sed -i.bak 's/35 x 5 = 175 bits/35 x 5 = 275 bits/' crates/store/src/secret.rs && docker compose run --rm dev cargo test -p katami-store --test claims every_entropy_claim_matches_the_constant_behind_it -- --exact; mv crates/store/src/secret.rs.bak crates/store/src/secret.rs",
       "expect": "the test FAILS on the inflated figure and names 175 vs 275, then the file is restored; this is the error that got past a human reader once"
     },
     {
-      "step": "sed -i.bak 's/secret is drawn uniformly, not chosen by a person./secret carries not more than 160 random bits./' crates/store/src/secret.rs && docker compose run --rm dev cargo test -p eternia-store --test claims every_entropy_claim_matches_the_constant_behind_it -- --exact; mv crates/store/src/secret.rs.bak crates/store/src/secret.rs",
+      "step": "sed -i.bak 's/secret is drawn uniformly, not chosen by a person./secret carries not more than 160 random bits./' crates/store/src/secret.rs && docker compose run --rm dev cargo test -p katami-store --test claims every_entropy_claim_matches_the_constant_behind_it -- --exact; mv crates/store/src/secret.rs.bak crates/store/src/secret.rs",
       "expect": "the test FAILS naming the qualifier it will not read -- 'qualifies 160 bits with `not more`' -- and saying it refuses the claim, then the file is restored; a qualified figure is refused by name rather than guessed at"
     },
     {
@@ -189,6 +189,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": "All 4 criteria pass verbatim; make check exits 0. Five plain figures resolve, each against the constant that produces it, and CLAIMS_IN_THE_ENGINE = 5 bites in both directions.\n\nCriterion 3's vacuity is genuinely fixed, probed four ways. With no mutation the predicate exits 1. An unrelated unconditional panic no longer satisfies it. Disabling ONLY the refusal and applying the mutation also exits 1, so the criterion dies when the feature it covers is removed. One contrived defeat exists -- forging both message strings while separately manufacturing a failure -- which is an author faking evidence, not a regression; recorded as information about the grep-the-message pattern rather than a defect here.\n\nBoth retargeted mutation strings were confirmed to apply: each manual_check sed produces a real one-line change, so the silent no-op risk is absent. f73b3bf captured all of T-050's work -- its DoD was re-run on this branch rather than trusted, and criteria 1 and 5 both pass. ADR 0012's rewritten passage was checked for truth rather than presence, and it keeps the drawback: it states plainly that a legitimate new mention fails until a human sanctions it.\n\nT-045 criterion 4 left untouched and unresolved, as scope.out required: closing it is the owner's call."
+    },
+    {
+      "ts": "2026-12-28T10:08:32Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ],
   "depends_on": [

@@ -292,11 +292,11 @@ impl Switch {
         let link = token.link(base_url).into_string();
         let (subject, body) = match kind {
             Notice::Request => (
-                "Eternia: confirm you are there",
+                "Katami: confirm you are there",
                 format!("Open this link and press the button to check in:\n\n{link}\n"),
             ),
             Notice::Reminder => (
-                "Eternia: your check-in expires soon",
+                "Katami: your check-in expires soon",
                 format!("Your check-in period is about to end. Confirm here:\n\n{link}\n"),
             ),
         };

@@ -411,63 +411,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "eternia-core"
-version = "0.1.0"
-dependencies = [
- "aes-gcm",
- "argon2",
- "base64 0.22.1",
- "hex",
- "hkdf",
- "rand",
- "serde",
- "serde_json",
- "sha2",
- "subtle",
- "vsss-rs",
- "zeroize",
-]
-
-[[package]]
-name = "eternia-server"
-version = "0.1.0"
-dependencies = [
- "axum",
- "eternia-core",
- "eternia-store",
- "http",
- "http-body-util",
- "rand",
- "serde",
- "serde_json",
- "subtle",
- "tempfile",
- "tokio",
- "toml",
- "tower",
- "tracing",
- "tracing-subscriber",
- "ureq",
- "zeroize",
- "zip",
-]
-
-[[package]]
-name = "eternia-store"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "eternia-core",
- "rand",
- "serde",
- "serde_json",
- "sha2",
- "subtle",
- "tempfile",
- "zeroize",
-]
-
-[[package]]
 name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -762,6 +705,63 @@ checksum = "8dc09d2154098bbf4ef54eab6b117a3c24cbbffe94046b16ee6d6d4510584d3a"
 dependencies = [
  "cfg-if",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "katami-core"
+version = "0.1.0"
+dependencies = [
+ "aes-gcm",
+ "argon2",
+ "base64 0.22.1",
+ "hex",
+ "hkdf",
+ "rand",
+ "serde",
+ "serde_json",
+ "sha2",
+ "subtle",
+ "vsss-rs",
+ "zeroize",
+]
+
+[[package]]
+name = "katami-server"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "http",
+ "http-body-util",
+ "katami-core",
+ "katami-store",
+ "rand",
+ "serde",
+ "serde_json",
+ "subtle",
+ "tempfile",
+ "tokio",
+ "toml",
+ "tower",
+ "tracing",
+ "tracing-subscriber",
+ "ureq",
+ "zeroize",
+ "zip",
+]
+
+[[package]]
+name = "katami-store"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "katami-core",
+ "rand",
+ "serde",
+ "serde_json",
+ "sha2",
+ "subtle",
+ "tempfile",
+ "zeroize",
 ]
 
 [[package]]

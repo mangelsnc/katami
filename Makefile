@@ -7,10 +7,10 @@ WEB     := $(DC) run --rm web
 TASKS   := python3 scripts/tasks.py
 
 # The owner's instance (ADR 0022).
-INSTANCE_IMAGE := eternia-instance:local
+INSTANCE_IMAGE := katami-instance:local
 # A project name of its own: sharing the default (the directory name) made
 # `make stop --remove-orphans` delete the dev container as a stray.
-INSTANCE_DC    := $(DC) -f deploy/compose.yml -p eternia-instance
+INSTANCE_DC    := $(DC) -f deploy/compose.yml -p katami-instance
 INSTANCE_URL   := http://localhost:5000
 # The instance has this long to answer before `make run` calls the start failed.
 INSTANCE_WAIT  := 60
@@ -22,7 +22,7 @@ INSTANCE_WAIT  := 60
 .PHONY: help
 help: ## Show this help
 	@echo ''
-	@echo '  Eternia - available commands'
+	@echo '  Katami - available commands'
 	@echo ''
 	@awk 'BEGIN {FS = ":.*##"} \
 		/^# ──/ { gsub(/^# ── | ─*$$/, "", $$0); printf "\n  \033[1m%s\033[0m\n", $$0 } \
@@ -33,7 +33,7 @@ help: ## Show this help
 # ── Running your instance ───────────────────────────────────────────────────
 
 .PHONY: install
-install: ## Build your Eternia instance (run this first)
+install: ## Build your Katami instance (run this first)
 	docker build -f docker/Dockerfile.instance -t $(INSTANCE_IMAGE) .
 	@docker image inspect $(INSTANCE_IMAGE) >/dev/null
 	@echo ''
@@ -55,7 +55,7 @@ run: ## Start your instance and wait until it answers
 		if [ "$$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 $(INSTANCE_URL)/ 2>/dev/null)" = "200" ]; then \
 			echo ' ready'; \
 			echo ''; \
-			echo '  Your Eternia instance is running.'; \
+			echo '  Your Katami instance is running.'; \
 			echo ''; \
 			echo '  Open $(INSTANCE_URL) in your browser to use it.'; \
 			echo '  Stop it with: make stop'; \
@@ -102,8 +102,8 @@ instance-status: ## Say whether your instance is running, and where
 
 .PHONY: image
 image: ## Build the instance image under its verification tag
-	docker build -f docker/Dockerfile.instance -t eternia:local .
-	@docker image inspect eternia:local >/dev/null
+	docker build -f docker/Dockerfile.instance -t katami:local .
+	@docker image inspect katami:local >/dev/null
 
 .PHONY: verify-repro
 verify-repro: ## Build the binary twice from clean state and compare the hashes
@@ -131,7 +131,7 @@ test-one: ## Run one specific test (T=name)
 # run would die at toolchain sync before any test started.
 .PHONY: test-offline
 test-offline: ## Run one test target with no network at all (A=cargo args)
-	@test -n "$(A)" || { echo "usage: make test-offline A='-p eternia-server --test pipeline_config'"; exit 2; }
+	@test -n "$(A)" || { echo "usage: make test-offline A='-p katami-server --test pipeline_config'"; exit 2; }
 	@$(DC) build -q dev >/dev/null
 	@proj=$$(bash scripts/compose_project.sh .); \
 	docker run --rm --network none --entrypoint cargo \
@@ -379,11 +379,11 @@ mutants: ## Mutation-test an engine crate (P=core|store, LIST=1 to only enumerat
 	@for p in $${P:-$(MUTANTS_CRATES)}; do \
 		echo "── cargo-mutants over crates/$$p ──"; \
 		if [ -n "$(LIST)" ]; then \
-			$(DEV) cargo mutants --package "eternia-$$p" --list --line-col true || exit $$?; \
+			$(DEV) cargo mutants --package "katami-$$p" --list --line-col true || exit $$?; \
 		else \
 			start=$$(date +%s); \
 			mkdir -p "mutants-out/$$p"; \
-			$(DEV) cargo mutants --package "eternia-$$p" --output "mutants-out/$$p" \
+			$(DEV) cargo mutants --package "katami-$$p" --output "mutants-out/$$p" \
 				--jobs $(MUTANTS_JOBS) --timeout $(MUTANTS_TIMEOUT) \
 				--profile $(MUTANTS_PROFILE); \
 			rc=$$?; \
@@ -420,17 +420,17 @@ check-mutants-gate: ## The gate compares sets and is anchored on an absolute cou
 # ── Isolation ───────────────────────────────────────────────────────────────
 
 # The `.env` is what gives the new tree its own target-cache and cargo-registry
-# volumes; without it Compose resolves it to `eternia` and it would build into
+# volumes; without it Compose resolves it to `katami` and it would build into
 # the main tree's cache. The frontend is installed and built here because
 # crates/server embeds web/dist (ADR 0019) and neither it nor node_modules is
 # tracked, so a worktree without this step cannot compile the server at all.
 .PHONY: worktree
 worktree: ## Create an isolated worktree, ready to build (N=name)
 	@test -n "$(N)" || { echo "usage: make worktree N=name"; exit 2; }
-	@git worktree add "../eternia-$(N)" -b "$(N)"
-	@echo "ETERNIA_PROJECT=eternia-$(N)" > "../eternia-$(N)/.env"
-	@$(MAKE) --no-print-directory -C "../eternia-$(N)" web-install web-build
-	@echo "worktree at ../eternia-$(N) (branch $(N), compose project eternia-$(N))"
+	@git worktree add "../katami-$(N)" -b "$(N)"
+	@echo "KATAMI_PROJECT=katami-$(N)" > "../katami-$(N)/.env"
+	@$(MAKE) --no-print-directory -C "../katami-$(N)" web-install web-build
+	@echo "worktree at ../katami-$(N) (branch $(N), compose project katami-$(N))"
 
 .PHONY: worktree-list
 worktree-list: ## List the active worktrees
@@ -441,15 +441,15 @@ worktree-list: ## List the active worktrees
 # destructive hangs off its success: when `git worktree remove` refuses on
 # uncommitted work, the tree keeps its `.env` and its caches, and this target
 # fails. Deleting the `.env` ahead of the removal would leave a surviving tree
-# resolving to `eternia` again, sharing the main tree's cache. Files written
+# resolving to `katami` again, sharing the main tree's cache. Files written
 # from a container are root-owned and would make git fail part-way through the
 # removal, so the tree is handed back to the user first.
 .PHONY: worktree-clean
 worktree-clean: ## Remove a worktree and the Docker images and volumes it built (N=name)
 	@test -n "$(N)" || { echo "usage: make worktree-clean N=name"; exit 2; }
-	@project=$$(bash scripts/compose_project.sh "../eternia-$(N)"); \
-	bash scripts/reclaim_worktree.sh "../eternia-$(N)" || exit 1; \
-	git worktree remove "../eternia-$(N)" || { \
+	@project=$$(bash scripts/compose_project.sh "../katami-$(N)"); \
+	bash scripts/reclaim_worktree.sh "../katami-$(N)" || exit 1; \
+	git worktree remove "../katami-$(N)" || { \
 		echo "worktree $(N) was not removed; its .env and caches are untouched" >&2; \
 		exit 1; \
 	}; \

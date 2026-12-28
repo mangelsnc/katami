@@ -19,19 +19,19 @@
   "dod": [
     {
       "check": "Both subjects are the new wording and neither claims the vault was opened: the new test passes",
-      "verify": "make test-offline A='-p eternia-server --test activation heir_notice_subject_says_ready_not_opened -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "make test-offline A='-p katami-server --test activation heir_notice_subject_says_ready_not_opened -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The test dies if the English subject returns to 'a vault has been opened for you': with only that value restored in en.json, the test fails",
-      "verify": "b=$(mktemp) && cp crates/server/notices/en.json \"$b\" && python3 -c \"import json;p='crates/server/notices/en.json';s=open(p,encoding='utf-8').read();d=json.loads(s);o='Eternia: a vault has been opened for you';assert d['subject']!=o,'the old subject is still in the catalogue';d['subject']=o;m=json.dumps(d,ensure_ascii=False,indent=2);assert m!=s,'mutation did not apply';open(p,'w',encoding='utf-8').write(m)\" && { out=$(make test-offline A='-p eternia-server --test activation heir_notice_subject_says_ready_not_opened -- --exact' 2>&1); cp \"$b\" crates/server/notices/en.json; printf '%s' \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
+      "verify": "b=$(mktemp) && cp crates/server/notices/en.json \"$b\" && python3 -c \"import json;p='crates/server/notices/en.json';s=open(p,encoding='utf-8').read();d=json.loads(s);o='Katami: a vault has been opened for you';assert d['subject']!=o,'the old subject is still in the catalogue';d['subject']=o;m=json.dumps(d,ensure_ascii=False,indent=2);assert m!=s,'mutation did not apply';open(p,'w',encoding='utf-8').write(m)\" && { out=$(make test-offline A='-p katami-server --test activation heir_notice_subject_says_ready_not_opened -- --exact' 2>&1); cp \"$b\" crates/server/notices/en.json; printf '%s' \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
     },
     {
       "check": "The test dies if the Spanish subject returns to 'se ha abierto una caja fuerte para ti': with only that value restored in es.json, the test fails",
-      "verify": "b=$(mktemp) && cp crates/server/notices/es.json \"$b\" && python3 -c \"import json;p='crates/server/notices/es.json';s=open(p,encoding='utf-8').read();d=json.loads(s);o='Eternia: se ha abierto una caja fuerte para ti';assert d['subject']!=o,'the old subject is still in the catalogue';d['subject']=o;m=json.dumps(d,ensure_ascii=False,indent=2);assert m!=s,'mutation did not apply';open(p,'w',encoding='utf-8').write(m)\" && { out=$(make test-offline A='-p eternia-server --test activation heir_notice_subject_says_ready_not_opened -- --exact' 2>&1); cp \"$b\" crates/server/notices/es.json; printf '%s' \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
+      "verify": "b=$(mktemp) && cp crates/server/notices/es.json \"$b\" && python3 -c \"import json;p='crates/server/notices/es.json';s=open(p,encoding='utf-8').read();d=json.loads(s);o='Katami: se ha abierto una caja fuerte para ti';assert d['subject']!=o,'the old subject is still in the catalogue';d['subject']=o;m=json.dumps(d,ensure_ascii=False,indent=2);assert m!=s,'mutation did not apply';open(p,'w',encoding='utf-8').write(m)\" && { out=$(make test-offline A='-p katami-server --test activation heir_notice_subject_says_ready_not_opened -- --exact' 2>&1); cp \"$b\" crates/server/notices/es.json; printf '%s' \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
     },
     {
       "check": "The existing language test agrees with the catalogues: heir_notice_uses_configured_language, with its English literal and the Spanish fixture updated, still passes word for word",
-      "verify": "make test-offline A='-p eternia-server --test activation heir_notice_uses_configured_language -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "make test-offline A='-p katami-server --test activation heir_notice_uses_configured_language -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Manual (owner): the two subjects read naturally and truthfully to an heir. Read 'subject' in crates/server/notices/en.json and crates/server/notices/es.json, or run the manual_check to see them as sent. Judge whether each says that the vault is now ready for the heirs to open together, without suggesting it is already open or that the heir can open it alone; if not, give the wording to use",
@@ -99,6 +99,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:08:36Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

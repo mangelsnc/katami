@@ -6,12 +6,12 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use eternia_server::check_in::{ConfiguredProviders, ProviderSet};
-use eternia_server::pipeline::{OutboxProvider, Provider, ProviderType, SevenIoProvider};
-use eternia_server::throttle::{Clock, SystemClock};
-use eternia_server::{router, runner, Config, Instance};
+use katami_server::check_in::{ConfiguredProviders, ProviderSet};
+use katami_server::pipeline::{OutboxProvider, Provider, ProviderType, SevenIoProvider};
+use katami_server::throttle::{Clock, SystemClock};
+use katami_server::{router, runner, Config, Instance};
 
-const DEFAULT_CONFIG: &str = "/etc/eternia/eternia.toml";
+const DEFAULT_CONFIG: &str = "/etc/katami/katami.toml";
 const DEFAULT_ADDRESS: &str = "0.0.0.0:5000";
 
 #[tokio::main]
@@ -19,7 +19,7 @@ async fn main() -> ExitCode {
     tracing_subscriber::fmt().with_target(false).init();
 
     let config_path = PathBuf::from(
-        std::env::var("ETERNIA_CONFIG").unwrap_or_else(|_| DEFAULT_CONFIG.to_string()),
+        std::env::var("KATAMI_CONFIG").unwrap_or_else(|_| DEFAULT_CONFIG.to_string()),
     );
     let config = match Config::load(&config_path) {
         Ok(config) => config,
@@ -30,11 +30,11 @@ async fn main() -> ExitCode {
     };
 
     let configured_address =
-        std::env::var("ETERNIA_ADDRESS").unwrap_or_else(|_| DEFAULT_ADDRESS.to_string());
+        std::env::var("KATAMI_ADDRESS").unwrap_or_else(|_| DEFAULT_ADDRESS.to_string());
     let address: SocketAddr = match configured_address.parse() {
         Ok(address) => address,
         Err(_) => {
-            eprintln!("ETERNIA_ADDRESS is not a host:port address: {configured_address}");
+            eprintln!("KATAMI_ADDRESS is not a host:port address: {configured_address}");
             return ExitCode::FAILURE;
         }
     };

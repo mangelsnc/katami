@@ -105,7 +105,7 @@
     },
     {
       "step": "log in, create a vault with 2 heirs both needed (2 of 2), return to the dashboard, then press ES and open the create form",
-      "expect": "after the work: a wider page with a header (Eternia, Your vaults, EN/ES, Log out), the switch panel and then the vault list; only Create a vault is a green primary button, Check in now is a white secondary one; the 2 of 2 row says 'All 2 of your heirs must act together to open it' while a k<n row keeps 'Any k of your n heirs can open it together'; every string switches to Spanish, the ES button reads as pressed, and the dashboard and the create form say 'bóveda', never 'caja fuerte'"
+      "expect": "after the work: a wider page with a header (Katami, Your vaults, EN/ES, Log out), the switch panel and then the vault list; only Create a vault is a green primary button, Check in now is a white secondary one; the 2 of 2 row says 'All 2 of your heirs must act together to open it' while a k<n row keeps 'Any k of your n heirs can open it together'; every string switches to Spanish, the ES button reads as pressed, and the dashboard and the create form say 'bóveda', never 'caja fuerte'"
     },
     {
       "step": "make verify T=T-088",
@@ -275,6 +275,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Criterion 14 repaired after the PR #22 review found it raising KeyError, following the T-008 precedent for a done task. T-089 renamed create.thresholdTooLow to create.tooFewHeirs (still says bóveda: renamed in the list) and replaced create.threshold with create.thresholdTitle, whose copy ('Cuántos herederos tienen que reunirse') no longer names the vault at all; requiring bóveda there would demand a wording T-089 changed with the owner's confirmation, so that key leaves the list and stays covered by the no-'caja fuerte' half, which scans the whole file. The list is now fourteen keys and asserts its size. Checked 2026-11-27: passes; fails with a 'caja fuerte' put back anywhere and with create.tooFewHeirs losing 'bóveda'."
+    },
+    {
+      "ts": "2026-12-28T10:08:35Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

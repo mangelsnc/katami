@@ -22,7 +22,7 @@ use crate::vault::{self, SealedItem};
 
 /// Domain label of the associated data that binds a sealed document to its
 /// vault and its identity within it.
-const DOCUMENT_DOMAIN: &[u8] = b"eternia/vault-document/v1";
+const DOCUMENT_DOMAIN: &[u8] = b"katami/vault-document/v1";
 
 const BUNDLE_VERSION: u8 = 1;
 

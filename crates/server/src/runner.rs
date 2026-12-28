@@ -19,7 +19,7 @@ use crate::check_in::{ProviderSet, Switch};
 use crate::config::Language;
 use crate::schedule::Event;
 use crate::throttle::Clock;
-use eternia_store::Store;
+use katami_store::Store;
 
 /// How long to sleep when the switch has nothing due, and the ceiling on any
 /// single sleep. A long wait is cut into shorter ones so that a check-in

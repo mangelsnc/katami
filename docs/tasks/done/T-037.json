@@ -19,7 +19,7 @@
   "dod": [
     {
       "check": "The state endpoint reports an undelivered step after a provider has failed for a full grace period, under a pinned clock",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in state_reports_undelivered_step -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in state_reports_undelivered_step -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The panel shows the undelivered warning when the state says so, and not otherwise",
@@ -61,11 +61,11 @@
     },
     {
       "check": "The state endpoint refuses a request with no session and one with an invented session cookie (401), and its refused body carries none of the switch's facts: the owner's schedule is not readable without logging in",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in switch_state_requires_session -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in switch_state_requires_session -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Under a pinned clock, the state endpoint reports the instant of the last check-in and the next send the schedule computes from it, and reports activation false before the pipeline activates and true after it has (each value read back from the response, not from the switch)",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in state_reports_last_check_in_next_send_and_activation -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in state_reports_last_check_in_next_send_and_activation -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "No styling literal is added while the design tokens do not exist: every hex colour, colour function, length with a unit, font-family value and style attribute in web/src/style.css and every .vue file under web/src is one that was already there on 2026-11-07. A guard, green before the work (see notes)",
@@ -157,6 +157,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Scope and criterion 7 called the check-in button 'the panel's primary action'. On the owner's request of 2026-11-08, T-088 gives it the design system's secondary button (et-btn et-btn--secondary) so Create a vault is the dashboard's single primary, as the design system allows one primary per screen. It remains the panel's main action; only its visual weight changes. Nothing of this task is reopened."
+    },
+    {
+      "ts": "2026-12-28T10:08:31Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ],
   "design": {

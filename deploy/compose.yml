@@ -3,8 +3,8 @@
 # docker command.
 services:
   instance:
-    image: eternia-instance:local
-    container_name: eternia-instance
+    image: katami-instance:local
+    container_name: katami-instance
     restart: unless-stopped
     ports:
       - "5000:5000"
@@ -14,4 +14,4 @@ services:
       - ./data:/data
       # Read-only: the instance reads its configuration and never rewrites it,
       # so a bug cannot overwrite the owner's own file.
-      - ./eternia.toml:/etc/eternia/eternia.toml:ro
+      - ./katami.toml:/etc/katami/katami.toml:ro

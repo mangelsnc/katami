@@ -1,7 +1,7 @@
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
-use eternia_core::integrity::commit;
-use eternia_core::{combine, split, Share, SplitParams, MAX_CUSTODIANS};
+use katami_core::integrity::commit;
+use katami_core::{combine, split, Share, SplitParams, MAX_CUSTODIANS};
 
 const CREATED: &str = "2026-09-09T12:00:00Z";
 
@@ -205,7 +205,7 @@ fn an_altered_share_does_not_yield_the_secret() {
 
     // Shamir does not authenticate, so `combine` cannot tell an altered share
     // from a good one: it returns a wrong secret. Detecting it before recovery
-    // day is what the per-share commitment is for (`eternia_core::verify`).
+    // day is what the per-share commitment is for (`katami_core::verify`).
     use base64::engine::general_purpose::STANDARD as B64;
     use base64::Engine;
     let mut raw = B64.decode(&shares[0].data).unwrap();

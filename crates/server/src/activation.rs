@@ -20,7 +20,7 @@
 //! `heir_notice_contains_no_secret` in `tests/activation.rs` holds that
 //! against the real values a creation returns.
 
-use eternia_store::{RecordedHeir, Store, VaultRecord};
+use katami_store::{RecordedHeir, Store, VaultRecord};
 
 use crate::check_in::ProviderSet;
 use crate::config::Language;
@@ -146,7 +146,7 @@ pub fn notify_heirs(
     providers: &dyn ProviderSet,
     base_url: &str,
     language: Language,
-) -> eternia_store::Result<Vec<Notified>> {
+) -> katami_store::Result<Vec<Notified>> {
     let mut report = Vec::new();
     for record in store.records()? {
         for heir in &record.heirs {

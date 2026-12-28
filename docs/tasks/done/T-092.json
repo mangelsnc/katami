@@ -41,7 +41,7 @@
     },
     {
       "check": "The built frontend carries exactly the four vendored fonts and the three licence texts, and serves every embedded asset at its own route under the content security policy",
-      "verify": "make web-build && python3 -c \"import hashlib,glob,os;h=lambda p:hashlib.sha256(open(p,'rb').read()).hexdigest();w=sorted(h(p) for p in glob.glob('web/dist/**/*.woff2',recursive=True));assert w==sorted(['940a76eda1388de39d38c8e7a79bf6ea058a387faee0a9f33c8d25c6ba05e1be', 'abde1ad5cf78b9ac575ef90d991f2e9101eb0b3b6668bde9a00e2e1e27d99afd', '34491c5a87f711d314637962f69267d28c7df3ed498082c990cdfbbc02ebf3f2', '4cf41c5cacdb2e98311929f3a482e95b2299ca34e6f389e8968a9075e355d58a']),w;a={h(p) for p in glob.glob('web/dist/**/*',recursive=True) if os.path.isfile(p) and not p.endswith('.woff2')};m=[x for x in ['75784a295293a8992f5a8d99210566e0064a012e6dab6731305e3787f15896c7', 'aca6a428580965d2297d1b718042dd427c2a9443ece3b0d02d758e161e0c4030', '1ebb31cf7393164f20d10c1d48406cddb5314feff8465531cf1e4ba37e9dd740'] if x not in a];assert not m,m\" && docker compose run --rm dev cargo test -p eternia-server --test assets every_embedded_asset_is_served_at_its_own_route -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "make web-build && python3 -c \"import hashlib,glob,os;h=lambda p:hashlib.sha256(open(p,'rb').read()).hexdigest();w=sorted(h(p) for p in glob.glob('web/dist/**/*.woff2',recursive=True));assert w==sorted(['940a76eda1388de39d38c8e7a79bf6ea058a387faee0a9f33c8d25c6ba05e1be', 'abde1ad5cf78b9ac575ef90d991f2e9101eb0b3b6668bde9a00e2e1e27d99afd', '34491c5a87f711d314637962f69267d28c7df3ed498082c990cdfbbc02ebf3f2', '4cf41c5cacdb2e98311929f3a482e95b2299ca34e6f389e8968a9075e355d58a']),w;a={h(p) for p in glob.glob('web/dist/**/*',recursive=True) if os.path.isfile(p) and not p.endswith('.woff2')};m=[x for x in ['75784a295293a8992f5a8d99210566e0064a012e6dab6731305e3787f15896c7', 'aca6a428580965d2297d1b718042dd427c2a9443ece3b0d02d758e161e0c4030', '1ebb31cf7393164f20d10c1d48406cddb5314feff8465531cf1e4ba37e9dd740'] if x not in a];assert not m,m\" && docker compose run --rm dev cargo test -p katami-server --test assets every_embedded_asset_is_served_at_its_own_route -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
@@ -134,6 +134,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:08:35Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

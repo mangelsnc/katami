@@ -15,21 +15,21 @@ use std::time::Duration;
 use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
 use axum::response::Response;
-use eternia_server::activation::{self, Notified, Outcome};
-use eternia_server::check_in::{ProviderSet, Switch};
-use eternia_server::config::{Config, Language};
-use eternia_server::pipeline::{Delivery, Message, PipelineConfig};
-use eternia_server::router;
-use eternia_server::router::Instance;
-use eternia_server::schedule::Event;
-use eternia_server::throttle::{Clock, PinnedClock};
-use eternia_store::{Heir, NewVaultRequest, Store};
 use http_body_util::BodyExt;
+use katami_server::activation::{self, Notified, Outcome};
+use katami_server::check_in::{ProviderSet, Switch};
+use katami_server::config::{Config, Language};
+use katami_server::pipeline::{Delivery, Message, PipelineConfig};
+use katami_server::router;
+use katami_server::router::Instance;
+use katami_server::schedule::Event;
+use katami_server::throttle::{Clock, PinnedClock};
+use katami_store::{Heir, NewVaultRequest, Store};
 use tower::ServiceExt;
 
 const USERNAME: &str = "owner";
 const PASSWORD: &str = "a-password-only-the-owner-knows";
-const BASE_URL: &str = "https://eternia.example";
+const BASE_URL: &str = "https://katami.example";
 const DAY: u64 = 86_400;
 
 /// The exact bytes a closed unlock address answers with. Written out here
@@ -698,7 +698,7 @@ fn expected_english_notice(heir: &str, vault: &str, link: &str) -> String {
     format!(
         "Hello {heir},\n\
          \n\
-         The owner of Eternia set up a vault called \"{vault}\" and named you as one of the \
+         The owner of Katami set up a vault called \"{vault}\" and named you as one of the \
          people who can open it after they are gone. The instance has not heard from them for \
          the period they configured, so that moment has arrived.\n\
          \n\
@@ -714,7 +714,7 @@ fn expected_english_notice(heir: &str, vault: &str, link: &str) -> String {
          If you no longer have your piece, say so to the others: enough of the remaining \
          pieces may still be enough.\n\
          \n\
-         This message was sent by the owner's own Eternia instance. Nobody read it on the way."
+         This message was sent by the owner's own Katami instance. Nobody read it on the way."
     )
 }
 
@@ -1065,7 +1065,7 @@ async fn heir_notice_uses_configured_language() {
         "and so is every word of the body, including the unlock link"
     );
     assert_eq!(
-        english_notice.subject, "Eternia: a vault is ready for you to open",
+        english_notice.subject, "Katami: a vault is ready for you to open",
         "and the English one is still the English one, so the two catalogues are not one"
     );
     assert_ne!(
@@ -1102,7 +1102,7 @@ fn heir_notice_subject_says_ready_not_opened() {
     );
     let (spanish_subject, _) = expected_spanish_notice("Ada Lovelace", "Papers", &link);
 
-    assert_eq!(english.subject, "Eternia: a vault is ready for you to open");
+    assert_eq!(english.subject, "Katami: a vault is ready for you to open");
     assert_eq!(spanish.subject, spanish_subject);
     for claim in ["opened", "has been open"] {
         assert!(
@@ -1194,7 +1194,7 @@ async fn heirs_are_told_only_when_the_schedule_activates() {
         .switch()
         .expect("the fixture configures a pipeline");
 
-    let heirs = eternia_server::runner::Heirs {
+    let heirs = katami_server::runner::Heirs {
         data_directory: directory.path().to_path_buf(),
         pipeline: pipeline(directory.path()),
         language: Language::En,
@@ -1211,7 +1211,7 @@ async fn heirs_are_told_only_when_the_schedule_activates() {
             "the fixture has not reached activation yet at day {}",
             clock.now().as_secs() / DAY
         );
-        activations += eternia_server::runner::on_events(&events, &heirs, &quiet, BASE_URL);
+        activations += katami_server::runner::on_events(&events, &heirs, &quiet, BASE_URL);
     }
     assert_eq!(activations, 0, "no activation has happened");
     assert!(
@@ -1232,13 +1232,13 @@ async fn heirs_are_told_only_when_the_schedule_activates() {
             break;
         }
         assert_eq!(
-            eternia_server::runner::on_events(&events, &heirs, &firing, BASE_URL),
+            katami_server::runner::on_events(&events, &heirs, &firing, BASE_URL),
             0,
             "nothing before the activation told an heir"
         );
     }
     assert_eq!(
-        eternia_server::runner::on_events(&events, &heirs, &firing, BASE_URL),
+        katami_server::runner::on_events(&events, &heirs, &firing, BASE_URL),
         1,
         "the activation event told the heirs exactly once"
     );

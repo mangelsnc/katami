@@ -9,8 +9,8 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
 name="livecheck-$$"
-tree="$root/../eternia-$name"
-project="eternia-liveproject-$$"
+tree="$root/../katami-$name"
+project="katami-liveproject-$$"
 volume="${project}_target-cache"
 
 cleanup() {
@@ -31,7 +31,7 @@ list_stray() {
 }
 
 git worktree add -q "$tree" -b "$name" >/dev/null
-echo "ETERNIA_PROJECT=$project" > "$tree/.env"
+echo "KATAMI_PROJECT=$project" > "$tree/.env"
 docker volume create "$volume" >/dev/null
 
 list_stray
@@ -43,8 +43,8 @@ if echo "$out" | grep -q -- "$project"; then
 fi
 
 # The directory basename differs from the project name here, so a keep-list
-# built from basenames would have kept 'eternia-$name' and missed this volume.
-if echo "$out" | grep -q -- "eternia-$name"; then
+# built from basenames would have kept 'katami-$name' and missed this volume.
+if echo "$out" | grep -q -- "katami-$name"; then
   echo "FAIL: the keep-list appears to be built from directory basenames"
   echo "$out"
   exit 1

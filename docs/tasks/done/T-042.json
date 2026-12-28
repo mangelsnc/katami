@@ -25,87 +25,87 @@
   "dod": [
     {
       "check": "A candidate destruction key sharing an arbitrarily long prefix with the real one is still rejected, and a batch of wrong candidates all fail, so the comparison cannot be examining only a prefix",
-      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store destruction_key_is_compared_whole -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-store --test store destruction_key_is_compared_whole -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "That test dies if the comparison stops examining the whole key: truncating Verifier::matches to the first byte makes it fail",
-      "verify": "cp crates/store/src/secret.rs /tmp/t39p.bak && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();m=s.replace('self.0.as_bytes().ct_eq(other.0.as_bytes()).into()','self.0.as_bytes()[..1].ct_eq(&other.0.as_bytes()[..1]).into()',1);assert m!=s,'mutation did not apply: the ct_eq call in Verifier::matches has moved';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-store --test store destruction_key_is_compared_whole -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t39p.bak crates/store/src/secret.rs; test $rc -ne 0"
+      "verify": "cp crates/store/src/secret.rs /tmp/t39p.bak && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();m=s.replace('self.0.as_bytes().ct_eq(other.0.as_bytes()).into()','self.0.as_bytes()[..1].ct_eq(&other.0.as_bytes()[..1]).into()',1);assert m!=s,'mutation did not apply: the ct_eq call in Verifier::matches has moved';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p katami-store --test store destruction_key_is_compared_whole -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t39p.bak crates/store/src/secret.rs; test $rc -ne 0"
     },
     {
       "check": "A structural test asserts the constant-time path is still wired in Verifier::matches: ct_eq is used there, the match is not decided by a derived comparison, and the digest is not compared with ==. This is a STRUCTURAL guard over the source of secret.rs, following T-009's precedent: it proves the constant-time path has not been refactored away and does NOT prove the absence of an early exit at runtime",
-      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store constant_time_comparison_is_still_wired -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-store --test store constant_time_comparison_is_still_wired -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The structural guard dies if ct_eq is replaced by ==",
-      "verify": "cp crates/store/src/secret.rs /tmp/t39c.bak && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();m=s.replace('self.0.as_bytes().ct_eq(other.0.as_bytes()).into()','self.0.as_bytes() == other.0.as_bytes()',1);assert m!=s,'mutation did not apply: the ct_eq call in Verifier::matches has moved';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-store --test store constant_time_comparison_is_still_wired -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t39c.bak crates/store/src/secret.rs; test $rc -ne 0"
+      "verify": "cp crates/store/src/secret.rs /tmp/t39c.bak && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();m=s.replace('self.0.as_bytes().ct_eq(other.0.as_bytes()).into()','self.0.as_bytes() == other.0.as_bytes()',1);assert m!=s,'mutation did not apply: the ct_eq call in Verifier::matches has moved';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p katami-store --test store constant_time_comparison_is_still_wired -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t39c.bak crates/store/src/secret.rs; test $rc -ne 0"
     },
     {
       "check": "A wrapped data key is bound to its vault: moving one vault's wrapped key and salt into another vault's record makes it fail to unwrap under its own correct password",
-      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store wrapped_key_does_not_move_between_vaults -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-store --test store wrapped_key_does_not_move_between_vaults -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "That test dies if the vault id stops being associated data: dropping the id from wrap_aad makes it fail",
-      "verify": "cp crates/store/src/vault.rs /tmp/t39a.bak && python3 -c \"p='crates/store/src/vault.rs';s=open(p).read();m=s.replace('for field in [WRAP_LABEL.as_bytes(), id.as_bytes()] {','for field in [WRAP_LABEL.as_bytes()] {',1);assert m!=s,'mutation did not apply: the wrap_aad field list has changed';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-store --test store wrapped_key_does_not_move_between_vaults -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t39a.bak crates/store/src/vault.rs; test $rc -ne 0"
+      "verify": "cp crates/store/src/vault.rs /tmp/t39a.bak && python3 -c \"p='crates/store/src/vault.rs';s=open(p).read();m=s.replace('for field in [WRAP_LABEL.as_bytes(), id.as_bytes()] {','for field in [WRAP_LABEL.as_bytes()] {',1);assert m!=s,'mutation did not apply: the wrap_aad field list has changed';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p katami-store --test store wrapped_key_does_not_move_between_vaults -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t39a.bak crates/store/src/vault.rs; test $rc -ne 0"
     },
     {
       "check": "Two vaults created in a row carry different Argon2id salts",
-      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store each_vault_gets_its_own_salt -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-store --test store each_vault_gets_its_own_salt -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "That test dies if the salt becomes constant across vaults",
-      "verify": "cp crates/store/src/vault.rs /tmp/t39s.bak && python3 -c \"p='crates/store/src/vault.rs';s=open(p).read();m=s.replace('let salt = generate_salt();','let salt = [7u8; SALT_LEN];',1);assert m!=s,'mutation did not apply: the generate_salt call in create has moved';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-store --test store each_vault_gets_its_own_salt -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t39s.bak crates/store/src/vault.rs; test $rc -ne 0"
+      "verify": "cp crates/store/src/vault.rs /tmp/t39s.bak && python3 -c \"p='crates/store/src/vault.rs';s=open(p).read();m=s.replace('let salt = generate_salt();','let salt = [7u8; SALT_LEN];',1);assert m!=s,'mutation did not apply: the generate_salt call in create has moved';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p katami-store --test store each_vault_gets_its_own_salt -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t39s.bak crates/store/src/vault.rs; test $rc -ne 0"
     },
     {
       "check": "no_secret_from_creation_is_stored also catches a secret written across a line break, the one encoding a pretty-printer or a wrapped export produces unintentionally",
-      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store no_secret_from_creation_is_stored -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && docker compose run --rm dev sh -c \"grep -c 'line' crates/store/tests/store.rs\" >/dev/null && python3 -c \"import sys;s=open('crates/store/tests/store.rs').read();sys.exit(0 if 'newline' in s or 'line break' in s or 'wrapped' in s else 1)\""
+      "verify": "docker compose run --rm dev cargo test -p katami-store --test store no_secret_from_creation_is_stored -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && docker compose run --rm dev sh -c \"grep -c 'line' crates/store/tests/store.rs\" >/dev/null && python3 -c \"import sys;s=open('crates/store/tests/store.rs').read();sys.exit(0 if 'newline' in s or 'line break' in s or 'wrapped' in s else 1)\""
     },
     {
       "check": "The line-break form genuinely catches a secret: a probe file in the data directory holding the vault password split by a newline makes no_secret_from_creation_is_stored fail",
-      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store line_broken_secret_is_detected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-store --test store line_broken_secret_is_detected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The secret search's vacuity guard binds to the needles themselves: making the vault password render as an empty string makes no_secret_from_creation_is_stored fail instead of passing vacuously",
-      "verify": "cp crates/store/src/secret.rs /tmp/t39v.bak && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();m=s.replace('    pub fn as_str(&self) -> &str {\\n        &self.0\\n    }','    pub fn as_str(&self) -> &str {\\n        \\\"\\\"\\n    }',1);assert m!=s,'mutation did not apply: GeneratedSecret::as_str has changed shape';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-store --test store no_secret_from_creation_is_stored -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t39v.bak crates/store/src/secret.rs; test $rc -ne 0"
+      "verify": "cp crates/store/src/secret.rs /tmp/t39v.bak && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();m=s.replace('    pub fn as_str(&self) -> &str {\\n        &self.0\\n    }','    pub fn as_str(&self) -> &str {\\n        \\\"\\\"\\n    }',1);assert m!=s,'mutation did not apply: GeneratedSecret::as_str has changed shape';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p katami-store --test store no_secret_from_creation_is_stored -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t39v.bak crates/store/src/secret.rs; test $rc -ne 0"
     },
     {
       "check": "Every form the builder produces is searched for, so dropping one from the search is caught",
-      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store every_built_form_is_searched_for -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-store --test store every_built_form_is_searched_for -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Skipping a form inside needles() makes that test fail",
-      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();m=s.replace('        for (i, form) in built.iter().enumerate() {','        for (i, form) in built.iter().enumerate().skip(1) {',1);assert m!=s,'mutation did not apply: the per-form loop changed shape';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test store every_built_form_is_searched_for -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
+      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();m=s.replace('        for (i, form) in built.iter().enumerate() {','        for (i, form) in built.iter().enumerate().skip(1) {',1);assert m!=s,'mutation did not apply: the per-form loop changed shape';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p katami-store --test store every_built_form_is_searched_for -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
     },
     {
       "check": "Each encoding form is the encoding it is named for, not merely derived and long enough",
-      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store each_form_is_the_encoding_it_claims -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-store --test store each_form_is_the_encoding_it_claims -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Degenerating the base64 form makes that test fail",
-      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();m=s.replace('        B64.encode(secret).into_bytes(),','        { let mut v = secret.to_vec(); v.extend_from_slice(b\\\"Q\\\"); v },',1);assert m!=s,'mutation did not apply: the base64 form changed shape';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test store each_form_is_the_encoding_it_claims -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
+      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();m=s.replace('        B64.encode(secret).into_bytes(),','        { let mut v = secret.to_vec(); v.extend_from_slice(b\\\"Q\\\"); v },',1);assert m!=s,'mutation did not apply: the base64 form changed shape';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p katami-store --test store each_form_is_the_encoding_it_claims -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
     },
     {
       "check": "The set of secrets swept is pinned to literal names, so dropping one is caught",
-      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store creation_secrets_are_pinned -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-store --test store creation_secrets_are_pinned -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Dropping the data key from creation_secrets() makes that test fail",
-      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();m=s.replace('        (\\\"data key\\\".to_string(), new.data_key.as_bytes().to_vec()),\\n','',1);assert m!=s,'mutation did not apply: the data key entry moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test store creation_secrets_are_pinned -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
+      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();m=s.replace('        (\\\"data key\\\".to_string(), new.data_key.as_bytes().to_vec()),\\n','',1);assert m!=s,'mutation did not apply: the data key entry moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p katami-store --test store creation_secrets_are_pinned -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
     },
     {
       "check": "Each encoding is pinned to a literal expected value for a fixed secret, including bytes that distinguish the two base64 alphabets",
-      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store forms_match_their_literal_encodings -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-store --test store forms_match_their_literal_encodings -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Emitting standard base64 where url-safe is named makes that test fail",
-      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();m=s.replace('URL_SAFE_NO_PAD','STANDARD_NO_PAD',1);assert m!=s,'mutation did not apply: the url-safe engine moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test store forms_match_their_literal_encodings -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
+      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();m=s.replace('URL_SAFE_NO_PAD','STANDARD_NO_PAD',1);assert m!=s,'mutation did not apply: the url-safe engine moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p katami-store --test store forms_match_their_literal_encodings -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
     },
     {
       "check": "forms() is asserted to be secret-independent: for a secret named by no other guard, whose standard-base64 encoding carries + and /, the url-safe form is asserted to contain neither. Pinning one vector constrains forms() only on that vector, and URL_SAFE_NO_PAD decodes the standard alphabet, so every other guard is blind to a url-safe form emitted under the standard alphabet",
-      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store forms_are_secret_independent -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-store --test store forms_are_secret_independent -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "That test dies if forms() special-cases the pinned vector: a branch leaving the pinned path intact and encoding every other secret under the standard alphabet makes it fail, where the other nineteen tests stay green",
-      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();old='fn forms(secret: &[u8]) -> Vec<Vec<u8>> {\\n    let hex: String = secret.iter().map(|b| format!(\\\\\\\"{b:02x}\\\\\\\")).collect();\\n    vec![';new='fn forms(secret: &[u8]) -> Vec<Vec<u8>> {\\n    let hex: String = secret.iter().map(|b| format!(\\\\\\\"{b:02x}\\\\\\\")).collect();\\n    if secret != PINNED_SECRET {\\n        return vec![\\n            secret.to_vec(),\\n            hex.clone().into_bytes(),\\n            hex.to_uppercase().into_bytes(),\\n            B64.encode(secret).into_bytes(),\\n            base64::engine::general_purpose::STANDARD_NO_PAD\\n                .encode(secret)\\n                .into_bytes(),\\n            line_broken(secret),\\n        ];\\n    }\\n    vec![';m=s.replace(old,new,1);assert m!=s,'mutation did not apply: the head of forms() changed shape';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-store --test store forms_are_secret_independent -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
+      "verify": "b=$(mktemp) && cp crates/store/tests/store.rs \"$b\" && python3 -c \"p='crates/store/tests/store.rs';s=open(p).read();old='fn forms(secret: &[u8]) -> Vec<Vec<u8>> {\\n    let hex: String = secret.iter().map(|b| format!(\\\\\\\"{b:02x}\\\\\\\")).collect();\\n    vec![';new='fn forms(secret: &[u8]) -> Vec<Vec<u8>> {\\n    let hex: String = secret.iter().map(|b| format!(\\\\\\\"{b:02x}\\\\\\\")).collect();\\n    if secret != PINNED_SECRET {\\n        return vec![\\n            secret.to_vec(),\\n            hex.clone().into_bytes(),\\n            hex.to_uppercase().into_bytes(),\\n            B64.encode(secret).into_bytes(),\\n            base64::engine::general_purpose::STANDARD_NO_PAD\\n                .encode(secret)\\n                .into_bytes(),\\n            line_broken(secret),\\n        ];\\n    }\\n    vec![';m=s.replace(old,new,1);assert m!=s,'mutation did not apply: the head of forms() changed shape';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p katami-store --test store forms_are_secret_independent -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/store/tests/store.rs; test $rc -ne 0; }"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -114,7 +114,7 @@
   ],
   "manual_check": [
     {
-      "step": "docker compose run --rm dev cargo test -p eternia-store --test store",
+      "step": "docker compose run --rm dev cargo test -p katami-store --test store",
       "expect": "more tests than T-023's seven, all passing; the new names mention the destruction key, the wrapped key moving between vaults, and the salt"
     },
     {
@@ -302,6 +302,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": "All 22 criteria pass, run verbatim. Criteria 1-11 byte-identical to the planner's original; the differences from it are the owner's strike of old criterion 12 and the eight criteria added across rounds 4 and 5. Nothing weakened. git diff main -- crates/store/src/ is empty: no production code was changed in any of the six rounds.\n\nNo regressions: all seven previously-confirmed guards still kill their mutations, including the code_only block-comment bypass, the tail-byte digest skip, needles() routing to a different builder, and the data-key deletion. The delivered forms_are_secret_independent kills the special-casing mutation and is the only test that does. Pinned literals recomputed independently in Python rather than read from the file; both correct.\n\nTwo findings recorded rather than returned, under the owner's decision to stop after this round. (1) forms() can still special-case BOTH named vectors at the cost of one extra condition, leaving 20 tests green. That is where this family of point-constraints terminates; closing it needs a property over an unnamed input, which a branch cannot exempt because it cannot name it. (2) UNPINNED_SECRET's comment and criterion 20 both state its standard encoding carries '+' and '/'; it carries '+' twice and no '/', and deleting that half of the assertion leaves all 20 tests green, so it is dead text. The test remains sound, carried by the '+' check and the literal pin. Queued as T-051."
+    },
+    {
+      "ts": "2026-12-28T10:08:32Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ],
   "depends_on": [

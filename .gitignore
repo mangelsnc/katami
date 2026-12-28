@@ -20,6 +20,6 @@ __pycache__/
 mutants-out/
 
 # Per-tree Compose project name, written by `make worktree`. The main tree has
-# no .env and so stays the `eternia` project; committing one would give every
+# no .env and so stays the `katami` project; committing one would give every
 # tree the same cache again.
 /.env

@@ -18,11 +18,11 @@
     },
     {
       "check": "The outbox still writes one file per message with the new subject",
-      "verify": "make test-offline A='-p eternia-server --test pipeline_config outbox_provider_writes_one_file_per_message -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "make test-offline A='-p katami-server --test pipeline_config outbox_provider_writes_one_file_per_message -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The outbox is still readable by its owner alone with the new subject",
-      "verify": "make test-offline A='-p eternia-server --test pipeline_config the_outbox_is_readable_by_its_owner_alone -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "make test-offline A='-p katami-server --test pipeline_config the_outbox_is_readable_by_its_owner_alone -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Format, lint, Rust and frontend tests, harness, language check and task schema still green",
@@ -32,7 +32,7 @@
   "manual_check": [
     {
       "step": "grep -rn 'open for you\\|ready for you to open' crates/server/tests/pipeline_config.rs",
-      "expect": "before the work two lines say 'An Eternia vault is open for you'; after, the same two lines say 'Eternia: a vault is ready for you to open'"
+      "expect": "before the work two lines say 'A Katami vault is open for you'; after, the same two lines say 'Katami: a vault is ready for you to open'"
     },
     {
       "step": "make verify T=T-111",
@@ -70,6 +70,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": "Verified at 49526f4: make verify 4 pass, 0 fail, 0 manual; criterion 4 (make check) green. DoD identical to the planner's (29bc0ef, every field but log). Diff touches only the two subject literals in crates/server/tests/pipeline_config.rs; assertions and notices/*.json untouched (scope.out holds). New literal equals en.json subject byte for byte. Probe in a scratch worktree (removed): restoring the old literal makes criterion 1 fail. Gaps for the planner: criterion 1's regex misses 'vault is now open for you', 'vault was opened for you' and double spaces; criteria 2 and 3 do not assert the subject at all (regression guards only), and the fixture copies the catalogue's subject rather than reading it, so it can drift from en.json silently. No other heir-facing claim that a vault is open found under crates/ or web/src in English or Spanish."
+    },
+    {
+      "ts": "2026-12-28T10:08:37Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

@@ -23,8 +23,8 @@ esac
 EOF
 chmod +x "$stub/docker"
 
-image="eternia-stubprobe-$$"
-volume="eternia-stubvol-$$"
+image="katami-stubprobe-$$"
+volume="katami-stubvol-$$"
 
 run() {
   local label=$1 images=$2 volumes=$3 status=0 out

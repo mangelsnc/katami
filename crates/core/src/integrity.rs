@@ -14,11 +14,11 @@ pub const COMMITMENT_LEN: usize = 32;
 
 /// Domain labels, so a digest computed for one purpose is never valid for
 /// another (ADR 0012).
-const SHARE_DOMAIN: &[u8] = b"eternia/share-commitment/v1";
+const SHARE_DOMAIN: &[u8] = b"katami/share-commitment/v1";
 
-const MATERIAL_DOMAIN: &[u8] = b"eternia/share-material/v1";
+const MATERIAL_DOMAIN: &[u8] = b"katami/share-material/v1";
 
-const SPLIT_DOMAIN: &[u8] = b"eternia/split-id/v1";
+const SPLIT_DOMAIN: &[u8] = b"katami/split-id/v1";
 
 /// A 32-byte hash commitment to one share, or the identifier of a split.
 ///

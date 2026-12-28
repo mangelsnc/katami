@@ -1,5 +1,5 @@
 [package]
-name = "eternia-server"
+name = "katami-server"
 version = "0.1.0"
 description = "The owner's instance: HTTP boundary, login and secure response headers"
 edition.workspace = true
@@ -7,8 +7,8 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-eternia-core = { path = "../core" }
-eternia-store = { path = "../store" }
+katami-core = { path = "../core" }
+katami-store = { path = "../store" }
 # The only crate allowed network dependencies (ADR 0019).
 axum = "0.8"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal"] }

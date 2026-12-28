@@ -2,9 +2,9 @@
 
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
-use eternia_core::bundle::{DataKey as BundleKey, Document};
-use eternia_core::recovery::{share_to_text, unlock};
-use eternia_store::{Heir, NewVault, NewVaultRequest, Store};
+use katami_core::bundle::{DataKey as BundleKey, Document};
+use katami_core::recovery::{share_to_text, unlock};
+use katami_store::{Heir, NewVault, NewVaultRequest, Store};
 
 const CREATED: &str = "2026-10-21T00:00:00Z";
 

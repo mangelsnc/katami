@@ -22,15 +22,15 @@
   "dod": [
     {
       "check": "The core reads a share broken across lines, in either form, as the same share, and an unlock from three such inputs opens the vault",
-      "verify": "make test-offline A='-p eternia-core --test recovery a_share_broken_across_lines_is_read -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "make test-offline A='-p katami-core --test recovery a_share_broken_across_lines_is_read -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The core test dies if the line breaks are no longer removed: with without_line_breaks(text) replaced by text.to_string(), it fails on its own message; the file is restored and its backup removed whatever the outcome",
-      "verify": "b=$(mktemp) && trap 'rm -f \"$b\"' EXIT && cp crates/core/src/recovery.rs \"$b\" && python3 -c \"p='crates/core/src/recovery.rs';s=open(p).read();t='without_line_breaks(text)';assert s.count(t)==1,'the call is not written as without_line_breaks(text) exactly once: see scope.in';m=s.replace(t,'text.to_string()',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(make test-offline A='-p eternia-core --test recovery a_share_broken_across_lines_is_read -- --exact' 2>&1); cp \"$b\" crates/core/src/recovery.rs; printf '%s' \"$out\" | grep -q 'a share broken across lines was not read' && printf '%s' \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
+      "verify": "b=$(mktemp) && trap 'rm -f \"$b\"' EXIT && cp crates/core/src/recovery.rs \"$b\" && python3 -c \"p='crates/core/src/recovery.rs';s=open(p).read();t='without_line_breaks(text)';assert s.count(t)==1,'the call is not written as without_line_breaks(text) exactly once: see scope.in';m=s.replace(t,'text.to_string()',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(make test-offline A='-p katami-core --test recovery a_share_broken_across_lines_is_read -- --exact' 2>&1); cp \"$b\" crates/core/src/recovery.rs; printf '%s' \"$out\" | grep -q 'a share broken across lines was not read' && printf '%s' \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
     },
     {
       "check": "The tolerance is limited to line breaks: a text-form share with a space inside is still refused, and text_decoder_rejects_anything_else still passes",
-      "verify": "make test-offline A='-p eternia-core --test recovery text_decoder_rejects_anything_else -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "make test-offline A='-p katami-core --test recovery text_decoder_rejects_anything_else -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Every key field is a design-system multi-line box, and no single-line input is left in the form",
@@ -53,7 +53,7 @@
       "verify": "make web-test-one T=unlock_page_gives_no_per_input_feedback"
     },
     {
-      "check": "Manual (owner): in a browser at 1280px and at a phone width, light and dark, open an heir's unlock page and paste a whole key into a box, once as the content of a downloaded share .json file and once as an ETERNIA-SHARE-1: line. Judge whether the whole key is visible without scrolling inside the box, whether the boxes still look like part of the heir pages (heir-pages/Main.dc.html and Unlock-es-phone.dc.html, version 1794044284-eb8e) although they are taller than the lines drawn there, and whether a page with three boxes is still comfortable on a phone",
+      "check": "Manual (owner): in a browser at 1280px and at a phone width, light and dark, open an heir's unlock page and paste a whole key into a box, once as the content of a downloaded share .json file and once as a KATAMI-SHARE-1: line. Judge whether the whole key is visible without scrolling inside the box, whether the boxes still look like part of the heir pages (heir-pages/Main.dc.html and Unlock-es-phone.dc.html, version 1794044284-eb8e) although they are taller than the lines drawn there, and whether a page with three boxes is still comfortable on a phone",
       "verify": "manual"
     },
     {
@@ -135,6 +135,12 @@
       "agent": "verifier",
       "action": "note",
       "note": "Verified e4710d8. make verify T=T-114: 9 pass, 0 fail, 1 manual (criterion 9, the owner's, left open per ADR 0014; not passed). make check green (criterion 10). DoD identical to the planner's version at 66da789. No new /tmp/tmp.* after the run (diff of listings before and after empty); tree clean. Own probes in a scratch worktree, each fails as it should: filtering all whitespace in without_line_breaks makes text_decoder_rejects_anything_else fail on the space-inside case (criterion 3 not decorative); removing only LF and keeping CR makes a_share_broken_across_lines_is_read fail with its message; dropping et-input--mono from the textarea makes unlock_key_fields_are_boxes_that_wrap fail. Scope: only recovery.rs, tests/recovery.rs, UnlockPage.vue, style.css, unlock-page.test.ts; bundle.css and the server untouched. Observation for the owner on criterion 9: .unlock-key relies on field-sizing: content to show the whole key; where unsupported the box stays at the bundle's 180px min-height and a long JSON key scrolls inside it. Task stays in review."
+    },
+    {
+      "ts": "2026-12-28T10:08:38Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

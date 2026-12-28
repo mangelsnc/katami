@@ -45,43 +45,43 @@
     },
     {
       "check": "The threshold upper bound is held: a split asking for more than MAX_CUSTODIANS is rejected, which the surviving `>` to `==` mutant would admit",
-      "verify": "docker compose run --rm dev cargo test -p eternia-core --test threshold split_rejects_more_than_max_custodians -- --exact"
+      "verify": "docker compose run --rm dev cargo test -p katami-core --test threshold split_rejects_more_than_max_custodians -- --exact"
     },
     {
       "check": "That test dies under the mapped mutant: replacing `>` with `==` at threshold.rs:86 makes it fail",
-      "verify": "cp crates/core/src/threshold.rs /tmp/t43t.bak && python3 -c \"p='crates/core/src/threshold.rs';s=open(p).read();old='if total > MAX_CUSTODIANS as usize {';assert old in s,'the MAX_CUSTODIANS guard at threshold.rs:86 has moved or been rewritten: re-point this mutation at the real comparison before trusting it';m=s.replace(old,'if total == MAX_CUSTODIANS as usize {',1);assert m!=s;open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-core --test threshold split_rejects_more_than_max_custodians -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t43t.bak crates/core/src/threshold.rs; test $rc -ne 0"
+      "verify": "cp crates/core/src/threshold.rs /tmp/t43t.bak && python3 -c \"p='crates/core/src/threshold.rs';s=open(p).read();old='if total > MAX_CUSTODIANS as usize {';assert old in s,'the MAX_CUSTODIANS guard at threshold.rs:86 has moved or been rewritten: re-point this mutation at the real comparison before trusting it';m=s.replace(old,'if total == MAX_CUSTODIANS as usize {',1);assert m!=s;open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p katami-core --test threshold split_rejects_more_than_max_custodians -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t43t.bak crates/core/src/threshold.rs; test $rc -ne 0"
     },
     {
       "check": "A share's participant identity is bound into its commitment: two custodians' shares of one secret produce different commitments, which all three participant_of mutants would collapse",
-      "verify": "docker compose run --rm dev cargo test -p eternia-core --test threshold participant_identity_changes_the_commitment -- --exact"
+      "verify": "docker compose run --rm dev cargo test -p katami-core --test threshold participant_identity_changes_the_commitment -- --exact"
     },
     {
       "check": "That test dies under the mapped mutant: making participant_of return a constant makes it fail",
-      "verify": "cp crates/core/src/threshold.rs /tmp/t43p.bak && python3 -c \"import re;p='crates/core/src/threshold.rs';s=open(p).read();m,n=re.subn(r'(fn participant_of\\b[^{]*\\{)', r'\\\\1 return &[0];', s, count=1);assert n==1,'participant_of no longer matches: re-point this mutation at the real function before trusting it';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-core --test threshold participant_identity_changes_the_commitment -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t43p.bak crates/core/src/threshold.rs; test $rc -ne 0"
+      "verify": "cp crates/core/src/threshold.rs /tmp/t43p.bak && python3 -c \"import re;p='crates/core/src/threshold.rs';s=open(p).read();m,n=re.subn(r'(fn participant_of\\b[^{]*\\{)', r'\\\\1 return &[0];', s, count=1);assert n==1,'participant_of no longer matches: re-point this mutation at the real function before trusting it';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p katami-core --test threshold participant_identity_changes_the_commitment -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t43p.bak crates/core/src/threshold.rs; test $rc -ne 0"
     },
     {
       "check": "A commitment digest is not a constant: two different inputs commit to different digests, which the integrity.rs:37 Box::leak mutants would make indistinguishable",
-      "verify": "docker compose run --rm dev cargo test -p eternia-core --test integrity digest_bytes_vary_with_input -- --exact"
+      "verify": "docker compose run --rm dev cargo test -p katami-core --test integrity digest_bytes_vary_with_input -- --exact"
     },
     {
       "check": "That test dies under the mapped mutant: making Digest32::as_bytes return a constant array makes it fail",
-      "verify": "cp crates/core/src/integrity.rs /tmp/t43i.bak && python3 -c \"import re;p='crates/core/src/integrity.rs';s=open(p).read();m,n=re.subn(r'(fn as_bytes\\b[^{]*\\{)', r'\\\\1 return Box::leak(Box::new([0; COMMITMENT_LEN]));', s, count=1);assert n==1,'Digest32::as_bytes no longer matches: re-point this mutation before trusting it';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-core --test integrity digest_bytes_vary_with_input -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t43i.bak crates/core/src/integrity.rs; test $rc -ne 0"
+      "verify": "cp crates/core/src/integrity.rs /tmp/t43i.bak && python3 -c \"import re;p='crates/core/src/integrity.rs';s=open(p).read();m,n=re.subn(r'(fn as_bytes\\b[^{]*\\{)', r'\\\\1 return Box::leak(Box::new([0; COMMITMENT_LEN]));', s, count=1);assert n==1,'Digest32::as_bytes no longer matches: re-point this mutation before trusting it';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p katami-core --test integrity digest_bytes_vary_with_input -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t43i.bak crates/core/src/integrity.rs; test $rc -ne 0"
     },
     {
       "check": "Two vaults are sealed under different data keys: the vault.rs:78 mutants would seal every vault under one constant key",
-      "verify": "docker compose run --rm dev cargo test -p eternia-store --test vault distinct_vaults_use_distinct_data_keys -- --exact"
+      "verify": "docker compose run --rm dev cargo test -p katami-store --test vault distinct_vaults_use_distinct_data_keys -- --exact"
     },
     {
       "check": "That test dies under the mapped mutant: making DataKey::as_bytes return an all-zero array makes it fail",
-      "verify": "cp crates/store/src/vault.rs /tmp/t43v.bak && python3 -c \"import re;p='crates/store/src/vault.rs';s=open(p).read();m,n=re.subn(r'(fn as_bytes\\b[^{]*\\{)', r'\\\\1 return Box::leak(Box::new([0; KEY_LEN]));', s, count=1);assert n==1,'DataKey::as_bytes no longer matches: re-point this mutation before trusting it';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-store --test vault distinct_vaults_use_distinct_data_keys -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t43v.bak crates/store/src/vault.rs; test $rc -ne 0"
+      "verify": "cp crates/store/src/vault.rs /tmp/t43v.bak && python3 -c \"import re;p='crates/store/src/vault.rs';s=open(p).read();m,n=re.subn(r'(fn as_bytes\\b[^{]*\\{)', r'\\\\1 return Box::leak(Box::new([0; KEY_LEN]));', s, count=1);assert n==1,'DataKey::as_bytes no longer matches: re-point this mutation before trusting it';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p katami-store --test vault distinct_vaults_use_distinct_data_keys -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t43v.bak crates/store/src/vault.rs; test $rc -ne 0"
     },
     {
       "check": "The generated secret's alphabet is the full 32 characters, asserted by counting distinct characters observed over many generated secrets against a literal, not by re-deriving ALPHABET.len() from the code the mutant changes",
-      "verify": "docker compose run --rm dev cargo test -p eternia-store --test secret generated_secret_uses_the_whole_alphabet -- --exact"
+      "verify": "docker compose run --rm dev cargo test -p katami-store --test secret generated_secret_uses_the_whole_alphabet -- --exact"
     },
     {
       "check": "That test dies under the mapped mutant: replacing `%` with `/` at secret.rs:42, which collapses the alphabet to 8 characters and the entropy from 175 to 105 bits, makes it fail",
-      "verify": "cp crates/store/src/secret.rs /tmp/t43s.bak && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();old='ALPHABET[*b as usize % ALPHABET.len()]';assert old in s,'the alphabet index expression at secret.rs:42 has changed: re-point this mutation at the real line before trusting it';m=s.replace(old,'ALPHABET[*b as usize / ALPHABET.len()]',1);assert m!=s;open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-store --test secret generated_secret_uses_the_whole_alphabet -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t43s.bak crates/store/src/secret.rs; test $rc -ne 0"
+      "verify": "cp crates/store/src/secret.rs /tmp/t43s.bak && python3 -c \"p='crates/store/src/secret.rs';s=open(p).read();old='ALPHABET[*b as usize % ALPHABET.len()]';assert old in s,'the alphabet index expression at secret.rs:42 has changed: re-point this mutation at the real line before trusting it';m=s.replace(old,'ALPHABET[*b as usize / ALPHABET.len()]',1);assert m!=s;open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p katami-store --test secret generated_secret_uses_the_whole_alphabet -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t43s.bak crates/store/src/secret.rs; test $rc -ne 0"
     },
     {
       "check": "ADR 0020 rule 3 now refuses data-key handling and secret reconstruction: accepting the all-zero data key mutant, a DataKey Debug mutant, or a reconstruct mutant each fails check_mutants_accepted.py, and a genuinely benign path still passes. The enumeration also refuses crates/store/src/vault.rs's random_id, which generates the 128-bit vault id that doubles as the unlock-page address so a constant makes every address identical, and decode_hex, which parses the Argon2id salt. Neither is a survivor today; the enumeration is the standing bound, so both must be refused before they can ever be accepted",
@@ -225,6 +225,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:08:32Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

@@ -1,9 +1,9 @@
-# Eternia
+# Katami
 
 Split a secret among people you trust, so that none of them can read it alone
 and a large enough group can recover it when it is needed.
 
-Eternia is a **web application you host yourself**. You run one instance, on a
+Katami is a **web application you host yourself**. You run one instance, on a
 machine you control; it keeps your documents encrypted, it checks on you
 periodically, and if you stop answering it gives your heirs a page where they
 can put their shares together and get the documents back. Nobody else runs
@@ -193,7 +193,7 @@ reasoning and the rejected alternatives.
 `crates/core` is the cryptographic engine: the vault, the threshold split and
 the per-share commitments. It has a boundary of its own and keeps it:
 
-- It depends on no other crate in this repository. `eternia-store` depends on
+- It depends on no other crate in this repository. `katami-store` depends on
   it; it depends on neither the store nor the server.
 - **It cannot acquire a network dependency.** `make check-no-network` fails if
   any crate but the server gains one, so the separation is structural rather
@@ -203,7 +203,7 @@ the per-share commitments. It has a boundary of its own and keeps it:
   or as a defence against a dishonest dealer, with the sanctioned denials
   pinned as literal sentences.
 
-That makes it usable outside Eternia. Nothing about distributing it has been
+That makes it usable outside Katami. Nothing about distributing it has been
 decided — there is no published crate and no promise of a stable API. The
 options and their costs are in
 [`docs/notes/reusing-the-engine.md`](docs/notes/reusing-the-engine.md).

@@ -43,9 +43,9 @@ fn hkdf_sha256_rfc5869_case_3_without_salt() {
 
 /// Argon2id vector from RFC 9106, section 5.3.
 ///
-/// It pins the RFC parameters, not Eternia's, to check that the library
+/// It pins the RFC parameters, not Katami's, to check that the library
 /// implements the algorithm correctly. This vector includes a secret and
-/// associated data, which Eternia does not use but the RFC does.
+/// associated data, which Katami does not use but the RFC does.
 #[test]
 fn argon2id_rfc9106() {
     use argon2::{Algorithm, Argon2, AssociatedData, KeyId, ParamsBuilder, Version};

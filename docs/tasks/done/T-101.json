@@ -18,7 +18,7 @@
   "dod": [
     {
       "check": "The unlock log test passes with the process-wide capture",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_inputs_never_reach_the_log -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test unlock unlock_inputs_never_reach_the_log -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "No test under crates/server/tests installs a thread-scoped subscriber, and both log tests' binaries install a process-wide one",
@@ -26,7 +26,7 @@
     },
     {
       "check": "The capture sees other threads: a debug event printing the request body from a spawned thread inside unlock_vault makes unlock_inputs_never_reach_the_log fail with one of its 'the log carries' assertions, where today's thread-scoped capture lets it pass",
-      "verify": "b=$(mktemp) && cp crates/server/src/unlock_routes.rs \"$b\" && python3 -c \"p='crates/server/src/unlock_routes.rs';s=open(p).read();t='let opened = serde_json::from_slice::<UnlockRequest>(&body)';assert s.count(t)==1,'mutation target not found in unlock_vault: re-point this criterion';m=s.replace(t,'{ let b = body.clone(); std::thread::spawn(move || tracing::debug!(\\\"inputs {:?}\\\", String::from_utf8_lossy(&b))).join().unwrap(); } '+t,1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_inputs_never_reach_the_log -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/unlock_routes.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'the log carries'; }"
+      "verify": "b=$(mktemp) && cp crates/server/src/unlock_routes.rs \"$b\" && python3 -c \"p='crates/server/src/unlock_routes.rs';s=open(p).read();t='let opened = serde_json::from_slice::<UnlockRequest>(&body)';assert s.count(t)==1,'mutation target not found in unlock_vault: re-point this criterion';m=s.replace(t,'{ let b = body.clone(); std::thread::spawn(move || tracing::debug!(\\\"inputs {:?}\\\", String::from_utf8_lossy(&b))).join().unwrap(); } '+t,1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-server --test unlock unlock_inputs_never_reach_the_log -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/unlock_routes.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'the log carries'; }"
     },
     {
       "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
@@ -43,7 +43,7 @@
       "expect": "on the task's branch: no output, the change is in the tests only"
     },
     {
-      "step": "docker compose run --rm dev cargo test -p eternia-server --test unlock -- --test-threads=32, three times in a row",
+      "step": "docker compose run --rm dev cargo test -p katami-server --test unlock -- --test-threads=32, three times in a row",
       "expect": "every run: 8 or more tests pass, 0 failures. A regression net for the race, not proof: it is not reproducible on demand, and one run of the binary takes about 25 s unloaded and minutes at high thread counts, which is why it is not a DoD criterion"
     }
   ],
@@ -102,6 +102,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:08:36Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

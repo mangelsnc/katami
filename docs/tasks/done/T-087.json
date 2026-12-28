@@ -77,7 +77,7 @@
     },
     {
       "check": "The built frontend still violates nothing in the served content security policy: the copied CSS fetches nothing from another origin and carries no data: URI",
-      "verify": "make web-build && docker compose run --rm dev cargo test -p eternia-server --test assets the_served_page_violates_nothing_in_its_own_policy -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "make web-build && docker compose run --rm dev cargo test -p katami-server --test assets the_served_page_violates_nothing_in_its_own_policy -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The built stylesheet ships the design system: it defines the tokens and the component classes, so main.ts really imports both copied files",
@@ -185,6 +185,12 @@
       "agent": "planner",
       "action": "note",
       "note": "manual_check steps 2 and 3 brought up to date with T-092, nothing else changed: step 2 expected tokens.css 824823b0... and ran sha256sum over web/src/design/*, which now errors on the fonts/ directory; it now hashes the .css and .json files and expects b230a562... (verified 2026-11-27). Step 3 said system fonts; the instance now uses the vendored fonts."
+    },
+    {
+      "ts": "2026-12-28T10:08:35Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

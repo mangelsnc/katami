@@ -8,8 +8,8 @@
 # verify is the payload that ships.
 set -eu
 
-IMAGE_A=eternia-repro-a
-IMAGE_B=eternia-repro-b
+IMAGE_A=katami-repro-a
+IMAGE_B=katami-repro-b
 OUT=dist/repro
 
 build_into() {
@@ -20,7 +20,7 @@ build_into() {
 
     mkdir -p "$destination"
     container=$(docker create "$image")
-    docker cp "$container:/usr/local/bin/eternia-server" "$destination/eternia-server" >&2
+    docker cp "$container:/usr/local/bin/katami-server" "$destination/katami-server" >&2
     docker rm -f "$container" >/dev/null
 }
 
@@ -33,12 +33,12 @@ hash_of() {
     sha256sum < "$1" | cut -d' ' -f1
 }
 
-a=$(hash_of "$OUT/a/eternia-server")
-b=$(hash_of "$OUT/b/eternia-server")
+a=$(hash_of "$OUT/a/katami-server")
+b=$(hash_of "$OUT/b/katami-server")
 
 echo ""
-echo "  build a  $a  $OUT/a/eternia-server"
-echo "  build b  $b  $OUT/b/eternia-server"
+echo "  build a  $a  $OUT/a/katami-server"
+echo "  build b  $b  $OUT/b/katami-server"
 echo ""
 
 if [ "$a" != "$b" ]; then

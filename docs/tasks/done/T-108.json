@@ -20,15 +20,15 @@
   "dod": [
     {
       "check": "An heir with no email gets no notice and the report says why, while the heir with an address is still told",
-      "verify": "make test-offline A='-p eternia-server --test activation heir_without_an_email_is_sent_no_notice -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "make test-offline A='-p katami-server --test activation heir_without_an_email_is_sent_no_notice -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The line logged for an heir with no email says they were not notified, and the accepted line is unchanged",
-      "verify": "make test-offline A='-p eternia-server --test activation an_heir_without_an_email_is_logged_as_not_notified -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "make test-offline A='-p katami-server --test activation an_heir_without_an_email_is_logged_as_not_notified -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The first test dies if the guard is removed: with heir.email.trim().is_empty() replaced by false, it fails on its no-address assertion",
-      "verify": "b=$(mktemp) && cp crates/server/src/activation.rs \"$b\" && python3 -c \"p='crates/server/src/activation.rs';s=open(p).read();t='heir.email.trim().is_empty()';assert s.count(t)==1,'the guard is not written as heir.email.trim().is_empty() exactly once: see scope.in';m=s.replace(t,'false',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(make test-offline A='-p eternia-server --test activation heir_without_an_email_is_sent_no_notice -- --exact' 2>&1); cp \"$b\" crates/server/src/activation.rs; printf '%s' \"$out\" | grep -q 'a notice was handed to a provider with no address' && printf '%s' \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
+      "verify": "b=$(mktemp) && cp crates/server/src/activation.rs \"$b\" && python3 -c \"p='crates/server/src/activation.rs';s=open(p).read();t='heir.email.trim().is_empty()';assert s.count(t)==1,'the guard is not written as heir.email.trim().is_empty() exactly once: see scope.in';m=s.replace(t,'false',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(make test-offline A='-p katami-server --test activation heir_without_an_email_is_sent_no_notice -- --exact' 2>&1); cp \"$b\" crates/server/src/activation.rs; printf '%s' \"$out\" | grep -q 'a notice was handed to a provider with no address' && printf '%s' \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
     },
     {
       "check": "The runner logs every heir through activation::log_line and keeps no outcome text of its own, so the truthful line is the one written",
@@ -36,7 +36,7 @@
     },
     {
       "check": "Heirs with an address are still each told once: the existing every_heir_receives_one_notice still passes",
-      "verify": "make test-offline A='-p eternia-server --test activation every_heir_receives_one_notice -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "make test-offline A='-p katami-server --test activation every_heir_receives_one_notice -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Format, lint, Rust and frontend tests, harness, language check and task schema still green",
@@ -91,6 +91,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:08:36Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

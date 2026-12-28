@@ -25,7 +25,7 @@
   "dod": [
     {
       "check": "make install builds the instance image from a clean state, and the image exists afterwards",
-      "verify": "docker image rm -f eternia-instance:local >/dev/null 2>&1; make install && docker image inspect eternia-instance:local >/dev/null"
+      "verify": "docker image rm -f katami-instance:local >/dev/null 2>&1; make install && docker image inspect katami-instance:local >/dev/null"
     },
     {
       "check": "make run brings the instance up and it answers 200 on / at the published address",
@@ -37,7 +37,7 @@
     },
     {
       "check": "make run does not print the address before the service actually answers: pointing the service at an image that never listens leaves run failing instead of reporting success",
-      "verify": "b=$(mktemp) && cp deploy/compose.yml \"$b\" && python3 -c \"p='deploy/compose.yml';s=open(p).read();m=s.replace('eternia-instance:local','busybox:stable',1);assert m!=s,'mutation did not apply: the instance image reference moved in deploy/compose.yml';open(p,'w').write(m)\" && { make stop >/dev/null 2>&1; make run >/dev/null 2>&1; rc=$?; make stop >/dev/null 2>&1; cp \"$b\" deploy/compose.yml; test $rc -ne 0; }"
+      "verify": "b=$(mktemp) && cp deploy/compose.yml \"$b\" && python3 -c \"p='deploy/compose.yml';s=open(p).read();m=s.replace('katami-instance:local','busybox:stable',1);assert m!=s,'mutation did not apply: the instance image reference moved in deploy/compose.yml';open(p,'w').write(m)\" && { make stop >/dev/null 2>&1; make run >/dev/null 2>&1; rc=$?; make stop >/dev/null 2>&1; cp \"$b\" deploy/compose.yml; test $rc -ne 0; }"
     },
     {
       "check": "make stop removes the running instance: nothing of it is left listening",
@@ -63,7 +63,7 @@
   "manual_check": [
     {
       "step": "make install",
-      "expect": "the image builds and the command ends without error; the last lines name eternia-instance:local"
+      "expect": "the image builds and the command ends without error; the last lines name katami-instance:local"
     },
     {
       "step": "make run",
@@ -117,6 +117,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:08:33Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

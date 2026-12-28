@@ -17,19 +17,19 @@
   "dod": [
     {
       "check": "Colliding (vault, document) pairs cannot open each other's documents",
-      "verify": "docker compose run --rm dev cargo test -p eternia-core --test bundle framing_prevents_cross_vault_collision -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-core --test bundle framing_prevents_cross_vault_collision -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Dropping the length prefixes from associated_data makes that test fail",
-      "verify": "b=$(mktemp) && cp crates/core/src/bundle.rs \"$b\" && python3 -c \"p='crates/core/src/bundle.rs';s=open(p).read();m=s.replace('        out.extend_from_slice(&(field.len() as u64).to_be_bytes());\\n','',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-core --test bundle framing_prevents_cross_vault_collision -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/core/src/bundle.rs; test $rc -ne 0; }"
+      "verify": "b=$(mktemp) && cp crates/core/src/bundle.rs \"$b\" && python3 -c \"p='crates/core/src/bundle.rs';s=open(p).read();m=s.replace('        out.extend_from_slice(&(field.len() as u64).to_be_bytes());\\n','',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p katami-core --test bundle framing_prevents_cross_vault_collision -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/core/src/bundle.rs; test $rc -ne 0; }"
     },
     {
       "check": "Sealing two documents with the same id is rejected",
-      "verify": "docker compose run --rm dev cargo test -p eternia-core --test bundle duplicate_document_ids_are_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-core --test bundle duplicate_document_ids_are_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A data key of the wrong length is rejected",
-      "verify": "docker compose run --rm dev cargo test -p eternia-core --test bundle a_data_key_of_the_wrong_length_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-core --test bundle a_data_key_of_the_wrong_length_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -47,7 +47,7 @@
   "estimate_h": 2,
   "manual_check": [
     {
-      "step": "docker compose run --rm dev cargo test -p eternia-core --test bundle",
+      "step": "docker compose run --rm dev cargo test -p katami-core --test bundle",
       "expect": "the bundle tests pass, including the collision guard"
     },
     {
@@ -66,6 +66,12 @@
       "agent": "planner",
       "action": "created",
       "note": "The T-021 verifier demonstrated cross-vault disclosure when the AAD length prefixes are removed; no test defends the property"
+    },
+    {
+      "ts": "2026-12-28T10:08:27Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

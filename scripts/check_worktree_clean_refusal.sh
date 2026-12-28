@@ -4,7 +4,7 @@
 #
 # The failure this pins takes the main tree's caches with it. Deleting the
 # generated `.env` before the removal leaves a refused tree resolving back to
-# `eternia`, and a `docker compose down --volumes` that runs regardless of the
+# `katami`, and a `docker compose down --volumes` that runs regardless of the
 # refusal then tears down the main tree's volumes under that name.
 set -euo pipefail
 
@@ -12,8 +12,8 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
 name="refusecheck-$$"
-tree="$root/../eternia-$name"
-project="eternia-$name"
+tree="$root/../katami-$name"
+project="katami-$name"
 
 cleanup() {
   rm -rf "$tree"
@@ -23,15 +23,15 @@ cleanup() {
 trap cleanup EXIT
 
 git worktree add -q "$tree" -b "$name" >/dev/null
-echo "ETERNIA_PROJECT=$project" > "$tree/.env"
+echo "KATAMI_PROJECT=$project" > "$tree/.env"
 echo "work in progress" > "$tree/UNCOMMITTED-$$.txt"
 
 # The main tree's caches must outlive the refusal, so they have to exist
 # before it. These are the real volumes: the check creates them only if a
 # previous build has not, and labelled as Compose would, because Compose skips
-# an unlabelled volume and a teardown wrongly aimed at `eternia` would then
+# an unlabelled volume and a teardown wrongly aimed at `katami` would then
 # pass unnoticed.
-bash scripts/compose_volume.sh eternia cargo-registry npm-cache target-cache
+bash scripts/compose_volume.sh katami cargo-registry npm-cache target-cache
 
 status=0
 make --no-print-directory worktree-clean "N=$name" >/dev/null 2>&1 || status=$?
@@ -58,8 +58,8 @@ if [ "$resolved" != "$project" ]; then
 fi
 
 for suffix in cargo-registry npm-cache target-cache; do
-  if [ -z "$(docker volume ls -q --filter "name=^eternia_${suffix}$")" ]; then
-    echo "FAIL: worktree-clean destroyed the main tree's eternia_${suffix} on a refused removal"
+  if [ -z "$(docker volume ls -q --filter "name=^katami_${suffix}$")" ]; then
+    echo "FAIL: worktree-clean destroyed the main tree's katami_${suffix} on a refused removal"
     exit 1
   fi
 done

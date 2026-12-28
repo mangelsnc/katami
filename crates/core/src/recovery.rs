@@ -11,7 +11,7 @@ use crate::threshold::{self, Share};
 /// Versioned so the encoding can change without the lines already in heirs'
 /// hands becoming ambiguous: a decoder that does not know a version refuses
 /// rather than guessing.
-const SHARE_TEXT_PREFIX: &str = "ETERNIA-SHARE-1:";
+const SHARE_TEXT_PREFIX: &str = "KATAMI-SHARE-1:";
 
 /// A share as one line of text, for a person to copy and paste.
 ///

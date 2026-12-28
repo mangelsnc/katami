@@ -11,8 +11,8 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
 name="deadcheck-$$"
-tree="$root/../eternia-$name"
-project="eternia-$name"
+tree="$root/../katami-$name"
+project="katami-$name"
 
 cleanup() {
   for suffix in cargo-registry npm-cache target-cache; do
@@ -34,7 +34,7 @@ list_stray() {
 }
 
 git worktree add -q "$tree" -b "$name" >/dev/null
-echo "ETERNIA_PROJECT=$project" > "$tree/.env"
+echo "KATAMI_PROJECT=$project" > "$tree/.env"
 for suffix in cargo-registry npm-cache target-cache; do
   docker volume create "${project}_${suffix}" >/dev/null
 done

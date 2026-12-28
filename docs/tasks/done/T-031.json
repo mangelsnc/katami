@@ -17,43 +17,43 @@
   "dod": [
     {
       "check": "After a check-in, the first step's next request is due exactly one first-step frequency later, not earlier",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule first_request_one_frequency_after_check_in -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule first_request_one_frequency_after_check_in -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The active step re-sends every frequency while its grace period runs",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule active_step_resends_every_frequency -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule active_step_resends_every_frequency -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Reminders fire at the end of the grace period minus each offset",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule reminders_fire_before_grace_end -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule reminders_fire_before_grace_end -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A grace period starts at the step's first accepted send, and when it ends the step with the next order becomes active and sends at once",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule grace_expiry_hands_over_to_next_step -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule grace_expiry_hands_over_to_next_step -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A step with no accepted send one grace period after becoming active hands over as undelivered",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule undelivered_step_hands_over_after_one_grace -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule undelivered_step_hands_over_after_one_grace -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Activation is due exactly once, after the last step, when at least one step had an accepted send",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule activation_fires_once_after_last_step -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule activation_fires_once_after_last_step -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "When every step was undelivered there is no activation and the cycle restarts from the first step",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule no_activation_when_every_step_was_undelivered -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule no_activation_when_every_step_was_undelivered -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A check-in at any point of any step resets to a fresh cycle and cancels activation",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule check_in_resets_the_cycle -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule check_in_resets_the_cycle -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Resuming after downtime longer than every grace period hands over one step at a time: the next step still needs its own accepted send and full grace before activation",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule downtime_cannot_skip_a_step -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule downtime_cannot_skip_a_step -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Over many generated configurations and event sequences, activation never comes sooner after the last check-in than the first step's frequency plus the sum of every grace period",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule activation_never_precedes_the_configured_margin -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule activation_never_precedes_the_configured_margin -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -66,7 +66,7 @@
       "expect": "the dependency; this task stays in backlog until it is done"
     },
     {
-      "step": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule",
+      "step": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule",
       "expect": "before the work: package or test target not found. After: every schedule test passes"
     },
     {
@@ -130,6 +130,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:08:31Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

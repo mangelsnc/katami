@@ -1,5 +1,5 @@
 [package]
-name = "eternia-core"
+name = "katami-core"
 version = "0.1.0"
 description = "Cryptographic engine: encrypted local vault and threshold sharing"
 edition.workspace = true

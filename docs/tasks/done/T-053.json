@@ -17,19 +17,19 @@
   "dod": [
     {
       "check": "A short-circuit in credentials_match fails a test",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http both_halves_are_always_compared -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test http both_halves_are_always_compared -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Reintroducing the early return makes that test fail",
-      "verify": "b=$(mktemp) && cp crates/server/src/router.rs \"$b\" && python3 -c \"p='crates/server/src/router.rs';s=open(p).read();m=s.replace('    let password_ok = config','    if !bool::from(user_ok) { return false; }\\n    let password_ok = config',1);assert m!=s,'mutation did not apply: credentials_match changed shape';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-server --test http both_halves_are_always_compared -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/server/src/router.rs; test $rc -ne 0; }"
+      "verify": "b=$(mktemp) && cp crates/server/src/router.rs \"$b\" && python3 -c \"p='crates/server/src/router.rs';s=open(p).read();m=s.replace('    let password_ok = config','    if !bool::from(user_ok) { return false; }\\n    let password_ok = config',1);assert m!=s,'mutation did not apply: credentials_match changed shape';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p katami-server --test http both_halves_are_always_compared -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/server/src/router.rs; test $rc -ne 0; }"
     },
     {
       "check": "A ct_eq named only in a comment is stripped before the check, so prose cannot satisfy it",
-      "verify": "b=$(mktemp) && cp crates/server/src/router.rs \"$b\" && python3 -c \"p='crates/server/src/router.rs';s=open(p).read();m=s.replace('    (user_ok & password_ok).into()','    /* ct_eq */ (user_ok & password_ok).into()',1);assert m!=s,'mutation did not apply: the combining line moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-server --test http both_halves_are_always_compared -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/server/src/router.rs; test $rc -eq 0; }"
+      "verify": "b=$(mktemp) && cp crates/server/src/router.rs \"$b\" && python3 -c \"p='crates/server/src/router.rs';s=open(p).read();m=s.replace('    (user_ok & password_ok).into()','    /* ct_eq */ (user_ok & password_ok).into()',1);assert m!=s,'mutation did not apply: the combining line moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p katami-server --test http both_halves_are_always_compared -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/server/src/router.rs; test $rc -eq 0; }"
     },
     {
       "check": "Deciding the match with == fails the check",
-      "verify": "b=$(mktemp) && cp crates/server/src/router.rs \"$b\" && python3 -c \"p='crates/server/src/router.rs';s=open(p).read();m=s.replace('    (user_ok & password_ok).into()','    config.owner_username == offered.username',1);assert m!=s,'mutation did not apply: the combining line moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-server --test http both_halves_are_always_compared -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/server/src/router.rs; test $rc -ne 0; }"
+      "verify": "b=$(mktemp) && cp crates/server/src/router.rs \"$b\" && python3 -c \"p='crates/server/src/router.rs';s=open(p).read();m=s.replace('    (user_ok & password_ok).into()','    config.owner_username == offered.username',1);assert m!=s,'mutation did not apply: the combining line moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p katami-server --test http both_halves_are_always_compared -- --exact >/dev/null 2>&1; rc=$?; cp \"$b\" crates/server/src/router.rs; test $rc -ne 0; }"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -45,7 +45,7 @@
   "estimate_h": 2,
   "manual_check": [
     {
-      "step": "docker compose run --rm dev cargo test -p eternia-server",
+      "step": "docker compose run --rm dev cargo test -p katami-server",
       "expect": "12 tests pass, including both_halves_are_always_compared"
     },
     {
@@ -94,6 +94,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:08:33Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

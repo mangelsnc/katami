@@ -20,11 +20,11 @@
   "dod": [
     {
       "check": "The store refuses an heir with no email and still accepts the same vault with both emails",
-      "verify": "make test-offline A='-p eternia-store --test vault an_heir_without_an_email_is_refused -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "make test-offline A='-p katami-store --test vault an_heir_without_an_email_is_refused -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The store test dies if the check is removed: with heir.email.trim().is_empty() replaced by false, it fails on its own message",
-      "verify": "b=$(mktemp) && cp crates/store/src/vault.rs \"$b\" && python3 -c \"p='crates/store/src/vault.rs';s=open(p).read();t='heir.email.trim().is_empty()';assert s.count(t)==1,'the guard is not written as heir.email.trim().is_empty() exactly once: see scope.in';m=s.replace(t,'false',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(make test-offline A='-p eternia-store --test vault an_heir_without_an_email_is_refused -- --exact' 2>&1); cp \"$b\" crates/store/src/vault.rs; printf '%s' \"$out\" | grep -q 'a vault was created with an heir who has no email' && printf '%s' \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
+      "verify": "b=$(mktemp) && cp crates/store/src/vault.rs \"$b\" && python3 -c \"p='crates/store/src/vault.rs';s=open(p).read();t='heir.email.trim().is_empty()';assert s.count(t)==1,'the guard is not written as heir.email.trim().is_empty() exactly once: see scope.in';m=s.replace(t,'false',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(make test-offline A='-p katami-store --test vault an_heir_without_an_email_is_refused -- --exact' 2>&1); cp \"$b\" crates/store/src/vault.rs; printf '%s' \"$out\" | grep -q 'a vault was created with an heir who has no email' && printf '%s' \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
     },
     {
       "check": "The form cannot be submitted while any heir's email is blank",
@@ -113,6 +113,12 @@
       "agent": "verifier",
       "action": "note",
       "note": "Verified: 5 pass, 1 manual open (criterion 5, owner's per ADR 0014); task stays in review. make verify T=T-109: 1-4 and 6 OK, make check green. DoD unchanged since planning (29bc0ef). Probes in a scratch worktree, all reverted: HTTP POST /api/owner/vaults with an heir email of '' or '   ' answers 400 {the vault cannot be created: an heir has no email} and writes nothing; a filled pair answers 201. T-108 guard in crates/server/src/activation.rs replaced by false makes both heir_without_an_email_is_sent_no_notice and an_heir_without_an_email_is_logged_as_not_notified fail, so the rewritten fixture still stores blank emails. Frontend gate dropped, or every->some, makes create_vault_requires_every_heir_email fail; dropping the frontend trim survives because type=email inputs strip surrounding whitespace from their value (equivalent mutant). es heirsHelp says the same as en. No other locale string or doc says heir contacts can be left empty. activation.rs edit is outside scope.in but test-only and forced by the new rule."
+    },
+    {
+      "ts": "2026-12-28T10:08:37Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

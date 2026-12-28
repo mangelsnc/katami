@@ -23,8 +23,8 @@ use axum::extract::{Path, State};
 use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use eternia_core::bundle::Document;
-use eternia_core::recovery::unlock;
+use katami_core::bundle::Document;
+use katami_core::recovery::unlock;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 

@@ -13,9 +13,9 @@ he cannot un-know what each secret is for. Only a reader who has not seen the
 project can answer it.
 
 Run `make install && make run`, log in at `http://localhost:5000` as `owner`
-with the password in `deploy/eternia.toml`, create a vault with three heirs
+with the password in `deploy/katami.toml`, create a vault with three heirs
 and a threshold of two, and read the screen that follows as if you had never
-heard of Eternia. Three questions, judged separately:
+heard of Katami. Three questions, judged separately:
 
 * Is it clear the vault password is the owner's alone, and that the shares go
   one per heir?

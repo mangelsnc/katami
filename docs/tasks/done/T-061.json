@@ -20,39 +20,39 @@
   "dod": [
     {
       "check": "When the last step's grace expires in a cycle that reached the owner, FinalGraceBegins is emitted at that instant and Activate is not",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule final_grace_begins_when_the_last_step_expires -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule final_grace_begins_when_the_last_step_expires -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Activate is emitted exactly once, exactly finalGracePeriod after FinalGraceBegins, measured against a value the test computes from the configuration rather than a constant in the source",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule activation_follows_the_final_grace_period -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule activation_follows_the_final_grace_period -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A check-in at any instant inside the final grace period starts a fresh cycle from the first step and no Activate is ever emitted afterwards for that cycle",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule a_check_in_inside_the_final_grace_cancels_activation -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule a_check_in_inside_the_final_grace_cancels_activation -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A cycle in which no provider ever accepted a send emits RestartUndelivered at the last step's expiry and never emits FinalGraceBegins: ADR 0016's safeguard sits ahead of the final grace, not inside it",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule an_undelivered_cycle_never_enters_the_final_grace -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule an_undelivered_cycle_never_enters_the_final_grace -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "With finalGracePeriod of 0s, FinalGraceBegins and Activate are emitted at the same instant and in that order, reproducing ADR 0016's timing through the same code path",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule a_zero_final_grace_reproduces_the_previous_timing -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule a_zero_final_grace_reproduces_the_previous_timing -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "An instance resumed after downtime longer than every step plus the final grace emits FinalGraceBegins before Activate, each at the instant it was due, rather than skipping straight to activation",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule downtime_cannot_skip_the_final_grace -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule downtime_cannot_skip_the_final_grace -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Over many generated configurations and event sequences, activation never comes sooner after the last check-in than the first step's frequency plus the sum of every grace period PLUS the final grace period. The test is a new one and not the existing activation_never_precedes_the_configured_margin, which states the weaker pre-ADR-0023 bound and passes today: a criterion pointed at it would be green before any work",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule activation_never_precedes_the_margin_including_the_final_grace -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule activation_never_precedes_the_margin_including_the_final_grace -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A clock that runs backwards during the final grace period brings activation no closer: the span is derived from the recorded absolute instant, so time that un-passes is not time the owner failed to answer",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule a_backwards_clock_during_the_final_grace_brings_nothing_forward -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule a_backwards_clock_during_the_final_grace_brings_nothing_forward -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "next_due during the final grace period returns the instant activation is due, so a runner sleeping on it wakes at activation and not after it",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule next_due_points_at_the_end_of_the_final_grace -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule next_due_points_at_the_end_of_the_final_grace -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "advance still takes no clock of its own: the schedule module names no function that reads the current time, so every instant it uses is an argument or a recorded state field",
@@ -60,7 +60,7 @@
     },
     {
       "check": "The generated margin property is sensitive to the final grace period and not vacuous: making the schedule derive a zero span from the configured finalGracePeriod, while leaving every identifier, every event and every other instant untouched, makes the property fail at its own margin assertion rather than at a compile error or at the test's configuration anchor. The probe asserts the mutation applied, so a replacement that matches nothing fails instead of passing",
-      "verify": "b=$(mktemp) && cp crates/server/src/schedule.rs \"$b\" && python3 -c \"p='crates/server/src/schedule.rs';s=open(p).read();m=s.replace('config.final_grace_period().as_secs()','0');assert m!=s,'mutation did not apply: the schedule never derives a span from config.final_grace_period(), so this probe would verify nothing';open(p,\\\"w\\\").write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule activation_never_precedes_the_margin_including_the_final_grace -- --exact 2>&1); cp \"$b\" crates/server/src/schedule.rs; printf '%s' \"$out\" | grep -q 'panicked at' && printf '%s' \"$out\" | grep -q 'precedes the margin'; }"
+      "verify": "b=$(mktemp) && cp crates/server/src/schedule.rs \"$b\" && python3 -c \"p='crates/server/src/schedule.rs';s=open(p).read();m=s.replace('config.final_grace_period().as_secs()','0');assert m!=s,'mutation did not apply: the schedule never derives a span from config.final_grace_period(), so this probe would verify nothing';open(p,\\\"w\\\").write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule activation_never_precedes_the_margin_including_the_final_grace -- --exact 2>&1); cp \"$b\" crates/server/src/schedule.rs; printf '%s' \"$out\" | grep -q 'panicked at' && printf '%s' \"$out\" | grep -q 'precedes the margin'; }"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -144,6 +144,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:08:34Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

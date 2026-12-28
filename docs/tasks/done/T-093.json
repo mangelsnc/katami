@@ -75,23 +75,23 @@
     },
     {
       "check": "A refused login (401, wrong password) carries maxFailures and windowSeconds in its JSON body, and the test drives the throttle with only those reported numbers, never the constants: on a fresh instance maxFailures-1 wrong logins leave a right login admitted (200); on another, maxFailures wrong logins make a right login refused with no Set-Cookie, still refused windowSeconds-1 seconds after the first failure under the pinned clock, and admitted at windowSeconds",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http refused_login_reports_the_limits_it_enforces -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test http refused_login_reports_the_limits_it_enforces -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Once maxFailures wrong logins have been made, a right login and a wrong login each get 429 with byte-identical bodies carrying the same maxFailures and windowSeconds and no Set-Cookie, so a throttled answer says nothing about the credentials; before throttling, a wrong username and a wrong password still get the same 401 body (ADR 0015)",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http a_throttled_login_answers_429_whatever_the_credentials -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test http a_throttled_login_answers_429_whatever_the_credentials -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Criterion 11 dies when the throttle admits one more attempt than it reports: the test passes as delivered, and fails (test result: FAILED, not a build error) with 'state.failures < MAX_FAILURES' changed to 'state.failures <= MAX_FAILURES' in crates/server/src/throttle.rs (restored afterwards)",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http refused_login_reports_the_limits_it_enforces -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && b=$(mktemp) && cp crates/server/src/throttle.rs \"$b\" && python3 -c \"p='crates/server/src/throttle.rs';s=open(p).read();m=s.replace('state.failures < MAX_FAILURES','state.failures <= MAX_FAILURES');assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test http refused_login_reports_the_limits_it_enforces -- --exact 2>&1); cp \"$b\" crates/server/src/throttle.rs; rm -f \"$b\"; ! echo \"$out\" | grep -q 'test result: ok. 1 passed' && echo \"$out\" | grep -q 'test result: FAILED'; }"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test http refused_login_reports_the_limits_it_enforces -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && b=$(mktemp) && cp crates/server/src/throttle.rs \"$b\" && python3 -c \"p='crates/server/src/throttle.rs';s=open(p).read();m=s.replace('state.failures < MAX_FAILURES','state.failures <= MAX_FAILURES');assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-server --test http refused_login_reports_the_limits_it_enforces -- --exact 2>&1); cp \"$b\" crates/server/src/throttle.rs; rm -f \"$b\"; ! echo \"$out\" | grep -q 'test result: ok. 1 passed' && echo \"$out\" | grep -q 'test result: FAILED'; }"
     },
     {
       "check": "Criterion 11 dies when the window the throttle enforces is not the one it reports: the test passes as delivered, and fails with ') >= WINDOW' changed to ') > WINDOW' in crates/server/src/throttle.rs (restored afterwards)",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http refused_login_reports_the_limits_it_enforces -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && b=$(mktemp) && cp crates/server/src/throttle.rs \"$b\" && python3 -c \"p='crates/server/src/throttle.rs';s=open(p).read();m=s.replace(') >= WINDOW',') > WINDOW');assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test http refused_login_reports_the_limits_it_enforces -- --exact 2>&1); cp \"$b\" crates/server/src/throttle.rs; rm -f \"$b\"; ! echo \"$out\" | grep -q 'test result: ok. 1 passed' && echo \"$out\" | grep -q 'test result: FAILED'; }"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test http refused_login_reports_the_limits_it_enforces -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && b=$(mktemp) && cp crates/server/src/throttle.rs \"$b\" && python3 -c \"p='crates/server/src/throttle.rs';s=open(p).read();m=s.replace(') >= WINDOW',') > WINDOW');assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-server --test http refused_login_reports_the_limits_it_enforces -- --exact 2>&1); cp \"$b\" crates/server/src/throttle.rs; rm -f \"$b\"; ! echo \"$out\" | grep -q 'test result: ok. 1 passed' && echo \"$out\" | grep -q 'test result: FAILED'; }"
     },
     {
       "check": "The reported numbers follow the constants: with MAX_FAILURES set to 7 and WINDOW to 1200 seconds in crates/server/src/throttle.rs, criterion 11's test still passes (a body or a test that hard-codes 5 or 900 fails here); restored afterwards",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test http refused_login_reports_the_limits_it_enforces -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && b=$(mktemp) && cp crates/server/src/throttle.rs \"$b\" && python3 -c \"p='crates/server/src/throttle.rs';s=open(p).read();m=s.replace('pub const MAX_FAILURES: u32 = 5;','pub const MAX_FAILURES: u32 = 7;');assert m!=s,'MAX_FAILURES mutation did not apply';n=m.replace('Duration::from_secs(900)','Duration::from_secs(1200)');assert n!=m,'WINDOW mutation did not apply';m=n;open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test http refused_login_reports_the_limits_it_enforces -- --exact 2>&1); cp \"$b\" crates/server/src/throttle.rs; rm -f \"$b\"; echo \"$out\" | grep -q 'test result: ok. 1 passed'; }"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test http refused_login_reports_the_limits_it_enforces -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && b=$(mktemp) && cp crates/server/src/throttle.rs \"$b\" && python3 -c \"p='crates/server/src/throttle.rs';s=open(p).read();m=s.replace('pub const MAX_FAILURES: u32 = 5;','pub const MAX_FAILURES: u32 = 7;');assert m!=s,'MAX_FAILURES mutation did not apply';n=m.replace('Duration::from_secs(900)','Duration::from_secs(1200)');assert n!=m,'WINDOW mutation did not apply';m=n;open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-server --test http refused_login_reports_the_limits_it_enforces -- --exact 2>&1); cp \"$b\" crates/server/src/throttle.rs; rm -f \"$b\"; echo \"$out\" | grep -q 'test result: ok. 1 passed'; }"
     },
     {
       "check": "A refused login (401) whose response reports maxFailures 7 and windowSeconds 1200 renders a callout whose body carries login.limits interpolated with failures 7 and minutes 20, and the rendered text contains '7' and '20', in English and Spanish; with 3 and 300 it contains '3' and '5'; a refusal that reports no numbers renders login.refused and login.refusedNext and no part of login.limits",
@@ -274,6 +274,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:08:35Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

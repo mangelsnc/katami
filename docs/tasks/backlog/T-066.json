@@ -22,47 +22,47 @@
   "dod": [
     {
       "check": "While a freeze is in force no event of any kind is emitted: no SendRequest, no SendReminder, no HandOver, no HandOverUndelivered, no FinalGraceBegins, no Activate and no RestartUndelivered, at any instant between duress_since and the freeze's end",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule a_freeze_emits_nothing_while_it_holds -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule a_freeze_emits_nothing_while_it_holds -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "FinalGraceBegins is emitted at exactly duress_since + duressFreezePeriod and Activate exactly finalGracePeriod after that, both instants computed in the test from the configuration rather than from constants in the source",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule a_freeze_resumes_into_the_final_grace_and_then_activates -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule a_freeze_resumes_into_the_final_grace_and_then_activates -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A freeze does not resume by restarting the cycle: no SendRequest for step 0 is emitted at the instant the freeze ends, so an attacker who waited out the freeze is not handed the whole pipeline margin again",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule a_freeze_does_not_resume_by_restarting_the_cycle -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule a_freeze_does_not_resume_by_restarting_the_cycle -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A freeze does not resume by activating at once: Activate is not emitted at the instant the freeze ends, so the owner released that day still has the final grace ADR 0023 clause 7.3 keeps for them",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule a_freeze_does_not_resume_by_activating_at_once -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule a_freeze_does_not_resume_by_activating_at_once -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A duress signal given during the final grace period clears final_grace_since, and on resumption the final grace runs its full finalGracePeriod again rather than the remainder it had when the signal arrived",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule a_duress_signal_during_the_final_grace_restarts_it_whole -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule a_duress_signal_during_the_final_grace_restarts_it_whole -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A normal check-in at any instant inside a freeze clears duress_since, starts a fresh cycle from the first step, and no Activate is emitted afterwards for that cycle",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule a_check_in_inside_a_freeze_clears_it -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule a_check_in_inside_a_freeze_clears_it -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A second duress signal during a freeze moves duress_since to the later instant, so activation is pushed back by a full freeze period from the second signal and not from the first",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule a_second_duress_signal_extends_the_freeze_from_the_new_instant -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule a_second_duress_signal_extends_the_freeze_from_the_new_instant -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "An instance resumed after downtime longer than the freeze plus the final grace emits FinalGraceBegins before Activate, each at the instant it was due, rather than skipping straight to activation",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule downtime_cannot_skip_a_freeze_or_its_final_grace -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule downtime_cannot_skip_a_freeze_or_its_final_grace -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A clock that runs backwards during a freeze brings activation no closer: the freeze is derived from the recorded absolute instant, so time that un-passes is not time the owner spent held",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule a_backwards_clock_during_a_freeze_brings_nothing_forward -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule a_backwards_clock_during_a_freeze_brings_nothing_forward -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "next_due during a freeze returns the instant the freeze ends, so a runner sleeping on it wakes when the pipeline resumes and not after",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule next_due_points_at_the_end_of_a_freeze -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule next_due_points_at_the_end_of_a_freeze -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Over many generated configurations and event sequences, a duress signal is never followed by an activation sooner than duressFreezePeriod plus finalGracePeriod after it. The test is a new one and not activation_never_precedes_the_margin_including_the_final_grace, which says nothing about a freeze and passes once T-061 lands",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule activation_never_precedes_a_freeze_plus_the_final_grace -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule activation_never_precedes_a_freeze_plus_the_final_grace -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "advance still takes no clock of its own: the schedule module names no function that reads the current time, so every instant it uses is an argument or a recorded state field",
@@ -70,7 +70,7 @@
     },
     {
       "check": "The generated freeze margin property is sensitive to the freeze period and not vacuous: making the schedule derive a zero span from the configured duressFreezePeriod, while leaving every identifier, every event and every other instant untouched, makes the property fail at its own assertion naming the freeze, not at a compile error. The probe asserts the mutation applied, so a replacement that matches nothing fails instead of passing",
-      "verify": "b=$(mktemp) && cp crates/server/src/schedule.rs \"$b\" && python3 -c \"p='crates/server/src/schedule.rs';s=open(p).read();m=s.replace('config.duress_freeze_period().as_secs()','0');assert m!=s,'mutation did not apply: the schedule never derives a span from config.duress_freeze_period(), so this probe would verify nothing -- block the task rather than repoint the probe';open(p,\\\"w\\\").write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule activation_never_precedes_a_freeze_plus_the_final_grace -- --exact 2>&1); cp \"$b\" crates/server/src/schedule.rs; printf '%s' \"$out\" | grep -q 'panicked at' && printf '%s' \"$out\" | grep -q 'freeze'; }"
+      "verify": "b=$(mktemp) && cp crates/server/src/schedule.rs \"$b\" && python3 -c \"p='crates/server/src/schedule.rs';s=open(p).read();m=s.replace('config.duress_freeze_period().as_secs()','0');assert m!=s,'mutation did not apply: the schedule never derives a span from config.duress_freeze_period(), so this probe would verify nothing -- block the task rather than repoint the probe';open(p,\\\"w\\\").write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule activation_never_precedes_a_freeze_plus_the_final_grace -- --exact 2>&1); cp \"$b\" crates/server/src/schedule.rs; printf '%s' \"$out\" | grep -q 'panicked at' && printf '%s' \"$out\" | grep -q 'freeze'; }"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -83,7 +83,7 @@
       "expect": "depends on T-061 and T-065; adr lists 0023; notes say it waits on Q-030"
     },
     {
-      "step": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_schedule",
+      "step": "docker compose run --rm dev cargo test -p katami-server --test pipeline_schedule",
       "expect": "after the work: every test passes, and the names include a_freeze_emits_nothing_while_it_holds and a_freeze_resumes_into_the_final_grace_and_then_activates"
     },
     {
@@ -113,6 +113,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Checked against ADR 0024 on 2026-10-26: unaffected. This task is the pure schedule, which reads duress_since and duressFreezePeriod and never a PIN. Hashing the PINs changes who stores them and how, not what advance() computes. Its dependency on T-065 stands because T-065 still defines duressFreezePeriod and the freeze's validation rules."
+    },
+    {
+      "ts": "2026-12-28T10:08:28Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }
