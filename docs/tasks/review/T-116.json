@@ -81,6 +81,12 @@
       "agent": "implementer",
       "action": "started",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T11:04:51Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "README.md corrected against the code at 271dcdb; criterion 1 and make check (exit 0) pass. Criterion 2 is manual and the owner's: not closed. Beyond scope.in, also corrected: outbox writes count as accepted sends, so a configured switch activates with nobody told; the current check-in token and outbox messages are in clear on disk; an expired vault key is refused but erased only when the map is next touched; documents are plain text only; curl and Python 3 are needed on the host. Not run: make mutants-gate, make verify-repro, make install, make run; the README's sentences on them rest on the scripts and docs/mutants-report.md."
     }
   ]
 }
