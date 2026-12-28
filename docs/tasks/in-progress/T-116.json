@@ -75,6 +75,12 @@
       "agent": "planner",
       "action": "readied",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:55:47Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
     }
   ]
 }
