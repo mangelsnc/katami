@@ -1,0 +1,134 @@
+{
+  "id": "T-115",
+  "title": "Rename the project from Eternia to Katami everywhere in the code",
+  "why": "The owner decided on 2026-12-28 that the project is called Katami. The repository already lives at https://github.com/mangelsnc/katami, while the code, the images, the configuration, the messages heirs receive and the README still say Eternia. The contest entry is due on 2026-12-28 and the repository it links to must not contradict it. Nothing has been released, so the names inside persistent formats can still change for free; after a release each one would need a migration.",
+  "scope": {
+    "in": [
+      "Every use of the old name in code and tooling: crate names and Rust paths, Cargo.lock, Makefile, both Compose files, docker/Dockerfile.instance, scripts/, .gitignore, web package name, page title, catalogues, notices, fixtures, tests and example hosts. The mapping keeps case: eternia, Eternia, ETERNIA become katami, Katami, KATAMI, and 'an Eternia' becomes 'a Katami'",
+      "Names other tools see: images katami:local, katami-instance:local and katami-repro-a/b; container and project katami-instance; development project katami and katami-<name> with worktrees at ../katami-<name>; variables KATAMI_PROJECT, KATAMI_CONFIG and KATAMI_ADDRESS; cookie katami_session; /etc/katami/katami.toml; deploy/eternia.toml moved with git mv to deploy/katami.toml. No fallback to an old name",
+      "Persistent formats, with no migration and no reader for the old ones: the six labels in crates/core, the wrap label in crates/store, and the share prefix KATAMI-SHARE-1:. The versions stay at v1 and 1: nothing under the old name was released",
+      "Tests that pin the labels from outside: crates/core/tests/domain_labels.rs (commitment_labels_are_pinned, subkey_labels_are_pinned, document_label_is_pinned) and wrap_label_is_pinned in crates/store/tests/vault.rs. Each writes the label as a literal and derives the expected value without calling the code that holds the label",
+      "Living documents, name only: README.md, CLAUDE.md, docs/notes/, docs/tasks/README.md. In CLAUDE.md the sentence giving the repository's path names https://github.com/mangelsnc/katami instead, since the checkout directory is each developer's own",
+      "One line in docs/adr/README.md and one in docs/tasks/README.md saying that the project was called Eternia until 2026-12-28 and that records written before then keep that name",
+      "The commands of the other tasks, which must still run: in every task not retired, dod check and verify and manual_check step and expect take the new name; in tasks that are not done, scope does too. The path Workspace/cryptografree/eternia inside commands stays: it is a checkout directory. title, why, notes, resolved_by and log are not touched, and retired tasks are not touched at all. Each task changed gets one note through make note naming T-115"
+    ],
+    "out": [
+      "Text of ADRs, OPEN-QUESTIONS.md and retired tasks: they are records of what was decided and when. No ADR states a current label or prefix",
+      "docs/design/pins.json and web/src/design/bundle.css, tokens.css and tokens.json: they describe or copy an external design system that is itself named Eternia, and the three files are held to SHA-256 pins. They change when the owner renames the design system and the copies are taken again",
+      "docs/guia-usuario.html, docs/documentacion-tecnica.html and their PDFs: they describe a product that no longer exists (ADR 0018 superseded it). A new name on them would present old content as current. They need rewriting or withdrawing, which is separate work",
+      "README.md's status section and any other content that is out of date for a reason other than the name",
+      "The checkout directory's name on anyone's machine, and the absolute paths in T-075 and T-104 that name one",
+      "deploy/data: nobody reads, changes, moves or deletes it, and no agent runs make run or make install && make run, which would start the new code on it. The old container, images and volumes are the owner's to remove",
+      "A migration, or a reader for vaults and shares made under the old labels",
+      "A permanent check for the old name in make check"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The old name appears in no tracked or untracked file, by content or by file name, beyond the allowlist: nine ADRs, OPEN-QUESTIONS.md, pins.json, the three vendored design files and the two Spanish HTML documents, each with no more matching lines than at 8a5ca71, and one explanatory line in each of docs/adr/README.md and docs/tasks/README.md. Task files are criterion 3's",
+      "verify": "python3 -c 'import re,subprocess\nA={\"docs/adr/0002-tauri-rust.md\": 1, \"docs/adr/0007-offline-core-no-trusted-operator.md\": 1, \"docs/adr/0008-self-hosted-companion.md\": 5, \"docs/adr/0013-parallel-agents-need-isolation.md\": 2, \"docs/adr/0017-frontend-stack-for-the-web-application.md\": 1, \"docs/adr/0018-self-hosted-web-application.md\": 1, \"docs/adr/0019-rust-server-with-embedded-web-frontend.md\": 1, \"docs/adr/0023-final-grace-period-and-channel-diversity.md\": 6, \"docs/adr/0026-design-artifacts-are-the-visual-authority.md\": 2, \"docs/design/pins.json\": 1, \"docs/documentacion-tecnica.html\": 20, \"docs/guia-usuario.html\": 10, \"docs/tasks/OPEN-QUESTIONS.md\": 9, \"web/src/design/bundle.css\": 1, \"web/src/design/tokens.css\": 1, \"web/src/design/tokens.json\": 1, \"docs/adr/README.md\": 1, \"docs/tasks/README.md\": 1}\nT=re.compile(r\"docs/tasks/[a-z-]+/T-[0-9]+[.]json\")\ndef scan(files):\n    out=[]\n    for p,t in files.items():\n        if T.fullmatch(p): continue\n        n=sum(\"eternia\" in l.lower() for l in t.splitlines())\n        if \"eternia\" in p.lower() or n>A.get(p,0): out.append((p,n))\n    return out\nF={}\nfor p in subprocess.check_output([\"git\",\"ls-files\",\"-co\",\"--exclude-standard\"],text=True).splitlines():\n    try: F[p]=open(p,encoding=\"utf-8\").read()\n    except (UnicodeDecodeError,FileNotFoundError,IsADirectoryError): F[p]=\"\"\nimport os\nF={p:t for p,t in F.items() if os.path.exists(p)}\nbad=scan(F)\nassert not bad,bad\nprint(\"no use of the old name outside the allowlist\")'"
+    },
+    {
+      "check": "That scan is alive: on the delivered tree it reports nothing, and it reports a use planted in memory in the Makefile, a crypto label, a catalogue, the instance's Compose file, an ADR that has none, an allowlisted file beyond its count, and an old file name",
+      "verify": "python3 -c 'import re,subprocess\nA={\"docs/adr/0002-tauri-rust.md\": 1, \"docs/adr/0007-offline-core-no-trusted-operator.md\": 1, \"docs/adr/0008-self-hosted-companion.md\": 5, \"docs/adr/0013-parallel-agents-need-isolation.md\": 2, \"docs/adr/0017-frontend-stack-for-the-web-application.md\": 1, \"docs/adr/0018-self-hosted-web-application.md\": 1, \"docs/adr/0019-rust-server-with-embedded-web-frontend.md\": 1, \"docs/adr/0023-final-grace-period-and-channel-diversity.md\": 6, \"docs/adr/0026-design-artifacts-are-the-visual-authority.md\": 2, \"docs/design/pins.json\": 1, \"docs/documentacion-tecnica.html\": 20, \"docs/guia-usuario.html\": 10, \"docs/tasks/OPEN-QUESTIONS.md\": 9, \"web/src/design/bundle.css\": 1, \"web/src/design/tokens.css\": 1, \"web/src/design/tokens.json\": 1, \"docs/adr/README.md\": 1, \"docs/tasks/README.md\": 1}\nT=re.compile(r\"docs/tasks/[a-z-]+/T-[0-9]+[.]json\")\ndef scan(files):\n    out=[]\n    for p,t in files.items():\n        if T.fullmatch(p): continue\n        n=sum(\"eternia\" in l.lower() for l in t.splitlines())\n        if \"eternia\" in p.lower() or n>A.get(p,0): out.append((p,n))\n    return out\nF={}\nfor p in subprocess.check_output([\"git\",\"ls-files\",\"-co\",\"--exclude-standard\"],text=True).splitlines():\n    try: F[p]=open(p,encoding=\"utf-8\").read()\n    except (UnicodeDecodeError,FileNotFoundError,IsADirectoryError): F[p]=\"\"\nimport os\nF={p:t for p,t in F.items() if os.path.exists(p)}\nassert not scan(F),scan(F)\nfor p,x in [(\"Makefile\",\"INSTANCE := eternia-instance\"),(\"crates/core/src/keys.rs\",\"b\\\"eternia:auth-key:v1\\\"\"),(\"web/src/locales/es.json\",\"Eternia\"),(\"deploy/compose.yml\",\"ETERNIA_ADDRESS\"),(\"docs/adr/README.md\",\"Eternia\"),(\"docs/design/pins.json\",\"Eternia\"),(\"docs/adr/0015-vault-model-and-what-heirs-hold.md\",\"Eternia\")]:\n    G=dict(F); assert p in G,p\n    G[p]+=\"\\n\"+x+\"\\n\"*2\n    if p==\"docs/adr/README.md\": G[p]+=x+\"\\n\"\n    assert [b for b in scan(G) if b[0]==p],(\"planted use not reported\",p)\nG=dict(F); G[\"deploy/eternia.toml\"]=\"\"\nassert scan(G),\"an old file name is not reported\"\nprint(\"every planted use is reported\")'"
+    },
+    {
+      "check": "The other tasks follow the new name and nothing else in them moved: compared with 8a5ca71, their checks, commands and manual steps (and scope, for tasks not done) are exactly the renaming, their title, why, notes, resolved_by and earlier log entries are identical, retired tasks are unchanged, and each changed task has a new log note naming T-115",
+      "verify": "python3 -c 'import json,re,subprocess,glob\nB=\"8a5ca71\"\nH=\"Workspace/cryptografree/eternia\"\ndef r(s):\n    s=s.replace(H,\"\\0\")\n    s=re.sub(r\"\\b([Aa])n( [\\\"`]?)(?=eternia)\",r\"\\1\\2\",s,flags=re.I)\n    for a,b in ((\"eternia\",\"katami\"),(\"Eternia\",\"Katami\"),(\"ETERNIA\",\"KATAMI\")): s=s.replace(a,b)\n    return s.replace(\"\\0\",H)\nn=0\nfor p in subprocess.check_output([\"git\",\"ls-tree\",\"-r\",\"--name-only\",B,\"docs/tasks\"],text=True).split():\n    if not re.search(r\"/T-[0-9]+[.]json$\",p): continue\n    old=json.loads(subprocess.check_output([\"git\",\"show\",B+\":\"+p],text=True)); i=old[\"id\"]; s=p.split(\"/\")[2]\n    new=json.load(open(glob.glob(\"docs/tasks/*/\"+i+\".json\")[0]))\n    f=(lambda x:x) if s==\"retired\" else r\n    pick=lambda t,g:([(g(c[\"check\"]),g(c[\"verify\"])) for c in t[\"dod\"]],[(g(m[\"step\"]),g(m[\"expect\"])) for m in t.get(\"manual_check\",[])])\n    assert pick(new,str)==pick(old,f),(i,\"dod or manual_check is not the plain renaming\")\n    g=f if s!=\"done\" else (lambda x:x)\n    assert {k:list(map(str,v)) for k,v in new[\"scope\"].items()}=={k:list(map(g,v)) for k,v in old[\"scope\"].items()},(i,\"scope\")\n    assert all(new.get(k)==old.get(k) for k in (\"title\",\"why\",\"notes\")),(i,\"title, why or notes changed\")\n    assert [c.get(\"resolved_by\") for c in old[\"dod\"] if c.get(\"resolved_by\")]==[c.get(\"resolved_by\") for c,o in zip(new[\"dod\"],old[\"dod\"]) if o.get(\"resolved_by\")],(i,\"resolved_by changed\")\n    L=len(old[\"log\"]); assert new[\"log\"][:L]==old[\"log\"],(i,\"log rewritten\")\n    if pick(new,str)!=pick(old,str) or new[\"scope\"]!=old[\"scope\"]:\n        n+=1; assert any(\"T-115\" in e[\"note\"] for e in new[\"log\"][L:]),(i,\"changed with no log note naming T-115\")\nassert n>50,n\nprint(n,\"tasks follow the new name, their history as written\")'"
+    },
+    {
+      "check": "The three commitment labels are the new ones: commitment_labels_are_pinned holds for split_id over (Ana, material-one) and (Bruno, material-two) = 690f8ba4ce0675dfe15746f1572f5d15071db18ac8e8fbf6c01bdaf345e31df0, material_digest of the first = 934de3321a22e2c898a40891409f62f5d552663e4fb259ba265de548502b375b, and commit of the first under that split = 522922112b7a3ad942ca94162fd34d27a45d47ac1984a362927d477200e8a6f2; it fails when any one of the three labels is put back",
+      "verify": "t() { docker compose run --rm -T dev cargo test -p katami-core --test domain_labels commitment_labels_are_pinned -- --exact 2>&1; }; f=crates/core/src/integrity.rs; r=1; t | grep -q \"test result: ok. 1 passed\" && b=$(mktemp) && cp $f $b && r=0 && for l in katami/share-commitment/v1 katami/share-material/v1 katami/split-id/v1; do python3 -c \"import sys;p,l=sys.argv[1:];s=open(p).read();assert s.count(l)==1,l;open(p,'w').write(s.replace(l,l.replace('katami','eternia').replace('KATAMI','ETERNIA')))\" $f $l || r=1; t | grep -q \"panicked at crates/.*/tests/domain_labels.rs\" || { echo \"survived: $l\"; r=1; }; cp $b $f; done; rm -f \"$b\"; test $r -eq 0"
+    },
+    {
+      "check": "The two subkey labels are the new ones: subkey_labels_are_pinned derives the subkeys with the hkdf crate from the master key and the literal labels katami:auth-key:v1 and katami:vault-key:v1 and gets the same keys; it fails when either label is put back",
+      "verify": "t() { docker compose run --rm -T dev cargo test -p katami-core --test domain_labels subkey_labels_are_pinned -- --exact 2>&1; }; f=crates/core/src/keys.rs; r=1; t | grep -q \"test result: ok. 1 passed\" && b=$(mktemp) && cp $f $b && r=0 && for l in katami:auth-key:v1 katami:vault-key:v1; do python3 -c \"import sys;p,l=sys.argv[1:];s=open(p).read();assert s.count(l)==1,l;open(p,'w').write(s.replace(l,l.replace('katami','eternia').replace('KATAMI','ETERNIA')))\" $f $l || r=1; t | grep -q \"panicked at crates/.*/tests/domain_labels.rs\" || { echo \"survived: $l\"; r=1; }; cp $b $f; done; rm -f \"$b\"; test $r -eq 0"
+    },
+    {
+      "check": "The document label is the new one: document_label_is_pinned opens a sealed document of a Bundle with associated data the test frames itself from the literal katami/vault-document/v1; it fails when the label is put back",
+      "verify": "t() { docker compose run --rm -T dev cargo test -p katami-core --test domain_labels document_label_is_pinned -- --exact 2>&1; }; f=crates/core/src/bundle.rs; r=1; t | grep -q \"test result: ok. 1 passed\" && b=$(mktemp) && cp $f $b && r=0 && for l in katami/vault-document/v1; do python3 -c \"import sys;p,l=sys.argv[1:];s=open(p).read();assert s.count(l)==1,l;open(p,'w').write(s.replace(l,l.replace('katami','eternia').replace('KATAMI','ETERNIA')))\" $f $l || r=1; t | grep -q \"panicked at crates/.*/tests/domain_labels.rs\" || { echo \"survived: $l\"; r=1; }; cp $b $f; done; rm -f \"$b\"; test $r -eq 0"
+    },
+    {
+      "check": "The wrapped data key's label is the new one: wrap_label_is_pinned opens a new vault's wrapped data key with associated data the test frames itself from the literal katami/wrapped-data-key/v1; it fails when the label is put back",
+      "verify": "t() { docker compose run --rm -T dev cargo test -p katami-store --test vault wrap_label_is_pinned -- --exact 2>&1; }; f=crates/store/src/vault.rs; r=1; t | grep -q \"test result: ok. 1 passed\" && b=$(mktemp) && cp $f $b && r=0 && for l in katami/wrapped-data-key/v1; do python3 -c \"import sys;p,l=sys.argv[1:];s=open(p).read();assert s.count(l)==1,l;open(p,'w').write(s.replace(l,l.replace('katami','eternia').replace('KATAMI','ETERNIA')))\" $f $l || r=1; t | grep -q \"panicked at crates/.*/tests/vault.rs\" || { echo \"survived: $l\"; r=1; }; cp $b $f; done; rm -f \"$b\"; test $r -eq 0"
+    },
+    {
+      "check": "A share's text form starts with KATAMI-SHARE-1: and share_text_round_trip_is_one_line fails when the prefix is put back",
+      "verify": "t() { docker compose run --rm -T dev cargo test -p katami-core --test recovery share_text_round_trip_is_one_line -- --exact 2>&1; }; f=crates/core/src/recovery.rs; r=1; t | grep -q \"test result: ok. 1 passed\" && b=$(mktemp) && cp $f $b && r=0 && for l in KATAMI-SHARE-1:; do python3 -c \"import sys;p,l=sys.argv[1:];s=open(p).read();assert s.count(l)==1,l;open(p,'w').write(s.replace(l,l.replace('katami','eternia').replace('KATAMI','ETERNIA')))\" $f $l || r=1; t | grep -q \"panicked at crates/.*/tests/recovery.rs\" || { echo \"survived: $l\"; r=1; }; cp $b $f; done; rm -f \"$b\"; test $r -eq 0"
+    },
+    {
+      "check": "The image runs under the new name: katami:local, with only deploy/katami.toml mounted at /etc/katami/katami.toml and its address set by KATAMI_ADDRESS, serves a page titled Katami and answers a login with the cookie katami_session. It uses a throwaway container and volume, never deploy/data",
+      "verify": "test -f deploy/katami.toml && make image >/dev/null && c=$(docker run -d -e KATAMI_ADDRESS=0.0.0.0:5050 -p 127.0.0.1::5050 -v \"$PWD/deploy/katami.toml:/etc/katami/katami.toml:ro\" katami:local) && u=http://$(docker port $c 5050/tcp | head -1) && for i in $(seq 30); do curl -sf -o /dev/null $u/ && break; sleep 1; done; page=$(curl -s $u/); head=$(curl -si -H 'Content-Type: application/json' -d '{\"username\":\"owner\",\"password\":\"change-this-before-you-expose-the-instance\"}' $u/api/login); docker rm -fv \"$c\" >/dev/null; echo \"$page\" | grep -q '<title>Katami</title>' && echo \"$head\" | grep -qi '^set-cookie: katami_session='"
+    },
+    {
+      "check": "The owner's three commands agree on the names: make install tags katami-instance:local, make run uses the project katami-instance, and the Compose file runs that image as katami-instance with an existing deploy/katami.toml mounted at /etc/katami/katami.toml and deploy/data still at /data",
+      "verify": "make -n install | grep -q -- '-t katami-instance:local' && make -n run | grep -q -- '-p katami-instance up' && docker compose -f deploy/compose.yml -p katami-instance config --format json | python3 -c \"import json,os,sys;s=json.load(sys.stdin)['services']['instance'];v={x['target']:x['source'] for x in s['volumes']};assert s['image']=='katami-instance:local' and s['container_name']=='katami-instance',s;p=v['/etc/katami/katami.toml'];assert p.endswith('/deploy/katami.toml') and os.path.isfile(p),v;assert v['/data'].endswith('/deploy/data'),v\""
+    },
+    {
+      "check": "Compose and scripts/compose_project.sh resolve a tree with no .env to katami, and one whose .env sets KATAMI_PROJECT to that value",
+      "verify": "d=$(mktemp -d) && cp docker-compose.yml \"$d/\" && n() { (cd \"$d\" && docker compose config --format json | python3 -c 'import json,sys;print(json.load(sys.stdin)[\"name\"])'); } && a=$(unset KATAMI_PROJECT; n) && s=$(unset KATAMI_PROJECT; bash scripts/compose_project.sh \"$d\") && echo KATAMI_PROJECT=katami-dodname > \"$d/.env\" && b=$(unset KATAMI_PROJECT; n) && sb=$(unset KATAMI_PROJECT; bash scripts/compose_project.sh \"$d\"); rm -rf \"$d\"; echo \"$a $s $b $sb\"; test \"$a $s $b $sb\" = \"katami katami katami-dodname katami-dodname\""
+    },
+    {
+      "check": "The reproducible build still holds and yields katami-server: two clean builds are identical",
+      "verify": "make verify-repro && test -s dist/repro/a/katami-server && cmp dist/repro/a/katami-server dist/repro/b/katami-server"
+    },
+    {
+      "check": "Regression guard, green before the work too: make mutants still finds both engine crates by package name",
+      "verify": "for p in core store; do make mutants P=$p LIST=1 2>&1 | grep -q \"^crates/$p/src/.*: replace \" || exit 1; done"
+    },
+    {
+      "check": "Everything is still green: format, lint, Rust and frontend tests, harness, isolation, design tokens, language and task schema. Run from the main tree",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "git grep -il eternia -- . ':!docs/tasks'",
+      "expect": "after the work: only docs/adr files, docs/design/pins.json, the two Spanish HTML documents and web/src/design/bundle.css, tokens.css and tokens.json. Before it, about a hundred files"
+    },
+    {
+      "step": "docker rm eternia-instance; docker rmi eternia-dev:latest; docker volume rm eternia_cargo-registry eternia_npm-cache eternia_target-cache",
+      "expect": "optional clean-up, yours to run: the old container and the build caches of the old name go, and none of it holds data. Do not start the old container again instead: it mounts deploy/eternia.toml, which has moved, and Docker would create a directory in its place. Keep the image eternia-instance:local for as long as you want to open the vault 'Family papers', because only the old code can (the notes say how)"
+    },
+    {
+      "step": "mv deploy/data/* to a directory of your choice outside the repository (as root: the files are the container's), then make install && make run and open http://localhost:5000",
+      "expect": "the login page says Katami and the vault list is empty. If you leave deploy/data in place, 'Family papers' is still listed but its password no longer opens it"
+    },
+    {
+      "step": "make help",
+      "expect": "the first line reads 'Katami - available commands'"
+    }
+  ],
+  "adr": [
+    "0003",
+    "0004",
+    "0006",
+    "0010",
+    "0012",
+    "0013",
+    "0015",
+    "0017",
+    "0019",
+    "0022",
+    "0026"
+  ],
+  "design": {
+    "no_board": "A change of name in existing copy; no screen, layout or token changes"
+  },
+  "estimate_h": 3,
+  "notes": "RUN ALONE. This touches nearly every file, so nothing else may be in progress and no worktree may be open (ADR 0013). T-096 is also ready: do one, then the other. No local or remote branch held unmerged commits on 2026-12-28.\n\nTRIED ON 2026-12-28 in a scratch worktree at 8a5ca71, since removed: plain substitution with the mapping in scope, then cargo fmt. The new name sorts differently, so cargo fmt reorders the use lines at the top of seven server test files and moves nothing else. All 380 source strings that the other tasks' mutation commands look for were found again after the substitution, and make validate-tasks, check-language and check-mutants-accepted stayed green. The four new tests were written there and passed, so criteria 4 to 7 can be met with the public API as it is. The renamed tree also passed every criterion from 1 to 13, the 97 frontend tests and the whole server suite; the core and store suites, clippy on the new test file (it refused the trial's draft once) and check-isolation were not run to green there, so make check is where they are proved. Do not re-derive the digests in criterion 4: they were computed with Python's hashlib from ADR 0012's framing (8-byte big-endian length before each field, label first).\n\nWATCH FOR. T-105 has a resolved_by quoting the subjects the owner accepted: it stays as written, so do not run a blind substitution over task files. The replacement in Cargo.lock and web/package-lock.json is by hand, not by regenerating them. The first build under the project katami starts from empty volumes, so it downloads everything again. scripts/docker_stray.sh will list the old eternia volumes as stray, which is right.\n\nASSUMPTION, from the owner's 'everywhere in the code': persistent formats are included. Consequence: vaults and shares made before this stop opening. The only one known is 'Family papers' in deploy/data, of 2026-11-28; its files are not touched. The old image can still open it, run by hand from the repository: git show 8a5ca71:deploy/eternia.toml > /tmp/eternia.toml, then docker run --rm -p 127.0.0.1:5000:5000 -v <the data directory>:/data -v /tmp/eternia.toml:/etc/eternia/eternia.toml:ro eternia-instance:local.\n\nTASKS IN REVIEW are edited too (T-063, T-090, T-104, T-107, T-109, T-112, T-114). That is not a rewritten DoD: what each criterion demands is the same and only the names of the things it runs change, as when T-088's criterion 14 was repaired. The note on each task is the trace.\n\nCriteria 4 to 8 change a source file and restore it from a copy: run them in the foreground and check git status afterwards. Criterion 12 builds twice with no cache.",
+  "log": [
+    {
+      "ts": "2026-12-28T10:06:24Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "From the owner's decision of 2026-12-28 to call the project Katami and rename it everywhere in the code. No reason for the name was given, so none is recorded."
+    },
+    {
+      "ts": "2026-12-28T10:06:24Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    }
+  ]
+}
