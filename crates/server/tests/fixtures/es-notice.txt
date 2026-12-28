@@ -1,4 +1,4 @@
-Eternia: se ha abierto una caja fuerte para ti
+Eternia: hay una caja fuerte lista para que la abras
 ---
 Hola {heir}:
 

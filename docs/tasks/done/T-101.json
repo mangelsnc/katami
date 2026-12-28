@@ -1,0 +1,107 @@
+{
+  "id": "T-101",
+  "title": "Make the unlock log test's capture see every thread, so a parallel test can neither blind it nor turn make check red at random",
+  "why": "unlock_inputs_never_reach_the_log (crates/server/tests/unlock.rs) installs its capture with tracing::subscriber::set_default, which is scoped to the test's own thread. T-098's verifier saw it fail under load on 2026-11-27: the POST answered 200 and the capture held 'unlock: refused' but not 'unlock: a vault was opened'. tracing-core caches each callsite's interest process-wide; a parallel test in the same binary that hits the callsite while no capturing dispatcher is registered can leave it cached as never, and the test then fails although the server is correct. That makes make check red at random. The same thread scoping has a worse, silent consequence: an event emitted on any thread other than the test's (a spawn_blocking around the slow unlock, say) never reaches the capture, so a handler that logged the shares from a blocking thread would pass the guard that ADR 0027 rests on. crates/server/tests/http.rs's request_bodies_never_reach_the_log has the same construction and the same blind spot.",
+  "scope": {
+    "in": [
+      "In crates/server/tests/unlock.rs, the capture is a process-wide subscriber installed once (tracing::subscriber::set_global_default behind a OnceLock or equivalent) before any test in the binary sends a request or builds a fixture, at TRACE level, writing to one shared buffer that sees events from every thread. unlock_inputs_never_reach_the_log keeps its name, binary and assertions (the done tasks T-098 and T-099 point their criteria at it), including the positive assertion on 'unlock: a vault was opened'",
+      "The same change in crates/server/tests/http.rs for request_bodies_never_reach_the_log, so no test under crates/server/tests installs a thread-scoped subscriber",
+      "Test code only: no change to crates/server/src"
+    ],
+    "out": [
+      "A positive assertion in http.rs's log test (it asserts only absence today); worth doing only if the login handler emits an event, which is a separate question",
+      "Logging changes in the server itself, and the production subscriber in crates/server/src/main.rs",
+      "The DoD of T-098 and T-099: they are done; this task keeps the test name and binary they point at so their commands still run",
+      "The zip-name, header and directory gaps in the unlock tests: T-100"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The unlock log test passes with the process-wide capture",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_inputs_never_reach_the_log -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "No test under crates/server/tests installs a thread-scoped subscriber, and both log tests' binaries install a process-wide one",
+      "verify": "python3 -c \"import glob;fs=sorted(glob.glob('crates/server/tests/*.rs'));bad=[f for f in fs if 'set_default(' in open(f).read()];assert not bad,'a thread-scoped subscriber is still installed in %s'%bad;g=[f for f in ('crates/server/tests/unlock.rs','crates/server/tests/http.rs') if 'set_global_default' not in open(f).read()];assert not g,'no process-wide capture in %s'%g\""
+    },
+    {
+      "check": "The capture sees other threads: a debug event printing the request body from a spawned thread inside unlock_vault makes unlock_inputs_never_reach_the_log fail with one of its 'the log carries' assertions, where today's thread-scoped capture lets it pass",
+      "verify": "b=$(mktemp) && cp crates/server/src/unlock_routes.rs \"$b\" && python3 -c \"p='crates/server/src/unlock_routes.rs';s=open(p).read();t='let opened = serde_json::from_slice::<UnlockRequest>(&body)';assert s.count(t)==1,'mutation target not found in unlock_vault: re-point this criterion';m=s.replace(t,'{ let b = body.clone(); std::thread::spawn(move || tracing::debug!(\\\"inputs {:?}\\\", String::from_utf8_lossy(&b))).join().unwrap(); } '+t,1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_inputs_never_reach_the_log -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/unlock_routes.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'the log carries'; }"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make verify T=T-101",
+      "expect": "before the work: criteria 2 and 3 fail (3 because the spawned thread's event escapes the thread-scoped capture), 1 and 4 pass. After: 4 pass, 0 fail; git status shows crates/server/src/unlock_routes.rs unchanged"
+    },
+    {
+      "step": "git diff main --stat -- crates/server/src",
+      "expect": "on the task's branch: no output, the change is in the tests only"
+    },
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-server --test unlock -- --test-threads=32, three times in a row",
+      "expect": "every run: 8 or more tests pass, 0 failures. A regression net for the race, not proof: it is not reproducible on demand, and one run of the binary takes about 25 s unloaded and minutes at high thread counts, which is why it is not a DoD criterion"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0027",
+    "0011"
+  ],
+  "estimate_h": 2,
+  "notes": "Follow-up of T-098's verification, 2026-11-27. Two failure modes of one construction: the intermittent one (interest cached as never by a parallel test, which the verifier observed) and the silent one (a thread-scoped capture cannot see another thread, which criterion 3 executes deterministically). A process-wide subscriber installed before any callsite is first hit removes both: tracing-core rebuilds every registered callsite's interest when a dispatcher is registered, and with the global default present from the start no callsite can be registered against an empty set. Install it at the top of Fixture::new and of send (whichever runs first in a test), through a OnceLock so concurrent tests block until it is in place. A shared buffer means the positive assertion may be met by another test's event; that is accepted, because with the global default in place from the start the capture cannot lose this test's own event. Criterion 3's anchor 'let opened = serde_json::from_slice::<UnlockRequest>(&body)' was checked against crates/server/src/unlock_routes.rs on 2026-11-27 and occurs once (T-099 criterion 9 asserts the same). The cargo criteria grep because cargo exits 0 when an --exact filter matches nothing; criterion 3 greps the test's own message so a compile error cannot satisfy it. A stress criterion was considered and dropped: the race is not reproducible on demand, and 40 runs of the binary at 64 threads took over 15 minutes on 2026-11-27 without reproducing it; manual_check step 3 keeps a short version. Concurrency: edits crates/server/tests/unlock.rs, which T-100 also edits; run sequentially with T-100 in the main tree.",
+  "log": [
+    {
+      "ts": "2026-11-27T21:04:10Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from T-098's verifier finding of 2026-11-27: unlock_inputs_never_reach_the_log failed under load with a 200 answer and only 'unlock: refused' captured. Widened to the silent counterpart of the same thread-scoped capture (events from another thread are never seen), which criterion 3 executes; http.rs's log test is folded in for the same reason."
+    },
+    {
+      "ts": "2026-11-27T21:19:54Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": "Executable now: no dependencies. Criterion 3 probed on 2026-11-27 against today's code: the spawned-thread mutation compiles and unlock_inputs_never_reach_the_log passes under it; criterion 2 fails on the set_default calls. Run after T-100, both edit unlock.rs."
+    },
+    {
+      "ts": "2026-11-27T21:48:03Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T22:11:37Z",
+      "agent": "implementer",
+      "action": "blocked",
+      "note": "Code done; criteria 1, 2, 3 pass. Criterion 4 (make check) fails only on validate-tasks (also reached through test-harness 'the repo tasks validate'): local branch heir-unlock (open PR #24, created 2026-11-27 21:53 UTC from efe9bc2) holds its own docs/tasks/ready/T-101.json, added independently of main since their merge base 1d098a7, so any state change of T-101 on main reads as two branches owning one id (ADR 0006). The same will hit T-102 and T-103. fmt, lint, Rust and frontend tests, check-language, check-adr-index, check-install-path, check-isolation and check-design-tokens all pass. Deleting the local heir-unlock branch, reconciling PR #24 with main, or changing the cross-branch check in scripts/tasks.py is not this task's decision. Once resolved, rerun make verify T=T-101 and submit unchanged. Own probes: a spawned-thread debug event logging the login credentials makes request_bodies_never_reach_the_log fail with 'the log carries'; the unlock binary at --test-threads=32 passed 9/9 twice."
+    },
+    {
+      "ts": "2026-11-27T22:12:42Z",
+      "agent": "planner",
+      "action": "unblocked",
+      "note": "Blocker cleared on 2026-11-27: the diverging T-101.json came from the local branch heir-unlock, a copy of main pushed to origin for PR #24 and created from efe9bc2, which shares only 1d098a7 with main. The orchestrator deleted the local copy (origin/heir-unlock and PR #24 remain; the cross-branch check reads local branches only), and make validate-tasks now reports 96 valid tasks with no problems. No change to the task's DoD or code: rerun make verify T=T-101 and submit. The false positive itself is tracked as T-104."
+    },
+    {
+      "ts": "2026-11-27T22:14:34Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T22:21:28Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Rerun after the blocker cleared, no code change since a4846ac: make verify T=T-101 reports 4 pass, 0 fail, including make check (validate-tasks green now that the local heir-unlock copy is gone). Not done: nothing outstanding in scope; the cross-branch check's false positive is T-104."
+    },
+    {
+      "ts": "2026-11-27T22:33:12Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
+    }
+  ]
+}

@@ -237,6 +237,8 @@ Indexed in `docs/tasks/OPEN-QUESTIONS.md` as Q-006 to Q-008.
    sends a share by email or SMS.
 3. **Heirs unlock in one sitting.** All shares are entered on one page and
    submitted together, matching "get together to put their keys".
+   *Confirmed by the owner on 2026-11-27 (Q-008, Q-032): shares are never
+   accumulated across sittings.*
 
 Related: ADR 0004, ADR 0009, ADR 0012, ADR 0016 (when unlock opens),
 ADR 0017 (the interface), ADR 0018 (the trust model).

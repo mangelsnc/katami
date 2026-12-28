@@ -1,0 +1,285 @@
+{
+  "id": "T-034",
+  "title": "Build the heirs' unlock page: one input per heir, one submit, and the zip download behind its warning",
+  "why": "Card 'App de desbloqueo' and the owner's answers: heirs get together, enter their keys in one input each, and download the decrypted vault as a zip; nothing is emailed. The owner confirmed on 2026-11-27 that heirs unlock in one sitting (Q-008, Q-032), so the page collects every input and submits them together. The page gives no per-input feedback and does not show k (ADR 0015), and warns that the zip holds the documents unencrypted on the heir's device. The server side, which returns the zip and fails opaquely, is T-098.",
+  "scope": {
+    "in": [
+      "The page in web/, in both languages, reachable without login once T-033 has opened it: n inputs (from T-033's GET /api/unlock/{id}), no threshold shown, no per-input indicator, one submit",
+      "The submit: every input in one POST to T-098's /api/unlock/{id} with the JSON body {\"inputs\":[...]}; a 200 zip answer is offered as a download named documents.zip (the name T-098's Content-Disposition fixes), a 422 shows one failure message (T-098 answers every failure with the same status, headers and body, so the page has nothing to tell apart and must not try)",
+      "The closed view: a 404 from the GET or the POST, which is what an unknown id, a vault before activation and a vault closed again by a check-in all answer (ADR 0027), shows a page with no inputs (Q-049)",
+      "Nothing entered and nothing answered is kept in the browser: no localStorage, sessionStorage or cookie (ADR 0027)",
+      "A warning before the download that the zip holds the documents unencrypted on this device",
+      "Frontend tests through make web-test-one",
+      "The page per heir-pages/Main.dc.html, Unlock-failed.dc.html, Unlock-download.dc.html and Unlock-es-phone.dc.html (ADR 0026), from the design system's UnlockForm, Field, Callout and LanguageSwitch, on the heir theme only; no placeholder that implies a share format a share does not have (ADR 0026 row 11)",
+      "The Spanish copy of the heir pages addresses the heirs as 'ustedes', never 'vosotros' (Q-050)",
+      "Each input is sent exactly as entered: the page neither trims, reformats nor filters by form. T-098 accepts a share as the compact JSON the owner hands out (vaults.rs encode_share, the downloaded .json file), which is the canonical form, and as the core's ETERNIA-SHARE-1: line, and the core alone judges what is usable (Q-057, answered 2026-11-27; T-099 moves the reading of both forms into the core)"
+    ],
+    "out": [
+      "The unlock endpoint, the zip, the opaque failure, nothing on disk and nothing in the log: T-098",
+      "Emailing the documents: dropped by the owner",
+      "Entering shares from separate devices over time: ADR 0015 assumption 3, confirmed 2026-11-27 (Q-008, Q-032)",
+      "QR or camera input",
+      "Unicode-aware handling of the zip's entry names, or any change to the zip: T-098 and T-100"
+    ]
+  },
+  "dod": [
+    {
+      "check": "Opened at /unlock/{id}, the address the activation notice links to (crates/server/src/activation.rs), with no owner session, the page sends GET /api/unlock/{id} and renders exactly as many inputs as that answer's total, and no threshold",
+      "verify": "make web-test-one T=unlock_page_renders_one_input_per_heir_without_threshold"
+    },
+    {
+      "check": "Typing an invalid share into one input changes nothing on screen until submit",
+      "verify": "make web-test-one T=unlock_page_gives_no_per_input_feedback"
+    },
+    {
+      "check": "The download is preceded by the unencrypted-on-this-device warning",
+      "verify": "make web-test-one T=download_warns_plaintext_on_device"
+    },
+    {
+      "check": "Submitting sends every input, blanks included and in the order shown, to POST /api/unlock/{id} in exactly one request whose JSON body is {\"inputs\":[...]} and nothing else, and a 422 answer shows the one failure message without marking any input",
+      "verify": "make web-test-one T=unlock_page_submits_every_input_in_one_request"
+    },
+    {
+      "check": "Owner judgement: acting as two of three heirs, in English and in Spanish, unlock a vault from the link in an outbox notice. Judge whether the page is understandable without the threshold on screen, and whether the failure message tells a non-technical heir what to try next without revealing which input was wrong. In Spanish, judge also whether the heirs are addressed as 'ustedes' throughout and naturally (Q-050)",
+      "verify": "manual",
+      "resolved_by": {
+        "who": "owner",
+        "ts": "2026-11-28T13:40:15Z",
+        "why": "Confirmed by the owner in conversation on 2026-11-28: \"I confirm criteria 5 and 7\". Recorded by the implementer at the owner's instruction; the criterion's wording is unchanged."
+      }
+    },
+    {
+      "check": "The unlock page sets data-theme to heir-light, or heir-dark when the colour scheme query matches dark, and never to an owner theme",
+      "verify": "make web-test-one T=unlock_page_uses_the_heir_theme"
+    },
+    {
+      "check": "Owner judgement, in a browser, light and dark, English and Spanish, on a desktop width and a phone width: compare the empty page, the failed unlock and the opened page with its download against heir-pages/Main.dc.html, Unlock-failed.dc.html, Unlock-download.dc.html and Unlock-es-phone.dc.html (version 1794044284-eb8e), and judge the closed view (no board draws it, Q-049) for whether it fits the same pages. Judge layout, the one primary action, the two callouts and the wording, and whether anything on screen reveals how many keys are needed",
+      "verify": "manual",
+      "resolved_by": {
+        "who": "owner",
+        "ts": "2026-11-28T13:40:15Z",
+        "why": "Confirmed by the owner in conversation on 2026-11-28: \"I confirm criteria 5 and 7\". Recorded by the implementer at the owner's instruction; the criterion's wording is unchanged."
+      }
+    },
+    {
+      "check": "Rendered in Spanish, in its empty, failed and opened states, the unlock page's text contains none of the 'vosotros' forms the board uses: the words os, vosotros, vosotras, any form of vuestro, nor the imperatives abrid, pegad or reuníos (Q-050: the heirs are addressed as 'ustedes')",
+      "verify": "make web-test-one T=unlock_page_in_spanish_never_uses_vosotros"
+    },
+    {
+      "check": "Two inputs holding the same share, one as the compact JSON of the owner's downloaded file and one as its ETERNIA-SHARE-1: line, plus a third of unrelated text with surrounding spaces, reach POST /api/unlock/{id} each byte-identical to what was entered: the page drops, trims or rewrites none of them",
+      "verify": "make web-test-one T=unlock_page_sends_inputs_as_entered"
+    },
+    {
+      "check": "A 200 answer is offered as a download named documents.zip whose bytes are exactly the bytes the answer carried, and only after the warning of criterion 3 has been shown",
+      "verify": "make web-test-one T=unlock_download_is_documents_zip_with_the_answered_bytes"
+    },
+    {
+      "check": "A 404, whether from the GET on opening or from the POST on submit (a check-in closed the vault meanwhile, ADR 0027), shows the closed view: no input, no submit, no failure message and nothing about a threshold",
+      "verify": "make web-test-one T=unlock_page_shows_the_closed_view_on_not_found"
+    },
+    {
+      "check": "After a failed and then a successful submit, localStorage, sessionStorage and document.cookie hold no input that was entered, nor any part of the answer (ADR 0027: nothing opens the vault without the inputs)",
+      "verify": "make web-test-one T=unlock_page_stores_no_input"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-034",
+      "expect": "depends on T-098, T-026 and T-033, all in done; the task is in ready"
+    },
+    {
+      "step": "make verify T=T-034",
+      "expect": "before the work: the ten automated criteria naming a test fail with no test matched, make check passes, 2 manual. After the work: 11 pass, 0 fail, 2 manual awaiting the owner"
+    },
+    {
+      "step": "after an activation in the outbox setup of T-033, open a notice's link and paste two of three shares",
+      "expect": "after the work: three inputs, no mention of how many are needed; submit shows the plaintext warning, then offers documents.zip, which holds the vault's documents"
+    },
+    {
+      "step": "open /unlock/ followed by an id no vault has",
+      "expect": "after the work: the closed view, with no inputs and no submit"
+    }
+  ],
+  "depends_on": [
+    "T-098",
+    "T-026",
+    "T-033"
+  ],
+  "adr": [
+    "0014",
+    "0015",
+    "0017",
+    "0018",
+    "0026",
+    "0027"
+  ],
+  "estimate_h": 5,
+  "notes": "Source: owner card 'App de desbloqueo' and the owner's answers of 2026-10-18 ('Just a download when the keys are inserted'). Split on 2026-11-27: the endpoint is T-098, whose scope.in fixes the request and response contract this page calls; the page's tests stub that endpoint rather than run the server. Manual criteria 5 and 7 are the owner's (ADR 0014). Every frontend criterion goes through make web-test-one, which T-026 makes fail when nothing matches. Concurrency: touches web/ only; it may run in its own worktree beside a crates/server task (ADR 0013), but not beside another task that edits web/src/i18n.ts or the locale catalogues. Readied 2026-11-27 against T-098 as built (crates/server/src/unlock_routes.rs, crates/server/tests/unlock.rs): GET /api/unlock/{id} answers 200 {\"total\":n} or 404 {\"message\":\"not found\"}; POST /api/unlock/{id} takes {\"inputs\":[...]} and answers 200 application/zip with Content-Disposition attachment; filename=\"documents.zip\", or 422 {\"message\":\"the vault could not be opened\"} identical for every cause, or the GET's 404 when closed. Do not re-derive this from the server: stub exactly these answers.",
+  "log": [
+    {
+      "ts": "2026-10-18T18:32:02Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created while reworking the plan after the owner's answers of 2026-10-18 (self-hosted web application). Stays in backlog: see depends_on and notes for what it waits on."
+    },
+    {
+      "ts": "2026-11-07T10:41:59Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "ADR 0026 (proposed): added a design field naming the four heir-pages boards and the tokens used, with gaps for the undrawn after-cancellation view (Q-047) and the Spanish register (Q-048); a scope line for the boards, the heir theme and no format-implying placeholder; criterion 8, the heir theme; criterion 9, the owner's visual comparison with the four boards. Adr gains 0026. Ids and depends_on unchanged."
+    },
+    {
+      "ts": "2026-11-07T11:05:08Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-047 and Q-048 answered 2026-11-07 by the owner. Q-047: the heirs' view after a cancellation is built in the design system's vocabulary, redrawn later if disliked. Q-048: the heirs are addressed as 'ustedes'. design.gaps and scope.in updated; manual criterion 8 now asks for the register; added criterion 11 (unlock_page_in_spanish_never_uses_vosotros), which fails if the board's vosotros copy is used; make check moves to 12."
+    },
+    {
+      "ts": "2026-11-07T11:38:19Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Renumbered after merging upstream 6ec64b7, which took ADR 0025 (native binaries, rejected) and Q-038 to Q-041: the design ADR is now 0026 (docs/adr/0026-design-artifacts-are-the-visual-authority.md) and its questions Q-038..Q-045 are now Q-042..Q-049, in the adr list, notes, design gaps and log references alike. This change's earlier log entries were renumbered as well, since none of them had been committed. Criterion 11 (no vosotros forms in the rendered Spanish page) asserts over UI copy, which is what upstream's open Q-041 asks about (does the no-prose rule reach the interface). Left standing; settle it with that answer before readying."
+    },
+    {
+      "ts": "2026-11-07T11:42:19Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Ids renumbered on the owner's decision (2026-11-07) so they do not collide with the unmerged branch harness-unblock: T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. Every field of this task was updated; earlier log entries are kept as written and must be read through that map. An old T-075, T-077, Q-042 or Q-043 in them means the design and check-in work, never harness-unblock's tasks or questions."
+    },
+    {
+      "ts": "2026-11-27T15:48:19Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Owner decision 2026-11-27 (Q-008, Q-032): heirs unlock in one sitting. All shares are entered on one page and submitted together in one request; shares are never accumulated across sittings and none is held between requests. ADR 0015 assumption 3 is confirmed as written."
+    },
+    {
+      "ts": "2026-11-27T15:48:20Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Split on the owner's request: the server half is T-098 (unlock endpoint, crates/server), this task keeps the page in web/ and now depends on T-098, T-026 and T-033 (T-022 and T-024 are reached through T-098). Moved to T-098: old criteria 1 (zip of every document), 2 (opaque failure), 3 (nothing written to disk), 4 (inputs never logged), plus the endpoint scope lines. Kept here and renumbered: old 5->1 (one input per heir, no threshold), 6->2 (no per-input feedback), 7->3 (plaintext-on-device warning), 8->5 (owner judgement, manual), 9->6 (heir theme), 10->7 (owner visual comparison with the boards, manual), 11->8 (no vosotros), 12->9 (make check). Added 4: the page submits every input in one request to T-098's route and shows the one failure message on 422, so the one-sitting decision is executed by a test. design field, title, why, scope, manual_check, notes and estimate (7h -> 4h) updated; id kept because accepted ADRs 0021 and 0026 and T-040 name T-034 as the unlock page."
+    },
+    {
+      "ts": "2026-11-27T16:35:14Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Share format (Q-057, open): T-098 accepts a share both as the compact JSON the owner hands out (vaults.rs:179) and as the core's ETERNIA-SHARE-1: line (recovery.rs:14), bridged in unlock_routes.rs:176. Added a scope.in line that the page sends each input exactly as entered and filters by no form, and criterion 9 (unlock_page_sends_inputs_as_entered): a JSON share, the same share as a text line and unrelated text with surrounding spaces each reach the POST byte-identical, so a page that validated the prefix or trimmed would fail. make check moves from 9 to 10; manual_check now expects 8 pass, 2 manual. Q-057 blocks nothing here: either answer keeps both forms accepted."
+    },
+    {
+      "ts": "2026-11-27T18:43:37Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-057 answered 2026-11-27: option (c), the compact JSON stays the canonical share form and the core learns to read it; the server bridge goes in T-099. The scope.in line on sending inputs as entered now says so. DoD unchanged: the page still sends every input byte-identical, whichever form."
+    },
+    {
+      "ts": "2026-11-27T19:34:26Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": "x"
+    },
+    {
+      "ts": "2026-11-27T19:34:36Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Correction of the entry above: its note 'x' is a placeholder the planner passed by mistake; the reason for the move to ready is this entry. Readied 2026-11-27: T-098, T-026 and T-033 are done. The DoD was re-read against T-098 as built (unlock_routes.rs, tests/unlock.rs) and tightened to it: criterion 1 now opens the page at /unlock/{id}, the address activation.rs links to, with no session; criterion 4 fixes the body as {\"inputs\":[...]} in display order; manual criterion 7 also judges the closed view, which no board draws (Q-049). Added criteria 10 (the download is documents.zip with the answered bytes, after the warning), 11 (a 404 from the GET or the POST shows the closed view, ADR 0027) and 12 (nothing entered or answered is kept in localStorage, sessionStorage or cookies, ADR 0027); make check moves to 13. adr gains 0027, estimate 4h -> 5h, manual_check rewritten for the ready state, notes carry the server's exact answers. Concurrency: web/ only; may run beside T-099 or T-100 only in its own worktree (ADR 0013)."
+    },
+    {
+      "ts": "2026-11-27T19:52:44Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T20:23:01Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Built the heirs' unlock page in web/: web/src/components/UnlockPage.vue, routed from /unlock/{id} in App.vue with no owner request (the onMounted early return now covers both standalone pages); readUnlock and unlockVault in api.ts (unlockVault sends {\"inputs\":[...]} exactly as entered and returns the answer's Blob); theme.ts now exposes useTheme('owner'|'heir') and App picks heir only on /unlock/; an \"unlock\" block in en.json and es.json (Spanish addressed as ustedes). States: reading, form (n mono inputs labelled Key 1..n, no placeholder, autocapitalize/autocorrect/spellcheck off, no per-input state, one submit disabled while in flight), failed on 422 (one danger callout, inputs kept, none marked), unreachable on any other failure (separate copy: 'could not be reached', inputs kept), closed on 404 from GET or POST (heading and two paragraphs, no form), opened on 200 (success callout, then the plaintext warning callout, then an <a download=\"documents.zip\"> over an object URL of the answered bytes, revoked on unmount; inputs dropped from memory). Tests: web/src/unlock-page.test.ts, the ten DoD names plus two for the unread GET and the unreachable POST, with fetch stubbed on the wire to T-098's answers as the notes give them.\n\nMutation probes (each run with make web-test-one, file copied aside and restored with cp): one input fewer, a '2 of n' in the intro, aria-invalid on inputs not starting with '{', warning callout removed (criteria 3 and 10), blanks filtered, inputs trimmed, download named vault.zip, 404 on POST treated as a failure, inputs written to sessionStorage, owner theme on /unlock/, 'Abrid lo que os dejaron' in es.json, an extra field in the POST body, a second POST: all killed.\n\nmake verify T=T-034 in the worktree: 10 pass, 1 fail, 2 manual. The fail is criterion 13 (make check), and only in check-isolation's scripts/check_worktree_project_name.sh, which asserts that the tree it runs in resolves to the Compose project 'eternia'; run from any worktree it resolves to 'eternia-<name>' by design (ADR 0013), so it cannot pass outside the main tree and does not touch this change. Everything else in make check passed in the same run (fmt-check, lint, Rust tests, 92 frontend tests, harness, validate-tasks, check-language, check-adr-index, check-install-path, check_worktree_cache_isolation), and I ran the rest separately: the other seven check-isolation scripts OK and make check-design-tokens OK (15 files). make web-build (vue-tsc) also passes. Criterion 13 still needs a run from the main tree after merge.\n\nNot done / for the owner: the heir-pages boards are artifacts in the owner's account and could not be opened from here, so layout and copy were built from the design system's Unlock, Field, Callout and LanguageSwitch classes and the task's wording, not compared with the boards. The two manual criteria (5 and 7) are the owner's. The page cannot name the owner ('Abran lo que Ana les dejó') because GET /api/unlock/{id} returns only the total; the title is generic. The heading uses the display class at every width (no off-scale phone heading)."
+    },
+    {
+      "ts": "2026-11-27T20:23:16Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "Correction to the submit entry: the make check run it cites counted 90 frontend tests, before the two extra unlock tests were added; make web-test after them: 13 files, 92 tests, all passed."
+    },
+    {
+      "ts": "2026-11-27T21:03:30Z",
+      "agent": "verifier",
+      "action": "note",
+      "note": "Verified in the main tree after the merge of unlock-page (HEAD ab352a0). make verify T=T-034: 11 pass, 0 fail, 2 manual; criterion 13 (make check) passes here, 92 frontend tests, the unlock.rs log test did not flake. Scope: the merge touches web/ and this task file only. DoD identical to the planner's readied version (cad6a73). Mutation probes in a scratch worktree, each run through make web-test-one and reported as '1 test(s) failed' (not a load error): 35 of 35 killed, covering criteria 1 (one input fewer, '2 of 3' in the intro, owner requests sent from /unlock/), 2 (inline hint, aria-invalid on typing), 3 (warning removed, warning after the link), 4 (blanks filtered, extra body field, reversed order, per-input requests, inputs marked on 422, 422 shown as unreachable), 6 (owner theme, dark ignored), 8 (vosotros forms in the empty, failed and opened states, pegad/abrid), 9 (trim, prefix filter, JSON reformatted, format placeholder), 10 (vault.zip, one byte dropped, warning removed, download attribute removed), 11 (POST 404 as failure, GET 404 as unknown, input in closed view, threshold words in closed view, failure text in closed view), 12 (sessionStorage, localStorage, cookie, answer bytes stored). One observation outside the DoD: removing both the sending guard and the disabled submit survives criterion 4, which submits once; a double submit is not tested. Scratch worktree and its volume and network removed, make docker-stray clean. Criteria 5 and 7 are manual and stay with the owner (ADR 0014): the task stays in review."
+    },
+    {
+      "ts": "2026-11-28T13:48:40Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
+    }
+  ],
+  "design": {
+    "boards": [
+      "heir-pages/Main.dc.html",
+      "heir-pages/Unlock-failed.dc.html",
+      "heir-pages/Unlock-download.dc.html",
+      "heir-pages/Unlock-es-phone.dc.html"
+    ],
+    "tokens": [
+      "surface",
+      "surface-raised",
+      "surface-sunken",
+      "border",
+      "border-strong",
+      "ink",
+      "ink-muted",
+      "accent",
+      "accent-hover",
+      "on-accent",
+      "accent-ink",
+      "focus",
+      "danger",
+      "on-danger",
+      "danger-soft",
+      "danger-ink",
+      "warning",
+      "on-warning",
+      "warning-soft",
+      "warning-ink",
+      "success-soft",
+      "success-ink",
+      "shadow-raised",
+      "space-3",
+      "space-4",
+      "space-5",
+      "space-7",
+      "space-8",
+      "radius-sm",
+      "radius-md",
+      "radius-lg",
+      "radius-pill",
+      "size-control",
+      "size-page",
+      "size-page-narrow",
+      "size-measure",
+      "font-serif",
+      "font-sans",
+      "font-mono",
+      "display",
+      "title-2",
+      "body",
+      "body-sm",
+      "label",
+      "secret"
+    ],
+    "gaps": [
+      {
+        "what": "What an heir sees on opening a link after the owner's late check-in cancelled the activation (ADR 0023 clause 5) is not drawn. Q-049 answered 2026-11-07: built now in the design system's vocabulary and judged through the manual criterion; the owner may ask for a board and a redraw afterwards, which would be a new task",
+        "question": "Q-049"
+      },
+      {
+        "what": "The Spanish board addresses the heirs in the plural familiar form ('Abrid lo que Ana os dejó'). Q-050 answered 2026-11-07: the heir pages address the heirs as 'ustedes' ('Abran lo que Ana les dejó'), so the board's Spanish copy is rewritten, not copied",
+        "question": "Q-050"
+      }
+    ]
+  }
+}

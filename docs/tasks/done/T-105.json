@@ -1,0 +1,104 @@
+{
+  "id": "T-105",
+  "title": "Make the heir notice's subject say the vault is ready to be opened, not that it has been opened",
+  "why": "When the switch activates, every heir receives a notice whose subject reads 'Eternia: a vault has been opened for you' (Spanish: 'Eternia: se ha abierto una caja fuerte para ti'). That is false: activation opens nothing. The vault is only opened when enough heirs bring their keys together on the unlock page, and every unlock needs their inputs again (ADR 0027). The body already says so ('The page alone opens nothing'), so the subject contradicts the message it heads, and it is the one line every heir reads first. The owner found it testing a running instance with the outbox mail provider and asked for the wording to be fixed.",
+  "scope": {
+    "in": [
+      "The 'subject' value of crates/server/notices/en.json and crates/server/notices/es.json. Proposed wording, the owner's to confirm or replace (criterion 5): English 'Eternia: a vault is ready for you to open'; Spanish 'Eternia: hay una caja fuerte lista para que la abras'",
+      "The first line of crates/server/tests/fixtures/es-notice.txt (the pinned Spanish subject) and the English subject literal in heir_notice_uses_configured_language (crates/server/tests/activation.rs), updated to the new wording",
+      "One new test in crates/server/tests/activation.rs named exactly heir_notice_subject_says_ready_not_opened: it builds a notice in each language (eternia_server::activation::compose, or notify_heirs as the neighbouring tests do), asserts the English subject equals the new English literal and the Spanish subject equals the subject line of tests/fixtures/es-notice.txt, and asserts that the English subject contains neither 'opened' nor 'has been open' and the Spanish one contains neither 'abierto' nor 'abierta'. The Spanish expectation must be read from the fixture, not written inline: scripts/check_language.py fails on Spanish prose anywhere in activation.rs"
+    ],
+    "out": [
+      "The notice body, greeting and closing: they were read on 2026-11-28 and claim nothing false (the body says 'The page alone opens nothing' and that the heirs must enter their pieces together). Their pinned literals stay as they are",
+      "The unlock page's strings in web/src/locales/*.json: they were read on 2026-11-28; 'It is open' appears only after a successful unlock, where it is true",
+      "The owner's check-in notices in crates/server/src/check_in.rs",
+      "The vocabulary mismatch between the Spanish notice ('caja fuerte') and the Spanish interface ('bóveda'): noted for the owner, not changed here",
+      "Any change to when or how the notice is sent"
+    ]
+  },
+  "dod": [
+    {
+      "check": "Both subjects are the new wording and neither claims the vault was opened: the new test passes",
+      "verify": "make test-offline A='-p eternia-server --test activation heir_notice_subject_says_ready_not_opened -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The test dies if the English subject returns to 'a vault has been opened for you': with only that value restored in en.json, the test fails",
+      "verify": "b=$(mktemp) && cp crates/server/notices/en.json \"$b\" && python3 -c \"import json;p='crates/server/notices/en.json';s=open(p,encoding='utf-8').read();d=json.loads(s);o='Eternia: a vault has been opened for you';assert d['subject']!=o,'the old subject is still in the catalogue';d['subject']=o;m=json.dumps(d,ensure_ascii=False,indent=2);assert m!=s,'mutation did not apply';open(p,'w',encoding='utf-8').write(m)\" && { out=$(make test-offline A='-p eternia-server --test activation heir_notice_subject_says_ready_not_opened -- --exact' 2>&1); cp \"$b\" crates/server/notices/en.json; printf '%s' \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
+    },
+    {
+      "check": "The test dies if the Spanish subject returns to 'se ha abierto una caja fuerte para ti': with only that value restored in es.json, the test fails",
+      "verify": "b=$(mktemp) && cp crates/server/notices/es.json \"$b\" && python3 -c \"import json;p='crates/server/notices/es.json';s=open(p,encoding='utf-8').read();d=json.loads(s);o='Eternia: se ha abierto una caja fuerte para ti';assert d['subject']!=o,'the old subject is still in the catalogue';d['subject']=o;m=json.dumps(d,ensure_ascii=False,indent=2);assert m!=s,'mutation did not apply';open(p,'w',encoding='utf-8').write(m)\" && { out=$(make test-offline A='-p eternia-server --test activation heir_notice_subject_says_ready_not_opened -- --exact' 2>&1); cp \"$b\" crates/server/notices/es.json; printf '%s' \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
+    },
+    {
+      "check": "The existing language test agrees with the catalogues: heir_notice_uses_configured_language, with its English literal and the Spanish fixture updated, still passes word for word",
+      "verify": "make test-offline A='-p eternia-server --test activation heir_notice_uses_configured_language -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Manual (owner): the two subjects read naturally and truthfully to an heir. Read 'subject' in crates/server/notices/en.json and crates/server/notices/es.json, or run the manual_check to see them as sent. Judge whether each says that the vault is now ready for the heirs to open together, without suggesting it is already open or that the heir can open it alone; if not, give the wording to use",
+      "verify": "manual",
+      "resolved_by": {
+        "who": "owner",
+        "ts": "2026-11-28T13:31:15Z",
+        "why": "Accepted by the owner in conversation on 2026-11-28: \"Accepted\", in reply to the subjects \"Eternia: a vault is ready for you to open\" and \"Eternia: hay una caja fuerte lista para que la abras\". Recorded by the implementer at the owner's instruction; the criterion's wording is unchanged."
+      }
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness, language check and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make verify T=T-105",
+      "expect": "after the work: 5 pass, 1 manual; git status shows crates/server/notices/en.json and es.json unchanged by criteria 2 and 3, which mutate and restore them"
+    },
+    {
+      "step": "grep -h '\"subject\"' crates/server/notices/en.json crates/server/notices/es.json",
+      "expect": "two lines: the English and Spanish subjects, neither saying the vault has been opened"
+    },
+    {
+      "step": "Run an instance with the outbox mail provider, let the switch activate (as in the original finding), and open the heir notice written to the outbox",
+      "expect": "the subject says a vault is ready for you to open (or the Spanish equivalent with language = \"es\"); the body is unchanged"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0027",
+    "0010",
+    "0021"
+  ],
+  "estimate_h": 1,
+  "notes": "The subject lives in crates/server/notices/{en,es}.json, loaded by Catalogue::of in crates/server/src/activation.rs (include_str!), and the instance's language setting picks the catalogue. The old subjects were checked against those files on 2026-11-28; criteria 2 and 3 restore them through a JSON round trip, so they keep working whatever new wording the owner settles on, and each asserts the old value was gone before mutating (that assertion is what makes them fail before the work) and that the file changed. A missing test prints '0 passed; 0 failed', so neither mutation criterion passes without the test. The proposed wording is the planner's; the owner may replace it at criterion 5, after which the implementer updates the catalogues, the fixture and the two literals together. The Spanish proposal keeps the notice's existing 'caja fuerte'; the Spanish interface says 'bóveda' for the same thing, which the owner may want unified in a separate task. Concurrency: touches crates/server only; T-096 (web/src) could run beside it only in its own worktree (ADR 0013). Prefer sequential in the main tree.",
+  "log": [
+    {
+      "ts": "2026-11-28T13:03:20Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Requested by the owner after testing a running instance: the heir notice's subject claims the vault has been opened at activation, which ADR 0027 contradicts. Created in ready: no dependencies."
+    },
+    {
+      "ts": "2026-11-28T13:11:48Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-28T13:18:50Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Subjects changed to the proposed wording: en 'Eternia: a vault is ready for you to open', es 'Eternia: hay una caja fuerte lista para que la abras' (catalogues, Spanish fixture first line, English literal in heir_notice_uses_configured_language). New test heir_notice_subject_says_ready_not_opened builds both notices with activation::compose, compares the English subject to an inline literal and the Spanish one to the fixture's subject line, and checks neither contains the 'opened' claims. make verify: 5 pass, 0 fail, 1 manual. Not done: criterion 5 is the owner's (wording judgement); the caja fuerte/boveda vocabulary mismatch is untouched, out of scope."
+    },
+    {
+      "ts": "2026-11-28T13:28:26Z",
+      "agent": "verifier",
+      "action": "note",
+      "note": "Verified: criteria 1, 2, 3, 4, 6 pass via make verify (5 pass, 0 fail, 1 manual; make check green inside criterion 6); tree clean after criteria 2 and 3 restore the catalogues. DoD unchanged from the planner's commit 2c2793f. Scope respected: only both subjects, the Spanish fixture's first line, the English literal and the new test changed. Criterion 5 is the owner's (ADR 0014): task stays in review. Recommendation: both subjects are truthful; neither says the vault is open or that one heir opens it alone, though 'for you to open' read in isolation could suggest the heir alone -- the body corrects that in its first paragraph after the link. Outside scope, for the planner: web/src/locales/en.json activated.checkIn ('as long as no vault has been opened yet') and its es.json twin contradict ADR 0027 O2 (a late check-in closes every vault whenever it arrives)."
+    },
+    {
+      "ts": "2026-11-28T13:38:25Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
+    }
+  ]
+}

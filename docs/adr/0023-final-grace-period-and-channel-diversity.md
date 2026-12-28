@@ -14,6 +14,16 @@ Accepted 2026-10-26 (Q-030). Clause 7.3 was **corrected the same day** by
 Argon2id hashes and the owner sets them from the instance's settings page, not
 in clear in the configuration file. Clause 7.5 records Q-033's answer.
 
+Clause 5's end point -- a check-in cancels only until a vault opens, and an
+opened vault stays open -- is corrected by
+[ADR 0027](0027-an-opened-vault-does-not-stay-open.md), **accepted**
+2026-11-27 (Q-056): an opened vault does not stay open, every unlock needs the
+heirs' keys again, the instance keeps no record that a vault was opened, and a
+check-in after activation closes every vault whenever it arrives. Clause 5 below
+and its paragraph of `### Confirmation` are left as written, so the record of
+what was decided first survives; where they disagree with ADR 0027, ADR 0027
+governs.
+
 ## Context and Problem Statement
 
 ADR 0016 is **accepted**, and its semantics are implemented: `schedule.rs`
@@ -972,5 +982,6 @@ shares already entered.
 * **Q-032** — whether unlock accumulates shares across sittings, which decides
   whether the window late cancellation was reasoned about exists. Depends on
   Q-008, ADR 0015 assumption 3.
+  **Answered 2026-11-27, with Q-008: one sitting**, as section 5 records.
 
 Related: ADR 0005, ADR 0015, ADR 0016, ADR 0018.

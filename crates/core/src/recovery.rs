@@ -27,13 +27,19 @@ pub fn share_to_text(share: &Share) -> Result<String> {
     Ok(format!("{SHARE_TEXT_PREFIX}{}", B64.encode(json)))
 }
 
-/// Reads back a share from its one-line text form. Surrounding whitespace is
+/// Reads back a share from either form an heir may hold: the compact JSON a
+/// [`Share`] serialises to, which is what the owner hands out, or the
+/// one-line text form of [`share_to_text`]. Surrounding whitespace is
 /// trimmed, because a copy from an email almost always carries some.
 pub fn share_from_text(text: &str) -> Result<Share> {
     use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
     use base64::Engine;
 
     let line = text.trim();
+    if line.starts_with('{') {
+        return serde_json::from_str(line)
+            .map_err(|e| Error::Format(format!("unreadable share: {e}")));
+    }
     let body = line
         .strip_prefix(SHARE_TEXT_PREFIX)
         .ok_or_else(|| Error::Format("this text is not a share".into()))?;
@@ -65,7 +71,8 @@ impl std::fmt::Display for UnlockFailed {
 
 impl std::error::Error for UnlockFailed {}
 
-/// Opens a vault from the raw text the heirs entered.
+/// Opens a vault from the raw text the heirs entered, each input in either
+/// form [`share_from_text`] reads.
 ///
 /// The same share entered twice is one share: counting it twice would let
 /// k-1 distinct shares appear to reach the threshold.

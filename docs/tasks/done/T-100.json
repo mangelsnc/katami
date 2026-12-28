@@ -1,0 +1,89 @@
+{
+  "id": "T-100",
+  "title": "Close two gaps in the unlock tests: a failure carries no header the closed answer lacks, and the disk snapshot sees directories",
+  "why": "T-098's verifier found two properties its tests did not hold, and probed both on 2026-11-27. First, unlock_failure_is_opaque compares the failures with each other, so a header added identically to every failed unlock (x-unlock-inputs: 0, say) passes it; ADR 0015 forbids any count in a failure, and a header is where one would be added without touching the body the test pins. Second, the snapshot in unlock_writes_nothing_to_disk records files only, so an unlock that creates an empty directory in the data directory passes it; ADR 0027 requires that an unlock leaves nothing behind, so that a copy of the disk taken after an unlock is indistinguishable from one taken before. Both mutations compile and leave today's tests green. The fix is in the tests only: the server code does neither thing today.",
+  "scope": {
+    "in": [
+      "A test unlock_failure_headers_match_the_closed_answer in crates/server/tests/unlock.rs: for each failure cause unlock_failure_is_opaque uses (too few, stale split, garbage, a body that is not JSON), the failure's headers, sorted, equal the headers of the closed answer to a GET for an id no vault has, name for name and value for value, except content-length, which equals the failure body's length. Its assertion message contains 'a failed unlock carries a header the closed answer does not'",
+      "The snapshot in unlock_writes_nothing_to_disk records every directory under the data directory as well as every file, and the test asserts separately that no directory was added, with an assertion message containing 'no directory was added'",
+      "No change to crates/server/src: if a test fails against today's code, stop and block the task, because that would be a defect in T-098's code rather than a gap in its tests"
+    ],
+    "out": [
+      "Unicode case folding and normalisation in the zip's entry-name uniqueness (entry_name lowercases with to_lowercase). Two titles that differ only in a non-ASCII case or normalisation form may collide on an heir's case-insensitive file system, where the unzip tool asks before overwriting; no document is lost from the zip. Deferred as disproportionate before the 10 Feb 2027 deliverable",
+      "Directory timestamps and files created and removed within the request: the snapshot compares what exists, not what happened",
+      "T-098's own DoD: it is done and is not edited. Its criterion 9 is re-pointed in T-099",
+      "The heirs' page (T-034)"
+    ]
+  },
+  "dod": [
+    {
+      "check": "For every failure cause, a failed unlock's headers equal the closed answer's headers except content-length, which equals the failure body's length",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_failure_headers_match_the_closed_answer -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Criterion 1's test dies when a failed unlock gains a header: inserting x-unlock-inputs: 0 into the refused branch of unlock_vault makes unlock_failure_headers_match_the_closed_answer fail with its own assertion",
+      "verify": "b=$(mktemp) && cp crates/server/src/unlock_routes.rs \"$b\" && python3 -c \"p='crates/server/src/unlock_routes.rs';s=open(p).read();t='tracing::info!(\\\"unlock: refused\\\");\\n            unlock_failed()';assert s.count(t)==1,'mutation target not found in unlock_vault: re-point this criterion';m=s.replace(t,'tracing::info!(\\\"unlock: refused\\\");\\n            let mut r = unlock_failed(); r.headers_mut().insert(\\\"x-unlock-inputs\\\", HeaderValue::from_static(\\\"0\\\")); r',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_failure_headers_match_the_closed_answer -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/unlock_routes.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'a failed unlock carries a header the closed answer does not'; }"
+    },
+    {
+      "check": "unlock_writes_nothing_to_disk dies when a successful unlock creates an empty directory in the data directory, failing with the directory assertion rather than the file comparison",
+      "verify": "b=$(mktemp) && cp crates/server/src/unlock_routes.rs \"$b\" && python3 -c \"p='crates/server/src/unlock_routes.rs';s=open(p).read();t='tracing::info!(\\\"unlock: a vault was opened\\\");';assert s.count(t)==1,'mutation target not found in unlock_vault: re-point this criterion';m=s.replace(t,'let _ = std::fs::create_dir(instance.config().data_directory.join(\\\"opened\\\")); '+t,1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_writes_nothing_to_disk -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/unlock_routes.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'no directory was added'; }"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make verify T=T-100",
+      "expect": "before the work: criteria 1-3 fail (the test does not exist, and the snapshot misses the directory), make check passes. After the work: 4 pass, 0 fail, 0 manual; git status shows crates/server/src/unlock_routes.rs unchanged afterwards"
+    },
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-server --test unlock",
+      "expect": "after the work: 9 tests pass, 0 failures"
+    },
+    {
+      "step": "git diff main --stat -- crates/server/src",
+      "expect": "after the work, on the task's branch: no output, the change is in the tests only"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0015",
+    "0027"
+  ],
+  "estimate_h": 2,
+  "notes": "Follow-up of T-098's verification (its log, 2026-11-27). The planner probed both mutations in a scratch worktree on 2026-11-27: the header insert compiles and unlock_failure_is_opaque passes under it; the create_dir compiles and unlock_writes_nothing_to_disk passes under it. Do not re-derive this. Anchors checked that day against crates/server/src/unlock_routes.rs, each occurring once: 'tracing::info!(\"unlock: refused\");' followed by the line 'unlock_failed()', and 'tracing::info!(\"unlock: a vault was opened\");'. Every cargo criterion greps because cargo exits 0 when an --exact filter matches nothing; criteria 2 and 3 grep the assertion's own message so a compile error or a build-script panic cannot satisfy them. The closed answer, not another failure, is the reference in criterion 1 because it carries only what the router's secure_headers layer and closed() set, neither of which knows anything about an attempt. Concurrency: edits crates/server/tests/unlock.rs only, and criterion 2 and 3 mutate unlock_routes.rs, which T-099 edits; run it sequentially with T-099 in the main tree, or in its own worktree (ADR 0013) and merge one at a time. Independent of T-034 (web/ only).",
+  "log": [
+    {
+      "ts": "2026-11-27T19:30:07Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Created from the two gaps T-098's verifier recorded on 2026-11-27 in T-098's log: criterion 4 holds only that failures match each other, and criterion 6's snapshot misses directories. Both probed by the planner that day: each mutation compiles and today's tests pass under it. T-098's other gap, criterion 9 accepting any panic, is folded into T-099 (its criterion 9), which removes the line T-098's mutation targets. Unicode case folding in entry names is in scope.out with its reason."
+    },
+    {
+      "ts": "2026-11-27T19:34:45Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": "Executable now: no dependencies, and both gaps were probed against today's code on 2026-11-27 (criteria 2 and 3 fail before the work, run in a scratch worktree). Run it after T-099 in the main tree, or in its own worktree, since both touch unlock_routes.rs through mutations or edits."
+    },
+    {
+      "ts": "2026-11-27T21:20:25Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T21:29:33Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Added unlock_failure_headers_match_the_closed_answer to crates/server/tests/unlock.rs; the four failure causes moved into a shared failures() helper so both tests use the same causes. Content-length is required to be present once and equal to the failure body's length (probed: the closed answer and the failures both carry it). The snapshot in unlock_writes_nothing_to_disk now records directories too, asserts vaults/ and bundles/ are in it, and compares directories ('no directory was added or removed') separately from files. No change to crates/server/src; every test passed against today's code. make verify T=T-100: 4 pass, 0 fail, 0 manual. Own probes in the main tree, src restored with cp: failure content-type changed to text/plain kills the header test with its own message (equality, not only subset); an empty directory created at vaults/opened kills the disk test with the directory message (the walk recurses). Not probed: a wrong content-length, which the server cannot produce without changing the body."
+    },
+    {
+      "ts": "2026-11-27T21:47:35Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
+    }
+  ]
+}

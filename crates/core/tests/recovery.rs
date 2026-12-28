@@ -41,6 +41,11 @@ fn text(share: &Share) -> String {
     share_to_text(share).unwrap()
 }
 
+/// What the owner hands each heir.
+fn json(share: &Share) -> String {
+    serde_json::to_string(share).unwrap()
+}
+
 /// Flips one bit of the share material, leaving the commitment untouched.
 fn corrupt(share: &Share) -> Share {
     use base64::engine::general_purpose::STANDARD as B64;
@@ -113,6 +118,114 @@ fn k_text_inputs_recover_every_document() {
     let inputs = vec![text(&shares[4]), text(&shares[0]), text(&shares[2])];
 
     assert_eq!(unlock(&bundle, &inputs).unwrap(), documents());
+}
+
+#[test]
+fn k_json_inputs_recover_every_document() {
+    let people = heirs(&["Ana", "Bruno", "Carla", "Diego", "Elena"]);
+    let (bundle, shares) = sealed_vault("vault-json", &people, 3);
+
+    let inputs = vec![
+        format!("  {}\n", json(&shares[3])),
+        format!("\t{} ", json(&shares[0])),
+        format!("\r\n{}\r\n", json(&shares[1])),
+    ];
+
+    assert_eq!(
+        unlock(&bundle, &inputs),
+        Ok(documents()),
+        "k shares as the JSON the owner hands out must open the vault"
+    );
+}
+
+#[test]
+fn share_json_and_text_forms_decode_identically() {
+    let people = heirs(&["Ana", "Bruno", "Carla", "Diego"]);
+    let (_, shares) = sealed_vault("vault-forms", &people, 3);
+
+    for share in &shares {
+        let from_json = share_from_text(&json(share)).unwrap();
+        let from_text = share_from_text(&text(share)).unwrap();
+
+        assert_eq!(&from_json, share, "the JSON form must decode to the share");
+        assert_eq!(&from_text, share, "the text form must decode to the share");
+    }
+}
+
+#[test]
+fn k_inputs_mixing_forms_recover_every_document() {
+    let people = heirs(&["Ana", "Bruno", "Carla", "Diego", "Elena"]);
+    let (bundle, shares) = sealed_vault("vault-mixed", &people, 4);
+
+    let inputs = vec![
+        text(&shares[4]),
+        json(&shares[1]),
+        text(&shares[0]),
+        json(&shares[3]),
+    ];
+
+    assert_eq!(
+        unlock(&bundle, &inputs),
+        Ok(documents()),
+        "k shares, some in each form, must open the vault"
+    );
+}
+
+#[test]
+fn one_share_in_both_forms_counts_once() {
+    let people = heirs(&["Ana", "Bruno", "Carla", "Diego", "Elena"]);
+    let (bundle, shares) = sealed_vault("vault-both-forms", &people, 3);
+
+    let inputs = vec![json(&shares[0]), text(&shares[2]), text(&shares[0])];
+
+    assert_eq!(
+        unlock(&bundle, &inputs),
+        Err(UnlockFailed),
+        "one share entered in both forms is one share, not two"
+    );
+
+    let with_a_third = [inputs, vec![json(&shares[4])]].concat();
+    assert_eq!(
+        unlock(&bundle, &with_a_third),
+        Ok(documents()),
+        "the repeat must be dropped, not poison the set"
+    );
+}
+
+#[test]
+fn json_decoder_rejects_anything_but_a_share() {
+    let people = heirs(&["Ana", "Bruno", "Carla"]);
+    let (_, shares) = sealed_vault("vault-json-reject", &people, 2);
+    let complete = json(&shares[0]);
+
+    assert_eq!(
+        share_from_text(&complete).unwrap(),
+        shares[0],
+        "the complete JSON of a share must be accepted"
+    );
+
+    let mut without_data: serde_json::Value = serde_json::from_str(&complete).unwrap();
+    assert!(without_data
+        .as_object_mut()
+        .unwrap()
+        .remove("data")
+        .is_some());
+
+    let rejected = [
+        "{}".to_string(),
+        "[]".into(),
+        "null".into(),
+        serde_json::to_string(&text(&shares[0])).unwrap(),
+        complete[..complete.len() - 1].to_string(),
+        without_data.to_string(),
+    ];
+
+    for candidate in rejected {
+        assert!(
+            share_from_text(&candidate).is_err(),
+            "must be rejected as a share: {candidate:?}"
+        );
+    }
 }
 
 #[test]

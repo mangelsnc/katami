@@ -200,5 +200,29 @@
     "refusedNext": "La bóveda no ha cambiado. Comprueba que has pegado la clave entera.",
     "failed": "No se ha podido destruir la bóveda",
     "failedNext": "Vuelve a intentarlo dentro de un momento."
+  },
+  "unlock": {
+    "loading": "Abriendo la página…",
+    "title": "Abran lo que les dejaron",
+    "intro": "Reúnanse y peguen cada uno su clave en una de las casillas de abajo, tal como la recibieron: el texto completo, del primer carácter al último. Dejen vacía la casilla de quien no esté y ábranlo juntos.",
+    "keptTitle": "Sus claves se usan una sola vez",
+    "keptBody": "Se envían a esta instancia solo para abrir lo que les dejaron. Ni esta página ni la instancia las guardan.",
+    "key": "Clave {number}",
+    "submit": "Abrir",
+    "opening": "Abriendo…",
+    "failedTitle": "Estas claves no lo han abierto",
+    "failedBody": "Comprueben que cada clave está pegada entera, tal como la recibieron, y vuelvan a intentarlo. Si sigue sin abrirse, pidan a otra persona que tenga una clave que se una a ustedes y añada la suya.",
+    "unreachableTitle": "No se ha podido contactar con Eternia",
+    "unreachableBody": "Sus claves siguen en sus casillas. Esperen un momento y vuelvan a intentarlo.",
+    "unknown": "No se ha podido cargar esta página. Vuelvan a cargarla dentro de un momento.",
+    "openedTitle": "Ya está abierto",
+    "openedLead": "Todo lo que les dejaron está listo",
+    "openedBody": "Los documentos están en un único archivo, documents.zip, que pueden descargar abajo.",
+    "plaintextTitle": "La descarga no está cifrada",
+    "plaintextBody": "Una vez descargado, cualquiera que pueda usar este dispositivo podrá leer los documentos. Guarden el archivo en un lugar seguro y bórrenlo de este dispositivo cuando ya no lo necesiten.",
+    "download": "Descargar documents.zip",
+    "closedTitle": "Aquí no hay nada que abrir",
+    "closedBody": "Esta página está cerrada. Comprueben que la dirección es exactamente la del mensaje que recibieron.",
+    "closedNext": "Si lo es, por ahora no hay nada que hacer aquí."
   }
 }

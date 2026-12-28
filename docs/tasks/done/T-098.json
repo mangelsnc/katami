@@ -1,0 +1,218 @@
+{
+  "id": "T-098",
+  "title": "Serve the heirs' unlock: one request with every input returns a zip of the vault's documents, and fails opaquely",
+  "why": "Card 'App de desbloqueo' and the owner's answers: heirs get together, enter their keys, and download the decrypted vault as a zip; nothing is emailed. The owner confirmed on 2026-11-27 that this happens in one sitting (Q-008, Q-032): every input arrives in one request and nothing is held between requests. During unlock the instance holds shares and plaintext in memory (ADR 0018), so the tests pin that nothing of it reaches the disk or the log, that a failure says nothing about which input or how many were usable (ADR 0015), and that before activation the endpoint is as closed as the existing unlock address (ADR 0015, T-033). The heirs' page (T-034) is built on this contract.",
+  "scope": {
+    "in": [
+      "POST /api/unlock/{id} with a JSON body {\"inputs\": [string, ...]}: every input the heirs entered, blanks included, in one request, passed through T-022's eternia_core::recovery::unlock against the vault's stored bundle (T-024)",
+      "Success: 200, Content-Type application/zip, Content-Disposition attachment; one entry per document holding its body byte for byte, built in memory in crates/server with an established zip crate (no zip encryption, no hand-rolled archive format)",
+      "Zip entry names derived from document titles, flat (no directory component, no '..', no separator of either kind) and unique even when titles collide",
+      "Zip entry names safe to extract on Windows: none of * ? \" < > | (nor the separators, ':' and control characters already excluded); no reserved device name as the part before the first dot, compared without case and ignoring trailing spaces (CON, PRN, AUX, NUL, COM0-COM9, LPT0-LPT9, and COM/LPT followed by a superscript 1, 2 or 3, per Microsoft's Naming Files, Paths, and Namespaces), so 'nul.tar' and 'Com1 ' are refused like 'CON'; no name ending in a dot or a space. Sanitised names still unique",
+      "Failure on an activated vault, whatever the cause: one constant status (422) and one constant JSON body naming no input and no count",
+      "Before activation, and for an id no vault has, the POST answers exactly as the existing GET does for a closed address (unlock_routes.rs closed()), so the POST reveals no more than the GET",
+      "Nothing written to the data directory and nothing about the inputs logged during unlock",
+      "Rust tests in crates/server/tests/unlock.rs"
+    ],
+    "out": [
+      "The heirs' page in web/: T-034, which depends on this task",
+      "Emailing the documents: dropped by the owner",
+      "Entering shares from separate devices over time, or holding any share between requests: ADR 0015 assumption 3, confirmed 2026-11-27 (Q-008, Q-032)",
+      "Recording that a vault has been opened: no task does, because the instance keeps no such record (ADR 0027, accepted 2026-11-27, Q-056). Late cancellation of an activation: T-062",
+      "Throttling unlock attempts: a share is not guessable, and no ADR asks for it",
+      "QR or camera input",
+      "Moving share-format knowledge out of the server (removing as_share_text and teaching the core the JSON form): T-099, Q-057",
+      "Full Unicode case folding in entry-name uniqueness, empty directories in criterion 6's snapshot, and the ADR 0016 citation in unlock_routes.rs's module header: verifier observations of 2026-11-27, recorded in notes for a later task"
+    ]
+  },
+  "dod": [
+    {
+      "check": "k of n heir inputs posted in one request return 200 with an application/zip attachment whose entries, read back with the zip crate, hold every document of the vault byte for byte and nothing else",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_with_k_inputs_returns_zip_of_every_document -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Documents whose titles collide, or contain '/', '\\\\' or '..', each get their own zip entry, and no entry name has a directory component or a parent reference",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_zip_entry_names_are_flat_and_unique -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "k good inputs mixed with a blank, a garbage line, a share of another vault and a share of a stale split still unlock: one bad input does not fail an unlock that has enough good ones (ADR 0015, Confirmation)",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_ignores_unusable_inputs_among_k_good_ones -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Too few shares, a stale split and garbage all fail with the identical status, headers and body, and the body names no input and no count",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_failure_is_opaque -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Before the switch has activated, a POST to a real vault's unlock address with k valid shares answers byte-identically (status, every header, body) to a POST for an id no vault has, and both match the GET's closed answer",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_post_before_activation_answers_as_unknown_id -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "A successful unlock leaves every file of the data directory byte-identical and adds none, where the directory demonstrably holds the vault's files before the unlock (an empty snapshot fails the test)",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_writes_nothing_to_disk -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "An unlock run with tracing captured at its most verbose level, with the shares posted in both forms (at least one as compact JSON and at least one as its ETERNIA-SHARE-1: line), leaves no share in the captured output in either form: not its compact JSON, not its data field, and not share_to_text of it. The same capture contains an event the unlock request itself emits, so a capture that recorded nothing fails the test",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_inputs_never_reach_the_log -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Documents titled with each of * ? \" < > |, with a reserved device name alone or before an extension in any case and with trailing spaces (at least CON, prn, Aux.txt, nul.tar, COM1, com9.log, LPT1, lpt9, 'Con ' and 'CON .txt'), and with trailing dots or spaces each get their own zip entry, and no entry name contains any of * ? \" < > |, has a reserved device name (CON, PRN, AUX, NUL, COM0-COM9, LPT0-LPT9, COM/LPT plus superscript 1-3) as its part before the first dot compared without case after trimming trailing spaces, or ends in a dot or a space",
+      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_zip_entry_names_are_safe_on_windows -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Criterion 7's test dies when the handler logs the inputs it passes to the core: adding a debug event that prints them inside unlock_vault makes unlock_inputs_never_reach_the_log fail with its own assertion, not a compile error",
+      "verify": "b=$(mktemp) && cp crates/server/src/unlock_routes.rs \"$b\" && python3 -c \"p='crates/server/src/unlock_routes.rs';s=open(p).read();t='unlock(&bundle, &inputs).ok()';assert s.count(t)==1,'mutation target not found in unlock_vault: re-point this criterion';m=s.replace(t,'{ tracing::debug!(\\\"inputs {:?}\\\", inputs); '+t+' }',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_inputs_never_reach_the_log -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/unlock_routes.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make show T=T-098",
+      "expect": "depends on T-022, T-024, T-026 and T-033, all done; the task is in done; adr lists 0004, 0015, 0018, 0023 and 0027"
+    },
+    {
+      "step": "make verify T=T-098",
+      "expect": "10 pass, 0 fail, 0 manual. Criterion 9 edits unlock_routes.rs temporarily and restores it: git status shows the file unchanged afterwards"
+    },
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-server --test unlock",
+      "expect": "8 tests pass, 0 failures"
+    },
+    {
+      "step": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_zip_entry_names_are_safe_on_windows -- --exact --nocapture",
+      "expect": "1 passed; open the test and see that CON, nul.tar and a title with * ? < > | are among the titles it posts"
+    }
+  ],
+  "depends_on": [
+    "T-022",
+    "T-024",
+    "T-026",
+    "T-033"
+  ],
+  "adr": [
+    "0004",
+    "0015",
+    "0018",
+    "0023",
+    "0027"
+  ],
+  "estimate_h": 4,
+  "notes": "Split from T-034 on 2026-11-27: this is its server half, and T-034 keeps the page. Every cargo criterion pipes into grep for '1 passed' because cargo exits 0 when an --exact filter matches nothing. Criteria 6 and 7 carry a positive control inside the test, because a snapshot of an empty directory and a capture that recorded nothing would both pass vacuously. The response contract in scope.in (route, body shape, 422 and its constant body) is what T-034's page calls; changing it means updating T-034 in the same change. ADR 0027 (accepted 2026-11-27) decides that nothing records an unlock, so criterion 6 has no exception; T-062 closes every vault on a late check-in without one. The existing GET /api/unlock/{id} and closed() in crates/server/src/unlock_routes.rs are T-033's and must keep their tests green. Concurrency: touches crates/server (unlock_routes.rs, router.rs, Cargo.toml, tests/unlock.rs) and Cargo.lock; do not run it beside T-061, T-062 or T-064, which touch the same server files. May run in its own worktree beside a web/-only or docs-only task (ADR 0013). Returned by the verifier on 2026-11-27: criterion 7's test looked only for the JSON form, so a debug line logging the converted text-form inputs survived. Criterion 7 now names both forms and criterion 9 pins the mutation that exposed the gap (target string 'unlock(&bundle, &inputs).ok()', checked against unlock_routes.rs on 2026-11-27; T-099 later changes that line, which matters only if this task is re-verified after T-099). Criterion 8 is the owner's addition of 2026-11-27: entry_name kept * ? \" < > | and reserved device names, which a Windows heir cannot extract. COM0/LPT0 and the superscript variants go beyond the list the owner named, following Microsoft's documented reserved set; refusing a few more names costs nothing. The implementation may rename (for example prefix or replace) however it likes as long as the names stay unique and the test holds. Deferred verifier observations, not part of this DoD: (1) uniqueness compares to_lowercase, not full Unicode case folding, so two titles a case-insensitive file system treats as equal could in principle still collide; (2) criterion 6's snapshot lists files, so a new empty directory would not be noticed; (3) the module header of unlock_routes.rs cites ADR 0016, superseded by 0023. The header may be corrected while the file is open; the other two wait for a later task.",
+  "log": [
+    {
+      "ts": "2026-11-27T15:47:48Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Split from T-034 on the owner's request of 2026-11-27: the unlock endpoint (crates/server) is this task; T-034 keeps the page in web/ and depends on this one. T-034's server criteria 1-4 moved here unchanged in substance, criteria 6 and 7 gaining a positive control; added the flat-and-unique entry names (titles are free text and become archive paths), the mixed-inputs unlock from ADR 0015's Confirmation, and the POST-before-activation closed answer, so the new route reveals no more than T-033's GET. Q-008 and Q-032 answered the same day: one sitting."
+    },
+    {
+      "ts": "2026-11-27T15:48:20Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T15:58:21Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T16:30:43Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Owner decision 2026-11-27: an opened vault does not stay open. Every unlock needs the heirs' keys again, and the instance keeps no record that a vault was opened. Criterion 6 (a successful unlock leaves the data directory byte-identical and adds no file) stands unchanged."
+    },
+    {
+      "ts": "2026-11-27T16:30:43Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "scope.out line on recording an opened vault rewritten: no task records it, ADR 0027 (proposed, Q-056) decides the instance keeps no such record; late cancellation stays T-062's. DoD unchanged. T-062 criterion 6 adds a guard that an unlock leaves no cookie, flag or session granting later access, tested in crates/server/tests/unlock.rs after this task is done."
+    },
+    {
+      "ts": "2026-11-27T16:32:45Z",
+      "agent": "implementer",
+      "action": "blocked",
+      "note": "Implementation committed (0c4e1f4); DoD 1-7 pass under make verify. Criterion 8 (make check) fails only in validate-tasks: branch 'opened-vault' (c7219e9, worktree ../eternia-opened-vault) holds a T-098.json that diverged from main (owner decision note plus a rewritten scope.out line, DoD unchanged), and the validator refuses two branches owning one id (ADR 0006). Every other part of make check passes. Merging or rebasing that branch is not the implementer's decision; once it lands on main, make verify T=T-098 should pass 8/8 and the task can go to review. The work matches ADR 0027 as proposed there: the unlock records nothing."
+    },
+    {
+      "ts": "2026-11-27T16:34:31Z",
+      "agent": "planner",
+      "action": "unblocked",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T16:35:13Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Unblocked: the diverged T-098.json lived on branch opened-vault, which is now merged into main (0bbcacc) and its worktree removed; make validate-tasks is clean (91 valid tasks). DoD unchanged; make verify T=T-098 should now pass 8/8."
+    },
+    {
+      "ts": "2026-11-27T16:35:13Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Share format, from the implementer's report: no accepted ADR settles which form of a share is canonical. Heirs receive compact JSON (vaults.rs:179 encode_share; ADR 0026 gap row 11 records it), while core recovery::unlock reads only the ETERNIA-SHARE-1: line (recovery.rs:14-51). The bridge as_share_text (unlock_routes.rs:176) complies with ADR 0015's Unlock section: each input is still judged alone by the core, the failure stays one opaque answer, and the response does not depend on which form was pasted. It stays as built; DoD unchanged. Whether one form becomes canonical, and whether the core should own the translation, is Q-057 (open, recommended: JSON canonical and parsed by the core). Q-057 blocks nothing here."
+    },
+    {
+      "ts": "2026-11-27T16:35:42Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T16:48:01Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Restarted after the unblock; no code change needed. make verify T=T-098: 8 pass, 0 fail, 0 manual, including make check (validate-tasks clean now that opened-vault is merged). Implementation is the one in 0c4e1f4. Nothing left undone within the DoD; the share format question stays Q-057 as the planner noted."
+    },
+    {
+      "ts": "2026-11-27T17:16:09Z",
+      "agent": "verifier",
+      "action": "failed",
+      "note": "Criterion 7 does not hold what it claims. unlock_inputs_never_reach_the_log looks only for each share's compact JSON and its data field. It never looks for the share in its ETERNIA-SHARE-1: text form, which the handler builds for every input (as_share_text) and which the endpoint accepts as entered (T-034, Q-057). Mutation: in unlock_vault, right after 'let inputs: Vec<String> = ...as_share_text(i)).collect();', add 'tracing::debug!(\"inputs {:?}\", inputs);'. The test still reports 'test result: ok. 1 passed', yet the capture then holds every heir's complete share (an added assertion found 'ETERNIA-SHARE-1:eyJ2IjoyLCJwYWNrYWdlIjoi...' in the log). The same gap lets a raw-input log line pass whenever heirs paste the text form, because the test posts only JSON. Fix in tests/unlock.rs, DoD unchanged: also assert that share_to_text(share) of every share is absent from the log, and post at least one input in its text form. Criteria 1-6 and 8 pass, every other mutation probe was killed, and the implementation itself logs nothing sensitive."
+    },
+    {
+      "ts": "2026-11-27T18:43:48Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Verifier return of 2026-11-27: criterion 7's test searched the log only for each share's JSON and data field and posted only JSON, so a debug line logging the inputs after as_share_text (every share in its ETERNIA-SHARE-1: form) survived. Fix is in the test: also assert share_to_text of every share is absent and post at least one input in text form. Criterion 7's wording now names both forms, and new criterion 9 pins that mutation (debug-log the inputs inside unlock_vault; the test must panic). Owner decision of the same day: Windows-unsafe entry names are handled in this task. entry_name kept * ? \" < > | and reserved device names (CON, PRN, AUX, NUL, COM/LPT with a digit, with or without an extension, any case); new criterion 8, unlock_zip_entry_names_are_safe_on_windows, also refuses trailing dots and spaces; scope.in gains that line. make check is now criterion 10. Deferred verifier observations, in notes and not in the DoD: to_lowercase rather than full case folding for uniqueness, criterion 6's snapshot ignoring new empty directories, and the module header citing superseded ADR 0016. ADR 0027 is accepted (Q-056), so scope.out and notes cite it as accepted; the share bridge moves to the core in T-099 (Q-057)."
+    },
+    {
+      "ts": "2026-11-27T18:43:53Z",
+      "agent": "human",
+      "action": "note",
+      "note": "Owner decision 2026-11-27: zip entry names unsafe on Windows (the characters * ? \" < > |, reserved device names, trailing dots and spaces) are handled within this task. Q-057 answered (c): JSON stays the canonical share form and the core reads it; the server bridge is removed in a follow-up task."
+    },
+    {
+      "ts": "2026-11-27T18:50:04Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T19:07:05Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Addresses the verifier return and the planner's criteria 7-9. Criterion 7: unlock_inputs_never_reach_the_log now posts one share in its ETERNIA-SHARE-1: text form and one as JSON, and asserts share_to_text of every share is absent from the log as well as its JSON and data field. Criterion 8: entry_name replaces * ? \" < > | with '_' and prefixes '_' when the part of the stem before the first dot, trailing whitespace trimmed, is a Windows device name (CON, PRN, AUX, NUL, COM/LPT plus 0-9 or superscript 1-3, any case); names always end in '.txt', so they never end in a dot or space. New test unlock_zip_entry_names_are_safe_on_windows covers the listed titles plus COM0, Com1-superscript, COM2-superscript, lpt3-superscript.doc, _CON, and the controls CONSOLE and COM10 keeping their names. The module header now cites ADR 0023 instead of the superseded 0016. The test fixture opens the vault key once per batch of documents (open_vault + add_document_with) so the 27-document test does not run one KDF per document. Mutation probes, all killed: each of the six characters dropped, each device name dropped, COM/LPT dropped, '0' and each superscript dropped, trim_end removed, case-sensitive comparison, whole stem instead of the part before the first dot, no prefix, any port suffix accepted; a trace of the raw request inputs before conversion kills criterion 7's test, and criterion 9's own mutation kills it. make verify T=T-098: 10 pass, 0 fail, 0 manual. Not done: the deferred verifier observations (full Unicode case folding, empty directories in criterion 6's snapshot) stay out of scope as the notes say."
+    },
+    {
+      "ts": "2026-11-27T19:26:33Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-27T19:26:39Z",
+      "agent": "verifier",
+      "action": "note",
+      "note": "Verifier 2026-11-27: criteria 1-10 pass (1-8 each 'test result: ok. 1 passed'; 9 exits 0, killed at unlock.rs:746 'the log carries a share in its text form'; 10 make check rc=0). Mutation probes in a scratch worktree with its own compose project, all killed: c7 raw inputs Debug, JSON input Display, text input Display, structured field, instrument on the handler, trace inside as_share_text, raw body bytes, document body, dropped opened event (positive control); c9 fails when c7's text-form assertion is removed; c1 dropped document, trimmed body, inline disposition, octet-stream type; c2 slash kept, dot-dot loop off, case-sensitive and no uniqueness; c3 blank or non-share input rejected, JSON bridge removed; c4 400 on bad JSON, count in body, cause-dependent header; c5 ungated POST, real vault answering 422; c6 file written on success; c8 each of the six characters, each device name, COM/LPT, digit 0, each superscript, trim_end, case, whole stem, no prefix, any port suffix, trailing trim plus .txt suffix removed. Observations for the planner: criterion 9 greps any 'panicked at', so a build-script panic (web/dist missing) would also satisfy it; a header carrying a count added uniformly to every failure survives c4's test (DoD only asks identity across causes)."
+    },
+    {
+      "ts": "2026-11-27T19:34:26Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Planner 2026-11-27, after the pass: the first manual_check step's expectation was stale (it said the task was in ready and listed the adr field without 0027); rewritten to what make show prints today. DoD untouched. The verifier's two observations went out: criterion 4's gap (a header added to every failure alike) and criterion 6's (directories outside the snapshot) are T-100; criterion 9's acceptance of any panic is closed in T-099 criterion 9, which re-points this task's criterion 9 because T-099 removes the line it mutates. Unicode case folding in entry names is deferred, with its reason, in T-100 scope.out."
+    }
+  ]
+}

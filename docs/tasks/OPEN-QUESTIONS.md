@@ -40,7 +40,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-005 | Accept ADR 0016 (check-in pipeline)? | T-030 to T-033, T-037; supersession of 0005 | open |
 | Q-006 | ADR 0015 assumption 1: the vault password is the owner's key to the contents | T-023's DoD | open |
 | Q-007 | ADR 0015 assumption 2: shares reach heirs by the owner's hand | T-023, T-028 | open |
-| Q-008 | ADR 0015 assumption 3: heirs unlock in one sitting | T-022, T-034 | open |
+| Q-008 | ADR 0015 assumption 3: heirs unlock in one sitting | T-022, T-034, T-098 | **answered 2026-11-27**: one sitting |
 | Q-009 | ADR 0016 assumption 1: the cycle restarts from the click | T-031 | open |
 | Q-010 | ADR 0016 assumption 2: meaning of `frequency` and `reminders` | T-030, T-031 | open |
 | Q-011 | ADR 0016 assumption 3: opening the link shows a confirmation button | T-032 | open |
@@ -64,7 +64,7 @@ Recommendations below are the planner's. They are not decisions.
 | Q-029 | Should ADR 0020 rule 3's sensitive-path list be a governed artefact (an ADR) rather than a tested list in a script? | T-043 criterion 15; any future engine file | **answered 2026-10-25**: (a), the tested list, plus a note in ADR 0020 |
 | Q-030 | Accept ADR 0023 (final grace period, two distinct channel types, late cancellation; supersedes 0016)? | T-060 to T-064; supersession of 0016 | **answered 2026-10-26**: accepted. 0023 is `accepted`, 0016 `superseded by 0023`; clause 7.3 then corrected by 0024 |
 | Q-031 | A duress signal: a second token that confirms life while freezing or silently activating? | T-065 to T-068; ADR 0023 clause 7 | **answered 2026-10-26**: a PIN that both freezes and alerts a third party; the freeze expires |
-| Q-032 | Does unlock accumulate shares across sittings, or stay one sitting (ADR 0015 assumption 3)? | The window late cancellation was reasoned about; T-034 scope; T-062 | open |
+| Q-032 | Does unlock accumulate shares across sittings, or stay one sitting (ADR 0015 assumption 3)? | The window late cancellation was reasoned about; T-034 scope; T-062 | **answered 2026-11-27**: (a), one sitting |
 | Q-033 | Which channel reaches the duress contact, and does it reuse a configured provider or need its own? | T-067; ADR 0023 clause 7.5 | **answered 2026-10-26**: the owner configures it; option (a), the configured providers of that channel |
 | Q-034 | Accept ADR 0024 (nothing comparable is stored in clear, and the owner sets it from the interface)? | T-065, T-069, T-070, T-071; corrects 0023 clause 7.3, amends 0015 | **answered 2026-10-27**: accepted |
 | Q-035 | Does the settings area replace hand-edited configuration entirely, and does it extend to the provider credentials? | T-070, T-071, David's settings pages, the install guide | **answered 2026-10-27**: (b), the credentials included |
@@ -88,6 +88,8 @@ Recommendations below are the planner's. They are not decisions.
 | Q-043 | How is a no-network test expressed, now Compose v5 removed `--network`? | T-063 criterion 5, and any later no-network guard | **answered 2026-11-07**: preinstall `rustfmt` and `clippy` in `docker/Dockerfile.dev` and use `docker run --network none`. Applied as `make test-offline` |
 | Q-054 | Do verbatim quotations of the owner's words belong in the repository at all? | ADRs 0010, 0015, 0016, 0017, 0021, 0023, 0024, 0025; this file; `scripts/check_language.py` | **answered 2026-11-07: no.** The decision and its reasoning are recorded in neutral English; the conversation is not. The quoted-speech exemption is withdrawn |
 | Q-055 | Should every task keep its own repo-wide `make check` criterion, or should that gate live once, at verification and merge? | nothing; new tasks keep the criterion meanwhile (T-097 does) | open |
+| Q-056 | Accept ADR 0027 (an opened vault does not stay open; a late check-in closes every vault; corrects 0023 clause 5)? | T-062's readiness; clause 5 of ADR 0023 | **answered 2026-11-27**: accepted, option (a) |
+| Q-057 | Which form of a share is canonical: the compact JSON the owner hands out, or the core's `ETERNIA-SHARE-1:` line, and where is the other one translated? | nothing; T-098 and T-034 accept both forms meanwhile | **answered 2026-11-27**: (c), JSON canonical and read by the core; T-099 |
 | Q-058 | A seven.io sandbox key delivers no message. Is a live key spent once to prove a text actually arrives on a phone? | T-076 proves the client against the live API but cannot prove delivery; nothing is blocked | open |
 
 ## ADRs awaiting acceptance
@@ -192,7 +194,16 @@ Recommendations below are the planner's. They are not decisions.
   keeps shares off the instance's disk.
 * **Recorded in:** ADR 0015, `### Assumptions for the owner to confirm`, item 3.
 * **Blocks:** T-022 (unordered set of heir inputs), T-034 (unlock page).
-* **Status:** open
+* **Answered 2026-11-27:** **one sitting.** All heirs enter their shares on one
+  page and submit them together in one request; the instance never accumulates
+  shares across sittings and holds none between requests. The reason is the one
+  ADR 0023 section 5 records from 2026-10-26: the opening is an event the
+  shareholders, often including a notary, already hold in person, so a single
+  sitting costs them nothing, while accumulation would keep recovery material
+  on the instance for days for an owner who may be alive. ADR 0015 assumption 3
+  is confirmed as written; T-022's input model stands; the unlock is built as
+  T-098 (endpoint) and T-034 (page).
+* **Status:** **answered 2026-11-27**
 
 ### Q-009 The check-in cycle restarts from the click
 
@@ -885,7 +896,15 @@ Recommendations below are the planner's. They are not decisions.
   T-034 `scope.out`.
 * **Blocks:** nothing immediately. It decides whether T-034 and ADR 0015 need
   rewriting, and whether T-062 gains a criterion about held shares.
-* **Status:** open
+* **Answered 2026-11-27:** **(a), unlock stays one sitting**, decided together
+  with Q-008. Shares are submitted together in one request and never held
+  between requests, so ADR 0015 and the unlock tasks (T-098, T-034) keep the
+  one-sitting model, late cancellation covers the days between the heirs being
+  notified and their sitting, and T-062 criterion 6 keeps its present form: no
+  share is held after a cancellation because none is ever held between
+  requests. The accumulation branch of ADR 0023 section 5 stays recorded only
+  as what would have to be built if this is ever revisited.
+* **Status:** **answered 2026-11-27**
 
 ### Q-033 Which channel reaches the duress contact
 
@@ -1790,6 +1809,107 @@ Recommendations below are the planner's. They are not decisions.
 * **Blocks:** nothing. Until it is answered new tasks keep the criterion, as
   T-097 does.
 * **Status:** open
+
+### Q-056 Accept ADR 0027: an opened vault does not stay open
+
+* **Where it is recorded:** `docs/adr/0027-an-opened-vault-does-not-stay-open.md`
+  (status `proposed`); its index row in `docs/adr/README.md`; a pointer at the
+  top of ADR 0023; T-062 (rewritten) and T-098 (`scope.out`, log).
+* **What the owner already decided on 2026-11-27**, and what is therefore not in
+  question: an opened vault does not stay open; every unlock needs the heirs'
+  keys again; the instance keeps no record that a vault was opened. T-098
+  criterion 6 stands unchanged.
+* **What the ADR derives, and what acceptance is really about:**
+  * **A check-in after activation closes every vault, whenever it arrives**,
+    including vaults the heirs have already unlocked. ADR 0023 clause 5 ended
+    the owner's veto at the moment a vault opened; without a record the instance
+    cannot tell an opened vault from an unopened one, so the veto now lasts as
+    long as the activation does. This only ever moves the switch in the safe
+    direction.
+  * **The owner cannot learn whether heirs downloaded a vault.** After a late
+    check-in the instance knows the switch had activated and the heirs were
+    notified, nothing more. The dashboard (T-064) can say the contents may have
+    been downloaded, never whether they were.
+  * **Heirs who lose the zip can unlock again only while the activation
+    stands.** After a check-in they cannot until the switch activates again.
+* **Options:** (a) accept -- a late check-in closes every vault (option O2 of
+  the ADR) · (b) instead withdraw the late veto: a check-in after activation
+  cancels nothing (ADR 0023's C1, also consistent with keeping no record) ·
+  (c) amend first (say what).
+  **Recommended: (a).** It is the only reading that keeps both the decision of
+  2026-11-27 and the late veto chosen in ADR 0023; (b) would undo a choice the
+  owner made and did not revisit.
+* **Blocks:** T-062 may not be readied until this is answered. Nothing else.
+* **Answered 2026-11-27:** **(a), ADR 0027 accepted.** A check-in after
+  activation closes every vault, whether or not heirs have already unlocked it,
+  and the instance keeps no record of an unlock. It is the only reading that
+  keeps both the decision that an opened vault does not stay open and the late
+  veto ADR 0023 chose; withdrawing the veto (b) would undo a choice that was not
+  revisited. The costs ADR 0027 states are accepted with it: the owner cannot
+  learn whether heirs downloaded a vault, and heirs who lose the zip can unlock
+  again only while the activation stands. Applied: ADR 0027 `accepted`, its
+  index row and ADR 0023's index row and pointer paragraph updated; T-062's
+  condition on this question is met (it still depends on T-061 and T-098).
+* **Status:** **answered 2026-11-27**
+
+### Q-057 Which form of a share is canonical, and who translates the other?
+
+* **Where it is recorded:** T-098 and T-034 logs (2026-11-27); this entry.
+* **The facts:** a share exists in two encodings of the same `Share` record.
+  * The owner hands each heir **compact JSON**: `encode_share` in
+    `crates/server/src/vaults.rs` (line 179), downloaded as
+    `<vault>-share-<heir_id>.json` (`web/src/components/VaultSecrets.vue`,
+    line 51). Accepted ADR 0026 gap row 11 records this as the share's format,
+    and the `Share` rustdoc (`crates/core/src/threshold.rs`, lines 29-35)
+    says its metadata travels in clear so a holder can read what the share is
+    about.
+  * The core's `recovery::unlock` reads only the **one-line text form**,
+    `ETERNIA-SHARE-1:` plus base64url of the same JSON
+    (`crates/core/src/recovery.rs`, lines 14-51), built to survive email and
+    print with a versioned prefix.
+  * T-098 bridges the two in the server: `as_share_text` in
+    `crates/server/src/unlock_routes.rs` (line 176) rewrites an input
+    that parses as a JSON share into the text form and passes anything else
+    through; the core alone judges usability. This complies with ADR 0015's
+    Unlock section (each input judged on its own, one opaque failure) and adds
+    no oracle: the response does not depend on which form was pasted.
+* **What is not settled:** no accepted ADR says which form is canonical. ADR
+  0015 asks for "a line of text and a downloadable file", which compact JSON
+  satisfies, and nothing names the text form at all. The bridge is correct,
+  but the knowledge of what a share looks like now lives in two crates.
+* **Options:**
+  * (a) Leave it: JSON is handed out, the server translates, both forms are
+    accepted. No work.
+  * (b) The text line becomes canonical: `vaults.rs` hands out
+    `ETERNIA-SHARE-1:` lines (a `.txt` download), ADR 0026 row 11 is amended,
+    and the server bridge stays only for shares already handed out. The heir
+    can no longer read their own name, date or split on the share without a
+    tool, against the `Share` rustdoc and ADR 0012's point that a holder can
+    tell whether a share belongs to the current split.
+  * (c) JSON stays canonical and the core learns it: `recovery::unlock` (or
+    `share_from_text`) accepts both forms, with core tests for each and for
+    their equivalence; the server bridge is removed. One crate owns the share
+    format; no accepted ADR changes. A small task in `crates/core` and
+    `crates/server`, under ADR 0020's mutation cadence.
+  **Recommended: (c).** The readable form is what accepted ADRs and the
+  rustdoc already describe, and the format belongs to the engine, not to the
+  HTTP layer. (a) is acceptable for the contest; (b) costs the heirs
+  readability for a robustness the JSON line already mostly has.
+* **Blocks:** nothing. T-098 ships the bridge as built; T-034 sends inputs as
+  entered and must not filter by form (its scope and criterion 9). A task for
+  (b) or (c) is written once this is answered.
+* **Answered 2026-11-27:** **(c).** The compact JSON the owner hands out stays
+  the canonical form of a share, because it is the readable form accepted ADR
+  0026 and the `Share` rustdoc already describe, and a holder can read their
+  name, date and split from it without a tool. The core learns to read it:
+  `share_from_text`, and through it `recovery::unlock`, accepts both the JSON and
+  the `ETERNIA-SHARE-1:` line, with core tests for each form and for their
+  equivalence, so the share format is owned by the engine and not by the HTTP
+  layer. The server's bridge (`as_share_text` in
+  `crates/server/src/unlock_routes.rs`) is removed. No accepted ADR changes.
+  Applied as T-099, which depends on T-098; T-034's scope line is updated to
+  point at it.
+* **Status:** **answered 2026-11-27**
 ### Q-058 A sandbox key proves the API, not delivery: is a live key spent on the phone?
 
 * **Question:** The owner holds a **seven.io sandbox API key**. T-076 spends it

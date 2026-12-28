@@ -23,21 +23,33 @@ cleanup() {
 }
 trap cleanup EXIT
 
+list_stray() {
+  local status=0
+  out=$(bash scripts/docker_stray.sh) || status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "FAIL: docker_stray.sh failed with status $status"
+    echo "$out"
+    exit 1
+  fi
+}
+
 git worktree add -q "$tree" -b "$name" >/dev/null
 echo "ETERNIA_PROJECT=$project" > "$tree/.env"
 for suffix in cargo-registry npm-cache target-cache; do
   docker volume create "${project}_${suffix}" >/dev/null
 done
 
-if bash scripts/docker_stray.sh | grep -q -- "$project"; then
+list_stray
+if echo "$out" | grep -q -- "$project"; then
   echo "FAIL: '$project' was listed as stray while its worktree is still checked out"
+  echo "$out"
   exit 1
 fi
 
 git worktree remove --force "$tree"
 git branch -D "$name" >/dev/null
 
-out=$(bash scripts/docker_stray.sh)
+list_stray
 if ! echo "$out" | grep -q -- "$project"; then
   echo "FAIL: '$project' has no live worktree and was not listed as stray"
   echo "$out"
