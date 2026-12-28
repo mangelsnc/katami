@@ -1,0 +1,106 @@
+{
+  "id": "T-107",
+  "title": "Make the activated dashboard say a check-in closes every vault again, opened or not, as ADR 0027 decides",
+  "why": "Once the switch has activated, the owner's dashboard says that checking in closes the unlock pages again 'as long as no vault has been opened yet' (web/src/locales/en.json switch.activated.checkIn; the Spanish twin says 'siempre que todavía no se haya abierto ninguna bóveda'). ADR 0027, accepted, chose option O2: a check-in after activation closes every vault's unlock address whenever it arrives, those the heirs already unlocked included, because the instance keeps no record of an unlock and cannot tell an opened vault from an unopened one. The server already behaves that way (tests/activation.rs check_in_after_activation_closes_unlock), so the dashboard tells the owner something false at the one moment their decision matters most: an owner who believes it is too late to check in may not do it. The owner found it testing a running instance; the verifier of T-105 reported the same line. No test proves the stronger claim the corrected copy makes, that a vault the heirs have actually unlocked closes too: the existing test only reads the GET before and after, it never unlocks.",
+  "scope": {
+    "in": [
+      "The value of switch.activated.checkIn in web/src/locales/en.json and web/src/locales/es.json. Proposed wording, the owner's to confirm or replace (criterion 6): English 'Checking in now closes the unlock page of every vault again, including any your heirs have already opened. It cannot take back the message your heirs received, or anything they have already downloaded.'; Spanish 'Si confirmas ahora, las páginas de desbloqueo de todas tus bóvedas vuelven a cerrarse, también las que tus herederos ya hayan abierto. Confirmar no deshace el mensaje que tus herederos ya han recibido ni lo que ya hayan descargado.'",
+      "One new frontend test in web/src/switch-panel.test.ts named exactly switch_panel_activated_copy_closes_every_vault: for 'en' and 'es' it mounts the panel in the ACTIVATED state and asserts the danger callout contains that locale's switch.activated.checkIn; it asserts the English value equals the new English literal and contains neither 'as long as' nor 'opened yet', and that the Spanish value contains neither 'se haya abierto' nor 'ninguna bóveda'. The Spanish value is not compared to an inline literal: scripts/check_language.py fails on Spanish function words in a .ts file",
+      "One new server test in crates/server/tests/unlock.rs named exactly check_in_after_a_successful_unlock_closes_it_again, built on that file's Fixture: a vault with documents, the switch activated, a POST /api/unlock/{id} with two shares answered 200; then the owner's POST /api/owner/check-in with the fixture's cookie answered 200; then the same unlock POST again, whose observable answer (status, headers, body) must equal the answer to the same POST at an id no vault has, compared with assert_eq! carrying the message 'a check-in after a successful unlock did not close the vault'"
+    ],
+    "out": [
+      "Any change to the server's check-in or unlock code: the server already implements O2; this task adds the test that holds it for an unlocked vault, and changes nothing it tests",
+      "The rest of the switch panel's copy and layout, including switch.activated.what",
+      "Telling the owner whether heirs downloaded a vault: ADR 0027 rules it out, the instance keeps no record",
+      "The final grace and duress states (T-064, T-068)"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The activated callout in both languages shows copy that closes every vault without a condition on whether one was opened: the new frontend test passes",
+      "verify": "make web-test-one T=switch_panel_activated_copy_closes_every_vault"
+    },
+    {
+      "check": "The frontend test dies if the English copy returns to the conditional wording: with only that value restored in en.json, it fails",
+      "verify": "b=$(mktemp) && cp web/src/locales/en.json \"$b\" && python3 -c \"import json;p='web/src/locales/en.json';s=open(p,encoding='utf-8').read();d=json.loads(s);o='Checking in now closes the unlock pages again, as long as no vault has been opened yet. It cannot take back the message your heirs have already received.';assert d['switch']['activated']['checkIn']!=o,'the old copy is still in the catalogue';d['switch']['activated']['checkIn']=o;m=json.dumps(d,ensure_ascii=False,indent=2)+chr(10);assert m!=s,'mutation did not apply';open(p,'w',encoding='utf-8').write(m)\" && { out=$(make web-test-one T=switch_panel_activated_copy_closes_every_vault 2>&1); rc=$?; cp \"$b\" web/src/locales/en.json; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'test(s) failed'; }"
+    },
+    {
+      "check": "The frontend test dies if the Spanish copy returns to the conditional wording: with only that value restored in es.json, it fails",
+      "verify": "b=$(mktemp) && cp web/src/locales/es.json \"$b\" && python3 -c \"import json;p='web/src/locales/es.json';s=open(p,encoding='utf-8').read();d=json.loads(s);o='Si confirmas ahora, esas páginas vuelven a cerrarse, siempre que todavía no se haya abierto ninguna bóveda. Confirmar no deshace el mensaje que tus herederos ya han recibido.';assert d['switch']['activated']['checkIn']!=o,'the old copy is still in the catalogue';d['switch']['activated']['checkIn']=o;m=json.dumps(d,ensure_ascii=False,indent=2)+chr(10);assert m!=s,'mutation did not apply';open(p,'w',encoding='utf-8').write(m)\" && { out=$(make web-test-one T=switch_panel_activated_copy_closes_every_vault 2>&1); rc=$?; cp \"$b\" web/src/locales/es.json; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'test(s) failed'; }"
+    },
+    {
+      "check": "What the corrected copy claims is what the server does: after a successful unlock, an owner's check-in makes the same unlock answer exactly as an unknown id does",
+      "verify": "make test-offline A='-p katami-server --test unlock check_in_after_a_successful_unlock_closes_it_again -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The server test dies if a check-in stops clearing an activation: with check_in_as_owner keeping the activated flag across the check-in, it fails on its own assertion message",
+      "verify": "b=$(mktemp) && cp crates/server/src/check_in.rs \"$b\" && python3 -c \"p='crates/server/src/check_in.rs';s=open(p).read();t='    pub fn check_in_as_owner(&self, now: Duration) -> Result<(), CheckInError> {\\n        let mut stored = self.locked();\\n        *stored = stored.checked_in(now);\\n';r='    pub fn check_in_as_owner(&self, now: Duration) -> Result<(), CheckInError> {\\n        let mut stored = self.locked();\\n        let kept = stored.activated;\\n        *stored = stored.checked_in(now);\\n        stored.activated = kept;\\n';assert s.count(t)==1,'mutation target not found in check_in.rs: re-point this criterion';m=s.replace(t,r,1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(make test-offline A='-p katami-server --test unlock check_in_after_a_successful_unlock_closes_it_again -- --exact' 2>&1); cp \"$b\" crates/server/src/check_in.rs; printf '%s' \"$out\" | grep -q 'a check-in after a successful unlock did not close the vault' && printf '%s' \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
+    },
+    {
+      "check": "Manual (owner): read switch.activated.checkIn in web/src/locales/en.json and web/src/locales/es.json, or see it on the dashboard after activation (manual_check step 3). Judge whether a non-technical owner understands from it that checking in now closes every vault's unlock page again, even one the heirs have already opened, and that it cannot undo the heirs' message or a download they already made. If not, give the wording to use",
+      "verify": "manual"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness, language check and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "grep -n '\"checkIn\": \"Checking\\|\"checkIn\": \"Si confirmas' web/src/locales/en.json web/src/locales/es.json",
+      "expect": "one line per language; neither says 'as long as no vault has been opened yet' nor 'siempre que todavía no se haya abierto ninguna bóveda'"
+    },
+    {
+      "step": "make verify T=T-107",
+      "expect": "before the work: criteria 1 and 4 fail (no such tests), 2 and 3 fail on 'the old copy is still in the catalogue', 5 fails because its test does not exist. After the work: 6 pass, 1 manual, and git status shows en.json, es.json and check_in.rs unchanged by the mutation criteria"
+    },
+    {
+      "step": "Run an instance, let the switch activate, unlock one vault from its heir link, then log in as the owner and press 'Check in now' on the dashboard; open the heir link again",
+      "expect": "before the check-in the dashboard's red callout says checking in closes every vault's page again, opened ones included; after it the heir link shows the closed page"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0027",
+    "0017",
+    "0021",
+    "0026"
+  ],
+  "design": {
+    "no_board": "Copy only: one catalogue key in each language, no markup or style change; the activated state's callout is already built"
+  },
+  "estimate_h": 2,
+  "notes": "Checked against the code on 2026-11-28: en.json line 115 and es.json line 115 hold the old values quoted in criteria 2 and 3; switch-panel.test.ts already reads switch.activated.checkIn through the imported catalogue (switch_panel_keeps_check_in_after_activation and the callout test), so those keep passing with the new value. The server mutation in criterion 5 targets SwitchState persistence through StoredState::checked_in in crates/server/src/check_in.rs (check_in_as_owner, lines 253-258 on 2026-11-28); it compiles (stored is a MutexGuard) and leaves the switch activated after the owner checks in, which is exactly an instance that would keep an opened vault open. It also breaks activation.rs check_in_after_activation_closes_unlock, which is fine: the criterion only requires that this task's test dies with its own message. Criteria 2 and 3 restore through a JSON round trip, then cp the original back; each asserts the old value was gone before mutating, which is why they fail before the work. A missing frontend test makes run-one-test.sh print 'no test matched', not 'test(s) failed', so neither passes without the test. Concurrency: touches web/src/locales, web/src/switch-panel.test.ts and crates/server/tests/unlock.rs. Not beside T-109 (locales) or T-108/T-112 without a worktree each (ADR 0013); prefer sequential in the main tree.",
+  "log": [
+    {
+      "ts": "2026-11-28T15:03:14Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Requested by the owner after testing a running instance, and reported by T-105's verifier: the activated dashboard conditions the late check-in on no vault having been opened, which ADR 0027 (O2) contradicts. Created in ready: no dependencies."
+    },
+    {
+      "ts": "2026-11-28T19:13:43Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-28T19:21:35Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Replaced switch.activated.checkIn in en.json and es.json with the proposed wording from scope (unchanged, pending the owner's criterion 6). Added switch_panel_activated_copy_closes_every_vault to web/src/switch-panel.test.ts and check_in_after_a_successful_unlock_closes_it_again to crates/server/tests/unlock.rs (Fixture: unlock 200, owner check-in 200, then the same POST compared with assert_eq! to the POST at UNKNOWN_ID). No server code changed. make verify T=T-107: 6 pass, 0 fail, 1 manual (criterion 6, the owner's). make check green. Not done: criterion 6 is open for the owner."
+    },
+    {
+      "ts": "2026-11-28T19:31:59Z",
+      "agent": "verifier",
+      "action": "note",
+      "note": "Verified at 1a40411: make verify T=T-107 gives 6 pass, 0 fail, 1 manual; criterion 7 (make check) green. The DoD is identical to the planner's (diff of every field but log against 5373c52). No server source changed (scope.out holds). Probes: the new server test asserts 200 on the first unlock, and unlock_vault answers 200 only with the zip (failure is 422, closed is 404), so it does exercise a successful unlock before the check-in; criterion 5 proves the check-in route reaches check_in_as_owner. No other catalogue string, server source or user-guide passage still states the opened-vault condition, in either locale. Every automated criterion passes. The task stays in review: criterion 6 is the owner's (ADR 0014)."
+    },
+    {
+      "ts": "2026-12-28T10:08:37Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
+    }
+  ]
+}

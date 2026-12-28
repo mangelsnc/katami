@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "Eternia",
+    "name": "Katami",
     "tagline": "Threshold social recovery: share a secret with people you trust, so that no one of them can read it alone.",
     "loading": "Opening your instance…",
     "logout": "Log out"
@@ -19,7 +19,7 @@
     "limits": "After {failures} failed attempts, every login is refused for up to {minutes} minutes, even with the right password.",
     "throttled": "Logins are paused after too many failed attempts",
     "throttledNext": "For now even the right password is refused. The pause lifts within {minutes} minutes at most, so try again after that.",
-    "forgot": "Forgot it? Open the configuration file on the machine that runs Eternia."
+    "forgot": "Forgot it? Open the configuration file on the machine that runs Katami."
   },
   "vaults": {
     "title": "Your vaults",
@@ -35,7 +35,7 @@
     "lead": "A vault holds the documents you want your heirs to have after you. You choose who they are and how many of them must come together to open it.",
     "name": "Vault name",
     "heirsTitle": "Heirs",
-    "heirsHelp": "Each heir gets one share. Their email and phone are how your instance will reach them; they are stored in clear and you can leave them empty for now.",
+    "heirsHelp": "Each heir gets one share. When the time comes, your instance tells each heir by email, so give an address they will read. The phone is optional. Both are stored in clear.",
     "heirNumber": "Heir {number}",
     "heirName": "Name",
     "heirEmail": "Email",
@@ -61,7 +61,7 @@
   "secrets": {
     "created": "“{name}” is created",
     "title": "Store these now. You will not see them again.",
-    "shownOnce": "Eternia does not keep a copy it can show you, so once you leave this page nobody can show these to you again. Copy each one or download it as a file before you go.",
+    "shownOnce": "Katami does not keep a copy it can show you, so once you leave this page nobody can show these to you again. Copy each one or download it as a file before you go.",
     "warningTitle": "Warning: lost means lost",
     "warningBody": "Without the vault password you cannot add, read or delete this vault's documents. Without the destruction key the vault cannot be destroyed. Without their share, an heir cannot help open it.",
     "forYou": "For you to keep",
@@ -75,8 +75,8 @@
     },
     "destruction": {
       "title": "Destruction key",
-      "purpose": "The only way to destroy this vault. Nothing else can delete it from inside Eternia.",
-      "keeper": "Keep this yourself, apart from the vault password. If you lose it, the vault can never be destroyed through Eternia."
+      "purpose": "The only way to destroy this vault. Nothing else can delete it from inside Katami.",
+      "keeper": "Keep this yourself, apart from the vault password. If you lose it, the vault can never be destroyed through Katami."
     },
     "share": {
       "title": "Heir {number} · {heir} · {id}",
@@ -93,37 +93,37 @@
   },
   "checkIn": {
     "title": "Confirm you are there",
-    "lead": "Eternia sent you this link to check that you are still able to answer. Opening the page is not enough: press the button below.",
+    "lead": "Katami sent you this link to check that you are still able to answer. Opening the page is not enough: press the button below.",
     "why": "The button exists because mail filters and link scanners open links on their own. Only a press counts as your answer.",
     "confirm": "Yes, I am here",
     "confirmed": "Thank you. Your check-in is recorded and the countdown starts again.",
     "spent": "This link no longer works. It was already used, or a newer one has replaced it. Check your inbox for the most recent message, or sign in to your instance.",
     "failed": "The check-in could not be recorded. Try again, and if it keeps failing, sign in to your instance.",
-    "unchecked": "Eternia could not check whether this link still works. You can still press the button below; if that does not work, sign in to your instance."
+    "unchecked": "Katami could not check whether this link still works. You can still press the button below; if that does not work, sign in to your instance."
   },
   "switch": {
     "title": "Your check-ins",
-    "absent": "No check-in pipeline is configured, so Eternia will never notify your heirs. Add one to your instance's configuration file and restart the instance.",
-    "unreadable": "Eternia could not read the state of your check-ins. Reload the page to try again.",
+    "absent": "No check-in pipeline is configured, so Katami will never notify your heirs. Add one to your instance's configuration file and restart the instance.",
+    "unreadable": "Katami could not read the state of your check-ins. Reload the page to try again.",
     "status": {
       "onTrack": "On track",
       "attention": "Needs attention",
       "notified": "Heirs notified"
     },
     "activated": {
-      "what": "You did not check in in time, so Eternia has notified your heirs and their unlock pages are open.",
-      "checkIn": "Checking in now closes the unlock pages again, as long as no vault has been opened yet. It cannot take back the message your heirs have already received."
+      "what": "You did not check in in time, so Katami has notified your heirs and their unlock pages are open.",
+      "checkIn": "Checking in now closes the unlock page of every vault again, including any your heirs have already opened. It cannot take back the message your heirs received, or anything they have already downloaded."
     },
     "undelivered": {
-      "title": "Eternia cannot reach you through {providers}.",
-      "consequence": "A whole grace period went by without {providers} delivering a single message to you. If none of your providers gets a message through, Eternia will not notify your heirs, even if you have stopped checking in: it starts asking you again from the beginning instead.",
+      "title": "Katami cannot reach you through {providers}.",
+      "consequence": "A whole grace period went by without {providers} delivering a single message to you. If none of your providers gets a message through, Katami will not notify your heirs, even if you have stopped checking in: it starts asking you again from the beginning instead.",
       "fix": "To fix it, correct that provider in your instance's configuration file and restart the instance. This warning goes away once a message through it is delivered."
     },
-    "finalGrace": "You have not answered any of Eternia's messages. Your heirs will be notified on {date} unless you check in before then.",
+    "finalGrace": "You have not answered any of Katami's messages. Your heirs will be notified on {date} unless you check in before then.",
     "lastCheckIn": "Last check-in",
     "never": "None yet",
     "nextSend": "Next message to you",
-    "nothingMore": "None: Eternia sends you nothing more",
+    "nothingMore": "None: Katami sends you nothing more",
     "activeStep": "Asking you through",
     "channel": {
       "mail": "{provider}, by email",
@@ -131,7 +131,7 @@
       "unknown": "{provider}"
     },
     "checkIn": "Check in now",
-    "checkInHelp": "Checking in tells Eternia you are still here, and the countdown starts again.",
+    "checkInHelp": "Checking in tells Katami you are still here, and the countdown starts again.",
     "checkedIn": "Your check-in is recorded.",
     "checkInFailed": "The check-in could not be recorded. Try again."
   },
@@ -190,7 +190,7 @@
     "lead": "The vault and its documents are removed from this instance. Your heirs' shares will open nothing here.",
     "leadCount": "The vault and its {n} document are removed from this instance. Your heirs' shares will open nothing here. | The vault and its {n} documents are removed from this instance. Your heirs' shares will open nothing here.",
     "limitsTitle": "What destroying does not do",
-    "limitLostKey": "If you have lost the destruction key, this vault cannot be destroyed through Eternia. Nobody can recover the key for you.",
+    "limitLostKey": "If you have lost the destruction key, this vault cannot be destroyed through Katami. Nobody can recover the key for you.",
     "limitBackups": "Backups of your data directory are not reached. Any backup made before now still holds this vault, encrypted.",
     "key": "Destruction key",
     "keyHint": "It was shown once, when you created this vault. It is not the vault password.",
@@ -212,7 +212,7 @@
     "opening": "Opening…",
     "failedTitle": "These keys did not open it",
     "failedBody": "Check that each key is pasted whole, exactly as it was received, and try again. If it still does not open, ask another person who holds a key to join you and add theirs.",
-    "unreachableTitle": "Eternia could not be reached",
+    "unreachableTitle": "Katami could not be reached",
     "unreachableBody": "Your keys are still in their boxes. Wait a moment and try again.",
     "unknown": "This page could not be loaded. Reload it in a moment.",
     "openedTitle": "It is open",

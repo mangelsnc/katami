@@ -12,8 +12,8 @@ use axum::http::request::Parts;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use eternia_core::threshold::Share;
-use eternia_store::{Error as StoreError, Heir, NewVaultRequest};
+use katami_core::threshold::Share;
+use katami_store::{Error as StoreError, Heir, NewVaultRequest};
 use serde::{Deserialize, Serialize};
 
 use crate::router::{session_token, Instance};

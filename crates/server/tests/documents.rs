@@ -10,12 +10,12 @@ use std::time::Duration;
 use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
 use axum::response::Response;
-use eternia_server::config::Config;
-use eternia_server::open_vaults::VAULT_IDLE;
-use eternia_server::router;
-use eternia_server::router::Instance;
-use eternia_server::throttle::PinnedClock;
 use http_body_util::BodyExt;
+use katami_server::config::Config;
+use katami_server::open_vaults::VAULT_IDLE;
+use katami_server::router;
+use katami_server::router::Instance;
+use katami_server::throttle::PinnedClock;
 use tower::ServiceExt;
 
 const USERNAME: &str = "owner";
@@ -34,7 +34,7 @@ fn fixture() -> Fixture {
 ownerUsername = "{USERNAME}"
 ownerPassword = "{PASSWORD}"
 dataDirectory = "{}"
-publicBaseUrl = "https://eternia.example"
+publicBaseUrl = "https://katami.example"
 language = "en"
 "#,
         directory.path().display()
@@ -596,7 +596,7 @@ async fn document_and_destroy_endpoints_require_session() {
         ),
     ];
     for (method, uri, body) in routes {
-        for cookie in [None, Some("eternia_session=not-a-session")] {
+        for cookie in [None, Some("katami_session=not-a-session")] {
             let out = call(&fixture, method, &uri, cookie, body.clone()).await;
             assert_eq!(out.status, StatusCode::UNAUTHORIZED, "{method} {uri}");
             assert_eq!(out.body, gate.body, "{method} {uri}");

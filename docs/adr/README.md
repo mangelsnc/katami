@@ -3,6 +3,9 @@
 [MADR](https://adr.github.io/madr/) format. One file per decision:
 `NNNN-title-in-kebab-case.md`. Numbers are never reused.
 
+The project was called Eternia until 2026-12-28: records written before then
+keep that name.
+
 ## Before deciding anything
 
 **Read the index below.** If your decision clashes with an `accepted` ADR, do

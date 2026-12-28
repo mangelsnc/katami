@@ -18,11 +18,11 @@
   "dod": [
     {
       "check": "Two heirs with the same name get distinguishable shares",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test vaults two_heirs_sharing_a_name_stay_distinct -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test vaults two_heirs_sharing_a_name_stay_distinct -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Giving two heirs the same identifier makes the distinctness test fail, by assertion rather than by failing to compile",
-      "verify": "b=$(mktemp) && cp crates/store/src/vault.rs \"$b\" && python3 -c \"p='crates/store/src/vault.rs';s=open(p).read();m=s.replace('id: random_id()','id: heir.name.clone()',1);assert m!=s,'mutation did not apply: the identifier is not minted as random_id()';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test vaults two_heirs_sharing_a_name_stay_distinct -- --exact 2>&1); rc=$?; cp \"$b\" crates/store/src/vault.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
+      "verify": "b=$(mktemp) && cp crates/store/src/vault.rs \"$b\" && python3 -c \"p='crates/store/src/vault.rs';s=open(p).read();m=s.replace('id: random_id()','id: heir.name.clone()',1);assert m!=s,'mutation did not apply: the identifier is not minted as random_id()';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-server --test vaults two_heirs_sharing_a_name_stay_distinct -- --exact 2>&1); rc=$?; cp \"$b\" crates/store/src/vault.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
     },
     {
       "check": "Two downloads for heirs sharing a name do not collide",
@@ -98,6 +98,12 @@
       "agent": "human",
       "action": "annotated",
       "note": "Criterion 3's grep tightened after the verifier found it blind in one direction. grep -q 'matched' also matches run-one-test.sh's failure line, 'no test matched \"<name>\"', and because the grep is last in the pipeline make's non-zero exit is swallowed -- so the criterion would have passed with the test deleted or renamed, which is the exact failure run-one-test.sh exists to prevent. Reproduced: the loose pattern exits 0 against a name that matches nothing, the anchored one exits 1. The criterion did still discriminate the code, so this is a tightening rather than a correction of a passing verdict."
+    },
+    {
+      "ts": "2026-12-28T10:08:33Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

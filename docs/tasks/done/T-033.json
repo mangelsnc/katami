@@ -19,31 +19,31 @@
   "dod": [
     {
       "check": "Before activation, a real vault's unlock address and an unknown id receive byte-identical responses",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test activation unlock_address_hidden_until_activation -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test activation unlock_address_hidden_until_activation -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "After activation, a real vault's unlock address answers with the number of inputs to show",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test activation unlock_address_opens_after_activation -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test activation unlock_address_opens_after_activation -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Every heir of every vault receives exactly one notice, containing their own vault's unlock link",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test activation every_heir_receives_one_notice -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test activation every_heir_receives_one_notice -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "No notice contains any encoding (raw, hex, base64, share text) of the vault password, the destruction key, the data key or any share issued at creation",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test activation heir_notice_contains_no_secret -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test activation heir_notice_contains_no_secret -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "When the first mail provider fails, the notice goes through the next one",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test activation notice_falls_back_to_next_mail_provider -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test activation notice_falls_back_to_next_mail_provider -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A check-in after activation makes the unlock address answer as an unknown id again",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test activation check_in_after_activation_closes_unlock -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test activation check_in_after_activation_closes_unlock -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "With language es, the notice is written in Spanish",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test activation heir_notice_uses_configured_language -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test activation heir_notice_uses_configured_language -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -129,6 +129,12 @@
       "agent": "verifier",
       "action": "note",
       "note": "Findings at pass, recorded so they outlive the session. (1) .json is in SKIP_SUFFIXES, so every JSON file in the repository is exempt from the language check -- the T-033 fix named one file deliberately, but this pre-existing blanket rule is the looser door beside it. (2) The es-notice.txt fixture duplicates notices/es.json by design, so a catalogue edit fails the test and a human reads the new wording; the agreement is unenforced, and a guard asserting the fixture equals the composed catalogue would close the drift risk without losing that property. Verified identical at pass. (3) With the k=2,n=2 fixture the threshold equals the total, so no test exercises a quorum smaller than the full set of heirs: nothing yet proves the threshold is consulted rather than 'all shares present'. Re-anchoring the hard-count assertions was judged a task of its own, not a rider on this one."
+    },
+    {
+      "ts": "2026-12-28T10:08:31Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

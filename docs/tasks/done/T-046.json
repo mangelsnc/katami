@@ -17,15 +17,15 @@
   "dod": [
     {
       "check": "A stored sealed document's ciphertext does not decode to readable JSON",
-      "verify": "docker compose run --rm dev cargo test -p eternia-store --test documents stored_ciphertext_is_not_readable -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-store --test documents stored_ciphertext_is_not_readable -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Storing a document's plaintext in its ciphertext field makes the shape test fail at the readable-JSON assertion, not at setup",
-      "verify": "b=$(mktemp) && cp crates/core/src/bundle.rs \"$b\" && python3 -c \"p='crates/core/src/bundle.rs';s=open(p).read();old='''        let sealed = SealedDocument {\\n            id: document.id.clone(),\\n            sealed: vault::seal(&key.sealing_key(), document, &aad)?,\\n        };''';new='''        let mut sealed = SealedDocument {\\n            id: document.id.clone(),\\n            sealed: vault::seal(&key.sealing_key(), document, &aad)?,\\n        };\\n        sealed.sealed.ct = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, serde_json::to_vec(document).unwrap());''';assert old in s,'mutation did not apply: Bundle::put changed shape';open(p,'w').write(s.replace(old,new,1))\" && { out=$(docker compose run --rm dev cargo test -p eternia-store --test documents stored_ciphertext_is_not_readable -- --exact 2>&1); rc=$?; cp \"$b\" crates/core/src/bundle.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'decodes to readable JSON'; }"
+      "verify": "b=$(mktemp) && cp crates/core/src/bundle.rs \"$b\" && python3 -c \"p='crates/core/src/bundle.rs';s=open(p).read();old='''        let sealed = SealedDocument {\\n            id: document.id.clone(),\\n            sealed: vault::seal(&key.sealing_key(), document, &aad)?,\\n        };''';new='''        let mut sealed = SealedDocument {\\n            id: document.id.clone(),\\n            sealed: vault::seal(&key.sealing_key(), document, &aad)?,\\n        };\\n        sealed.sealed.ct = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, serde_json::to_vec(document).unwrap());''';assert old in s,'mutation did not apply: Bundle::put changed shape';open(p,'w').write(s.replace(old,new,1))\" && { out=$(docker compose run --rm dev cargo test -p katami-store --test documents stored_ciphertext_is_not_readable -- --exact 2>&1); rc=$?; cp \"$b\" crates/core/src/bundle.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'decodes to readable JSON'; }"
     },
     {
       "check": "A vault record's wrapped data key does not decode to readable key material",
-      "verify": "docker compose run --rm dev cargo test -p eternia-store --test store wrapped_key_is_not_readable -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-store --test store wrapped_key_is_not_readable -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -42,7 +42,7 @@
   "estimate_h": 2,
   "manual_check": [
     {
-      "step": "docker compose run --rm dev cargo test -p eternia-store",
+      "step": "docker compose run --rm dev cargo test -p katami-store",
       "expect": "the store tests pass, including the two shape assertions"
     },
     {
@@ -115,6 +115,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": "Four criteria pass. The verifier had already confirmed the finding this task exists for: with a document's plaintext on disk the new shape test panics while the needle guard stays green. Only the criterion was wrong, and it took four attempts to write."
+    },
+    {
+      "ts": "2026-12-28T10:08:32Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

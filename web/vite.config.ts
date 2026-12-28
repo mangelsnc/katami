@@ -9,7 +9,7 @@ const fonts = fileURLToPath(new URL('./src/design/fonts/', import.meta.url))
 // copy of the fonts, and the built frontend is one (ADR 0026 section 5).
 function fontLicences(): Plugin {
   return {
-    name: 'eternia-font-licences',
+    name: 'katami-font-licences',
     apply: 'build',
     generateBundle() {
       for (const name of readdirSync(fonts).filter((file) => file.endsWith('.txt'))) {

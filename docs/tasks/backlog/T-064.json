@@ -19,15 +19,15 @@
   "dod": [
     {
       "check": "The state endpoint reports the final grace period as running, with the instant it ends, once the last step has expired in a cycle that reached the owner, under a pinned clock",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in state_reports_the_final_grace_and_when_it_ends -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in state_reports_the_final_grace_and_when_it_ends -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The state endpoint does not report a final grace period in a cycle where every step was undelivered, because ADR 0023 never enters one",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in no_final_grace_is_reported_for_an_undelivered_cycle -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in no_final_grace_is_reported_for_an_undelivered_cycle -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The state endpoint requires a session: without one it answers as it does for any unauthenticated owner request, so the panel's contents are not readable by whoever holds the owner's phone",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in the_final_grace_state_needs_a_session -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in the_final_grace_state_needs_a_session -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The panel renders when the state says the final grace is running, and does not render otherwise",
@@ -111,6 +111,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Ids renumbered on the owner's decision (2026-11-07) so they do not collide with the unmerged branch harness-unblock: T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. Every field of this task was updated; earlier log entries are kept as written and must be read through that map. An old T-075, T-077, Q-042 or Q-043 in them means the design and check-in work, never harness-unblock's tasks or questions."
+    },
+    {
+      "ts": "2026-12-28T10:08:28Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ],
   "design": {

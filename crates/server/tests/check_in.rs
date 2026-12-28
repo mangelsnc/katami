@@ -11,19 +11,19 @@ use std::time::Duration;
 use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
 use axum::response::Response;
-use eternia_server::check_in::{CheckInToken, ProviderSet, StoredState, Switch};
-use eternia_server::config::Config;
-use eternia_server::pipeline::{Delivery, Message, PipelineConfig};
-use eternia_server::router::Instance;
-use eternia_server::schedule::Event;
-use eternia_server::throttle::{Clock, PinnedClock};
-use eternia_server::{router, COOKIE_NAME};
 use http_body_util::BodyExt;
+use katami_server::check_in::{CheckInToken, ProviderSet, StoredState, Switch};
+use katami_server::config::Config;
+use katami_server::pipeline::{Delivery, Message, PipelineConfig};
+use katami_server::router::Instance;
+use katami_server::schedule::Event;
+use katami_server::throttle::{Clock, PinnedClock};
+use katami_server::{router, COOKIE_NAME};
 use tower::ServiceExt;
 
 const USERNAME: &str = "owner";
 const PASSWORD: &str = "a-password-only-the-owner-knows";
-const BASE_URL: &str = "https://eternia.example";
+const BASE_URL: &str = "https://katami.example";
 const DAY: u64 = 86_400;
 
 fn days(n: u64) -> Duration {
@@ -1471,7 +1471,7 @@ async fn a_check_in_during_the_final_grace_reports_the_fresh_cycle() {
     );
     assert_ne!(
         next_request_at(&body).as_deref(),
-        Some(eternia_server::timestamp::rfc3339_utc(at(grace_ends_at)).as_str()),
+        Some(katami_server::timestamp::rfc3339_utc(at(grace_ends_at)).as_str()),
         "the answer is not the instant the abandoned grace period would have ended at"
     );
     assert_eq!(
@@ -1555,10 +1555,10 @@ async fn reading_a_check_in_link_discloses_no_date() {
     // day alone, and the epoch seconds the instance stores.
     let now = clock.now();
     for forbidden in [
-        eternia_server::timestamp::rfc3339_utc(now),
-        eternia_server::timestamp::rfc3339_utc(now + days(5)),
-        eternia_server::timestamp::iso8601_day(now),
-        eternia_server::timestamp::iso8601_day(now + days(5)),
+        katami_server::timestamp::rfc3339_utc(now),
+        katami_server::timestamp::rfc3339_utc(now + days(5)),
+        katami_server::timestamp::iso8601_day(now),
+        katami_server::timestamp::iso8601_day(now + days(5)),
         now.as_secs().to_string(),
         (now + days(5)).as_secs().to_string(),
     ] {

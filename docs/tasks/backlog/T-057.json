@@ -17,11 +17,11 @@
   "dod": [
     {
       "check": "An outbox file is never observable with permissions wider than its owner",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config the_outbox_file_is_born_restricted -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_config the_outbox_file_is_born_restricted -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Creating the file wide and narrowing it afterwards makes that test fail",
-      "verify": "b=$(mktemp) && cp crates/server/src/pipeline.rs \"$b\" && python3 -c \"p='crates/server/src/pipeline.rs';s=open(p).read();assert 'OpenOptions' in s,'mutation did not apply: the atomic create is not there';import re;m=re.sub(r'OpenOptions::new\\\\(\\\\)','std::fs::OpenOptions::new().mode(0o666)',s,count=1);assert m!=s;open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test pipeline_config the_outbox_file_is_born_restricted -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/pipeline.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
+      "verify": "b=$(mktemp) && cp crates/server/src/pipeline.rs \"$b\" && python3 -c \"p='crates/server/src/pipeline.rs';s=open(p).read();assert 'OpenOptions' in s,'mutation did not apply: the atomic create is not there';import re;m=re.sub(r'OpenOptions::new\\\\(\\\\)','std::fs::OpenOptions::new().mode(0o666)',s,count=1);assert m!=s;open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-server --test pipeline_config the_outbox_file_is_born_restricted -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/pipeline.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -37,7 +37,7 @@
   "estimate_h": 1,
   "manual_check": [
     {
-      "step": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config",
+      "step": "docker compose run --rm dev cargo test -p katami-server --test pipeline_config",
       "expect": "the pipeline tests pass, including the birth-permissions check"
     },
     {
@@ -56,6 +56,12 @@
       "agent": "planner",
       "action": "created",
       "note": "std::fs::write creates at the umask default and chmods after, so an unlock link is briefly world-readable"
+    },
+    {
+      "ts": "2026-12-28T10:08:27Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

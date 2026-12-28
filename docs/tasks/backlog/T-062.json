@@ -24,39 +24,39 @@
   "dod": [
     {
       "check": "On FinalGraceBegins, every provider declared in the configuration receives the notice exactly once, including providers whose step never ran and the provider whose step just failed",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in the_final_grace_notice_reaches_every_configured_provider -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in the_final_grace_notice_reaches_every_configured_provider -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The final grace notice contains no vault name, no heir name and no unlock link, checked against the real values a vault creation returns rather than against invented strings",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in the_final_grace_notice_names_no_vault_and_no_heir -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in the_final_grace_notice_names_no_vault_and_no_heir -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "No notice at all is sent on a hand-over, a re-send or an undelivered restart: only FinalGraceBegins and Activate tell anyone anything",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in only_the_final_grace_and_activation_tell_anyone -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in only_the_final_grace_and_activation_tell_anyone -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A check-in after activation and before any unlock has completed makes every vault's unlock address answer byte-identically to an unknown id again",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test activation a_late_check_in_closes_every_unopened_vault -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test activation a_late_check_in_closes_every_unopened_vault -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A check-in after a successful unlock closes that vault too: its unlock address then answers byte-identically to an unknown id, and a POST with the very inputs that unlocked it gets the closed answer, not a zip (ADR 0027)",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test activation a_late_check_in_closes_a_vault_already_unlocked -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test activation a_late_check_in_closes_a_vault_already_unlocked -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "An unlock leaves nothing that opens the vault without the inputs: after a successful unlock, a POST carrying every cookie and header the success response set, with an empty input list, gets the opaque failure, and the same k inputs then unlock it again with the same zip",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock a_second_unlock_needs_the_inputs_again -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test unlock a_second_unlock_needs_the_inputs_again -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "After a cancellation the instance holds no share for any vault, and a later activation presents an heir who had already submitted with an unlock that needs their share again",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test activation a_cancellation_leaves_no_share_held -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test activation a_cancellation_leaves_no_share_held -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "No message is sent to any heir on a cancellation: the providers record nothing between the check-in and the end of the tick",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test activation a_cancellation_tells_no_heir -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test activation a_cancellation_tells_no_heir -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Routing the final-grace notice off its own event makes the every-provider test fail with its own assertion, not with a compile error",
-      "verify": "b=$(mktemp) && cp crates/server/src/runner.rs \"$b\" && python3 -c \"p='crates/server/src/runner.rs';s=open(p).read();assert 'FinalGraceBegins' in s,'mutation did not apply: runner.rs does not act on FinalGraceBegins';m=s.replace('Event::FinalGraceBegins','Event::HandOver',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test check_in the_final_grace_notice_reaches_every_configured_provider -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/runner.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
+      "verify": "b=$(mktemp) && cp crates/server/src/runner.rs \"$b\" && python3 -c \"p='crates/server/src/runner.rs';s=open(p).read();assert 'FinalGraceBegins' in s,'mutation did not apply: runner.rs does not act on FinalGraceBegins';m=s.replace('Event::FinalGraceBegins','Event::HandOver',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-server --test check_in the_final_grace_notice_reaches_every_configured_provider -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/runner.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'panicked at'; }"
     },
     {
       "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
@@ -135,6 +135,12 @@
       "agent": "human",
       "action": "note",
       "note": "Owner decision 2026-11-27 (Q-056): ADR 0027 accepted, option (a). A check-in after activation closes every vault, whether or not heirs have already unlocked it."
+    },
+    {
+      "ts": "2026-12-28T10:08:28Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

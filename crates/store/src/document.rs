@@ -6,7 +6,7 @@
 //! here needs the data key, which only the vault password or k shares
 //! produce.
 
-use eternia_core::bundle::{Bundle, DataKey as BundleKey, Document};
+use katami_core::bundle::{Bundle, DataKey as BundleKey, Document};
 
 use crate::error::{Error, Result};
 use crate::vault::DataKey;

@@ -9,7 +9,7 @@ options cost, and what would have to be settled before any of them.
 
 `crates/core` is reusable today, by construction rather than by luck:
 
-* **It depends on nothing of Eternia.** `eternia-store` depends on it; it
+* **It depends on nothing of Katami.** `katami-store` depends on it; it
   depends on neither `store` nor `server`.
 * **It cannot acquire network dependencies.** `make check-no-network`
   enforces that, and T-025's DoD proved the guard bites by putting `tokio`
@@ -31,7 +31,7 @@ So the question is distribution and ownership, not quality.
 
 Three entries sit beside each other under `Workspace/cryptografree/`:
 
-* **eternia** — the engine's home. Finished and verified.
+* **katami** — the engine's home. Finished and verified.
 * **dead-drop** — passing files between devices with no internet, no cables
   and no Bluetooth: screen and camera only. It has its own Makefile, docs and
   git history, and no task harness. Whether it needs this engine is unknown;
@@ -58,7 +58,7 @@ defect of T-045 would have survived in one project after being fixed in the
 other. It also multiplies the audit surface: a jury reviewing two entries
 reviews two engines.
 
-**A git dependency.** `eternia-core = { git = "…", rev = "…" }` in each
+**A git dependency.** `katami-core = { git = "…", rev = "…" }` in each
 project's `Cargo.toml`. No publication, reversible, and the `rev` pin makes
 each consumer's version explicit. The cost is that every consumer must bump
 the rev by hand to receive a fix, and the engine's git history becomes a
@@ -77,15 +77,15 @@ with its own deadline.
 
 ## What would have to be settled first, whichever is chosen
 
-1. **What is public API.** `crates/core` exposes what Eternia happens to
+1. **What is public API.** `crates/core` exposes what Katami happens to
    need. The moment another project depends on it, changing a signature
    breaks them. That means deciding which types and functions are the
    contract, and marking the rest.
 2. **Versioning.** Today the crate is `0.1.0` and nothing depends on it, so
    the number means nothing. With consumers it becomes a promise.
 3. **Who decides when two consumers disagree.** The engine's design is
-   shaped by Eternia's threat model (ADR 0012, ADR 0015). Another project may
-   want a property Eternia deliberately does not provide, and the answer has
+   shaped by Katami's threat model (ADR 0012, ADR 0015). Another project may
+   want a property Katami deliberately does not provide, and the answer has
    to be "no" rather than a quiet widening.
 4. **Whether the claim boundary travels.** `claim_boundary.rs` hardcodes
    `["core", "store"]`. A consumer that writes "verifiable secret sharing" in

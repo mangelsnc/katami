@@ -2,7 +2,7 @@
 
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
-use eternia_store::{GeneratedSecret, Heir, NewVaultRequest, Store};
+use katami_store::{GeneratedSecret, Heir, NewVaultRequest, Store};
 
 const CREATED: &str = "2026-10-19T00:00:00Z";
 
@@ -40,15 +40,15 @@ fn vault_password_and_k_shares_yield_the_same_data_key() {
     let quorum: Vec<_> = new.shares[1..4].to_vec();
     assert_eq!(quorum.len(), new.record.threshold as usize);
     for share in &quorum {
-        eternia_core::threshold::verify(share).unwrap();
+        katami_core::threshold::verify(share).unwrap();
         assert_eq!(share.package, new.record.id);
         assert_eq!(share.split_id, new.record.split_id);
     }
-    let by_shares = eternia_core::threshold::combine(&quorum).unwrap();
+    let by_shares = katami_core::threshold::combine(&quorum).unwrap();
     assert_eq!(by_shares.as_slice(), new.data_key.as_bytes().as_slice());
 
     // k - 1 shares must not reconstruct it.
-    assert!(eternia_core::threshold::combine(&new.shares[0..2]).is_err());
+    assert!(katami_core::threshold::combine(&new.shares[0..2]).is_err());
 }
 
 #[test]
@@ -66,11 +66,11 @@ fn wrong_password_and_tampered_key_fail_alike() {
     let mut ct = B64.decode(&tampered.wrapped_data_key.ct).unwrap();
     ct[0] ^= 0x01;
     tampered.wrapped_data_key.ct = B64.encode(&ct);
-    let altered = eternia_store::unwrap_data_key(&tampered, new.password.as_str()).unwrap_err();
+    let altered = katami_store::unwrap_data_key(&tampered, new.password.as_str()).unwrap_err();
 
     assert_eq!(wrong_password.to_string(), altered.to_string());
-    assert!(matches!(wrong_password, eternia_store::Error::Opaque));
-    assert!(matches!(altered, eternia_store::Error::Opaque));
+    assert!(matches!(wrong_password, katami_store::Error::Opaque));
+    assert!(matches!(altered, katami_store::Error::Opaque));
 }
 
 #[test]
@@ -367,7 +367,7 @@ fn decode_hex(text: &str) -> Vec<u8> {
 }
 
 /// Each secret creation hands back, paired with the name an assertion reports.
-fn creation_secrets(new: &eternia_store::NewVault) -> Vec<(String, Vec<u8>)> {
+fn creation_secrets(new: &katami_store::NewVault) -> Vec<(String, Vec<u8>)> {
     let mut sources = vec![
         (
             "vault password".to_string(),
@@ -405,7 +405,7 @@ fn control_for(bytes: &[u8]) -> Vec<u8> {
 /// yet built from a constant instead of from its source. The second is caught
 /// by encoding a control of the same length through the same `forms` and
 /// requiring every form of a real secret to differ from the control's.
-fn needles(new: &eternia_store::NewVault) -> Vec<(String, Vec<u8>)> {
+fn needles(new: &katami_store::NewVault) -> Vec<(String, Vec<u8>)> {
     let sources = creation_secrets(new);
     let mut seen: Vec<&[u8]> = Vec::new();
     for (what, bytes) in &sources {
@@ -720,14 +720,14 @@ fn drawn_bytes_match_emitted_characters() {
 /// A verifier's hex digest, read back through the serialisation the record
 /// uses. The field itself is private, so the digest is only reachable here.
 fn digest_of(secret: &str) -> String {
-    serde_json::from_value(serde_json::to_value(eternia_store::Verifier::of(secret)).unwrap())
+    serde_json::from_value(serde_json::to_value(katami_store::Verifier::of(secret)).unwrap())
         .unwrap()
 }
 
 /// A verifier holding an arbitrary digest, built through the same
 /// serialisation a record is read with. It lets a test ask whether `matches`
 /// looks at a chosen position of the digest.
-fn verifier_with_digest(digest: &str) -> eternia_store::Verifier {
+fn verifier_with_digest(digest: &str) -> katami_store::Verifier {
     serde_json::from_value(serde_json::Value::String(digest.to_string())).unwrap()
 }
 
@@ -844,13 +844,13 @@ fn wrapped_key_does_not_move_between_vaults() {
 
     // The donor's own password is the one that unwraps this key in the donor's
     // record, so only the vault id can be what makes it fail here.
-    let moved = eternia_store::unwrap_data_key(&transplanted, donor.password.as_str());
+    let moved = katami_store::unwrap_data_key(&transplanted, donor.password.as_str());
     assert!(
         moved.is_err(),
         "a wrapped data key unwrapped inside another vault's record"
     );
 
-    let home = eternia_store::unwrap_data_key(&donor.record, donor.password.as_str()).unwrap();
+    let home = katami_store::unwrap_data_key(&donor.record, donor.password.as_str()).unwrap();
     assert_eq!(home.as_bytes(), donor.data_key.as_bytes());
 }
 
@@ -936,11 +936,11 @@ fn an_id_that_is_not_a_vault_id_names_no_file() {
 
     assert!(matches!(
         store.record(&escaped),
-        Err(eternia_store::Error::UnknownVault(_))
+        Err(katami_store::Error::UnknownVault(_))
     ));
     assert!(matches!(
         store.destroy_vault(&escaped, new.destruction_key.as_str()),
-        Err(eternia_store::Error::UnknownVault(_))
+        Err(katami_store::Error::UnknownVault(_))
     ));
     assert!(store.record(&new.record.id).is_ok());
 }

@@ -8,6 +8,9 @@ state means moving the file, and that is done with `make`, never by hand: the
 Format: [`SCHEMA.md`](SCHEMA.md) · Why JSON instead of SQLite or Linear:
 [ADR 0006](../adr/0006-tasks-as-versioned-json.md)
 
+The project was called Eternia until 2026-12-28: records written before then
+keep that name.
+
 ## States
 
 | State | Means | Who moves it out |
@@ -120,7 +123,7 @@ make board
   carried it, but no criterion or test proved the carry. Replacing it with
   `None` on persist — an instance that forgets a running final grace at every
   restart, so the switch may never fire for an owner who died — left the whole
-  `eternia-server` suite green. Persistence boundaries are where this hides:
+  `katami-server` suite green. Persistence boundaries are where this hides:
   a field crosses them silently, and the failure it causes is a thing that
   never happens rather than a thing that goes wrong. T-074 closes it.
 
@@ -293,7 +296,7 @@ make board
   isolation**, and its success line still says "worktree and main tree have
   separate /work/target". Found while surveying for T-075.
   `check_worktree_project_name.sh` has the same `cd`, but it asserts the main
-  tree's Compose project is exactly `eternia`, so from a worktree it **fails**
+  tree's Compose project is exactly `katami`, so from a worktree it **fails**
   -- and that loud failure got attention within minutes, while the quiet one
   had been passing for days. When a check's meaning depends on where it is run,
   make it assert where it is running.

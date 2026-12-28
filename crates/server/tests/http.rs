@@ -7,11 +7,11 @@ use std::time::Duration;
 use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
 use axum::response::Response;
-use eternia_server::config::Config;
-use eternia_server::router::Instance;
-use eternia_server::throttle::{PinnedClock, MAX_FAILURES, WINDOW};
-use eternia_server::{router, COOKIE_NAME};
 use http_body_util::BodyExt;
+use katami_server::config::Config;
+use katami_server::router::Instance;
+use katami_server::throttle::{PinnedClock, MAX_FAILURES, WINDOW};
+use katami_server::{router, COOKIE_NAME};
 use tower::ServiceExt;
 
 const USERNAME: &str = "owner";
@@ -22,8 +22,8 @@ fn config_text() -> String {
         r#"
 ownerUsername = "{USERNAME}"
 ownerPassword = "{PASSWORD}"
-dataDirectory = "/var/lib/eternia"
-publicBaseUrl = "https://eternia.example"
+dataDirectory = "/var/lib/katami"
+publicBaseUrl = "https://katami.example"
 language = "en"
 "#
     )
@@ -501,7 +501,7 @@ fn config_without_login_is_rejected() {
 #[test]
 fn a_configuration_file_is_loaded_from_disk() {
     let dir = tempfile::tempdir().expect("a temporary directory");
-    let path = dir.path().join("eternia.toml");
+    let path = dir.path().join("katami.toml");
     std::fs::write(&path, config_text()).expect("the fixture is written");
 
     let config = Config::load(&path).expect("a complete configuration loads");

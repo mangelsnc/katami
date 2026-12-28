@@ -18,15 +18,15 @@
   "dod": [
     {
       "check": "For every failure cause, a failed unlock's headers equal the closed answer's headers except content-length, which equals the failure body's length",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_failure_headers_match_the_closed_answer -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test unlock unlock_failure_headers_match_the_closed_answer -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Criterion 1's test dies when a failed unlock gains a header: inserting x-unlock-inputs: 0 into the refused branch of unlock_vault makes unlock_failure_headers_match_the_closed_answer fail with its own assertion",
-      "verify": "b=$(mktemp) && cp crates/server/src/unlock_routes.rs \"$b\" && python3 -c \"p='crates/server/src/unlock_routes.rs';s=open(p).read();t='tracing::info!(\\\"unlock: refused\\\");\\n            unlock_failed()';assert s.count(t)==1,'mutation target not found in unlock_vault: re-point this criterion';m=s.replace(t,'tracing::info!(\\\"unlock: refused\\\");\\n            let mut r = unlock_failed(); r.headers_mut().insert(\\\"x-unlock-inputs\\\", HeaderValue::from_static(\\\"0\\\")); r',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_failure_headers_match_the_closed_answer -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/unlock_routes.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'a failed unlock carries a header the closed answer does not'; }"
+      "verify": "b=$(mktemp) && cp crates/server/src/unlock_routes.rs \"$b\" && python3 -c \"p='crates/server/src/unlock_routes.rs';s=open(p).read();t='tracing::info!(\\\"unlock: refused\\\");\\n            unlock_failed()';assert s.count(t)==1,'mutation target not found in unlock_vault: re-point this criterion';m=s.replace(t,'tracing::info!(\\\"unlock: refused\\\");\\n            let mut r = unlock_failed(); r.headers_mut().insert(\\\"x-unlock-inputs\\\", HeaderValue::from_static(\\\"0\\\")); r',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-server --test unlock unlock_failure_headers_match_the_closed_answer -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/unlock_routes.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'a failed unlock carries a header the closed answer does not'; }"
     },
     {
       "check": "unlock_writes_nothing_to_disk dies when a successful unlock creates an empty directory in the data directory, failing with the directory assertion rather than the file comparison",
-      "verify": "b=$(mktemp) && cp crates/server/src/unlock_routes.rs \"$b\" && python3 -c \"p='crates/server/src/unlock_routes.rs';s=open(p).read();t='tracing::info!(\\\"unlock: a vault was opened\\\");';assert s.count(t)==1,'mutation target not found in unlock_vault: re-point this criterion';m=s.replace(t,'let _ = std::fs::create_dir(instance.config().data_directory.join(\\\"opened\\\")); '+t,1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_writes_nothing_to_disk -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/unlock_routes.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'no directory was added'; }"
+      "verify": "b=$(mktemp) && cp crates/server/src/unlock_routes.rs \"$b\" && python3 -c \"p='crates/server/src/unlock_routes.rs';s=open(p).read();t='tracing::info!(\\\"unlock: a vault was opened\\\");';assert s.count(t)==1,'mutation target not found in unlock_vault: re-point this criterion';m=s.replace(t,'let _ = std::fs::create_dir(instance.config().data_directory.join(\\\"opened\\\")); '+t,1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-server --test unlock unlock_writes_nothing_to_disk -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/unlock_routes.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'no directory was added'; }"
     },
     {
       "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
@@ -39,7 +39,7 @@
       "expect": "before the work: criteria 1-3 fail (the test does not exist, and the snapshot misses the directory), make check passes. After the work: 4 pass, 0 fail, 0 manual; git status shows crates/server/src/unlock_routes.rs unchanged afterwards"
     },
     {
-      "step": "docker compose run --rm dev cargo test -p eternia-server --test unlock",
+      "step": "docker compose run --rm dev cargo test -p katami-server --test unlock",
       "expect": "after the work: 9 tests pass, 0 failures"
     },
     {
@@ -84,6 +84,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:08:36Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

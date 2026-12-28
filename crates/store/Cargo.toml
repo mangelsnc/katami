@@ -1,5 +1,5 @@
 [package]
-name = "eternia-store"
+name = "katami-store"
 version = "0.1.0"
 description = "Instance storage: vaults on disk, holding ciphertext and verifiers only"
 edition.workspace = true
@@ -7,7 +7,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-eternia-core = { path = "../core" }
+katami-core = { path = "../core" }
 # Randomness for vault ids, passwords and destruction keys.
 rand = "0.10"
 serde = { version = "1", features = ["derive"] }

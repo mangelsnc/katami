@@ -5,7 +5,7 @@
   "scope": {
     "in": [
       "docs/install.md in English: running the image with deploy/compose.yml, the configuration file with every field explained, reaching it over HTTPS through a reverse proxy, backing up and restoring the data directory, choosing the switch's margin. The guide is written and kept current as part of the work, but NO DoD criterion asserts over its prose: ADR 0021's amendment of 2026-11-07 forbids that, and the only check on the guide's content is the owner's manual criterion",
-      "An example configuration file deploy/eternia.example.toml that the server accepts",
+      "An example configuration file deploy/katami.example.toml that the server accepts",
       "A test that loads the example configuration through the real loader"
     ],
     "out": [
@@ -17,7 +17,7 @@
   "dod": [
     {
       "check": "The example configuration in the repository loads and validates through the server's real loader",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config example_configuration_loads -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_config example_configuration_loads -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Owner judgement: follow docs/install.md on a clean machine as far as a running instance reachable at an HTTPS address. Judge whether a non-technical owner could do it without asking anyone, and whether the backup section makes clear that losing the data directory makes every heir's share useless",
@@ -76,6 +76,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Owner's standing rule of 2026-11-07 applied: no DoD criterion asserts over documentation prose (ADR 0021 amendment, Q-040). Removed the criterion checking that docs/install.md has sections for running, configuring, HTTPS, backup and restore; the owner confirmed its removal. The manual criterion asking the owner to follow the guide on a clean machine is UNTOUCHED -- a test that reads prose is out, a person who reads prose stays. The DoD goes from 4 criteria to 3 and the list is positional, so the manual criterion moved from 3 to 2 and make check from 4 to 3; manual_check step 3 was corrected. Notes now state that with the sections check gone the task's whole HTTPS coverage rests on that manual criterion, so the gap is recorded rather than discovered later. The planner's unruled-on recommendation of earlier today about stating the public-address-and-certificate requirement is left standing as a recommendation."
+    },
+    {
+      "ts": "2026-12-28T10:08:27Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

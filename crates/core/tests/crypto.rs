@@ -1,4 +1,4 @@
-use eternia_core::{generate_salt, open, seal, MasterKey, SealedItem, SALT_LEN};
+use katami_core::{generate_salt, open, seal, MasterKey, SealedItem, SALT_LEN};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]

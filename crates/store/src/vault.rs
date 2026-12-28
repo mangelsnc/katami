@@ -6,10 +6,10 @@
 //! data key, the vault password, the destruction key and the shares are
 //! returned once at creation and never written.
 
-use eternia_core::keys::{generate_salt, MasterKey, VaultKey, KEY_LEN, SALT_LEN};
-use eternia_core::threshold::{self, Share, SplitParams};
-use eternia_core::vault::SealedItem;
-use eternia_core::Digest32;
+use katami_core::keys::{generate_salt, MasterKey, VaultKey, KEY_LEN, SALT_LEN};
+use katami_core::threshold::{self, Share, SplitParams};
+use katami_core::vault::SealedItem;
+use katami_core::Digest32;
 use rand::Rng;
 use serde::{Deserialize, Serialize};
 use zeroize::{Zeroize, ZeroizeOnDrop};
@@ -25,7 +25,7 @@ const ID_BYTES: usize = 16;
 const RECORD_VERSION: u8 = 1;
 
 /// Associated data label binding a wrapped data key to its vault.
-const WRAP_LABEL: &str = "eternia/wrapped-data-key/v1";
+const WRAP_LABEL: &str = "katami/wrapped-data-key/v1";
 
 /// An heir as the owner described them. Stored in clear: the instance needs
 /// these to reach the heirs unattended (ADR 0015).
@@ -184,6 +184,13 @@ pub fn create(request: &NewVaultRequest<'_>) -> Result<NewVault> {
     if request.name.trim().is_empty() {
         return Err(Error::InvalidVault("the name is empty".into()));
     }
+    if request
+        .heirs
+        .iter()
+        .any(|heir| heir.email.trim().is_empty())
+    {
+        return Err(Error::InvalidVault("an heir has no email".into()));
+    }
 
     let id = random_id();
     let password = GeneratedSecret::generate();
@@ -193,7 +200,7 @@ pub fn create(request: &NewVaultRequest<'_>) -> Result<NewVault> {
     let salt = generate_salt();
     let wrapping = wrapping_key(password.as_str(), &salt)?;
     let wrapped_data_key =
-        eternia_core::vault::seal(&wrapping, &data_key.0.to_vec(), &wrap_aad(&id))
+        katami_core::vault::seal(&wrapping, &data_key.0.to_vec(), &wrap_aad(&id))
             .map_err(|_| Error::Opaque)?;
 
     let heirs: Vec<RecordedHeir> = request.heirs.iter().map(RecordedHeir::of).collect();
@@ -250,7 +257,7 @@ pub fn unwrap_data_key(record: &VaultRecord, password: &str) -> Result<DataKey> 
     }
     let wrapping = wrapping_key(password, &salt)?;
     let bytes: Vec<u8> =
-        eternia_core::vault::open(&wrapping, &record.wrapped_data_key, &wrap_aad(&record.id))
+        katami_core::vault::open(&wrapping, &record.wrapped_data_key, &wrap_aad(&record.id))
             .map_err(|_| Error::Opaque)?;
 
     let mut key = [0u8; KEY_LEN];

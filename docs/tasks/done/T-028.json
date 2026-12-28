@@ -21,15 +21,15 @@
   "dod": [
     {
       "check": "The create endpoint returns the vault password, the destruction key and n shares once, and no later response about that vault contains any of them",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test vaults create_vault_returns_secrets_once -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test vaults create_vault_returns_secrets_once -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The create endpoint rejects k above n",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test vaults create_vault_rejects_k_above_n -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test vaults create_vault_rejects_k_above_n -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Vault endpoints refuse a request without a session",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test vaults vault_endpoints_require_session -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test vaults vault_endpoints_require_session -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The create form keeps submit disabled while k is above the number of heir rows or below 2",
@@ -143,6 +143,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": "Closed by the owner on 2026-10-24. Seven automated criteria pass and every one dies under mutation. Criterion 7 was closed on his own English reading; David's cold reading and the Spanish pass are recorded as follow-up in docs/notes/for-david-web-decisions.md, not as blockers."
+    },
+    {
+      "ts": "2026-12-28T10:08:30Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

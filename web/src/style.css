@@ -205,3 +205,16 @@ main.column {
 .dialog-text {
   margin: 0;
 }
+
+.unlock-form {
+  display: grid;
+  gap: var(--space-5);
+}
+
+/* A key has no break opportunities; without these it would scroll inside the
+   box instead of wrapping in full. field-sizing is ignored where unsupported,
+   leaving the bundle's minimum height. */
+.unlock-key {
+  overflow-wrap: anywhere;
+  field-sizing: content;
+}

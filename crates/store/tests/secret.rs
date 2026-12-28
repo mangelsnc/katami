@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use eternia_store::GeneratedSecret;
+use katami_store::GeneratedSecret;
 
 /// Characters the alphabet is supposed to have, written out rather than read
 /// from the code under test. A guard that recomputes both sides of its own

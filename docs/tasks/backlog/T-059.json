@@ -21,23 +21,23 @@
   "dod": [
     {
       "check": "The message an heir reads when an unlock fails is pinned to its exact wording, not merely asserted non-empty: an impl emptied to Ok(()) renders the empty string and would pass a non-emptiness check only if the assertion were weak, so the test compares the rendering to the literal sentence",
-      "verify": "docker compose run --rm dev cargo test -p eternia-core --test recovery unlock_failed_message_is_pinned -- --exact"
+      "verify": "docker compose run --rm dev cargo test -p katami-core --test recovery unlock_failed_message_is_pinned -- --exact"
     },
     {
       "check": "That test dies under the mapped mutant: replacing the UnlockFailed Display body with Ok(Default::default()) makes it fail",
-      "verify": "cp crates/core/src/recovery.rs /tmp/t59r.bak && python3 -c \"import re;p='crates/core/src/recovery.rs';s=open(p).read();m,n=re.subn(r'(impl std::fmt::Display for UnlockFailed \\\\{\\\\s*fn fmt\\\\([^)]*\\\\)[^{]*\\\\{)', r'\\\\1 return Ok(Default::default());', s, count=1);assert n==1,'the UnlockFailed Display impl no longer matches: re-point this mutation before trusting it';assert m!=s;open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-core --test recovery unlock_failed_message_is_pinned -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t59r.bak crates/core/src/recovery.rs; test $rc -ne 0"
+      "verify": "cp crates/core/src/recovery.rs /tmp/t59r.bak && python3 -c \"import re;p='crates/core/src/recovery.rs';s=open(p).read();m,n=re.subn(r'(impl std::fmt::Display for UnlockFailed \\\\{\\\\s*fn fmt\\\\([^)]*\\\\)[^{]*\\\\{)', r'\\\\1 return Ok(Default::default());', s, count=1);assert n==1,'the UnlockFailed Display impl no longer matches: re-point this mutation before trusting it';assert m!=s;open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p katami-core --test recovery unlock_failed_message_is_pinned -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t59r.bak crates/core/src/recovery.rs; test $rc -ne 0"
     },
     {
       "check": "A document stored through Bundle::put is retrievable, which the put-returns-Ok(()) survivor would lose silently",
-      "verify": "docker compose run --rm dev cargo test -p eternia-core --test bundle put_then_open_returns_the_document -- --exact"
+      "verify": "docker compose run --rm dev cargo test -p katami-core --test bundle put_then_open_returns_the_document -- --exact"
     },
     {
       "check": "Bundle::open_one selects the document named and not another, which the == inversions would misselect",
-      "verify": "docker compose run --rm dev cargo test -p eternia-core --test bundle open_one_selects_the_named_document -- --exact"
+      "verify": "docker compose run --rm dev cargo test -p katami-core --test bundle open_one_selects_the_named_document -- --exact"
     },
     {
       "check": "Bundle::remove removes the named document, leaves the others, and reports truthfully whether it removed anything",
-      "verify": "docker compose run --rm dev cargo test -p eternia-core --test bundle remove_drops_only_the_named_document -- --exact"
+      "verify": "docker compose run --rm dev cargo test -p katami-core --test bundle remove_drops_only_the_named_document -- --exact"
     },
     {
       "check": "The secret.rs:39 separator cluster is resolved either way: every one of the seven survivors is now caught by a test or carries a line with a reason in docs/mutants-accepted.txt, and the verdict in docs/mutants-report.md matches which it is",
@@ -91,6 +91,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Re-scoped before readying, because T-043's implementation made this task stale by three items and its verifier flagged it. Removed the two DataKey Debug criteria and the to_hex criterion: all three survivors are closed in the tree and an implementer would have chased them. Confirmed closed by reading the code, not by trusting the report — both crates carry a_data_key_renders_only_as_redacted asserting the exact literal 'DataKey(redacted)', and to_hex is asserted at crates/core/tests/integrity.rs:414.\n\nStrengthened what remained rather than only deleting. The unlock-message criterion said 'non-empty and names the failure', which is the weak form this task's own notes warn against; it now pins the exact sentence and gains a paired mutation criterion emptying the Display impl, checked today against the real code (the regex substitutes exactly once). DoD goes 11 -> 9: three stale removed, one added.\n\nAdded to scope.out: do not loosen the secret.rs:39 exemption that T-043 constrained by mutation text. Without that line this task could accept the cluster by widening the exemption back to a bare line prefix, which would reopen the bypass T-043 closed.\n\nEstimate 6h -> 4h: three closures removed, one mutation criterion added.\n\nStill in backlog and still depends on T-043, which is back in ready."
+    },
+    {
+      "ts": "2026-12-28T10:08:28Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

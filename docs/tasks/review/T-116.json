@@ -1,0 +1,98 @@
+{
+  "id": "T-116",
+  "title": "Correct the README so it describes what the code does today",
+  "why": "README.md still says the vault interface, the dead man's switch and the unlock page do not exist, and that no endpoint opens a vault. All of them are in the code. It also states things that are no longer true, or never were, in the other direction: that heirs are emailed, that a refused login always gets the same answer, that a text message carries the owner's phone number to the vendor. The contest entry links to this repository and must not be contradicted by it.",
+  "scope": {
+    "in": [
+      "README.md only. Correct each passage below, and any other statement the code contradicts; keep the structure, the trust model's candour and every limit that still holds. Prefer statements that do not go stale: no test counts, no endpoint count, no count of tasks",
+      "Status box and '## Status': in code are vault creation, opening a vault with its password, its documents, destruction, the check-in pipeline with its confirmation page and dashboard panel, the final grace period, activation, and the heirs' unlock page that returns a zip. Remove the test counts and the 'Designed, not built' row's stale entries",
+      "Status box, in the first lines a reader sees: no message reaches anybody yet. The only mail provider type is `outbox`, which writes each message to a file under the data directory, so neither the owner nor the heirs receive mail; Resend and SMTP are planned, not built. Keep 'do not use it for real secrets' and 'not audited'",
+      "Text messages: a seven.io client exists and has only been run against a stub, never the live service. Today `Switch::recipient` (crates/server/src/check_in.rs) addresses every check-in message to the owner's email, SMS steps included, so a real text cannot arrive. Say that, and correct the trust-model sentence that says the vendor is handed the phone number today. If that defect has been fixed on main by the time this is implemented, describe the fixed behaviour",
+      "'How it works': remove 'This part is designed, not built' and its paragraph; say the switch runs only once a pipeline is configured (the shipped deploy/katami.toml has it commented out), that a final grace period (7 days unless configured) sits between the last step and activation, and that a check-in after activation closes every vault again (ADR 0027). Link ADR 0023, which superseded ADR 0016, for the pipeline",
+      "'It observes your heirs': the test that no request body reaches a log exists (request_bodies_never_reach_the_log, unlock_inputs_never_reach_the_log). The instance does log events: pipeline events, each heir's notice by vault and heir id, and that an unlock succeeded or was refused. Do not claim an unlock leaves no trace in the logs",
+      "Trust model, one addition: when the owner opens a vault, its data key stays in the instance's memory for that session until logout, or 15 minutes without a request for its documents (crates/server/src/open_vaults.rs)",
+      "'The HTTP surface today': a table with every method and path that `router()` in crates/server/src/router.rs registers, and no others; remove 'No endpoint opens or unlocks a vault yet' and the closing paragraph about four endpoints. A wrong username and a wrong password get the same 401; a throttled attempt gets 429 with the limit and the window",
+      "'Checking a share': the check exists in the engine (`threshold::verify`); no page or command offers it to an heir. The unlock runs it on every share and answers opaquely",
+      "'How this is verified': the mutation gate exists (`make mutants-gate`), with accepted survivors in docs/mutants-accepted.txt; it is not part of `make check` and nothing enforces when it runs (docs/mutants-report.md). Name the AES-GCM vector the same way in both places the README mentions it, as crates/core/tests/vectors.rs does",
+      "'The engine is a component': `make check-no-network` reads the direct dependencies of each manifest against a list of network crates; do not present it as more than that",
+      "Not built, stated as such: a mail provider, the duress PIN and freeze, the warning through every channel when the final grace begins, an install guide, HTTPS and backup guidance. No external audit"
+    ],
+    "out": [
+      "Any file other than README.md and this task's own file: no code, no test, no Makefile, no ADR, no CLAUDE.md",
+      "Fixing the recipient of SMS check-ins; the README only says what happens today",
+      "The two Spanish HTML documents and their PDFs under docs/",
+      "Restructuring, a new design of the README, screenshots, a Spanish edition, an install guide (T-036)",
+      "Presenting work still in review as verified, or quoting the board",
+      "A command or test that reads the README (ADR 0021, amendment of 2026-11-07)"
+    ]
+  },
+  "dod": [
+    {
+      "check": "README.md is changed, and it is the only file changed outside docs/tasks since the rename was closed (271dcdb)",
+      "verify": "test \"$(git diff --name-only 271dcdb HEAD -- . ':(exclude)docs/tasks')\" = README.md"
+    },
+    {
+      "check": "Manual (owner): read README.md's status box, 'How it works', 'Trust model', 'The HTTP surface today' and 'Status'. Judge whether a reader who opens nothing else learns (a) which parts exist, (b) that no email or text message reaches anyone yet, (c) that it is not for real secrets and has had no external audit; and whether any limit you know of is missing",
+      "verify": "manual"
+    },
+    {
+      "check": "Everything is still green: format, lint, tests, harness, language and task schema",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "git diff 271dcdb -- README.md",
+      "expect": "While the task is in ready: nothing. Once submitted: the corrected passages, with 'This part is designed, not built' and the 111 Rust tests among the removed lines"
+    },
+    {
+      "step": "sed -n '/^pub fn router/,/^}/p' crates/server/src/router.rs",
+      "expect": "The routes the instance serves, thirteen paths from /health to /api/unlock/{id}; the README's table lists the same methods and paths"
+    },
+    {
+      "step": "sed -n '/^pub enum ProviderType/,/^}/p' crates/server/src/pipeline.rs",
+      "expect": "Two provider types, Outbox and SevenIo, and no mail vendor: why the README says no email is delivered"
+    }
+  ],
+  "adr": [
+    "0010",
+    "0018",
+    "0021",
+    "0022",
+    "0023",
+    "0027"
+  ],
+  "notes": "The DoD is short on purpose. ADR 0021's amendment (Q-040) forbids any criterion that reads documentation, the README by name, so no command compares the endpoint table with the router and no grep looks for the stale sentences. What the document says or omits is criterion 2, the owner's. The implementer derives each statement from the code named in scope.in, and the verifier reports to the owner, as evidence for criterion 2, its own comparison of the endpoint table with router() and of each corrected statement with the code. Criterion 1 needs the README committed. The task waits in review on criterion 2, but the corrected README is already on main at that point. Run it alone in the main tree: criterion 1 fails if another task changes code on main first.",
+  "log": [
+    {
+      "ts": "2026-12-28T10:54:59Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Requested by the owner on 2026-12-28, now that the rename (T-115) is done. Every stale statement in scope.in was checked against the code at 271dcdb."
+    },
+    {
+      "ts": "2026-12-28T10:55:06Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:55:47Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-12-28T11:04:51Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "README.md corrected against the code at 271dcdb; criterion 1 and make check (exit 0) pass. Criterion 2 is manual and the owner's: not closed. Beyond scope.in, also corrected: outbox writes count as accepted sends, so a configured switch activates with nobody told; the current check-in token and outbox messages are in clear on disk; an expired vault key is refused but erased only when the map is next touched; documents are plain text only; curl and Python 3 are needed on the host. Not run: make mutants-gate, make verify-repro, make install, make run; the README's sentences on them rest on the scripts and docs/mutants-report.md."
+    },
+    {
+      "ts": "2026-12-28T11:13:11Z",
+      "agent": "verifier",
+      "action": "note",
+      "note": "Verified at 748eb76: criteria 1 and 3 pass (make check exit 0), 1 manual open (criterion 2, the owner's, left open per ADR 0014; not passed). DoD unchanged since the planner's version. Criterion 1 fails in a scratch worktree both when another file changes and when README.md is reverted. Evidence for criterion 2: the endpoint table equals router(), 13 paths with the same methods; a throwaway instance with a short outbox pipeline behaved as the README says (401 on every owner route without a session, the same 401 for a wrong username and a wrong password, 429 on the sixth attempt with the right password, 404 before activation as for an unknown id, activation with outbox files only, SMS-step messages addressed to the owner's email, zip with 2 of 3 shares, 404 again after a check-in). For the owner to weigh: (1) 'A copy of the disk, taken on its own, yields ciphertext' is true of the documents only; the same disk holds in clear the heirs' contacts, the login, provider credentials, the check-in token and the outbox messages, and the bullet's last sentence reads as if only a seized host gave up the contacts; (2) 'Running an instance' does not say to change the shipped login first, while deploy/katami.toml ships a known one and the compose file publishes port 5000 on every interface; (3) 'Not built' omits ADR 0024: hashing the login and setting it from the interface; (4) a login session has no expiry on the server until logout or restart, and the README does not say so. Not run: make mutants-gate, make verify-repro, make install, make run, nor anything against seven.io."
+    }
+  ]
+}

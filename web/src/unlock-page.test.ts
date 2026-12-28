@@ -15,7 +15,7 @@ const ZIP = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x00, 0xff, 0x10, 0x7f, 0x80
 // neither, with the spaces a careless paste brings.
 const SHARE_JSON =
   '{"v":1,"package":"pkg-41","custodian":"Ana","threshold":2,"total":3,"index":1,"value":"9f3a01c2"}'
-const SHARE_LINE = 'ETERNIA-SHARE-1:eyJ2IjoxLCJwYWNrYWdlIjoicGtnLTQxIn0'
+const SHARE_LINE = 'KATAMI-SHARE-1:eyJ2IjoxLCJwYWNrYWdlIjoicGtnLTQxIn0'
 const UNRELATED = '  not a key at all  '
 
 function json(status: number, body: unknown): Response {
@@ -146,6 +146,44 @@ describe('the unlock page', () => {
       wrapper.unmount()
       vi.unstubAllGlobals()
     }
+  })
+
+  it('unlock_key_fields_span_the_column', async () => {
+    stubFetch()
+    const wrapper = await mountUnlock()
+
+    expect(wrapper.get('[data-testid="unlock-form"]').classes()).not.toContain('et-unlock')
+    expect(wrapper.findAll('.et-unlock .et-unlock')).toHaveLength(0)
+    expect(inputs(wrapper)).toHaveLength(3)
+    for (const field of inputs(wrapper)) {
+      expect(field.classes()).toContain('et-input')
+    }
+  })
+
+  it('unlock_key_fields_are_boxes_that_wrap', async () => {
+    stubFetch()
+    const wrapper = await mountUnlock()
+
+    expect(inputs(wrapper)).toHaveLength(3)
+    for (const field of inputs(wrapper)) {
+      expect(field.element.tagName).toBe('TEXTAREA')
+      expect(field.classes()).toContain('et-input')
+      expect(field.classes()).toContain('et-input--mono')
+    }
+    expect(wrapper.get('[data-testid="unlock-form"]').findAll('input')).toHaveLength(0)
+  })
+
+  it('unlock_page_sends_line_breaks_as_entered', async () => {
+    const calls = stubFetch()
+    const wrapper = await mountUnlock()
+    const brokenLine = `${SHARE_LINE.slice(0, 12)}\n${SHARE_LINE.slice(12, 30)}\n${SHARE_LINE.slice(30)}`
+    const brokenJson = `${SHARE_JSON.slice(0, 40)}\n${SHARE_JSON.slice(40)}`
+
+    await fill(wrapper, [brokenLine, brokenJson])
+    await submit(wrapper)
+
+    const [post] = posts(calls)
+    expect(post.body).toEqual({ inputs: [brokenLine, brokenJson, ''] })
   })
 
   it('unlock_page_gives_no_per_input_feedback', async () => {
@@ -342,7 +380,7 @@ describe('the unlock page', () => {
     expect(wrapper.find('[data-testid="unlock-download"]').exists()).toBe(true)
 
     const kept = stored()
-    for (const value of [...entered, 'pkg-41', 'ETERNIA-SHARE-1', new TextDecoder().decode(ZIP)]) {
+    for (const value of [...entered, 'pkg-41', 'KATAMI-SHARE-1', new TextDecoder().decode(ZIP)]) {
       expect(kept).not.toContain(value)
     }
     expect(localStorage.length + sessionStorage.length).toBe(0)

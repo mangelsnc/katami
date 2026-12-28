@@ -14,23 +14,23 @@ use std::time::Duration;
 use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
 use axum::response::Response;
-use eternia_core::recovery::share_to_text;
-use eternia_core::threshold::{split, Share, SplitParams};
-use eternia_core::DataKey;
-use eternia_server::check_in::ProviderSet;
-use eternia_server::config::Config;
-use eternia_server::pipeline::{Delivery, Message};
-use eternia_server::router;
-use eternia_server::router::Instance;
-use eternia_server::schedule::Event;
-use eternia_server::throttle::{Clock, PinnedClock};
-use eternia_store::Store;
 use http_body_util::BodyExt;
+use katami_core::recovery::share_to_text;
+use katami_core::threshold::{split, Share, SplitParams};
+use katami_core::DataKey;
+use katami_server::check_in::ProviderSet;
+use katami_server::config::Config;
+use katami_server::pipeline::{Delivery, Message};
+use katami_server::router;
+use katami_server::router::Instance;
+use katami_server::schedule::Event;
+use katami_server::throttle::{Clock, PinnedClock};
+use katami_store::Store;
 use tower::ServiceExt;
 
 const USERNAME: &str = "owner";
 const PASSWORD: &str = "a-password-only-the-owner-knows";
-const BASE_URL: &str = "https://eternia.example";
+const BASE_URL: &str = "https://katami.example";
 const DAY: u64 = 86_400;
 
 const CLOSED_BODY: &str = r#"{"message":"not found"}"#;
@@ -685,6 +685,39 @@ async fn unlock_post_before_activation_answers_as_unknown_id() {
         "a real vault and no vault answer the same bytes"
     );
     assert_eq!(real, get_closed, "and the POST says what the GET says");
+}
+
+/// ADR 0027: the instance keeps no record of an unlock, so a check-in closes
+/// a vault the heirs already opened exactly as it closes one they did not.
+#[tokio::test]
+async fn check_in_after_a_successful_unlock_closes_it_again() {
+    let fixture = Fixture::new().await;
+    let vault = fixture.vault("Papers").await;
+    fixture.add_documents(&vault, &DOCUMENTS);
+    fixture.activate();
+    let shares = vault.shares[..2].to_vec();
+
+    let opened = send(&fixture.instance, post_unlock(&vault.id, &shares)).await;
+    assert_eq!(opened.status(), StatusCode::OK, "the heirs open the vault");
+
+    let checked_in = send(
+        &fixture.instance,
+        Request::builder()
+            .method("POST")
+            .uri("/api/owner/check-in")
+            .header(header::COOKIE, &fixture.cookie)
+            .body(Body::empty())
+            .expect("the check-in request is well formed"),
+    )
+    .await;
+    assert_eq!(checked_in.status(), StatusCode::OK, "the owner checks in");
+
+    let real = observable(send(&fixture.instance, post_unlock(&vault.id, &shares)).await).await;
+    let absent = observable(send(&fixture.instance, post_unlock(UNKNOWN_ID, &shares)).await).await;
+    assert_eq!(
+        real, absent,
+        "a check-in after a successful unlock did not close the vault"
+    );
 }
 
 /// Every directory and every file under `root`, files with their bytes.

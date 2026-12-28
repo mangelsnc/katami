@@ -5,7 +5,7 @@
   "scope": {
     "in": [
       "A separate integration target, crates/server/tests/sevenio_live.rs, that is NOT crates/server/tests/pipeline_config.rs, so T-063's criterion 5 keeps running the whole of that file with the network disabled and is untouched",
-      "Every test in the new target reading the key from the environment variable ETERNIA_SEVENIO_SANDBOX_KEY at run time, and skipping itself with a printed reason when it is unset, so the suite is green on a machine that has no key",
+      "Every test in the new target reading the key from the environment variable KATAMI_SEVENIO_SANDBOX_KEY at run time, and skipping itself with a printed reason when it is unset, so the suite is green on a machine that has no key",
       "A send against the real SEVEN_IO_ENDPOINT with the sandbox key, asserting the client reports Delivery::Accepted -- which proves the endpoint, the X-Api-Key header, the to/text form fields and the success-code parsing all agree with the live vendor",
       "A send with a deliberately invalid key against the same real endpoint, asserting it reports Delivery::Failed and that the failure string contains neither the sandbox key nor the invalid key",
       "A make target that runs this target and nothing else, passing the environment variable through to the container, since docker compose run does not forward the host environment by default",
@@ -15,7 +15,7 @@
     "out": [
       "Proving a text message arrives on a phone: a seven.io sandbox key sends no real message, so no key the owner holds today can show this. Q-058 asks whether a live key is spent on it",
       "Adding this target to make check, or to any command CI runs unattended: it reaches the network and needs a secret, and both disqualify it from the default suite",
-      "Putting the key in the repository, in this task file, in deploy/eternia.toml or in any committed .env: it is read from the environment only",
+      "Putting the key in the repository, in this task file, in deploy/katami.toml or in any committed .env: it is read from the environment only",
       "Changing anything in crates/server/tests/pipeline_config.rs or in T-063's criterion 5",
       "Changing SevenIoProvider itself: this task tests what T-063 built and does not redesign it",
       "A second SMS provider, and SMS to heirs at activation (ADR 0016 keeps activation mail-only)"
@@ -24,35 +24,35 @@
   "dod": [
     {
       "check": "A send with the sandbox key against the real seven.io endpoint is reported as Delivery::Accepted, proving the live endpoint, auth header, form field names and success-code parsing agree with the client",
-      "verify": "docker compose run --rm -e ETERNIA_SEVENIO_SANDBOX_KEY dev cargo test -p eternia-server --test sevenio_live the_sandbox_accepts_a_send -- --exact --nocapture 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm -e KATAMI_SEVENIO_SANDBOX_KEY dev cargo test -p katami-server --test sevenio_live the_sandbox_accepts_a_send -- --exact --nocapture 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A send with an invalid key against the same real endpoint is reported as Delivery::Failed, so the client distinguishes a refusal from an acceptance on the live API and does not read every 200 as success",
-      "verify": "docker compose run --rm -e ETERNIA_SEVENIO_SANDBOX_KEY dev cargo test -p eternia-server --test sevenio_live an_invalid_key_is_refused_by_the_live_endpoint -- --exact --nocapture 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm -e KATAMI_SEVENIO_SANDBOX_KEY dev cargo test -p katami-server --test sevenio_live an_invalid_key_is_refused_by_the_live_endpoint -- --exact --nocapture 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Neither the sandbox key nor the invalid key appears anywhere in the failure string the refused send produces, asserted against the exact key values the test used",
-      "verify": "docker compose run --rm -e ETERNIA_SEVENIO_SANDBOX_KEY dev cargo test -p eternia-server --test sevenio_live no_key_reaches_the_failure_string -- --exact --nocapture 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm -e KATAMI_SEVENIO_SANDBOX_KEY dev cargo test -p katami-server --test sevenio_live no_key_reaches_the_failure_string -- --exact --nocapture 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "With the key unset every test in the target skips rather than fails, so a machine with no key still runs a green suite",
-      "verify": "docker compose run --rm -e ETERNIA_SEVENIO_SANDBOX_KEY= dev cargo test -p eternia-server --test sevenio_live 2>&1 | grep -qE 'test result: ok\\. [0-9]+ passed'"
+      "verify": "docker compose run --rm -e KATAMI_SEVENIO_SANDBOX_KEY= dev cargo test -p katami-server --test sevenio_live 2>&1 | grep -qE 'test result: ok\\. [0-9]+ passed'"
     },
     {
       "check": "The live target really reaches the network and is not quietly passing against something local: with the key SET inside the container and the network disabled, the accepting test FAILS rather than reporting ok, and fails on a connection error rather than skipping -- a skip here would mean the key never reached the container and the probe proved nothing",
-      "verify": "out=$(ETERNIA_SEVENIO_SANDBOX_KEY=probe-key-not-a-real-credential make test-sevenio-live-offline 2>&1); echo \"$out\" | grep -q 'test result: FAILED' && ! echo \"$out\" | grep -qi 'skipp'"
+      "verify": "out=$(KATAMI_SEVENIO_SANDBOX_KEY=probe-key-not-a-real-credential make test-sevenio-live-offline 2>&1); echo \"$out\" | grep -q 'test result: FAILED' && ! echo \"$out\" | grep -qi 'skipp'"
     },
     {
       "check": "T-063's no-network guard still holds over the file it guards: crates/server/tests/pipeline_config.rs still passes in full with the network disabled through make test-offline, and the new tests are not in it",
-      "verify": "make test-offline A='-p eternia-server --test pipeline_config' 2>&1 | grep -qE 'test result: ok\\. [0-9]+ passed' && ! grep -q 'ETERNIA_SEVENIO_SANDBOX_KEY' crates/server/tests/pipeline_config.rs"
+      "verify": "make test-offline A='-p katami-server --test pipeline_config' 2>&1 | grep -qE 'test result: ok\\. [0-9]+ passed' && ! grep -q 'KATAMI_SEVENIO_SANDBOX_KEY' crates/server/tests/pipeline_config.rs"
     },
     {
       "check": "No key or credential value is committed: the sandbox key does not appear in any tracked file, and the new target reads it only from the environment",
-      "verify": "! git grep -nI -e ETERNIA_SEVENIO_SANDBOX_KEY -- ':!docs/tasks' ':!README.md' ':!Makefile' | grep -v 'std::env::var' | grep -q ."
+      "verify": "! git grep -nI -e KATAMI_SEVENIO_SANDBOX_KEY -- ':!docs/tasks' ':!README.md' ':!Makefile' | grep -v 'std::env::var' | grep -q ."
     },
     {
       "check": "Reading the success code as merely present, rather than requiring it to equal the accepted code, makes the refusal test fail with its own assertion and not with a compile error",
-      "verify": "b=$(mktemp) && cp crates/server/src/pipeline.rs \"$b\" && python3 -c \"p='crates/server/src/pipeline.rs';s=open(p).read();t='Some(code) if code == SEVEN_IO_ACCEPTED => Delivery::Accepted,';assert t in s,'mutation did not apply: the accepted-code arm is not in crates/server/src/pipeline.rs as written';m=s.replace(t,'Some(_code) => Delivery::Accepted,',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm -e ETERNIA_SEVENIO_SANDBOX_KEY dev cargo test -p eternia-server --test sevenio_live an_invalid_key_is_refused_by_the_live_endpoint -- --exact --nocapture 2>&1); }; cp \"$b\" crates/server/src/pipeline.rs; echo \"$out\" | grep -q 'test result: FAILED'"
+      "verify": "b=$(mktemp) && cp crates/server/src/pipeline.rs \"$b\" && python3 -c \"p='crates/server/src/pipeline.rs';s=open(p).read();t='Some(code) if code == SEVEN_IO_ACCEPTED => Delivery::Accepted,';assert t in s,'mutation did not apply: the accepted-code arm is not in crates/server/src/pipeline.rs as written';m=s.replace(t,'Some(_code) => Delivery::Accepted,',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm -e KATAMI_SEVENIO_SANDBOX_KEY dev cargo test -p katami-server --test sevenio_live an_invalid_key_is_refused_by_the_live_endpoint -- --exact --nocapture 2>&1); }; cp \"$b\" crates/server/src/pipeline.rs; echo \"$out\" | grep -q 'test result: FAILED'"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green, and make check still does not reach the network",
@@ -61,11 +61,11 @@
   ],
   "manual_check": [
     {
-      "step": "export ETERNIA_SEVENIO_SANDBOX_KEY=<the owner's sandbox key>, then make test-sevenio-live",
+      "step": "export KATAMI_SEVENIO_SANDBOX_KEY=<the owner's sandbox key>, then make test-sevenio-live",
       "expect": "after the work: the tests pass and print the gateway's own answer, including the success code 100 for the accepted send. No text message arrives on any phone -- a sandbox key sends none, and that is correct behaviour, not a failure"
     },
     {
-      "step": "unset ETERNIA_SEVENIO_SANDBOX_KEY, then make test-sevenio-live",
+      "step": "unset KATAMI_SEVENIO_SANDBOX_KEY, then make test-sevenio-live",
       "expect": "after the work: the target still reports ok, printing a line per test saying it was skipped because no key is set"
     },
     {
@@ -105,6 +105,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Criterion 5 corrected while rebasing, beyond the mechanical command swap. Rewriting it onto make test-offline would have broken the property it exists to hold: that target forwards no environment into the container, so the key would have been unset, every test would have skipped, and the suite would have reported ok. The criterion expects FAILED, so it would still have gone red -- but on the key being absent, not on the network being absent, which is the decorative outcome this task's own notes warn against. The criterion now requires the key to be set inside the container and additionally forbids a skip in the output, so it cannot pass by the test never running. A target that does both, test-sevenio-live-offline, is added to scope.in; it did not need to exist before because the old command built its own container inline with docker compose run -e."
+    },
+    {
+      "ts": "2026-12-28T10:08:29Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

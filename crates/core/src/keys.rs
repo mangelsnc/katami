@@ -21,8 +21,8 @@ const ARGON2_LANES: u32 = 4;
 
 /// Domain separation labels for HKDF. Each subkey is derived with a different
 /// `info`, so knowing one says nothing about the other.
-const INFO_AUTH: &[u8] = b"eternia:auth-key:v1";
-const INFO_VAULT: &[u8] = b"eternia:vault-key:v1";
+const INFO_AUTH: &[u8] = b"katami:auth-key:v1";
+const INFO_VAULT: &[u8] = b"katami:vault-key:v1";
 
 /// Master key derived from the password. Wiped from memory when dropped.
 #[derive(Clone, Zeroize, ZeroizeOnDrop)]

@@ -20,35 +20,35 @@
   "dod": [
     {
       "check": "A GET on a valid check-in link leaves the cycle unchanged",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in get_on_check_in_link_does_not_check_in -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in get_on_check_in_link_does_not_check_in -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A POST with the current token checks in and resets the cycle",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in post_with_current_token_checks_in -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in post_with_current_token_checks_in -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A token already used, and a token from an earlier cycle, are both refused",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in used_or_superseded_token_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in used_or_superseded_token_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Two tokens issued in a row differ and each decodes to at least 16 bytes",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in check_in_token_has_at_least_128_bits -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in check_in_token_has_at_least_128_bits -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The token's bytes are drawn at full width from the operating system's CSPRNG, measured from output alone in two clauses of different reach: 65536 consecutive draws are all distinct, which a token stretched from a three-byte seed fails (such a seed collides about 128 times over that many draws, and only about 0.01 times over 512, so the larger count is what makes the clause bite); and every one of the 32 byte positions takes at least 150 distinct values across the first 512 draws, which catches a weak stretch whose mix leaves a position near-constant but which a good mix passes, since diffusion makes each position uniform however narrow the seed. Neither clause establishes the 128-bit floor and the criterion does not claim it: no test of output can separate a true draw from a strong pseudorandom function of a wide enough seed, and the draws needed grow as 2^(4n), so this bounds the seed at roughly four bytes and ADR 0004 holds the rest",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in check_in_token_is_drawn_at_full_width_from_the_operating_system_csprng -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in check_in_token_is_drawn_at_full_width_from_the_operating_system_csprng -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "No reader of the stored token's characters is uncounted, and the check-in POST path uses none of them. The characters live behind `Counted`, whose field is private to its own module, so every route to them from outside that module is `read()`, which increments a counter shared by every clone, or `ct_eq_bytes`, which folds through `subtle::ConstantTimeEq` and yields no characters. An accessor reaching the field directly does not compile (E0616), so this is a property of every reader that can exist, not of one named function, and it needs no inventory of accessors: a new exit is counted by construction or it is not code. The test drives a rejected POST and an accepted POST and requires the counter to be unmoved across both, so the comparison can only be the constant-time fold. It then walks each exit that exists -- `link`, `From<CheckInToken> for String` and `Serialize` -- and requires each to move the counter by exactly one, which proves the counter is not inert at each door rather than at one. Scope: this governs `CheckInToken`'s surface, not `Counted`'s interior -- an edit inside `mod counted` can still add an uncounted reader of the field, and nothing here or elsewhere sees that; the module is kept small so a diff over it is reviewable. The counter measures hand-outs, not uses: `read()` returns a `&str` borrowed from `&self`, so a caller may hold one borrow and read it unboundedly for a single increment. That is a lower bound on reads, which is the direction this criterion needs -- zero increments means zero characters obtained.",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in the_check_in_path_reads_no_character_of_the_stored_token -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in the_check_in_path_reads_no_character_of_the_stored_token -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A runner restarted from the data directory resumes at the same step and does not resend what was already sent",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in schedule_state_survives_restart -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in schedule_state_survives_restart -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The dashboard check-in refuses a request without a session and resets the cycle with one",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in dashboard_check_in_requires_session -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in dashboard_check_in_requires_session -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The confirmation page sends nothing on load and posts only when its button is pressed",
@@ -290,6 +290,12 @@
       "agent": "verifier",
       "action": "note",
       "note": "Round 6 verdict, recorded so it outlives the session: six rounds of attack left no finding. The compiler claim holds -- direct field access is E0616, and an accessor dodging the counter does not compile. Confirmed by experiment that deleting the exits inventory cost no coverage: with the inventory restored and the fold inside mod counted degraded, the full suite still passed, so the inventory never watched the residual that justified it. The residual stands and is stated, not claimed away: an edit inside mod counted can add an uncounted reader, no command sees it, and the mitigation is that the module is small enough for diff review. Worth a future task if it grows. The counter measures hand-outs rather than uses, which is the direction the property needs."
+    },
+    {
+      "ts": "2026-12-28T10:08:31Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

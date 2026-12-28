@@ -10,10 +10,10 @@ use std::sync::Arc;
 use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
 use axum::response::Response;
-use eternia_server::config::Config;
-use eternia_server::router;
-use eternia_server::router::Instance;
 use http_body_util::BodyExt;
+use katami_server::config::Config;
+use katami_server::router;
+use katami_server::router::Instance;
 use tower::ServiceExt;
 
 const USERNAME: &str = "owner";
@@ -31,7 +31,7 @@ fn fixture() -> Fixture {
 ownerUsername = "{USERNAME}"
 ownerPassword = "{PASSWORD}"
 dataDirectory = "{}"
-publicBaseUrl = "https://eternia.example"
+publicBaseUrl = "https://katami.example"
 language = "en"
 "#,
         directory.path().display()
@@ -250,7 +250,7 @@ async fn vault_endpoints_require_session() {
             .uri("/api/owner/vaults")
             .header(
                 header::COOKIE,
-                format!("{}={}", eternia_server::COOKIE_NAME, "0".repeat(64)),
+                format!("{}={}", katami_server::COOKIE_NAME, "0".repeat(64)),
             )
             .body(Body::empty())
             .expect("the request is well formed"),

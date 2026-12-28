@@ -29,51 +29,51 @@
   "dod": [
     {
       "check": "Opening a vault with a wrong password, and opening one whose stored wrapped_data_key was altered with the right password, answer 403 with byte-identical bodies; after either, listing that vault's documents in the same session is refused with the same 403 and body",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents open_vault_with_wrong_password_fails_opaquely -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test documents open_vault_with_wrong_password_fails_opaquely -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "In an opened vault, a document whose title is non-ASCII and whose body holds '\\n\\n', '\\r\\n' and trailing spaces is added (201 with an id), listed with that id and title, and read back with title and body byte for byte",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents add_then_read_document_unchanged -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test documents add_then_read_document_unchanged -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
-      "check": "Logging out through the router drops the held key: in logout_drops_the_vault_key, after a login, opening the vault and a read answering 200, eternia_server's Instance::open_vaults().key(token, vault id) is Some for that session's token (taken from its cookie); after POST /api/logout through the router it is None for that same token; a fresh login's read is refused with the not-opened 403, and succeeds after reopening with the password. The test fails when the logout handler no longer calls close_session (the line is removed from crates/server/src/router.rs and the test must fail, not fail to build; restored afterwards)",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents logout_drops_the_vault_key -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && b=$(mktemp) && cp crates/server/src/router.rs \"$b\" && python3 -c \"p='crates/server/src/router.rs';s=open(p).read();k='instance.open_vaults.close_session(&token);';assert s.count(k)==1,'mutation did not apply: the call is not written as specified';m=s.replace(k,'');assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test documents logout_drops_the_vault_key -- --exact 2>&1); cp \"$b\" crates/server/src/router.rs; rm -f \"$b\"; echo \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
+      "check": "Logging out through the router drops the held key: in logout_drops_the_vault_key, after a login, opening the vault and a read answering 200, katami_server's Instance::open_vaults().key(token, vault id) is Some for that session's token (taken from its cookie); after POST /api/logout through the router it is None for that same token; a fresh login's read is refused with the not-opened 403, and succeeds after reopening with the password. The test fails when the logout handler no longer calls close_session (the line is removed from crates/server/src/router.rs and the test must fail, not fail to build; restored afterwards)",
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test documents logout_drops_the_vault_key -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && b=$(mktemp) && cp crates/server/src/router.rs \"$b\" && python3 -c \"p='crates/server/src/router.rs';s=open(p).read();k='instance.open_vaults.close_session(&token);';assert s.count(k)==1,'mutation did not apply: the call is not written as specified';m=s.replace(k,'');assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-server --test documents logout_drops_the_vault_key -- --exact 2>&1); cp \"$b\" crates/server/src/router.rs; rm -f \"$b\"; echo \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
     },
     {
       "check": "The vault key slides on use and expires on idleness, read from VAULT_IDLE: with PinnedClock, a read after VAULT_IDLE minus one second succeeds, a second read VAULT_IDLE minus one second after that succeeds, and a read VAULT_IDLE after that is refused with the not-opened 403",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents an_opened_vault_closes_after_inactivity -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test documents an_opened_vault_closes_after_inactivity -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The inactivity test follows the constant rather than a number of its own: with VAULT_IDLE changed to 300 seconds in crates/server/src/open_vaults.rs it still passes (restored afterwards)",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents an_opened_vault_closes_after_inactivity -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && b=$(mktemp) && cp crates/server/src/open_vaults.rs \"$b\" && python3 -c \"p='crates/server/src/open_vaults.rs';s=open(p).read();k='pub const VAULT_IDLE: Duration = Duration::from_secs(900);';assert s.count(k)==1,'mutation did not apply: VAULT_IDLE is not declared as specified';m=s.replace(k,'pub const VAULT_IDLE: Duration = Duration::from_secs(300);');assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test documents an_opened_vault_closes_after_inactivity -- --exact 2>&1); cp \"$b\" crates/server/src/open_vaults.rs; rm -f \"$b\"; echo \"$out\" | grep -q 'test result: ok. 1 passed'; }"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test documents an_opened_vault_closes_after_inactivity -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && b=$(mktemp) && cp crates/server/src/open_vaults.rs \"$b\" && python3 -c \"p='crates/server/src/open_vaults.rs';s=open(p).read();k='pub const VAULT_IDLE: Duration = Duration::from_secs(900);';assert s.count(k)==1,'mutation did not apply: VAULT_IDLE is not declared as specified';m=s.replace(k,'pub const VAULT_IDLE: Duration = Duration::from_secs(300);');assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-server --test documents an_opened_vault_closes_after_inactivity -- --exact 2>&1); cp \"$b\" crates/server/src/open_vaults.rs; rm -f \"$b\"; echo \"$out\" | grep -q 'test result: ok. 1 passed'; }"
     },
     {
       "check": "A vault opened in one login session is not open in another: a second login's read of its document is refused with the not-opened 403 while the first session still reads it",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents an_opened_vault_is_open_only_in_its_session -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test documents an_opened_vault_is_open_only_in_its_session -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Without the vault opened in this session, listing, reading, adding and deleting are each refused with the same 403 and body as a wrong password; after the vault is opened the document is still there and is the only one, so the refused add added nothing",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents document_endpoints_need_the_open_vault -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test documents document_endpoints_need_the_open_vault -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Destroying with a wrong destruction key is refused and leaves the vault listed with its document readable after opening; the right key, in a session that never opened the vault and with no vault password sent, answers 204, removes the vault from the listing and leaves no file of it in the data directory",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents destroy_requires_destruction_key -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test documents destroy_requires_destruction_key -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Destroying through the router drops the held key: in destroying_drops_the_held_key, a session opens the vault and Instance::open_vaults().key(token, vault id) is Some; after POST /api/owner/vaults/{id}/destroy with the right key answers 204 through the router, key(token, vault id) is None for that same token, a read answers 404 or 403 and never 200, and reopening answers 404. The test fails when destroy_vault no longer calls close_vault (the line is removed from crates/server/src/vaults.rs and the test must fail, not fail to build; restored afterwards)",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents destroying_drops_the_held_key -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && b=$(mktemp) && cp crates/server/src/vaults.rs \"$b\" && python3 -c \"p='crates/server/src/vaults.rs';s=open(p).read();k='instance.open_vaults().close_vault(&id);';assert s.count(k)==1,'mutation did not apply: the call is not written as specified';m=s.replace(k,'');assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test documents destroying_drops_the_held_key -- --exact 2>&1); cp \"$b\" crates/server/src/vaults.rs; rm -f \"$b\"; echo \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test documents destroying_drops_the_held_key -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && b=$(mktemp) && cp crates/server/src/vaults.rs \"$b\" && python3 -c \"p='crates/server/src/vaults.rs';s=open(p).read();k='instance.open_vaults().close_vault(&id);';assert s.count(k)==1,'mutation did not apply: the call is not written as specified';m=s.replace(k,'');assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-server --test documents destroying_drops_the_held_key -- --exact 2>&1); cp \"$b\" crates/server/src/vaults.rs; rm -f \"$b\"; echo \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
     },
     {
       "check": "Without a login session, each of the six new routes answers 401 with the same body as GET /api/owner/vaults without one, and none of them touches the data directory (the vault's files are byte-identical afterwards)",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents document_and_destroy_endpoints_require_session -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test documents document_and_destroy_endpoints_require_session -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Concurrent adds to one vault lose nothing: on a multi-threaded runtime (#[tokio::test(flavor = \"multi_thread\", worker_threads = 4)]), at least 32 adds to one opened vault spawned at once each answer 201, and the listing afterwards holds exactly those ids, all distinct",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents concurrent_adds_lose_no_document -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test documents concurrent_adds_lose_no_document -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "An add racing a destroy never brings the vault back: on a multi-threaded runtime, in each of at least 20 rounds a vault is created and opened, then at least 8 adds and its destroy are spawned at once; the destroy answers 204, every add answers 201 or 404, and afterwards no file whose path contains the vault's id is left in the data directory",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test documents an_add_racing_a_destroy_leaves_no_file -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test documents an_add_racing_a_destroy_leaves_no_file -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
@@ -86,7 +86,7 @@
       "expect": "before the work: criteria 1-12 fail (crates/server/tests/documents.rs and open_vaults.rs do not exist), 13 passes. After: 13 pass, 0 fail"
     },
     {
-      "step": "docker compose run --rm dev cargo test -p eternia-server --test documents",
+      "step": "docker compose run --rm dev cargo test -p katami-server --test documents",
       "expect": "after the work: every test of the file runs and passes; the run takes seconds, not minutes, because a held key spares an Argon2id derivation per request"
     },
     {
@@ -175,6 +175,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:08:35Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

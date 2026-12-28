@@ -15,21 +15,21 @@ use std::time::Duration;
 use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
 use axum::response::Response;
-use eternia_server::activation;
-use eternia_server::check_in::{ProviderSet, Switch};
-use eternia_server::config::{Config, Language};
-use eternia_server::pipeline::{Delivery, Message, PipelineConfig};
-use eternia_server::router;
-use eternia_server::router::Instance;
-use eternia_server::schedule::Event;
-use eternia_server::throttle::{Clock, PinnedClock};
-use eternia_store::Store;
 use http_body_util::BodyExt;
+use katami_server::activation::{self, Notified, Outcome};
+use katami_server::check_in::{ProviderSet, Switch};
+use katami_server::config::{Config, Language};
+use katami_server::pipeline::{Delivery, Message, PipelineConfig};
+use katami_server::router;
+use katami_server::router::Instance;
+use katami_server::schedule::Event;
+use katami_server::throttle::{Clock, PinnedClock};
+use katami_store::{Heir, NewVaultRequest, Store};
 use tower::ServiceExt;
 
 const USERNAME: &str = "owner";
 const PASSWORD: &str = "a-password-only-the-owner-knows";
-const BASE_URL: &str = "https://eternia.example";
+const BASE_URL: &str = "https://katami.example";
 const DAY: u64 = 86_400;
 
 /// The exact bytes a closed unlock address answers with. Written out here
@@ -460,7 +460,9 @@ async fn every_heir_receives_one_notice() {
         "two vaults of two heirs each is four notices, no more and no fewer"
     );
     assert!(
-        report.iter().all(|n| n.accepted_by.is_some()),
+        report
+            .iter()
+            .all(|n| matches!(n.outcome, Outcome::AcceptedBy(_))),
         "every notice was accepted by a provider"
     );
 
@@ -696,7 +698,7 @@ fn expected_english_notice(heir: &str, vault: &str, link: &str) -> String {
     format!(
         "Hello {heir},\n\
          \n\
-         The owner of Eternia set up a vault called \"{vault}\" and named you as one of the \
+         The owner of Katami set up a vault called \"{vault}\" and named you as one of the \
          people who can open it after they are gone. The instance has not heard from them for \
          the period they configured, so that moment has arrived.\n\
          \n\
@@ -712,7 +714,7 @@ fn expected_english_notice(heir: &str, vault: &str, link: &str) -> String {
          If you no longer have your piece, say so to the others: enough of the remaining \
          pieces may still be enough.\n\
          \n\
-         This message was sent by the owner's own Eternia instance. Nobody read it on the way."
+         This message was sent by the owner's own Katami instance. Nobody read it on the way."
     )
 }
 
@@ -760,8 +762,8 @@ async fn notice_falls_back_to_next_mail_provider() {
     assert_eq!(report.len(), 2, "both heirs were attempted");
     for notified in &report {
         assert_eq!(
-            notified.accepted_by.as_deref(),
-            Some("backup-mail"),
+            notified.outcome,
+            Outcome::AcceptedBy("backup-mail".to_string()),
             "the second provider is the one that accepted"
         );
     }
@@ -794,13 +796,149 @@ async fn notice_falls_back_to_next_mail_provider() {
     )
     .expect("the vaults are readable");
     assert!(
-        lost.iter().all(|n| n.accepted_by.is_none()),
+        lost.iter()
+            .all(|n| n.outcome == Outcome::RefusedByEveryProvider),
         "with every provider down each heir is reported unreached"
     );
     assert_eq!(
         refusing.sent().len(),
         4,
         "and both providers were tried for each of the two heirs before giving up"
+    );
+}
+
+/// One vault whose three heirs have the emails `ada@example.org`, `""` and
+/// `"   "`. Creation refuses a blank email, so the vault is created with
+/// addresses and they are blanked in the stored record, which is what a vault
+/// created before that rule holds. Returns the vault id and the report of
+/// telling its heirs.
+fn notify_vault_with_blank_heirs(
+    directory: &std::path::Path,
+    providers: &Providers,
+) -> (String, Vec<Notified>) {
+    let store = Store::open(directory).expect("the data directory opens");
+    let emails = ["ada@example.org", "", "   "];
+    let heirs: Vec<Heir> = (0..emails.len())
+        .map(|i| Heir {
+            name: format!("Heir {i}"),
+            email: format!("heir{i}@example.org"),
+            phone: "+34600000000".to_string(),
+        })
+        .collect();
+    let created = store
+        .create_vault(&NewVaultRequest {
+            name: "Papers",
+            threshold: 2,
+            heirs: &heirs,
+            created: "2026-11-28",
+        })
+        .expect("the store creates the vault");
+
+    let path = directory
+        .join("vaults")
+        .join(format!("{}.json", created.record.id));
+    let mut record: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).expect("the record is on disk"))
+            .expect("the record is JSON");
+    for (heir, email) in record["heirs"]
+        .as_array_mut()
+        .expect("the record lists its heirs")
+        .iter_mut()
+        .zip(emails)
+    {
+        heir["email"] = email.into();
+    }
+    std::fs::write(&path, serde_json::to_vec_pretty(&record).unwrap())
+        .expect("the record is rewritten");
+    let report = activation::notify_heirs(
+        &store,
+        &pipeline(directory),
+        providers,
+        BASE_URL,
+        Language::En,
+    )
+    .expect("the vaults are readable");
+    (created.record.id, report)
+}
+
+fn heir_id_by_email(directory: &std::path::Path, vault_id: &str, email: &str) -> String {
+    Store::open(directory)
+        .expect("the data directory opens")
+        .record(vault_id)
+        .expect("the vault is readable")
+        .heirs
+        .into_iter()
+        .find(|heir| heir.email == email)
+        .expect("the fixture wrote this heir")
+        .id
+}
+
+/// An heir with no email is handed to no provider, and the report says so
+/// rather than claiming a provider accepted or refused them. The heir with
+/// an address is still told.
+#[tokio::test]
+async fn heir_without_an_email_is_sent_no_notice() {
+    let directory = tempfile::tempdir().expect("a temporary data directory");
+    let providers = Providers::accepting_all();
+    let (vault_id, report) = notify_vault_with_blank_heirs(directory.path(), &providers);
+
+    let sent = providers.sent();
+    assert!(
+        sent.iter().all(|(_, m)| !m.recipient.trim().is_empty()),
+        "a notice was handed to a provider with no address"
+    );
+    assert_eq!(
+        sent.len(),
+        1,
+        "only the heir with an address was sent a notice"
+    );
+    assert_eq!(sent[0].1.recipient, "ada@example.org");
+
+    assert_eq!(report.len(), 3, "every heir is reported, told or not");
+    for email in ["", "   "] {
+        let heir_id = heir_id_by_email(directory.path(), &vault_id, email);
+        let outcomes: Vec<&Outcome> = report
+            .iter()
+            .filter(|n| n.heir_id == heir_id)
+            .map(|n| &n.outcome)
+            .collect();
+        assert_eq!(
+            outcomes,
+            vec![&Outcome::NoAddress],
+            "the heir with email {email:?} is reported as not sent for lack of an address"
+        );
+    }
+}
+
+/// The line logged for an heir with no email says they were not notified,
+/// and the line for an heir a provider accepted is the one it always was.
+#[tokio::test]
+async fn an_heir_without_an_email_is_logged_as_not_notified() {
+    let directory = tempfile::tempdir().expect("a temporary data directory");
+    let (vault_id, report) =
+        notify_vault_with_blank_heirs(directory.path(), &Providers::accepting_all());
+    let line_for = |email: &str| {
+        let heir_id = heir_id_by_email(directory.path(), &vault_id, email);
+        let notified = report
+            .iter()
+            .find(|n| n.heir_id == heir_id)
+            .expect("every heir is reported");
+        (heir_id, activation::log_line(notified))
+    };
+
+    for email in ["", "   "] {
+        let (heir_id, line) = line_for(email);
+        assert_eq!(
+            line,
+            format!(
+                "activation: vault {vault_id} heir {heir_id} has no email address and was not notified"
+            )
+        );
+    }
+    let (heir_id, line) = line_for("ada@example.org");
+    assert_eq!(
+        line,
+        format!("activation: vault {vault_id} heir {heir_id} accepted by primary-mail")
     );
 }
 
@@ -927,7 +1065,7 @@ async fn heir_notice_uses_configured_language() {
         "and so is every word of the body, including the unlock link"
     );
     assert_eq!(
-        english_notice.subject, "Eternia: a vault is ready for you to open",
+        english_notice.subject, "Katami: a vault is ready for you to open",
         "and the English one is still the English one, so the two catalogues are not one"
     );
     assert_ne!(
@@ -964,7 +1102,7 @@ fn heir_notice_subject_says_ready_not_opened() {
     );
     let (spanish_subject, _) = expected_spanish_notice("Ada Lovelace", "Papers", &link);
 
-    assert_eq!(english.subject, "Eternia: a vault is ready for you to open");
+    assert_eq!(english.subject, "Katami: a vault is ready for you to open");
     assert_eq!(spanish.subject, spanish_subject);
     for claim in ["opened", "has been open"] {
         assert!(
@@ -978,6 +1116,63 @@ fn heir_notice_subject_says_ready_not_opened() {
             "the Spanish subject does not say the vault was opened: {claim:?}"
         );
     }
+}
+
+/// The Spanish interface calls the vault 'bóveda' (ADR 0026: the design
+/// system's vocabulary); an heir moving from the notice to the unlock page
+/// must not meet a second word for it.
+#[test]
+fn spanish_notice_calls_the_vault_boveda() {
+    let link = format!("{BASE_URL}/unlock/vault");
+    let notice = activation::compose(
+        Language::Es,
+        "ada@example.org",
+        "Ada Lovelace",
+        "Papers",
+        &link,
+    );
+
+    for (part, text) in [("subject", &notice.subject), ("body", &notice.body)] {
+        assert!(
+            !text.to_lowercase().contains("caja fuerte"),
+            "the Spanish notice's {part} does not call the vault 'caja fuerte'"
+        );
+        assert!(
+            text.contains("bóveda"),
+            "the Spanish notice's {part} calls the vault 'bóveda'"
+        );
+    }
+}
+
+/// The heir pages address the group of heirs as 'ustedes' (Q-050, Q-061);
+/// the notice does too, and keeps 'tú' for the one heir it is written to.
+#[test]
+fn spanish_notice_addresses_the_heirs_as_ustedes() {
+    let link = format!("{BASE_URL}/unlock/vault");
+    let notice = activation::compose(
+        Language::Es,
+        "ada@example.org",
+        "Ada Lovelace",
+        "Papers",
+        &link,
+    );
+    let vosotros = [
+        "os", "vosotros", "vosotras", "vuestro", "vuestra", "vuestros", "vuestras", "tenéis",
+    ];
+
+    let text = format!("{}\n{}", notice.subject, notice.body).to_lowercase();
+    let words: BTreeSet<&str> = text
+        .split(|c: char| !c.is_alphabetic())
+        .filter(|word| !word.is_empty())
+        .collect();
+    let found: Vec<&str> = vosotros
+        .into_iter()
+        .filter(|form| words.contains(form))
+        .collect();
+    assert!(
+        found.is_empty(),
+        "the Spanish notice addresses the heirs as vosotros: {found:?}"
+    );
 }
 
 /// The heirs are told because the schedule said to activate, and for no other
@@ -999,7 +1194,7 @@ async fn heirs_are_told_only_when_the_schedule_activates() {
         .switch()
         .expect("the fixture configures a pipeline");
 
-    let heirs = eternia_server::runner::Heirs {
+    let heirs = katami_server::runner::Heirs {
         data_directory: directory.path().to_path_buf(),
         pipeline: pipeline(directory.path()),
         language: Language::En,
@@ -1016,7 +1211,7 @@ async fn heirs_are_told_only_when_the_schedule_activates() {
             "the fixture has not reached activation yet at day {}",
             clock.now().as_secs() / DAY
         );
-        activations += eternia_server::runner::on_events(&events, &heirs, &quiet, BASE_URL);
+        activations += katami_server::runner::on_events(&events, &heirs, &quiet, BASE_URL);
     }
     assert_eq!(activations, 0, "no activation has happened");
     assert!(
@@ -1037,13 +1232,13 @@ async fn heirs_are_told_only_when_the_schedule_activates() {
             break;
         }
         assert_eq!(
-            eternia_server::runner::on_events(&events, &heirs, &firing, BASE_URL),
+            katami_server::runner::on_events(&events, &heirs, &firing, BASE_URL),
             0,
             "nothing before the activation told an heir"
         );
     }
     assert_eq!(
-        eternia_server::runner::on_events(&events, &heirs, &firing, BASE_URL),
+        katami_server::runner::on_events(&events, &heirs, &firing, BASE_URL),
         1,
         "the activation event told the heirs exactly once"
     );

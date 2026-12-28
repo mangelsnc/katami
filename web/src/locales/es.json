@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "Eternia",
+    "name": "Katami",
     "tagline": "Recuperación social con umbral: reparte un secreto entre personas de confianza, para que ninguna de ellas pueda leerlo por sí sola.",
     "loading": "Abriendo tu instancia…",
     "logout": "Cerrar sesión"
@@ -19,7 +19,7 @@
     "limits": "Tras {failures} intentos fallidos, se rechaza cualquier inicio de sesión durante un máximo de {minutes} minutos, aunque la contraseña sea la correcta.",
     "throttled": "El inicio de sesión está en pausa tras demasiados intentos fallidos",
     "throttledNext": "Por ahora se rechaza incluso la contraseña correcta. Vuelve a intentarlo dentro de {minutes} minutos como mucho.",
-    "forgot": "¿La has olvidado? Abre el archivo de configuración en la máquina donde se ejecuta Eternia."
+    "forgot": "¿La has olvidado? Abre el archivo de configuración en la máquina donde se ejecuta Katami."
   },
   "vaults": {
     "title": "Tus bóvedas",
@@ -35,7 +35,7 @@
     "lead": "Una bóveda guarda los documentos que quieres que tus herederos tengan cuando tú ya no estés. Tú eliges quiénes son y cuántos de ellos tienen que reunirse para abrirla.",
     "name": "Nombre de la bóveda",
     "heirsTitle": "Herederos",
-    "heirsHelp": "Cada heredero recibe un fragmento. Su correo y su teléfono son la forma en que tu instancia los avisará; se guardan sin cifrar y puedes dejarlos vacíos de momento.",
+    "heirsHelp": "Cada heredero recibe un fragmento. Llegado el momento, tu instancia avisará a cada heredero por correo, así que indica una dirección que vaya a leer. El teléfono es opcional. Ambos se guardan sin cifrar.",
     "heirNumber": "Heredero {number}",
     "heirName": "Nombre",
     "heirEmail": "Correo",
@@ -61,7 +61,7 @@
   "secrets": {
     "created": "La bóveda «{name}» está creada",
     "title": "Guárdalos ahora. No volverás a verlos.",
-    "shownOnce": "Eternia no guarda ninguna copia que pueda enseñarte, así que en cuanto salgas de esta página nadie podrá volver a enseñártelos. Copia cada uno o descárgalo como archivo antes de irte.",
+    "shownOnce": "Katami no guarda ninguna copia que pueda enseñarte, así que en cuanto salgas de esta página nadie podrá volver a enseñártelos. Copia cada uno o descárgalo como archivo antes de irte.",
     "warningTitle": "Atención: lo que se pierde no se recupera",
     "warningBody": "Sin la contraseña de la bóveda no podrás añadir, leer ni borrar sus documentos. Sin la clave de destrucción la bóveda no se podrá destruir. Sin su fragmento, un heredero no podrá ayudar a abrirla.",
     "forYou": "Para que los guardes tú",
@@ -75,8 +75,8 @@
     },
     "destruction": {
       "title": "Clave de destrucción",
-      "purpose": "La única manera de destruir esta bóveda. Ninguna otra cosa puede borrarla desde dentro de Eternia.",
-      "keeper": "Guárdala tú, separada de la contraseña de la bóveda. Si la pierdes, la bóveda ya no se podrá destruir nunca desde Eternia."
+      "purpose": "La única manera de destruir esta bóveda. Ninguna otra cosa puede borrarla desde dentro de Katami.",
+      "keeper": "Guárdala tú, separada de la contraseña de la bóveda. Si la pierdes, la bóveda ya no se podrá destruir nunca desde Katami."
     },
     "share": {
       "title": "Heredero {number} · {heir} · {id}",
@@ -93,37 +93,37 @@
   },
   "checkIn": {
     "title": "Confirma que estás ahí",
-    "lead": "Eternia te ha enviado este enlace para comprobar que sigues pudiendo responder. No basta con abrir la página: pulsa el botón de abajo.",
+    "lead": "Katami te ha enviado este enlace para comprobar que sigues pudiendo responder. No basta con abrir la página: pulsa el botón de abajo.",
     "why": "El botón existe porque los filtros de correo y los escáneres de enlaces abren las direcciones por su cuenta. Solo una pulsación cuenta como tu respuesta.",
     "confirm": "Sí, estoy aquí",
     "confirmed": "Gracias. Tu confirmación queda registrada y la cuenta atrás vuelve a empezar.",
     "spent": "Este enlace ya no funciona. O se ha usado, o lo ha sustituido uno más reciente. Busca el mensaje más reciente en tu correo, o entra en tu instancia.",
     "failed": "No se ha podido registrar la confirmación. Inténtalo de nuevo y, si sigue fallando, entra en tu instancia.",
-    "unchecked": "Eternia no ha podido comprobar si este enlace sigue funcionando. Aun así puedes pulsar el botón de abajo; si no funciona, entra en tu instancia."
+    "unchecked": "Katami no ha podido comprobar si este enlace sigue funcionando. Aun así puedes pulsar el botón de abajo; si no funciona, entra en tu instancia."
   },
   "switch": {
     "title": "Tus confirmaciones",
-    "absent": "No hay configurada ninguna secuencia de confirmación, así que Eternia nunca avisará a tus herederos. Añade una al archivo de configuración de tu instancia y reiníciala.",
-    "unreadable": "Eternia no ha podido leer el estado de tus confirmaciones. Recarga la página para intentarlo de nuevo.",
+    "absent": "No hay configurada ninguna secuencia de confirmación, así que Katami nunca avisará a tus herederos. Añade una al archivo de configuración de tu instancia y reiníciala.",
+    "unreadable": "Katami no ha podido leer el estado de tus confirmaciones. Recarga la página para intentarlo de nuevo.",
     "status": {
       "onTrack": "Al día",
       "attention": "Requiere atención",
       "notified": "Herederos avisados"
     },
     "activated": {
-      "what": "No confirmaste a tiempo, así que Eternia ha avisado a tus herederos y las páginas desde las que pueden abrir tus bóvedas están disponibles.",
-      "checkIn": "Si confirmas ahora, esas páginas vuelven a cerrarse, siempre que todavía no se haya abierto ninguna bóveda. Confirmar no deshace el mensaje que tus herederos ya han recibido."
+      "what": "No confirmaste a tiempo, así que Katami ha avisado a tus herederos y las páginas desde las que pueden abrir tus bóvedas están disponibles.",
+      "checkIn": "Si confirmas ahora, las páginas de desbloqueo de todas tus bóvedas vuelven a cerrarse, también las que tus herederos ya hayan abierto. Confirmar no deshace el mensaje que tus herederos ya han recibido ni lo que ya hayan descargado."
     },
     "undelivered": {
-      "title": "Eternia no consigue llegar a ti a través de {providers}.",
-      "consequence": "Ha pasado un periodo de gracia completo sin que {providers} te entregue un solo mensaje. Si ninguno de tus proveedores consigue hacerte llegar un mensaje, Eternia no avisará a tus herederos aunque hayas dejado de confirmar: en su lugar, vuelve a preguntarte desde el principio.",
+      "title": "Katami no consigue llegar a ti a través de {providers}.",
+      "consequence": "Ha pasado un periodo de gracia completo sin que {providers} te entregue un solo mensaje. Si ninguno de tus proveedores consigue hacerte llegar un mensaje, Katami no avisará a tus herederos aunque hayas dejado de confirmar: en su lugar, vuelve a preguntarte desde el principio.",
       "fix": "Para arreglarlo, corrige ese proveedor en el archivo de configuración de tu instancia y reiníciala. Este aviso desaparece en cuanto se entregue un mensaje a través de él."
     },
-    "finalGrace": "No has respondido a ninguno de los mensajes de Eternia. Tus herederos recibirán el aviso el {date} salvo que confirmes antes.",
+    "finalGrace": "No has respondido a ninguno de los mensajes de Katami. Tus herederos recibirán el aviso el {date} salvo que confirmes antes.",
     "lastCheckIn": "Última confirmación",
     "never": "Ninguna todavía",
     "nextSend": "Próximo mensaje para ti",
-    "nothingMore": "Ninguno: Eternia ya no te envía nada más",
+    "nothingMore": "Ninguno: Katami ya no te envía nada más",
     "activeStep": "Te pregunta a través de",
     "channel": {
       "mail": "{provider}, por correo electrónico",
@@ -131,7 +131,7 @@
       "unknown": "{provider}"
     },
     "checkIn": "Confirmar ahora",
-    "checkInHelp": "Confirmar le dice a Eternia que sigues aquí, y la cuenta atrás vuelve a empezar.",
+    "checkInHelp": "Confirmar le dice a Katami que sigues aquí, y la cuenta atrás vuelve a empezar.",
     "checkedIn": "Tu confirmación queda registrada.",
     "checkInFailed": "No se ha podido registrar la confirmación. Inténtalo de nuevo."
   },
@@ -190,7 +190,7 @@
     "lead": "La bóveda y sus documentos se eliminan de esta instancia. Los fragmentos de tus herederos ya no abrirán nada aquí.",
     "leadCount": "La bóveda y su {n} documento se eliminan de esta instancia. Los fragmentos de tus herederos ya no abrirán nada aquí. | La bóveda y sus {n} documentos se eliminan de esta instancia. Los fragmentos de tus herederos ya no abrirán nada aquí.",
     "limitsTitle": "Lo que destruirla no hace",
-    "limitLostKey": "Si has perdido la clave de destrucción, esta bóveda no se puede destruir desde Eternia. Nadie puede recuperar la clave por ti.",
+    "limitLostKey": "Si has perdido la clave de destrucción, esta bóveda no se puede destruir desde Katami. Nadie puede recuperar la clave por ti.",
     "limitBackups": "No alcanza a las copias de seguridad de tu directorio de datos. Cualquier copia hecha antes de ahora todavía conserva esta bóveda, cifrada.",
     "key": "Clave de destrucción",
     "keyHint": "Se mostró una sola vez, al crear esta bóveda. No es la contraseña de la bóveda.",
@@ -212,7 +212,7 @@
     "opening": "Abriendo…",
     "failedTitle": "Estas claves no lo han abierto",
     "failedBody": "Comprueben que cada clave está pegada entera, tal como la recibieron, y vuelvan a intentarlo. Si sigue sin abrirse, pidan a otra persona que tenga una clave que se una a ustedes y añada la suya.",
-    "unreachableTitle": "No se ha podido contactar con Eternia",
+    "unreachableTitle": "No se ha podido contactar con Katami",
     "unreachableBody": "Sus claves siguen en sus casillas. Esperen un momento y vuelvan a intentarlo.",
     "unknown": "No se ha podido cargar esta página. Vuelvan a cargarla dentro de un momento.",
     "openedTitle": "Ya está abierto",

@@ -6,9 +6,9 @@
 
 use std::time::Duration;
 
-use eternia_server::config::Config;
-use eternia_server::pipeline::PipelineConfig;
-use eternia_server::schedule::{advance, next_due, record_accepted, Event, SwitchState};
+use katami_server::config::Config;
+use katami_server::pipeline::PipelineConfig;
+use katami_server::schedule::{advance, next_due, record_accepted, Event, SwitchState};
 
 const DAY: u64 = 86_400;
 
@@ -23,8 +23,8 @@ fn two_step_pipeline() -> PipelineConfig {
         r#"
 ownerUsername = "owner"
 ownerPassword = "a-password-only-the-owner-knows"
-dataDirectory = "/var/lib/eternia"
-publicBaseUrl = "https://eternia.example"
+dataDirectory = "/var/lib/katami"
+publicBaseUrl = "https://katami.example"
 language = "en"
 
 [pipeline]
@@ -62,8 +62,8 @@ fn three_step_pipeline() -> PipelineConfig {
         r#"
 ownerUsername = "owner"
 ownerPassword = "a-password-only-the-owner-knows"
-dataDirectory = "/var/lib/eternia"
-publicBaseUrl = "https://eternia.example"
+dataDirectory = "/var/lib/katami"
+publicBaseUrl = "https://katami.example"
 language = "en"
 
 [pipeline]
@@ -106,8 +106,8 @@ fn two_step_pipeline_with_final_grace(final_grace: &str) -> PipelineConfig {
         r#"
 ownerUsername = "owner"
 ownerPassword = "a-password-only-the-owner-knows"
-dataDirectory = "/var/lib/eternia"
-publicBaseUrl = "https://eternia.example"
+dataDirectory = "/var/lib/katami"
+publicBaseUrl = "https://katami.example"
 language = "en"
 
 [pipeline]
@@ -548,8 +548,8 @@ reminders = ["{reminder}d"]
             r#"
 ownerUsername = "owner"
 ownerPassword = "a-password-only-the-owner-knows"
-dataDirectory = "/var/lib/eternia"
-publicBaseUrl = "https://eternia.example"
+dataDirectory = "/var/lib/katami"
+publicBaseUrl = "https://katami.example"
 language = "en"
 
 [pipeline]
@@ -950,8 +950,8 @@ reminders = ["{reminder}d"]
             r#"
 ownerUsername = "owner"
 ownerPassword = "a-password-only-the-owner-knows"
-dataDirectory = "/var/lib/eternia"
-publicBaseUrl = "https://eternia.example"
+dataDirectory = "/var/lib/katami"
+publicBaseUrl = "https://katami.example"
 language = "en"
 
 [pipeline]

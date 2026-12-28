@@ -17,19 +17,19 @@
   "dod": [
     {
       "check": "mail_only_pipeline_is_rejected asserts the whole error by equality, not a substring: the test contains an assert_eq! against PipelineError::SingleChannelType { missing: Channel::Sms } and an assert_eq! of the rendered message against the literal \"every notification step sends mail, and they all fail together: add a step on SMS\", and the test passes. The grep fails today, because the test asserts only contains(\"SMS\"); the test run fails if the Display mapping is reversed, because the reversed sentence is not that literal.",
-      "verify": "grep -q 'missing: Channel::Sms' crates/server/tests/pipeline_config.rs && grep -q 'every notification step sends mail, and they all fail together: add a step on SMS' crates/server/tests/pipeline_config.rs && docker compose run --rm dev cargo test -p eternia-server --test pipeline_config mail_only_pipeline_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "grep -q 'missing: Channel::Sms' crates/server/tests/pipeline_config.rs && grep -q 'every notification step sends mail, and they all fail together: add a step on SMS' crates/server/tests/pipeline_config.rs && docker compose run --rm dev cargo test -p katami-server --test pipeline_config mail_only_pipeline_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "sms_only_pipeline_is_rejected does the same for the other direction: an assert_eq! against PipelineError::SingleChannelType { missing: Channel::Mail } and an assert_eq! of the rendered message against the literal \"every notification step sends SMS, and they all fail together: add a step on mail\", and the test passes. The two literals are each other's reversal, so a swapped mapping cannot satisfy this criterion and the previous one at once.",
-      "verify": "grep -q 'missing: Channel::Mail' crates/server/tests/pipeline_config.rs && grep -q 'every notification step sends SMS, and they all fail together: add a step on mail' crates/server/tests/pipeline_config.rs && docker compose run --rm dev cargo test -p eternia-server --test pipeline_config sms_only_pipeline_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "grep -q 'missing: Channel::Mail' crates/server/tests/pipeline_config.rs && grep -q 'every notification step sends SMS, and they all fail together: add a step on mail' crates/server/tests/pipeline_config.rs && docker compose run --rm dev cargo test -p katami-server --test pipeline_config sms_only_pipeline_is_rejected -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "a_step_needs_the_address_its_channel_sends_to names the variant each half expects instead of asserting is_err(): the test contains PipelineError::MissingOwnerEmail and PipelineError::MissingOwnerPhone, no longer contains an is_err() assertion, and passes. Exchanging the two match arms in validate() then fails it; today is_err() alone cannot tell the two apart.",
-      "verify": "grep -q 'PipelineError::MissingOwnerEmail' crates/server/tests/pipeline_config.rs && grep -q 'PipelineError::MissingOwnerPhone' crates/server/tests/pipeline_config.rs && ! sed -n '/fn a_step_needs_the_address_its_channel_sends_to/,/^}/p' crates/server/tests/pipeline_config.rs | grep -q 'is_err()' && docker compose run --rm dev cargo test -p eternia-server --test pipeline_config a_step_needs_the_address_its_channel_sends_to -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "grep -q 'PipelineError::MissingOwnerEmail' crates/server/tests/pipeline_config.rs && grep -q 'PipelineError::MissingOwnerPhone' crates/server/tests/pipeline_config.rs && ! sed -n '/fn a_step_needs_the_address_its_channel_sends_to/,/^}/p' crates/server/tests/pipeline_config.rs | grep -q 'is_err()' && docker compose run --rm dev cargo test -p katami-server --test pipeline_config a_step_needs_the_address_its_channel_sends_to -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The test that caught the reversal is still present and still directional: one_rejection_carries_the_missing_channel passes, and the file still contains both of its paired assertions, each asserting the channel to add AND the absence of the other channel's instruction.",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config one_rejection_carries_the_missing_channel -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && grep -q 'contains(\"add a step on SMS\") && !sms_text.contains(\"add a step on mail\")' crates/server/tests/pipeline_config.rs && grep -q 'contains(\"add a step on mail\") && !mail_text.contains(\"add a step on SMS\")' crates/server/tests/pipeline_config.rs"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_config one_rejection_carries_the_missing_channel -- --exact 2>&1 | grep -q 'test result: ok. 1 passed' && grep -q 'contains(\"add a step on SMS\") && !sms_text.contains(\"add a step on mail\")' crates/server/tests/pipeline_config.rs && grep -q 'contains(\"add a step on mail\") && !mail_text.contains(\"add a step on SMS\")' crates/server/tests/pipeline_config.rs"
     },
     {
       "check": "No assertion in this file still accepts a message by a bare word that both channel sentences carry: the file contains no `rendered.contains(\"SMS\")` or `rendered.contains(\"mail\")` as a positive assertion. The negative one in a_worse_problem_is_reported_before_the_channel_minimum stays, since it proves the channel error did not fire at all.",
@@ -42,7 +42,7 @@
   ],
   "manual_check": [
     {
-      "step": "docker compose run --rm dev sh -c 'sed -i \"s/Channel::Mail => (\\\"SMS\\\", \\\"mail\\\")/Channel::Mail => (\\\"mail\\\", \\\"SMS\\\")/\" crates/server/src/pipeline.rs && cargo test -p eternia-server --test pipeline_config'; git checkout crates/server/src/pipeline.rs",
+      "step": "docker compose run --rm dev sh -c 'sed -i \"s/Channel::Mail => (\\\"SMS\\\", \\\"mail\\\")/Channel::Mail => (\\\"mail\\\", \\\"SMS\\\")/\" crates/server/src/pipeline.rs && cargo test -p katami-server --test pipeline_config'; git checkout crates/server/src/pipeline.rs",
       "expect": "with the mapping reversed, mail_only_pipeline_is_rejected and sms_only_pipeline_is_rejected now FAIL alongside one_rejection_carries_the_missing_channel. Before this task only the last of the three failed. The git checkout at the end restores the file -- confirm with git status that the tree is clean"
     },
     {
@@ -90,6 +90,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:08:34Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

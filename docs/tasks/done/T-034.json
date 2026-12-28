@@ -66,7 +66,7 @@
       "verify": "make web-test-one T=unlock_page_in_spanish_never_uses_vosotros"
     },
     {
-      "check": "Two inputs holding the same share, one as the compact JSON of the owner's downloaded file and one as its ETERNIA-SHARE-1: line, plus a third of unrelated text with surrounding spaces, reach POST /api/unlock/{id} each byte-identical to what was entered: the page drops, trims or rewrites none of them",
+      "check": "Two inputs holding the same share, one as the compact JSON of the owner's downloaded file and one as its KATAMI-SHARE-1: line, plus a third of unrelated text with surrounding spaces, reach POST /api/unlock/{id} each byte-identical to what was entered: the page drops, trims or rewrites none of them",
       "verify": "make web-test-one T=unlock_page_sends_inputs_as_entered"
     },
     {
@@ -215,6 +215,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:08:31Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ],
   "design": {

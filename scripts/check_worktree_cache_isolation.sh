@@ -11,11 +11,11 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
 name="isocheck-$$"
-tree="$root/../eternia-$name"
+tree="$root/../katami-$name"
 marker="isolation-$$.marker"
 
 cleanup() {
-  bash "$root/scripts/compose_down_isolated.sh" "eternia-$name"
+  bash "$root/scripts/compose_down_isolated.sh" "katami-$name"
   git worktree remove --force "$tree" >/dev/null 2>&1 || true
   git branch -D "$name" >/dev/null 2>&1 || true
   docker compose run --rm -T dev sh -c "rm -f /work/target/$marker" >/dev/null 2>&1 || true
@@ -23,7 +23,7 @@ cleanup() {
 trap cleanup EXIT
 
 git worktree add -q "$tree" -b "$name" >/dev/null
-echo "ETERNIA_PROJECT=eternia-$name" > "$tree/.env"
+echo "KATAMI_PROJECT=katami-$name" > "$tree/.env"
 # A worktree checks out HEAD, so without this the probe would judge the
 # committed compose file rather than the one being changed.
 cp docker-compose.yml "$tree/docker-compose.yml"

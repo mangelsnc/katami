@@ -23,13 +23,13 @@ ARG SOURCE_DATE_EPOCH
 ENV SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH}
 # Remaps every absolute path the compiler would otherwise embed, so the
 # builder's directory layout does not reach the binary.
-ENV RUSTFLAGS="--remap-path-prefix=/build=/eternia --remap-path-prefix=/usr/local/cargo=/cargo"
+ENV RUSTFLAGS="--remap-path-prefix=/build=/katami --remap-path-prefix=/usr/local/cargo=/cargo"
 WORKDIR /build
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY crates/ crates/
 COPY --from=web /build/dist/ web/dist/
-RUN cargo build --release --locked -p eternia-server \
-    && strip target/release/eternia-server 2>/dev/null || true
+RUN cargo build --release --locked -p katami-server \
+    && strip target/release/katami-server 2>/dev/null || true
 
 FROM debian:bookworm-slim@sha256:7ff6ba31527b9e336162fa061746c366c4b2032f4d2cff2078bea43f78efe3f8
 # The binary links against the system TLS and libc of its builder, so the
@@ -38,11 +38,11 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=server /build/target/release/eternia-server /usr/local/bin/eternia-server
+COPY --from=server /build/target/release/katami-server /usr/local/bin/katami-server
 
-RUN mkdir -p /data /etc/eternia
+RUN mkdir -p /data /etc/katami
 VOLUME /data
 
 EXPOSE 5000
 
-CMD ["eternia-server"]
+CMD ["katami-server"]

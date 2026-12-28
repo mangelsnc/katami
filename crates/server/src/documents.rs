@@ -11,7 +11,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use eternia_store::{DataKey, Error as StoreError, Store};
+use katami_store::{DataKey, Error as StoreError, Store};
 use serde::{Deserialize, Serialize};
 
 use crate::router::Instance;

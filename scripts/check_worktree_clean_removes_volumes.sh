@@ -16,8 +16,8 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
 name="cleancheck-$$"
-tree="$root/../eternia-$name"
-project="eternia-$name"
+tree="$root/../katami-$name"
+project="katami-$name"
 
 cleanup() {
   bash scripts/compose_down_isolated.sh "$project" || true
@@ -35,12 +35,12 @@ cleanup() {
 trap cleanup EXIT
 
 git worktree add -q "$tree" -b "$name" >/dev/null
-echo "ETERNIA_PROJECT=$project" > "$tree/.env"
+echo "KATAMI_PROJECT=$project" > "$tree/.env"
 # The volumes are materialised through the worktree's own Compose project, so
 # they are owned by it exactly as `make worktree` leaves them.
 # `--all-resources` creates every declared volume while naming only `dev`,
 # whose image is absent, so the run creates no container of its own.
-(cd "$tree" && ETERNIA_PROJECT="$project" docker compose --all-resources up --no-start --no-build dev >/dev/null 2>&1) || true
+(cd "$tree" && KATAMI_PROJECT="$project" docker compose --all-resources up --no-start --no-build dev >/dev/null 2>&1) || true
 
 created=$(docker volume ls --format '{{.Name}}' | grep -cE "^${project}_" || true)
 if [ "$created" -ne 3 ]; then

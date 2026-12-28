@@ -3,7 +3,7 @@
 # project, refusing to do it for the main tree.
 #
 # The blast radius of this command is whatever project name it resolves to,
-# and that name falls back to `eternia` whenever a `.env` is missing or a
+# and that name falls back to `katami` whenever a `.env` is missing or a
 # variable is unset. A caller that computed the name from a tree that has
 # since lost its `.env` would therefore tear down the main tree's caches, so
 # the name is asserted here rather than trusted by the caller.
@@ -11,26 +11,26 @@ set -euo pipefail
 
 project="${1:-}"
 
-# The name must be `eternia-` followed by something, drawn only from the
+# The name must be `katami-` followed by something, drawn only from the
 # characters a Compose project name may carry. That admits every throwaway
-# project `make worktree` creates and excludes the main tree's `eternia`, an
+# project `make worktree` creates and excludes the main tree's `katami`, an
 # empty name, any project belonging to someone else, and any name carrying a
 # character that could act as a pattern further down.
 case "$project" in
-  eternia-*[!a-zA-Z0-9_.-]*)
+  katami-*[!a-zA-Z0-9_.-]*)
     echo "refusing to run 'docker compose down --volumes' for project '${project}':" >&2
     echo "a project name may only contain letters, digits, '_', '.' and '-'" >&2
     exit 2
     ;;
-  eternia-?*) ;;
+  katami-?*) ;;
   *)
     echo "refusing to run 'docker compose down --volumes' for project '${project:-<empty>}':" >&2
-    echo "only a throwaway project named 'eternia-<something>' may be torn down" >&2
+    echo "only a throwaway project named 'katami-<something>' may be torn down" >&2
     exit 2
     ;;
 esac
 
-ETERNIA_PROJECT="$project" docker compose down --volumes --rmi local >/dev/null 2>&1 || true
+KATAMI_PROJECT="$project" docker compose down --volumes --rmi local >/dev/null 2>&1 || true
 
 # Compose only removes volumes it finds declared in the project's compose
 # file, and `make worktree-clean` runs this after the worktree -- and its

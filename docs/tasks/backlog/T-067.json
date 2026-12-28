@@ -8,7 +8,7 @@
       "POST /api/check-in/:token accepting a code: the confirmation PIN checks in, the duress PIN freezes through T-066's state, anything else is the ordinary rejection",
       "Both comparisons running on every request with no short-circuit on the first match",
       "The alert to the duress contact on a duress signal and on no other event",
-      "The alert's content: that the owner of an Eternia instance has signalled duress, and who the owner is. No vault name, no heir name, no unlock link, no freeze length",
+      "The alert's content: that the owner of a Katami instance has signalled duress, and who the owner is. No vault name, no heir name, no unlock link, no freeze length",
       "Tests in crates/server/tests/check_in.rs and web/src"
     ],
     "out": [
@@ -22,43 +22,43 @@
   "dod": [
     {
       "check": "The response to a duress code is byte-identical to the response to a correct confirmation: the same status, the same body bytes and the same headers, compared whole rather than field by field, so a header added later cannot diverge unnoticed",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in a_duress_code_answers_byte_identically_to_a_confirmation -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in a_duress_code_answers_byte_identically_to_a_confirmation -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The response to a code that is neither PIN is the ordinary rejection and differs from both of the above, so a typo is not silently read as a duress signal",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in an_unrecognised_code_is_the_ordinary_rejection -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in an_unrecognised_code_is_the_ordinary_rejection -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Both Argon2id verifications run on every request whatever the offered code is: a correct confirmation, a duress code and a wrong code each consume the same number of verifications against the stored PIN hashes, counted through the pin type rather than measured as wall-clock time. Under hashing each one costs tens of milliseconds, so a short-circuit is visible on a stopwatch and this is what forbids it",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in every_offered_code_is_compared_against_both_pins -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in every_offered_code_is_compared_against_both_pins -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A duress code records the freeze: after the POST the stored state carries duress_since at the request's instant, so the route reaches T-066's phase rather than only answering",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in a_duress_code_records_the_freeze_in_the_stored_state -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in a_duress_code_records_the_freeze_in_the_stored_state -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A duress code does not check the owner in: the cycle's step and the check-in instant are unchanged by it, so a freeze is not a confirmation wearing its clothes",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in a_duress_code_is_not_recorded_as_a_check_in -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in a_duress_code_is_not_recorded_as_a_check_in -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "With a checkInPin configured, a POST carrying no code at all checks nobody in, so configuring a PIN cannot be bypassed by omitting the field",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in a_post_with_no_code_checks_nobody_in_when_a_pin_is_configured -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in a_post_with_no_code_checks_nobody_in_when_a_pin_is_configured -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "With no checkInPin configured the confirmation button checks in on its own, which is ADR 0016's behaviour and stays the default",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in without_a_pin_the_button_still_checks_in_on_its_own -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in without_a_pin_the_button_still_checks_in_on_its_own -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The duress contact is alerted exactly once on a duress signal, and on nothing else: not on a check-in, a reminder, a hand-over, an undelivered restart, a final grace, a cancellation or an activation. The test drives all of those and asserts the contact's provider recorded nothing",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in the_contact_is_alerted_on_a_duress_signal_and_on_nothing_else -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in the_contact_is_alerted_on_a_duress_signal_and_on_nothing_else -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The alert carries no vault name, no heir name, no unlock link and no statement of the freeze's length, checked against the real values a vault creation and the configuration return rather than against invented strings",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in the_duress_alert_names_no_vault_no_heir_and_no_duration -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in the_duress_alert_names_no_vault_no_heir_and_no_duration -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "No heir is told anything on a duress signal: the heirs' providers record nothing between the POST and the end of the tick",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in a_duress_signal_tells_no_heir -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in a_duress_signal_tells_no_heir -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Neither locale catalogue contains any string mentioning coercion, duress, a second code or an emergency, pinned as the exact set of strings the check-in page serves so that adding a hint fails the test rather than being left to a reader's judgement",
@@ -74,11 +74,11 @@
     },
     {
       "check": "Short-circuiting the duress comparison when the confirmation matches makes the both-comparisons test fail with its own assertion, not with a compile error",
-      "verify": "b=$(mktemp) && cp crates/server/src/check_in.rs \"$b\" && python3 -c \"p='crates/server/src/check_in.rs';s=open(p).read();assert 'duress' in s,'mutation did not apply: duress is not in crates/server/src/check_in.rs';m=s.replace('duress','duress_skipped_marker',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test check_in every_offered_code_is_compared_against_both_pins -- --exact 2>&1); }; cp \"$b\" crates/server/src/check_in.rs; echo \"$out\" | grep -q \"panicked at\" && echo \"$out\" | grep -q \"compared against both\""
+      "verify": "b=$(mktemp) && cp crates/server/src/check_in.rs \"$b\" && python3 -c \"p='crates/server/src/check_in.rs';s=open(p).read();assert 'duress' in s,'mutation did not apply: duress is not in crates/server/src/check_in.rs';m=s.replace('duress','duress_skipped_marker',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-server --test check_in every_offered_code_is_compared_against_both_pins -- --exact 2>&1); }; cp \"$b\" crates/server/src/check_in.rs; echo \"$out\" | grep -q \"panicked at\" && echo \"$out\" | grep -q \"compared against both\""
     },
     {
       "check": "Making the duress response differ from the confirmation by one byte makes the byte-identity test fail with its own assertion, not with a compile error. The mutation is an adversarial one: a difference small enough to look like a harmless wording change, not an obviously different status",
-      "verify": "b=$(mktemp) && cp crates/server/src/check_in_routes.rs \"$b\" && python3 -c \"p='crates/server/src/check_in_routes.rs';s=open(p).read();assert 'your check-in is recorded' in s,'mutation did not apply: your check-in is recorded is not in crates/server/src/check_in_routes.rs';m=s.replace('your check-in is recorded','your check-in is recorded.',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test check_in a_duress_code_answers_byte_identically_to_a_confirmation -- --exact 2>&1); }; cp \"$b\" crates/server/src/check_in_routes.rs; echo \"$out\" | grep -q \"panicked at\" && echo \"$out\" | grep -q \"byte-identical\""
+      "verify": "b=$(mktemp) && cp crates/server/src/check_in_routes.rs \"$b\" && python3 -c \"p='crates/server/src/check_in_routes.rs';s=open(p).read();assert 'your check-in is recorded' in s,'mutation did not apply: your check-in is recorded is not in crates/server/src/check_in_routes.rs';m=s.replace('your check-in is recorded','your check-in is recorded.',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-server --test check_in a_duress_code_answers_byte_identically_to_a_confirmation -- --exact 2>&1); }; cp \"$b\" crates/server/src/check_in_routes.rs; echo \"$out\" | grep -q \"panicked at\" && echo \"$out\" | grep -q \"byte-identical\""
     },
     {
       "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
@@ -156,6 +156,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Ids renumbered on the owner's decision (2026-11-07) so they do not collide with the unmerged branch harness-unblock: T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. Every field of this task was updated; earlier log entries are kept as written and must be read through that map. An old T-075, T-077, Q-042 or Q-043 in them means the design and check-in work, never harness-unblock's tasks or questions."
+    },
+    {
+      "ts": "2026-12-28T10:08:28Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ],
   "design": {

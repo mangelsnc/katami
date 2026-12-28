@@ -24,31 +24,31 @@
   "dod": [
     {
       "check": "k shares given as the compact JSON serde_json::to_string writes for them (what encode_share hands out), with surrounding whitespace, recover every document through recovery::unlock",
-      "verify": "docker compose run --rm dev cargo test -p eternia-core --test recovery k_json_inputs_recover_every_document -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-core --test recovery k_json_inputs_recover_every_document -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
-      "check": "For every share of a split, share_from_text of its compact JSON and share_from_text of its ETERNIA-SHARE-1: line both return a Share equal to the original",
-      "verify": "docker compose run --rm dev cargo test -p eternia-core --test recovery share_json_and_text_forms_decode_identically -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "check": "For every share of a split, share_from_text of its compact JSON and share_from_text of its KATAMI-SHARE-1: line both return a Share equal to the original",
+      "verify": "docker compose run --rm dev cargo test -p katami-core --test recovery share_json_and_text_forms_decode_identically -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "k distinct shares, some as JSON and some as text lines, in shuffled order, recover every document",
-      "verify": "docker compose run --rm dev cargo test -p eternia-core --test recovery k_inputs_mixing_forms_recover_every_document -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-core --test recovery k_inputs_mixing_forms_recover_every_document -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "One share entered once as JSON and once as its text line counts once: k-1 distinct shares with one of them repeated in the other form fail with UnlockFailed, while the same inputs plus the k-th share as JSON recover every document",
-      "verify": "docker compose run --rm dev cargo test -p eternia-core --test recovery one_share_in_both_forms_counts_once -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-core --test recovery one_share_in_both_forms_counts_once -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "JSON that is not a share is not read as one: {}, [], null, a share's text line wrapped as a JSON string, a share's JSON truncated by one character and a share's JSON without its data field are each rejected by share_from_text, while the same share's complete JSON in the same test is accepted",
-      "verify": "docker compose run --rm dev cargo test -p eternia-core --test recovery json_decoder_rejects_anything_but_a_share -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-core --test recovery json_decoder_rejects_anything_but_a_share -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Criterion 1's test dies when share_from_text refuses JSON: inserting an early Err for any input starting with '{' makes k_json_inputs_recover_every_document fail with its own assertion, whose panic is located in crates/core/tests/recovery.rs (not a build script or another file)",
-      "verify": "b=$(mktemp) && cp crates/core/src/recovery.rs \"$b\" && python3 -c \"p='crates/core/src/recovery.rs';s=open(p).read();t='pub fn share_from_text(text: &str) -> Result<Share> {';assert s.count(t)==1,'mutation target not found: re-point this criterion';m=s.replace(t,t+\\\" if text.trim_start().starts_with('{') { return Err(Error::Format(String::new())); }\\\",1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-core --test recovery k_json_inputs_recover_every_document -- --exact 2>&1); rc=$?; cp \"$b\" crates/core/src/recovery.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -Eq 'panicked at [^ ]*tests/recovery\\.rs:'; }"
+      "verify": "b=$(mktemp) && cp crates/core/src/recovery.rs \"$b\" && python3 -c \"p='crates/core/src/recovery.rs';s=open(p).read();t='pub fn share_from_text(text: &str) -> Result<Share> {';assert s.count(t)==1,'mutation target not found: re-point this criterion';m=s.replace(t,t+\\\" if text.trim_start().starts_with('{') { return Err(Error::Format(String::new())); }\\\",1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-core --test recovery k_json_inputs_recover_every_document -- --exact 2>&1); rc=$?; cp \"$b\" crates/core/src/recovery.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -Eq 'panicked at [^ ]*tests/recovery\\.rs:'; }"
     },
     {
       "check": "The server no longer translates shares itself: with the same early Err for JSON inserted in the core's share_from_text, T-098's unlock_with_k_inputs_returns_zip_of_every_document, which posts the shares as the owner's vault creation returns them, fails. While a server-side bridge remains, the test passes under the mutation and this criterion fails. The panic must be located in crates/server/tests/unlock.rs, so a panicking build script (crates/server/build.rs when web/dist is missing) does not satisfy it",
-      "verify": "b=$(mktemp) && cp crates/core/src/recovery.rs \"$b\" && python3 -c \"p='crates/core/src/recovery.rs';s=open(p).read();t='pub fn share_from_text(text: &str) -> Result<Share> {';assert s.count(t)==1,'mutation target not found: re-point this criterion';m=s.replace(t,t+\\\" if text.trim_start().starts_with('{') { return Err(Error::Format(String::new())); }\\\",1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_with_k_inputs_returns_zip_of_every_document -- --exact 2>&1); rc=$?; cp \"$b\" crates/core/src/recovery.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -Eq 'panicked at [^ ]*tests/unlock\\.rs:'; }"
+      "verify": "b=$(mktemp) && cp crates/core/src/recovery.rs \"$b\" && python3 -c \"p='crates/core/src/recovery.rs';s=open(p).read();t='pub fn share_from_text(text: &str) -> Result<Share> {';assert s.count(t)==1,'mutation target not found: re-point this criterion';m=s.replace(t,t+\\\" if text.trim_start().starts_with('{') { return Err(Error::Format(String::new())); }\\\",1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-server --test unlock unlock_with_k_inputs_returns_zip_of_every_document -- --exact 2>&1); rc=$?; cp \"$b\" crates/core/src/recovery.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -Eq 'panicked at [^ ]*tests/unlock\\.rs:'; }"
     },
     {
       "check": "The accepted survivor for UnlockFailed's Display impl in docs/mutants-accepted.txt still points inside that impl in crates/core/src/recovery.rs, so the baseline does not drift when share_from_text grows",
@@ -56,7 +56,7 @@
     },
     {
       "check": "T-098's log guard still discriminates after the bridge goes: a debug event printing the parsed request's inputs, inserted in unlock_vault before the body is parsed for the unlock, makes unlock_inputs_never_reach_the_log fail with its own assertion 'the log carries a share in its text form', not a compile error or a build-script panic. Replaces T-098 criterion 9, whose mutation target 'unlock(&bundle, &inputs).ok()' this task removes",
-      "verify": "b=$(mktemp) && cp crates/server/src/unlock_routes.rs \"$b\" && python3 -c \"p='crates/server/src/unlock_routes.rs';s=open(p).read();t='let opened = serde_json::from_slice::<UnlockRequest>(&body)';assert s.count(t)==1,'mutation target not found in unlock_vault: re-point this criterion';m=s.replace(t,'if let Ok(r) = serde_json::from_slice::<UnlockRequest>(&body) { tracing::debug!(\\\"inputs {:?}\\\", r.inputs); } '+t,1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test unlock unlock_inputs_never_reach_the_log -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/unlock_routes.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'the log carries a share in its text form'; }"
+      "verify": "b=$(mktemp) && cp crates/server/src/unlock_routes.rs \"$b\" && python3 -c \"p='crates/server/src/unlock_routes.rs';s=open(p).read();t='let opened = serde_json::from_slice::<UnlockRequest>(&body)';assert s.count(t)==1,'mutation target not found in unlock_vault: re-point this criterion';m=s.replace(t,'if let Ok(r) = serde_json::from_slice::<UnlockRequest>(&body) { tracing::debug!(\\\"inputs {:?}\\\", r.inputs); } '+t,1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-server --test unlock unlock_inputs_never_reach_the_log -- --exact 2>&1); rc=$?; cp \"$b\" crates/server/src/unlock_routes.rs; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'the log carries a share in its text form'; }"
     },
     {
       "check": "Format, lint, Rust and frontend tests, harness and task schema still green",
@@ -69,7 +69,7 @@
       "expect": "10 pass, 0 fail, 0 manual. Criteria 6, 7 and 9 edit a source file temporarily and restore it: git status shows crates/core/src/recovery.rs and crates/server/src/unlock_routes.rs unchanged afterwards"
     },
     {
-      "step": "docker compose run --rm dev cargo test -p eternia-core --test recovery",
+      "step": "docker compose run --rm dev cargo test -p katami-core --test recovery",
       "expect": "every test passes, including the five new ones named in the DoD"
     },
     {
@@ -123,6 +123,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Verifier finding of 2026-11-27 on criterion 4 considered and not taken up: the first assertion of one_share_in_both_forms_counts_once (k-1 inputs fail) would hold even without cross-form deduplication, but the second (adding a k-th distinct share opens the vault) dies when a repeat is not dropped, so the criterion is not decorative; tightening a redundant assertion is not worth a task."
+    },
+    {
+      "ts": "2026-12-28T10:08:36Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

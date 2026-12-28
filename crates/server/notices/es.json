@@ -1,6 +1,6 @@
 {
-  "subject": "Eternia: hay una caja fuerte lista para que la abras",
+  "subject": "Katami: hay una bóveda lista para que la abras",
   "greeting": "Hola {heir}:",
-  "body": "La persona propietaria de Eternia creó una caja fuerte llamada «{vault}» y te nombró como una de las personas que pueden abrirla cuando ella ya no esté. La instancia lleva sin recibir noticias suyas el tiempo que ella misma configuró, así que ese momento ha llegado.\n\nAbre esta página para continuar:\n\n{link}\n\nLa página por sí sola no abre nada. Tú y el resto de personas nombradas tenéis que introducir vuestras piezas de la llave a la vez, en esa misma página y de una sola vez. Tu pieza te la entregaron cuando se creó la caja fuerte; nadie más tiene una copia y este mensaje no la contiene.\n\nSi ya no conservas tu pieza, dilo al resto: puede que con las piezas que queden siga siendo suficiente.",
-  "closing": "Este mensaje lo ha enviado la instancia de Eternia de su propietario. Nadie lo ha leído por el camino."
+  "body": "La persona propietaria de Katami creó una bóveda llamada «{vault}» y te nombró como una de las personas que pueden abrirla cuando ella ya no esté. La instancia lleva sin recibir noticias suyas el tiempo que ella misma configuró, así que ese momento ha llegado.\n\nAbre esta página para continuar:\n\n{link}\n\nLa página por sí sola no abre nada. Tú y el resto de personas nombradas tienen que introducir sus piezas de la llave a la vez, en esa misma página y de una sola vez. Tu pieza te la entregaron cuando se creó la bóveda; nadie más tiene una copia y este mensaje no la contiene.\n\nSi ya no conservas tu pieza, dilo al resto: puede que con las piezas que queden siga siendo suficiente.",
+  "closing": "Este mensaje lo ha enviado la instancia de Katami de su propietario. Nadie lo ha leído por el camino."
 }

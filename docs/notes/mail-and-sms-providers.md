@@ -17,7 +17,7 @@ proof of a legitimate claim to the name — a registered trademark, trade name,
 Commercial Registry entry or domain — and takes up to a month. A provider may
 not fill in the holder's details for the sender.
 
-**Numeric senders are outside the regulation.** That exemption is why Eternia
+**Numeric senders are outside the regulation.** That exemption is why Katami
 can send SMS at all without a month of paperwork, and ADR 0023 §6 records it as
 a decision.
 
@@ -94,7 +94,7 @@ a third, and one real gap.
 **Resend's region selection is routing, not residency.** Their own documentation
 states that selecting `eu-west-1` dispatches from Ireland while "all account
 data, including email metadata, logs, and API records, is stored in the United
-States regardless of the sending region". For Eternia the metadata *is* the
+States regardless of the sending region". For Katami the metadata *is* the
 sensitive part: who the heirs are, and when the activation mail went out.
 
 * <https://resend.com/docs/dashboard/domains/regions>

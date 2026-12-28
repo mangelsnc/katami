@@ -1293,6 +1293,65 @@ def test_an_id_deleted_before_the_merge_base_and_taken_again_is_reported():
     )
 
 
+def verify_fixture(tree: Path, manual: dict) -> str:
+    """Runs `cmd_verify` on a task with one passing and one manual criterion."""
+    write_task(
+        tree,
+        "review",
+        {
+            "id": "T-995",
+            "title": "Verify fixture",
+            "why": "fixture",
+            "scope": {"in": ["fixture"], "out": []},
+            "dod": [
+                {"check": "always passes", "verify": "true"},
+                dict(manual, check="the owner judges it", verify="manual"),
+            ],
+            "manual_check": [{"step": "make board", "expect": "T-995 listed"}],
+            "log": [],
+        },
+    )
+    output = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(output):
+            tasks.cmd_verify("T-995", tree)
+    except SystemExit:
+        pass
+    return output.getvalue()
+
+
+def test_verify_shows_a_resolved_manual_criterion_as_resolved():
+    resolved_by = {
+        "who": "owner",
+        "ts": "2026-11-28T13:31:15Z",
+        "why": "read the passage and agreed",
+    }
+    with fixture_tree() as tree:
+        out = verify_fixture(tree, {"resolved_by": resolved_by})
+    lines = out.splitlines()
+    check(
+        "verify shows a resolved manual criterion as resolved by the owner",
+        "MANUAL - resolved by owner at 2026-11-28T13:31:15Z" in out
+        and "  1 pass \u00b7 0 fail \u00b7 0 manual \u00b7 1 resolved by the owner" in lines
+        and "requires human judgement" not in out
+        and "Awaiting human judgement" not in out,
+        out.strip()[-300:],
+    )
+
+
+def test_verify_still_shows_an_unresolved_manual_criterion_as_awaiting():
+    with fixture_tree() as tree:
+        out = verify_fixture(tree, {})
+    lines = out.splitlines()
+    check(
+        "verify still shows an unresolved manual criterion as awaiting the owner",
+        "MANUAL - requires human judgement" in out
+        and "  1 pass \u00b7 0 fail \u00b7 1 manual" in lines
+        and "Awaiting human judgement:" in out,
+        out.strip()[-300:],
+    )
+
+
 def test_only_the_live_tree_test_reads_the_live_tree():
     reaching = _functions_reaching_the_live_tree(Path(__file__).resolve())
     check(
@@ -1375,6 +1434,10 @@ if __name__ == "__main__":
     test_a_copied_task_whose_content_a_merge_produced_is_not_reported()
     test_a_task_copied_in_backlog_and_moved_on_main_is_not_reported()
     test_an_id_deleted_before_the_merge_base_and_taken_again_is_reported()
+
+    print("\nVerify output")
+    test_verify_shows_a_resolved_manual_criterion_as_resolved()
+    test_verify_still_shows_an_unresolved_manual_criterion_as_awaiting()
 
     print("\nFixture isolation")
     test_concurrent_validation_does_not_interfere()

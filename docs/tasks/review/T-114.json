@@ -1,0 +1,146 @@
+{
+  "id": "T-114",
+  "title": "Make each key field on the unlock page a box that shows the whole key, and let the core read a share broken across lines",
+  "why": "A key is one line of 300 or more characters. Even once T-110 makes the field fill its column, a single line shows about 45 of them, so an heir cannot see that the whole key was pasted. Q-060 was answered on 2026-11-28: the field becomes a multi-line box that wraps and shows the whole key, a deliberate departure from the heir-pages boards, which draw single-line inputs. A box brings one consequence the single line did not have. A single-line input never holds a line break (HTML value sanitization strips them, and browsers strip or replace them on paste), so a key that an email client or a printout broke across lines has so far reached the server without its breaks. A box keeps them, and the core then refuses the input: share_from_text refuses a text-form share with whitespace inside its body, and serde_json refuses a raw line break inside a JSON string. One broken key would make an unlock fail, opaquely, that succeeds today. The fix belongs in the core, not the page: T-034's rule that the page sends each input exactly as entered and gives no per-input feedback stays as it is, and the share format is owned by the engine (Q-057). share_from_text removes every carriage return and line feed before reading either form; spaces and tabs inside a share stay refused. The server passes inputs to the core untouched (unlock_routes.rs unlock_vault), so it needs no change and no criterion of its own. No accepted ADR changes: ADR 0015's Unlock section judges each input on its own and fails opaquely, and neither changes.",
+  "scope": {
+    "in": [
+      "crates/core/src/recovery.rs: share_from_text removes every '\\r' and '\\n' from its input before trimming it and reading either form, through a private `fn without_line_breaks(text: &str) -> String`, called exactly once and written as `without_line_breaks(text)` (criterion 2 mutates that call). Any other whitespace inside a share is still refused as today. The rustdoc of share_to_text and share_from_text says what is removed and no longer claims a break is never absorbed (ADR 0011)",
+      "Core test a_share_broken_across_lines_is_read in crates/core/tests/recovery.rs, on a vault of five heirs with threshold 3: the JSON form of one share with '\\n' inserted every 37 characters and one '\\r\\n' inserted inside its data value, and the text form of two others with '\\n' every 40 characters and one '\\r\\n' inside the body. It asserts first, with the message 'a share broken across lines was not read', that share_from_text of each broken input equals the original share; then that unlock over the three broken inputs returns documents()",
+      "web/src/components/UnlockPage.vue: each key field is the design system's multi-line box, one self-closing `<textarea ... />` with the classes et-input et-input--mono, keeping its id, dropping type=\"text\", v-model, autocomplete off, autocapitalize off, autocorrect off, spellcheck false and data-testid unlock-input. The string `<textarea` occurs once in the file and `</textarea>` not at all (criterion 4 turns it back into an input). Its height comes from the bundle's textarea.et-input rule; any adjustment is a class in web/src/style.css written with tokens only, and web/src/design/bundle.css is not edited (ADR 0026)",
+      "Frontend test unlock_key_fields_are_boxes_that_wrap in web/src/unlock-page.test.ts: in the form state, every element with data-testid unlock-input is a TEXTAREA carrying et-input and et-input--mono, and the form holds no input element",
+      "Frontend test unlock_page_sends_line_breaks_as_entered in the same file: SHARE_LINE with '\\n' inserted at two places and SHARE_JSON with one '\\n' inserted, filled into the first two boxes, reach the POST body byte-identical, line breaks included"
+    ],
+    "out": [
+      "Removing line breaks, trimming, counting characters or judging a key's form on the page: T-034's rule (each input sent as entered, no per-input feedback) stands, and the core is where a share is read (Q-057)",
+      "Removing spaces or tabs inside a share",
+      "Submitting from inside a box with Enter, or any keyboard shortcut: in a box Enter inserts a line break, which the core removes",
+      "The fields' width: T-110",
+      "A placeholder: ADR 0026 row 11 and T-034",
+      "Any change to the server or to the unlock endpoint's contract"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The core reads a share broken across lines, in either form, as the same share, and an unlock from three such inputs opens the vault",
+      "verify": "make test-offline A='-p katami-core --test recovery a_share_broken_across_lines_is_read -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "The core test dies if the line breaks are no longer removed: with without_line_breaks(text) replaced by text.to_string(), it fails on its own message; the file is restored and its backup removed whatever the outcome",
+      "verify": "b=$(mktemp) && trap 'rm -f \"$b\"' EXIT && cp crates/core/src/recovery.rs \"$b\" && python3 -c \"p='crates/core/src/recovery.rs';s=open(p).read();t='without_line_breaks(text)';assert s.count(t)==1,'the call is not written as without_line_breaks(text) exactly once: see scope.in';m=s.replace(t,'text.to_string()',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(make test-offline A='-p katami-core --test recovery a_share_broken_across_lines_is_read -- --exact' 2>&1); cp \"$b\" crates/core/src/recovery.rs; printf '%s' \"$out\" | grep -q 'a share broken across lines was not read' && printf '%s' \"$out\" | grep -q 'test result: FAILED. 0 passed; 1 failed'; }"
+    },
+    {
+      "check": "The tolerance is limited to line breaks: a text-form share with a space inside is still refused, and text_decoder_rejects_anything_else still passes",
+      "verify": "make test-offline A='-p katami-core --test recovery text_decoder_rejects_anything_else -- --exact' 2>&1 | grep -q 'test result: ok. 1 passed'"
+    },
+    {
+      "check": "Every key field is a design-system multi-line box, and no single-line input is left in the form",
+      "verify": "make web-test-one T=unlock_key_fields_are_boxes_that_wrap"
+    },
+    {
+      "check": "The box test dies if the field goes back to a single line: with <textarea replaced by <input in UnlockPage.vue, it fails; the file is restored and its backup removed whatever the outcome",
+      "verify": "b=$(mktemp) && trap 'rm -f \"$b\"' EXIT && cp web/src/components/UnlockPage.vue \"$b\" && python3 -c \"p='web/src/components/UnlockPage.vue';s=open(p).read();t='<textarea';assert s.count(t)==1,'the key field is not one <textarea element: see scope.in';assert '</textarea>' not in s,'the textarea is not self-closing: see scope.in';m=s.replace(t,'<input',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(make web-test-one T=unlock_key_fields_are_boxes_that_wrap 2>&1); rc=$?; cp \"$b\" web/src/components/UnlockPage.vue; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'test(s) failed'; }"
+    },
+    {
+      "check": "The page sends a key with line breaks in it exactly as entered, breaks included",
+      "verify": "make web-test-one T=unlock_page_sends_line_breaks_as_entered"
+    },
+    {
+      "check": "The line-break test dies if the page strips line breaks before sending: with the submit sending each entry with its line feeds removed, it fails; the file is restored and its backup removed whatever the outcome",
+      "verify": "b=$(mktemp) && trap 'rm -f \"$b\"' EXIT && cp web/src/components/UnlockPage.vue \"$b\" && python3 -c \"p='web/src/components/UnlockPage.vue';s=open(p).read();t='unlockVault(props.vault, entries.value)';assert s.count(t)==1,'mutation target not found in UnlockPage.vue: re-point this criterion';m=s.replace(t,'unlockVault(props.vault, entries.value.map((entry) => entry.split(String.fromCharCode(10)).join(String())))',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(make web-test-one T=unlock_page_sends_line_breaks_as_entered 2>&1); rc=$?; cp \"$b\" web/src/components/UnlockPage.vue; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'test(s) failed'; }"
+    },
+    {
+      "check": "The boxes give no per-input feedback, as T-034 requires: unlock_page_gives_no_per_input_feedback still passes",
+      "verify": "make web-test-one T=unlock_page_gives_no_per_input_feedback"
+    },
+    {
+      "check": "Manual (owner): in a browser at 1280px and at a phone width, light and dark, open an heir's unlock page and paste a whole key into a box, once as the content of a downloaded share .json file and once as a KATAMI-SHARE-1: line. Judge whether the whole key is visible without scrolling inside the box, whether the boxes still look like part of the heir pages (heir-pages/Main.dc.html and Unlock-es-phone.dc.html, version 1794044284-eb8e) although they are taller than the lines drawn there, and whether a page with three boxes is still comfortable on a phone",
+      "verify": "manual"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness, language check, design tokens and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make verify T=T-114",
+      "expect": "before the work: criteria 1, 2 and 4 to 7 fail, 3 and 8 pass. After: 9 pass, 1 manual, and recovery.rs and UnlockPage.vue unchanged by criteria 2, 5 and 7, with no backup of either left in /tmp (ls /tmp/tmp.* shows nothing new)"
+    },
+    {
+      "step": "Open an heir's unlock link after activation, paste a key copied from an email in which it was wrapped across lines, together with enough other keys, and submit",
+      "expect": "the boxes show each whole key, wrapped; the vault opens and documents.zip downloads, as it would with the key on one line"
+    }
+  ],
+  "depends_on": [
+    "T-110"
+  ],
+  "adr": [
+    "0015",
+    "0017",
+    "0020",
+    "0021",
+    "0026"
+  ],
+  "design": {
+    "boards": [
+      "heir-pages/Main.dc.html",
+      "heir-pages/Unlock-es-phone.dc.html"
+    ],
+    "tokens": [
+      "space-3",
+      "space-4"
+    ],
+    "gaps": [
+      {
+        "what": "The boards draw each key field as a single line; the multi-line box is the owner's departure from them",
+        "question": "Q-060"
+      }
+    ]
+  },
+  "estimate_h": 3,
+  "notes": "Applies Q-060 (answered 2026-11-28). Depends on T-110 because both edit UnlockPage.vue and unlock-page.test.ts, and a box inside the shrunken form T-110 fixes would be as narrow as the line. Re-checked on 2026-11-29 after T-110: share_from_text trims and then refuses a text-form body with any whitespace (recovery.rs line 47); the JSON branch hands the trimmed text to serde_json, which accepts line breaks between tokens and refuses them inside a string; the submit calls unlockVault(props.vault, entries.value) once (UnlockPage.vue line 48), which criterion 7 mutates; the key field is still one self-closing <input ... type=\"text\" /> (UnlockPage.vue line 136), inside the form that T-110 gave its own class unlock-form (style.css line 209); the bundle styles textarea.et-input (bundle.css line 35, min-height 180px). T-110's test unlock_key_fields_span_the_column checks every unlock-input carries et-input, which a textarea satisfies, so it stays green and is not this task's to change. The textarea drops type=\"text\", which a textarea does not take. Criterion 5's mutation needs the textarea self-closing so that turning it into an input still compiles; a compile failure would read as 'no test matched', not 'test(s) failed', and fail the criterion loudly rather than pass it. The core change falls under ADR 0020: make mutants-gate is run on its own cadence, not by this task, and criterion 2 is the hand-written mutation for the new path. Criteria 3 and 8 pass before the work: they guard limits the change must keep (spaces stay refused; no per-input feedback), not the change itself. Concurrency: touches crates/core/src/recovery.rs, crates/core/tests/recovery.rs and web/; not beside T-110 (its dependency) or any task editing unlock-page.test.ts. Mutation criteria 2, 5 and 7 back the file up with mktemp and remove the backup through an EXIT trap, so no run of make verify leaves a copy in /tmp.",
+  "log": [
+    {
+      "ts": "2026-11-28T19:07:15Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Q-060 answered 2026-11-28: the unlock page's key field becomes a box that shows the whole key. The line breaks a box keeps are removed by the core's share_from_text, so T-034's rule that the page sends inputs as entered stands. In backlog until T-110 is done."
+    },
+    {
+      "ts": "2026-11-29T11:21:56Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Re-read against the code after T-110 (done 2026-11-29): the DoD still holds. The key field is still one self-closing input inside the form T-110 gave its own class unlock-form; share_from_text and the submit call are as the notes say; T-110's test checks et-input, which a textarea keeps. Amended: scope.in has the textarea drop type=\"text\"; mutation criteria 2, 5 and 7 now remove their mktemp backup through an EXIT trap on every path, so make verify leaves nothing in /tmp; manual_check says so. make verify before the work: 1, 2 and 4 to 7 fail, 3, 8 and 10 pass, 9 manual, as expected."
+    },
+    {
+      "ts": "2026-11-29T11:21:56Z",
+      "agent": "planner",
+      "action": "readied",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-29T11:22:19Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-29T11:42:17Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "Core: share_from_text removes every CR and LF through without_line_breaks(text) before trimming and reading either form; spaces and tabs inside a share stay refused; rustdoc of share_to_text and share_from_text updated. Test a_share_broken_across_lines_is_read in crates/core/tests/recovery.rs. Page: each key field is one self-closing textarea with et-input et-input--mono plus a style.css class unlock-key (overflow-wrap: anywhere, field-sizing: content, no lengths); bundle.css untouched. Tests unlock_key_fields_are_boxes_that_wrap and unlock_page_sends_line_breaks_as_entered. make verify: 9 pass, 0 fail, 1 manual (criterion 9, the owner's); no new /tmp/tmp.* files after the run. Not done: the manual criterion; I did not look at the page in a browser. field-sizing: content grows the box to the key in Chromium and recent Safari; Firefox does not support it yet and falls back to the bundle's 180px min-height, so on a phone a long JSON key may scroll inside the box there -- relevant to the owner's judgement on criterion 9."
+    },
+    {
+      "ts": "2026-11-29T11:52:21Z",
+      "agent": "verifier",
+      "action": "note",
+      "note": "Verified e4710d8. make verify T=T-114: 9 pass, 0 fail, 1 manual (criterion 9, the owner's, left open per ADR 0014; not passed). make check green (criterion 10). DoD identical to the planner's version at 66da789. No new /tmp/tmp.* after the run (diff of listings before and after empty); tree clean. Own probes in a scratch worktree, each fails as it should: filtering all whitespace in without_line_breaks makes text_decoder_rejects_anything_else fail on the space-inside case (criterion 3 not decorative); removing only LF and keeping CR makes a_share_broken_across_lines_is_read fail with its message; dropping et-input--mono from the textarea makes unlock_key_fields_are_boxes_that_wrap fail. Scope: only recovery.rs, tests/recovery.rs, UnlockPage.vue, style.css, unlock-page.test.ts; bundle.css and the server untouched. Observation for the owner on criterion 9: .unlock-key relies on field-sizing: content to show the whole key; where unsupported the box stays at the bundle's 180px min-height and a long JSON key scrolls inside it. Task stays in review."
+    },
+    {
+      "ts": "2026-12-28T10:08:38Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
+    }
+  ]
+}

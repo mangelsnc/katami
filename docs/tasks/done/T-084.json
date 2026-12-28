@@ -76,7 +76,7 @@
       "verify": "python3 -c \"import json;d=sorted(json.load(open('web/package.json'))['dependencies']);assert d==['vue','vue-i18n'],d\""
     },
     {
-      "check": "Owner's judgement, on a running instance in both languages: (a) a person who has never seen Eternia understands from the page alone that opening it did nothing and they must press the button; (b) after pressing, the confirmed message reads as finished, with nothing left to do; (c) the spent message tells them what to do next (newest message, or sign in) without sounding like an error on their side; (d) the Spanish copy reads as natural Spanish, not a translation. Because only a 410 now shows the spent message, (c) also covers checkIn.unchecked, which an instance with no [pipeline] shows at /check-in/anything: it must not tell the owner the link is dead, and pressing the button must read as the obvious next step.",
+      "check": "Owner's judgement, on a running instance in both languages: (a) a person who has never seen Katami understands from the page alone that opening it did nothing and they must press the button; (b) after pressing, the confirmed message reads as finished, with nothing left to do; (c) the spent message tells them what to do next (newest message, or sign in) without sounding like an error on their side; (d) the Spanish copy reads as natural Spanish, not a translation. Because only a 410 now shows the spent message, (c) also covers checkIn.unchecked, which an instance with no [pipeline] shows at /check-in/anything: it must not tell the owner the link is dead, and pressing the button must read as the obvious next step.",
       "verify": "manual",
       "resolved_by": {
         "who": "owner",
@@ -294,6 +294,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:08:34Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

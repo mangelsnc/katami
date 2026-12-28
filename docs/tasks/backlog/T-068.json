@@ -20,19 +20,19 @@
   "dod": [
     {
       "check": "The state endpoint reports the pipeline as frozen with the instant the freeze ends, under a pinned clock, once a duress signal has been recorded",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in state_reports_a_freeze_and_when_it_ends -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in state_reports_a_freeze_and_when_it_ends -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The state endpoint reports no freeze when none was signalled, so an ordinary cycle does not render the panel",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in no_freeze_is_reported_for_an_ordinary_cycle -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in no_freeze_is_reported_for_an_ordinary_cycle -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The state endpoint requires a session: without one it answers as it does for any unauthenticated owner request, so whoever holds the owner's phone cannot read that a duress signal was given",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in the_freeze_state_needs_a_session -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in the_freeze_state_needs_a_session -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The state endpoint reports a freeze and a final grace as distinct states and never both at once: a duress signal during the final grace clears it, so the two can never be reported together",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in a_freeze_and_a_final_grace_are_never_reported_together -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in a_freeze_and_a_final_grace_are_never_reported_together -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The panel renders when the state says the pipeline is frozen, and does not render otherwise",
@@ -124,6 +124,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Ids renumbered on the owner's decision (2026-11-07) so they do not collide with the unmerged branch harness-unblock: T-075..T-083 became T-084..T-092 and Q-042..Q-049 became Q-044..Q-051. Every field of this task was updated; earlier log entries are kept as written and must be read through that map. An old T-075, T-077, Q-042 or Q-043 in them means the design and check-in work, never harness-unblock's tasks or questions."
+    },
+    {
+      "ts": "2026-12-28T10:08:29Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ],
   "design": {

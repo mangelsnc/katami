@@ -1,4 +1,4 @@
-# Eternia
+# Katami
 
 **Threshold social recovery**: split a secret among people you trust so that no
 single one of them can read it, and a large enough group can recover it. It is
@@ -11,11 +11,10 @@ superseded and no longer describes the direction of the project.
 
 Entry for **#cryptograFREE** (RootedCON).
 
-The repository lives at `Workspace/cryptografree/eternia`, alongside other
-entries for the same contest. It is self-contained: the ADRs under `docs/adr/`
-are the decision record, and `docs/guia-usuario.html` and
-`docs/documentacion-tecnica.html` describe what exists and what is only
-designed.
+The repository lives at https://github.com/mangelsnc/katami. It is
+self-contained: the ADRs under `docs/adr/` are the decision record, and
+`docs/guia-usuario.html` and `docs/documentacion-tecnica.html` describe what
+exists and what is only designed.
 
 ## Two deadlines, two different deliverables
 
@@ -151,7 +150,7 @@ twice, once on a compiled test binary written mid-run and once on a harness
 fixture that lives in the live task tree.
 
 ```sh
-make worktree N=adr-fix        # ../eternia-adr-fix, branch adr-fix
+make worktree N=adr-fix        # ../katami-adr-fix, branch adr-fix
 make worktree-list
 make worktree-clean N=adr-fix  # after merging
 ```

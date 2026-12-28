@@ -292,22 +292,27 @@ def cmd_show(task_id: str):
     print()
 
 
-def cmd_verify(task_id: str):
+def cmd_verify(task_id: str, tasks_dir: Path = None):
     """Runs the DoD verify commands. Does not change state: that is the verifier's job."""
-    path, _ = find(task_id)
+    path, _ = find(task_id, tasks_dir)
     t = load(path)
     dod = t.get("dod", [])
     if not dod:
         die(f"{task_id} has no DoD: nothing to verify")
 
-    failed, manual = [], []
+    failed, manual, resolved = [], [], []
     for i, c in enumerate(dod, 1):
         check = c.get("check", "?")
         verify = c.get("verify", "")
         print(f"\n─── {i}/{len(dod)}  {check}")
         if verify == "manual" or not verify:
-            print("    MANUAL - requires human judgement")
-            manual.append(check)
+            by = c.get("resolved_by")
+            if by:
+                print(f"    MANUAL - resolved by {by.get('who', '?')} at {by.get('ts', '?')}")
+                resolved.append(check)
+            else:
+                print("    MANUAL - requires human judgement")
+                manual.append(check)
             continue
         print(f"    $ {verify}")
         r = subprocess.run(verify, shell=True, cwd=ROOT)
@@ -318,7 +323,11 @@ def cmd_verify(task_id: str):
             failed.append(check)
 
     print("\n" + "─" * 60)
-    print(f"  {len(dod) - len(failed) - len(manual)} pass \u00b7 {len(failed)} fail \u00b7 {len(manual)} manual")
+    passed = len(dod) - len(failed) - len(manual) - len(resolved)
+    summary = f"  {passed} pass \u00b7 {len(failed)} fail \u00b7 {len(manual)} manual"
+    if resolved:
+        summary += f" \u00b7 {len(resolved)} resolved by the owner"
+    print(summary)
     if failed:
         print("\n  Failing:")
         for c in failed:

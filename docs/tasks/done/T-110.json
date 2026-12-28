@@ -1,0 +1,105 @@
+{
+  "id": "T-110",
+  "title": "Make the unlock page's key fields as wide as the column they sit in",
+  "why": "On the heirs' unlock page the key fields render about 254px wide (x 513-767 at a 1280px viewport) inside a text column about twice that. A key is a single line of 300 or more characters, so an heir sees about fifteen of them and cannot tell whether they pasted all of it. Checked on 2026-11-28: the form in web/src/components/UnlockPage.vue carries the class et-unlock, the page column's own class from the pinned design system bundle (max-width size-page-narrow, margin 0 auto, display grid), while it sits inside the section that already carries it. A grid item with auto inline margins is sized to its content, so the form shrinks to the intrinsic width of an input (about twenty characters) instead of filling the column; .et-input itself is width: 100% of that shrunken form. This is a layout bug, not a design choice: the owner confirmed the page against the heir-pages boards (T-034 criterion 7), whose fields are drawn as design-system inputs, which fill their column. Q-060 was answered on 2026-11-28: the field becomes a multi-line box that shows the whole key. That is T-114, which builds on this fix: a box inside the shrunken form would be just as narrow.",
+  "scope": {
+    "in": [
+      "The unlock form in UnlockPage.vue stops carrying the class et-unlock; any spacing it needs (the gap var(--space-5) it had) comes from a class of its own in web/src/style.css written with tokens only. web/src/design/bundle.css is pinned and not edited (ADR 0026)",
+      "Frontend test unlock_key_fields_span_the_column in web/src/unlock-page.test.ts: in the form state, the element with data-testid unlock-form does not have the class et-unlock, no .et-unlock element is inside another .et-unlock, and every unlock-input carries et-input"
+    ],
+    "out": [
+      "Changing the key field into a multi-line box: T-114 (Q-060, answered 2026-11-28). A character count or completeness hint stays out everywhere: it would contradict T-034's rule that the page gives no per-input feedback and sends each input as entered",
+      "Any other state of the page (closed, failed, opened)",
+      "A browser-based layout test in the toolchain: jsdom computes no widths, so the rendered width is the owner's to see (criterion 3)"
+    ]
+  },
+  "dod": [
+    {
+      "check": "The form no longer nests the page column's class inside itself, which is what shrank it, and every key field is a design-system input",
+      "verify": "make web-test-one T=unlock_key_fields_span_the_column"
+    },
+    {
+      "check": "The test dies if the form carries et-unlock again: with :class=\"'et-unlock'\" added to the form, it fails",
+      "verify": "b=$(mktemp) && cp web/src/components/UnlockPage.vue \"$b\" && python3 -c \"p='web/src/components/UnlockPage.vue';s=open(p).read();t='data-testid=\\\\\\\"unlock-form\\\\\\\"';assert s.count(t)==1,'mutation target not found in UnlockPage.vue: re-point this criterion';m=s.replace(t,t+' :class=\\\\\\\"'+chr(39)+'et-unlock'+chr(39)+'\\\\\\\"',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(make web-test-one T=unlock_key_fields_span_the_column 2>&1); rc=$?; cp \"$b\" web/src/components/UnlockPage.vue; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'test(s) failed'; }"
+    },
+    {
+      "check": "Manual (owner): open an heir's unlock page in a browser at 1280px wide and at a phone width, light and dark, and compare it with heir-pages/Main.dc.html and Unlock-es-phone.dc.html (version 1794044284-eb8e). Judge whether each key field is as wide as the text column above it, as the boards draw it, and whether the page otherwise looks as it did when criterion 7 of T-034 was confirmed",
+      "verify": "manual",
+      "resolved_by": {
+        "who": "owner",
+        "ts": "2026-11-29T10:55:13Z",
+        "why": "Accepted after reviewing screenshots of the unlock page at 1280px and 390px, light and dark: each key field is as wide as the text column and the rest of the page is unchanged"
+      }
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness, language check, design tokens and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make verify T=T-110",
+      "expect": "before the work: criterion 1 fails (no such test) and 2 fails (the test does not exist, so no 'test(s) failed'). After: 3 pass, 1 manual"
+    },
+    {
+      "step": "Open an heir's unlock link after activation in a browser at 1280px; inspect a key field",
+      "expect": "the field spans the column, about as wide as the intro paragraph (roughly 500px), not about 254px; pasting a key shows about twice as many characters as before"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0026",
+    "0017",
+    "0021"
+  ],
+  "design": {
+    "boards": [
+      "heir-pages/Main.dc.html",
+      "heir-pages/Unlock-es-phone.dc.html"
+    ],
+    "tokens": [
+      "space-5",
+      "size-page-narrow"
+    ]
+  },
+  "estimate_h": 1,
+  "notes": "The canvases are private artifacts and are not in the repository (Q-046), so the planner could not read the boards; the fields-as-inputs reading comes from the design system's bundle (.et-input is width: 100%, textarea.et-input is styled but the page uses input) and from the owner's confirmation of T-034 criterion 7. Checked on 2026-11-28: UnlockPage.vue line 130 is <form class=\"et-unlock\" data-testid=\"unlock-form\" ...>, and the section at line 66 carries et-unlock too; bundle.css line 158 holds the .et-unlock rule. Criterion 2's mutation adds a :class binding next to data-testid=\"unlock-form\", which Vue merges with any static class, so it compiles whatever class the form ends with. Concurrency: touches web/src/components/UnlockPage.vue, web/src/style.css and web/src/unlock-page.test.ts; T-103 also edits unlock-page.test.ts, so not beside it. Q-060 answered 2026-11-28 (a multi-line box): this task's DoD is unchanged, and T-114 depends on it.",
+  "log": [
+    {
+      "ts": "2026-11-28T15:03:14Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Requested by the owner after testing a running instance: the unlock page's key fields are about 254px wide in a column twice that. Cause found in the markup (the form nests the column class). Created in ready; the shape of the field beyond full width is Q-060."
+    },
+    {
+      "ts": "2026-11-28T19:12:46Z",
+      "agent": "planner",
+      "action": "note",
+      "note": "Q-060 answered 2026-11-28: a multi-line box that shows the whole key. That is T-114, which depends on this task; why, scope.out and notes updated, DoD unchanged."
+    },
+    {
+      "ts": "2026-11-28T20:48:41Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-28T20:55:48Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "The unlock form carries its own class unlock-form (grid, gap var(--space-5), tokens only, in web/src/style.css) instead of et-unlock, so it no longer nests the page column's class and shrinks to an input's intrinsic width. bundle.css untouched. Added unlock_key_fields_span_the_column to web/src/unlock-page.test.ts; it failed before the fix. make verify: criteria 1, 2, 4 pass (make check green). Not done: criterion 3 is the owner's; jsdom computes no widths, so the rendered width at 1280px and phone, light and dark, has not been seen by me in a browser."
+    },
+    {
+      "ts": "2026-11-28T21:04:02Z",
+      "agent": "verifier",
+      "action": "note",
+      "note": "Verified: 3 pass, 0 fail, 1 manual open (criterion 3, the owner's; task stays in review). make verify T=T-110: 1 OK, 2 OK, 4 OK (make check green, design tokens OK). DoD identical to the planner's. Probes in a scratch worktree: restoring class=et-unlock statically on the form kills the test; dropping et-input from the inputs kills it. Two shrinkings survive it, as expected since it checks classes not widths: max-width plus margin 0 auto added to .unlock-form, and an inline justify-self center on the form. That gap is covered only by criterion 3. The new .unlock-form rule keeps display grid and gap var(--space-5) from the old .et-unlock rule, tokens only; bundle.css untouched; the only other et-unlock is the page section itself. Diff touches only UnlockPage.vue, style.css, the test and the task file."
+    },
+    {
+      "ts": "2026-11-29T11:13:34Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": "Verified: 3 pass, 0 fail, criterion 3 resolved by the owner 2026-11-29T10:55:13Z. make verify: 1 OK, 2 OK, 4 OK (make check green). DoD identical to the planner's (29bc0ef) apart from resolved_by. Probes in a scratch worktree, each killing unlock_key_fields_span_the_column: static class=et-unlock back on the form; et-input dropped from the key inputs; et-unlock nested on the inputs div inside the form. Diff touches only UnlockPage.vue, style.css, the test and the task file; bundle.css untouched. Criterion 2 leaves its mktemp backup in host /tmp on every run."
+    }
+  ]
+}

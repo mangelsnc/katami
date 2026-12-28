@@ -20,30 +20,30 @@
   "dod": [
     {
       "check": "A token check-in at a pinned instant answers 200 with next_request_at equal to that instant plus the first step's configured frequency, pinned as a literal RFC 3339 string the test spells out rather than recomputed from the config",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in token_check_in_reports_when_the_next_request_goes_out -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in token_check_in_reports_when_the_next_request_goes_out -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The dashboard check-in answers the same field, computed the same way, pinned to its own literal instant",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in owner_check_in_reports_when_the_next_request_goes_out -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in owner_check_in_reports_when_the_next_request_goes_out -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A check-in during a final grace period reports the next request of the fresh cycle it starts, not the end of the grace",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in a_check_in_during_the_final_grace_reports_the_fresh_cycle -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in a_check_in_during_the_final_grace_reports_the_fresh_cycle -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A refused check-in (spent token, no session) carries no next_request_at",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in a_refused_check_in_reports_no_date -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in a_refused_check_in_reports_no_date -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Reading a check-in link still answers only whether it is usable: its body has no date-shaped value and no field but the message, so a link holder learns nothing about the cycle from the GET",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test check_in reading_a_check_in_link_discloses_no_date -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test check_in reading_a_check_in_link_discloses_no_date -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The date really comes through the schedule and is not re-derived in the handler: breaking the first-step arithmetic inside schedule::next_due moves what the token check-in reports, so criterion 1's test fails. A handler computing now + frequency on its own would survive this and must not",
-      "verify": "cp crates/server/src/schedule.rs /tmp/t90a.bak && python3 -c \"p='crates/server/src/schedule.rs';s=open(p).read();m=s.replace('let expiry = state.grace_since.map_or(first_attempt, |since| since) + grace;','let first_attempt = first_attempt + Duration::from_secs(86400);\\n    let expiry = state.grace_since.map_or(first_attempt, |since| since) + grace;',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p eternia-server --test check_in token_check_in_reports_when_the_next_request_goes_out -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t90a.bak crates/server/src/schedule.rs; test $rc -ne 0"
+      "verify": "cp crates/server/src/schedule.rs /tmp/t90a.bak && python3 -c \"p='crates/server/src/schedule.rs';s=open(p).read();m=s.replace('let expiry = state.grace_since.map_or(first_attempt, |since| since) + grace;','let first_attempt = first_attempt + Duration::from_secs(86400);\\n    let expiry = state.grace_since.map_or(first_attempt, |since| since) + grace;',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && docker compose run --rm dev cargo test -p katami-server --test check_in token_check_in_reports_when_the_next_request_goes_out -- --exact >/dev/null 2>&1; rc=$?; cp /tmp/t90a.bak crates/server/src/schedule.rs; test $rc -ne 0"
     },
     {
-      "check": "Format, lint, Rust and frontend tests, harness and task schema still green. Run from the main tree: check-isolation asserts the main tree's Compose project is exactly 'eternia' and fails by construction inside a worktree",
+      "check": "Format, lint, Rust and frontend tests, harness and task schema still green. Run from the main tree: check-isolation asserts the main tree's Compose project is exactly 'katami' and fails by construction inside a worktree",
       "verify": "make check"
     }
   ],
@@ -119,6 +119,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:08:37Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

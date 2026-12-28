@@ -1,4 +1,4 @@
-use eternia_core::{
+use katami_core::{
     share_from_text, share_to_text, unlock, Bundle, DataKey, Document, Share, SplitParams,
     UnlockFailed,
 };
@@ -32,7 +32,7 @@ fn sealed_vault(vault_id: &str, people: &[String], threshold: u8) -> (Bundle, Ve
         threshold,
         created: CREATED,
     };
-    let shares = eternia_core::split(key.as_bytes(), &params).unwrap();
+    let shares = katami_core::split(key.as_bytes(), &params).unwrap();
     let bundle = Bundle::seal(vault_id, &key, &documents(), &shares).unwrap();
     (bundle, shares)
 }
@@ -74,7 +74,7 @@ fn share_text_round_trip_is_one_line() {
         );
         assert_eq!(line.lines().count(), 1, "a share must be a single line");
         assert!(
-            line.starts_with("ETERNIA-SHARE-1:"),
+            line.starts_with("KATAMI-SHARE-1:"),
             "a share must be recognisable by a versioned prefix: {line}"
         );
 
@@ -89,17 +89,17 @@ fn text_decoder_rejects_anything_else() {
     let (_, shares) = sealed_vault("vault-reject", &people, 2);
     let line = text(&shares[0]);
 
-    let body = line.strip_prefix("ETERNIA-SHARE-1:").unwrap();
+    let body = line.strip_prefix("KATAMI-SHARE-1:").unwrap();
     let rejected = [
         String::new(),
         "   ".into(),
         "hello".into(),
         body.to_string(),
-        format!("ETERNIA-SHARE-2:{body}"),
-        format!("eternia-share-1:{body}"),
-        format!("ETERNIA-SHARE-1:{}", &body[..body.len() - 4]),
-        format!("ETERNIA-SHARE-1:{} {}", &body[..8], &body[8..]),
-        "ETERNIA-SHARE-1:bm90LWEtc2hhcmU".into(),
+        format!("KATAMI-SHARE-2:{body}"),
+        format!("katami-share-1:{body}"),
+        format!("KATAMI-SHARE-1:{}", &body[..body.len() - 4]),
+        format!("KATAMI-SHARE-1:{} {}", &body[..8], &body[8..]),
+        "KATAMI-SHARE-1:bm90LWEtc2hhcmU".into(),
     ];
 
     for candidate in rejected {
@@ -300,7 +300,7 @@ fn blank_and_garbage_inputs_are_ignored() {
         "   \t ".into(),
         "I think I lost mine, sorry".into(),
         text(&shares[3]),
-        "ETERNIA-SHARE-1:not-base64-$$$".into(),
+        "KATAMI-SHARE-1:not-base64-$$$".into(),
         text(&shares[4]),
     ];
 
@@ -316,6 +316,54 @@ fn surrounding_whitespace_is_tolerated() {
         format!("  {}\n", text(&shares[0])),
         format!("\t{} ", text(&shares[2])),
     ];
+
+    assert_eq!(unlock(&bundle, &inputs).unwrap(), documents());
+}
+
+/// Inserts `\n` after every `every` characters, as an email client or a
+/// printout wrapping a long key would.
+fn wrapped(input: &str, every: usize) -> String {
+    let chars: Vec<char> = input.chars().collect();
+    chars
+        .chunks(every)
+        .map(|chunk| chunk.iter().collect::<String>())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn a_share_broken_across_lines_is_read() {
+    let people = heirs(&["Ana", "Bruno", "Carla", "Diego", "Elena"]);
+    let (bundle, shares) = sealed_vault("vault-wrapped", &people, 3);
+
+    let whole_json = json(&shares[1]);
+    let data_at = whole_json.find(&shares[1].data).unwrap() + shares[1].data.len() / 2;
+    let broken_json = wrapped(
+        &format!("{}\r\n{}", &whole_json[..data_at], &whole_json[data_at..]),
+        37,
+    );
+
+    let broken_text = |share: &Share| {
+        let line = text(share);
+        let middle = "KATAMI-SHARE-1:".len() + (line.len() - "KATAMI-SHARE-1:".len()) / 2;
+        wrapped(&format!("{}\r\n{}", &line[..middle], &line[middle..]), 40)
+    };
+
+    let inputs = vec![
+        broken_json,
+        broken_text(&shares[3]),
+        broken_text(&shares[4]),
+    ];
+    let originals = [&shares[1], &shares[3], &shares[4]];
+
+    for (input, original) in inputs.iter().zip(originals) {
+        assert!(input.contains('\n'), "the input must be broken: {input:?}");
+        assert_eq!(
+            share_from_text(input).ok().as_ref(),
+            Some(original),
+            "a share broken across lines was not read"
+        );
+    }
 
     assert_eq!(unlock(&bundle, &inputs).unwrap(), documents());
 }

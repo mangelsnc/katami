@@ -19,23 +19,23 @@
   "dod": [
     {
       "check": "A send the stubbed endpoint accepts is reported as Delivery::Accepted, and the request carries the recipient and the body it was given",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config the_sms_provider_reports_an_accepted_send -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_config the_sms_provider_reports_an_accepted_send -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A send the stubbed endpoint rejects is reported as Delivery::Failed, and no credential from the provider settings appears anywhere in the failure string",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config an_sms_failure_carries_no_credential -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_config an_sms_failure_carries_no_credential -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Debug output of a configuration declaring the SMS provider contains none of its settings' values",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config sms_credentials_are_redacted_in_debug -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_config sms_credentials_are_redacted_in_debug -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A pipeline with one mail step and one step on this provider validates, so the provider actually satisfies ADR 0023's minimum",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test pipeline_config the_sms_provider_satisfies_the_channel_minimum -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test pipeline_config the_sms_provider_satisfies_the_channel_minimum -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "No test reaches the vendor: the whole pipeline_config file runs with outbound network disabled, so a test that opened a socket to seven.io would fail it. Expressed with `docker run --network none` through `make test-offline`, because Compose v5 removed `--network` from `docker compose run`",
-      "verify": "make test-offline A='-p eternia-server --test pipeline_config' 2>&1 | grep -qE 'test result: ok\\. [0-9]+ passed'"
+      "verify": "make test-offline A='-p katami-server --test pipeline_config' 2>&1 | grep -qE 'test result: ok\\. [0-9]+ passed'"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -119,6 +119,12 @@
       "agent": "implementer",
       "action": "submitted",
       "note": "The implementation was finished and committed as 7a47c8e before the block; nothing in crates/ changed since. Returned to review so a verifier can run the six criteria. Criterion 6 (make check) needs branch harness-unblock merged first, which carries the check-language and Dockerfile fixes."
+    },
+    {
+      "ts": "2026-12-28T10:08:37Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

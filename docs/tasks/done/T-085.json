@@ -28,7 +28,7 @@
     },
     {
       "check": "The guard check still catches a guard that accepts a throwaway project but no longer removes its volumes, and leaves no probe volume behind when it does",
-      "verify": "b=$(mktemp) && cp scripts/compose_down_isolated.sh \"$b\" && python3 -c \"p='scripts/compose_down_isolated.sh';s=open(p).read();old='down --volumes --rmi local >/dev/null';assert s.count(old)==1,'mutation did not apply: the guard no longer runs that teardown';m=s.replace(old,'down --rmi local >/dev/null',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(bash scripts/check_compose_down_guarded.sh 2>&1); rc=$?; cp \"$b\" scripts/compose_down_isolated.sh; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'did not remove its volumes' && test -z \"$(docker volume ls -q --filter name=eternia-guardprobe-)\"; }"
+      "verify": "b=$(mktemp) && cp scripts/compose_down_isolated.sh \"$b\" && python3 -c \"p='scripts/compose_down_isolated.sh';s=open(p).read();old='down --volumes --rmi local >/dev/null';assert s.count(old)==1,'mutation did not apply: the guard no longer runs that teardown';m=s.replace(old,'down --rmi local >/dev/null',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(bash scripts/check_compose_down_guarded.sh 2>&1); rc=$?; cp \"$b\" scripts/compose_down_isolated.sh; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'did not remove its volumes' && test -z \"$(docker volume ls -q --filter name=katami-guardprobe-)\"; }"
     },
     {
       "check": "The worktree-clean check passes: worktree-clean removes the worktree and its Compose-shaped cache volumes",
@@ -36,19 +36,19 @@
     },
     {
       "check": "The worktree-clean check still catches a worktree-clean that removes the tree but no longer tears down its volumes, and cleans up after itself when it does",
-      "verify": "b=$(mktemp) && cp Makefile \"$b\" && python3 -c \"p='Makefile';s=open(p).read();old='bash scripts/compose_down_isolated.sh';assert s.count(old)==1,'mutation did not apply: worktree-clean no longer calls the guard exactly once';m=s.replace(old,'true',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(bash scripts/check_worktree_clean_removes_volumes.sh 2>&1); rc=$?; cp \"$b\" Makefile; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'left these volumes behind' && test -z \"$(docker volume ls -q --filter name=eternia-cleancheck-)\" && test -z \"$(ls -d ../eternia-cleancheck-* 2>/dev/null)\"; }"
+      "verify": "b=$(mktemp) && cp Makefile \"$b\" && python3 -c \"p='Makefile';s=open(p).read();old='bash scripts/compose_down_isolated.sh';assert s.count(old)==1,'mutation did not apply: worktree-clean no longer calls the guard exactly once';m=s.replace(old,'true',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(bash scripts/check_worktree_clean_removes_volumes.sh 2>&1); rc=$?; cp \"$b\" Makefile; test $rc -ne 0 && printf '%s' \"$out\" | grep -q 'left these volumes behind' && test -z \"$(docker volume ls -q --filter name=katami-cleancheck-)\" && test -z \"$(ls -d ../katami-cleancheck-* 2>/dev/null)\"; }"
     },
     {
       "check": "The worktree-clean check models a real worktree: with the reclaim step removed from worktree-clean, the check fails (because its tree holds a container-written file git cannot delete), and still leaves no directory, volume, branch or worktree registration behind",
-      "verify": "b=$(mktemp) && cp Makefile \"$b\" && python3 -c \"p='Makefile';s=open(p).read();old='bash scripts/reclaim_worktree.sh';assert s.count(old)==1,'mutation did not apply: worktree-clean does not call scripts/reclaim_worktree.sh exactly once';m=s.replace(old,'true',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(bash scripts/check_worktree_clean_removes_volumes.sh 2>&1); rc=$?; cp \"$b\" Makefile; test $rc -ne 0 && test -z \"$(ls -d ../eternia-cleancheck-* 2>/dev/null)\" && test -z \"$(docker volume ls -q --filter name=eternia-cleancheck-)\" && test -z \"$(git branch --list 'cleancheck-*')\" && ! git worktree list | grep -q eternia-cleancheck-; }"
+      "verify": "b=$(mktemp) && cp Makefile \"$b\" && python3 -c \"p='Makefile';s=open(p).read();old='bash scripts/reclaim_worktree.sh';assert s.count(old)==1,'mutation did not apply: worktree-clean does not call scripts/reclaim_worktree.sh exactly once';m=s.replace(old,'true',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(bash scripts/check_worktree_clean_removes_volumes.sh 2>&1); rc=$?; cp \"$b\" Makefile; test $rc -ne 0 && test -z \"$(ls -d ../katami-cleancheck-* 2>/dev/null)\" && test -z \"$(docker volume ls -q --filter name=katami-cleancheck-)\" && test -z \"$(git branch --list 'cleancheck-*')\" && ! git worktree list | grep -q katami-cleancheck-; }"
     },
     {
       "check": "reclaim_worktree.sh returns every file of a tree, including one written by a container, to the invoking user, and deletes nothing: the container-written file, an uncommitted file and the .env all survive",
-      "verify": "n=dodreclaim$$; t=../eternia-$n; p=eternia-$n; ok=0; git worktree add -q \"$t\" -b $n >/dev/null 2>&1 && echo \"ETERNIA_PROJECT=$p\" > \"$t/.env\" && (cd \"$t\" && docker compose run --rm -T web sh -c 'mkdir -p /work/web/node_modules/dodprobe && echo x > /work/web/node_modules/dodprobe/f') >/dev/null 2>&1 && echo wip > \"$t/UNCOMMITTED-$n.txt\" && test -n \"$(find \"$t\" ! -user \"$(id -u)\")\" && bash scripts/reclaim_worktree.sh \"$t\" && test -f \"$t/web/node_modules/dodprobe/f\" && test -f \"$t/UNCOMMITTED-$n.txt\" && test -f \"$t/.env\" && test -z \"$(find \"$t\" ! -user \"$(id -u)\")\" && ok=1; test -e \"$t\" && docker run --rm -v \"$(cd \"$t\" && pwd)\":/x node:22.21.1-bookworm-slim@sha256:25b3eb23a00590b7499f2a2ce939322727fcce1b15fdd69754fcd09536a3ae2c rm -rf /x/web/node_modules >/dev/null 2>&1; git worktree remove --force \"$t\" >/dev/null 2>&1; rm -rf \"$t\"; git worktree prune; git branch -D $n >/dev/null 2>&1; bash scripts/compose_down_isolated.sh $p; test $ok = 1"
+      "verify": "n=dodreclaim$$; t=../katami-$n; p=katami-$n; ok=0; git worktree add -q \"$t\" -b $n >/dev/null 2>&1 && echo \"KATAMI_PROJECT=$p\" > \"$t/.env\" && (cd \"$t\" && docker compose run --rm -T web sh -c 'mkdir -p /work/web/node_modules/dodprobe && echo x > /work/web/node_modules/dodprobe/f') >/dev/null 2>&1 && echo wip > \"$t/UNCOMMITTED-$n.txt\" && test -n \"$(find \"$t\" ! -user \"$(id -u)\")\" && bash scripts/reclaim_worktree.sh \"$t\" && test -f \"$t/web/node_modules/dodprobe/f\" && test -f \"$t/UNCOMMITTED-$n.txt\" && test -f \"$t/.env\" && test -z \"$(find \"$t\" ! -user \"$(id -u)\")\" && ok=1; test -e \"$t\" && docker run --rm -v \"$(cd \"$t\" && pwd)\":/x node:22.21.1-bookworm-slim@sha256:25b3eb23a00590b7499f2a2ce939322727fcce1b15fdd69754fcd09536a3ae2c rm -rf /x/web/node_modules >/dev/null 2>&1; git worktree remove --force \"$t\" >/dev/null 2>&1; rm -rf \"$t\"; git worktree prune; git branch -D $n >/dev/null 2>&1; bash scripts/compose_down_isolated.sh $p; test $ok = 1"
     },
     {
       "check": "End to end on the real flow: a worktree made by `make worktree` (whose web/node_modules is not owned by the user) is removed by `make worktree-clean`, and no volume of its project remains",
-      "verify": "n=dode2e$$; t=../eternia-$n; p=eternia-$n; ok=0; make --no-print-directory worktree N=$n >/dev/null 2>&1 && test -n \"$(find \"$t/web/node_modules\" -maxdepth 0 ! -user \"$(id -u)\")\" && test -n \"$(docker volume ls -q --filter \"name=^${p}_npm-cache$\")\" && make --no-print-directory worktree-clean N=$n >/dev/null 2>&1 && test ! -e \"$t\" && test -z \"$(docker volume ls -q --filter \"name=^${p}_\")\" && ok=1; test -e \"$t\" && docker run --rm -v \"$(cd \"$t\" && pwd)\":/x node:22.21.1-bookworm-slim@sha256:25b3eb23a00590b7499f2a2ce939322727fcce1b15fdd69754fcd09536a3ae2c rm -rf /x/web/node_modules /x/web/dist >/dev/null 2>&1; rm -rf \"$t\"; git worktree prune; git branch -D $n >/dev/null 2>&1; bash scripts/compose_down_isolated.sh $p; test $ok = 1"
+      "verify": "n=dode2e$$; t=../katami-$n; p=katami-$n; ok=0; make --no-print-directory worktree N=$n >/dev/null 2>&1 && test -n \"$(find \"$t/web/node_modules\" -maxdepth 0 ! -user \"$(id -u)\")\" && test -n \"$(docker volume ls -q --filter \"name=^${p}_npm-cache$\")\" && make --no-print-directory worktree-clean N=$n >/dev/null 2>&1 && test ! -e \"$t\" && test -z \"$(docker volume ls -q --filter \"name=^${p}_\")\" && ok=1; test -e \"$t\" && docker run --rm -v \"$(cd \"$t\" && pwd)\":/x node:22.21.1-bookworm-slim@sha256:25b3eb23a00590b7499f2a2ce939322727fcce1b15fdd69754fcd09536a3ae2c rm -rf /x/web/node_modules /x/web/dist >/dev/null 2>&1; rm -rf \"$t\"; git worktree prune; git branch -D $n >/dev/null 2>&1; bash scripts/compose_down_isolated.sh $p; test $ok = 1"
     },
     {
       "check": "The three checks whose volumes are torn down through Compose create them only by invoking scripts/compose_volume.sh (a `bash ...scripts/compose_volume.sh` call outside a comment), never with a bare `docker volume create`",
@@ -65,11 +65,11 @@
       "expect": "nine OK lines, ending with 'a refused worktree-clean leaves the tree, its .env and the main tree's caches intact OK'; before this task it stops at 'FAIL: scripts/compose_down_isolated.sh accepted ... but did not remove its volumes'"
     },
     {
-      "step": "make worktree N=try && ls -ld ../eternia-try/web/node_modules && make worktree-clean N=try && git branch -D try",
-      "expect": "node_modules is listed as owned by root, then 'worktree try removed' and 'docker images and cache volumes for eternia-try removed'; before this task worktree-clean prints 'Permiso denegado' / 'Permission denied' and 'worktree try was not removed'"
+      "step": "make worktree N=try && ls -ld ../katami-try/web/node_modules && make worktree-clean N=try && git branch -D try",
+      "expect": "node_modules is listed as owned by root, then 'worktree try removed' and 'docker images and cache volumes for katami-try removed'; before this task worktree-clean prints 'Permiso denegado' / 'Permission denied' and 'worktree try was not removed'"
     },
     {
-      "step": "ls -d ../eternia-try; docker volume ls | grep eternia-try",
+      "step": "ls -d ../katami-try; docker volume ls | grep katami-try",
       "expect": "both print nothing: no directory and no volume left"
     }
   ],
@@ -145,6 +145,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Correction to the previous note: not all of T-097's criteria pass on the Mac. Its criteria 1, 3, 4 and 6 are host-independent (1, 3 and 4 simulate the Mac on Linux); its criteria 2 and 5 hold the root-owned case on a Linux host and fail on Docker Desktop for the same reason as criteria 5-7 here. What T-097 makes pass on both hosts is the check script itself, and with it make check-isolation."
+    },
+    {
+      "ts": "2026-12-28T10:08:34Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

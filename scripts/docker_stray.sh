@@ -16,7 +16,7 @@ cd "$here/.."
 # the keep-list is built from each live tree's resolved project name.
 live=$(git worktree list --porcelain | awk '/^worktree /{print $2}')
 
-keep='eternia|cryptografree'
+keep='katami|cryptografree'
 for w in $live; do
   keep="${keep}|$(bash "$here/compose_project.sh" "$w")"
 done
@@ -26,7 +26,7 @@ stray_images=$(docker images --format '{{.Repository}}' 2>/dev/null \
   | grep -E -- '-dev$' \
   | sed 's/-dev$//' \
   | grep -vE "$keep_re" \
-  | grep -E '^(eternia|t[0-9]|.*probe|.*mut|.*gaps|wt$)' \
+  | grep -E '^(katami|t[0-9]|.*probe|.*mut|.*gaps|wt$)' \
   | sort -u || true)
 
 stray_volumes=$(docker volume ls --format '{{.Name}}' 2>/dev/null \

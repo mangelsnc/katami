@@ -19,15 +19,15 @@
   "dod": [
     {
       "check": "No engine file affirms VSS or dishonest-dealer protection, and the two denials are still present",
-      "verify": "docker compose run --rm dev cargo test -p eternia-core --test claim_boundary -- 2>&1 | grep -q 'test result: ok'"
+      "verify": "docker compose run --rm dev cargo test -p katami-core --test claim_boundary -- 2>&1 | grep -q 'test result: ok'"
     },
     {
       "check": "Adding an affirmation of VSS to a module makes that test fail",
-      "verify": "b=$(mktemp) && cp crates/core/src/vault.rs \"$b\" && python3 -c \"p='crates/core/src/vault.rs';s=open(p).read();m='//! This module provides verifiable secret sharing.\\n'+s;assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-core --test claim_boundary >/dev/null 2>&1; rc=$?; cp \"$b\" crates/core/src/vault.rs; test $rc -ne 0; }"
+      "verify": "b=$(mktemp) && cp crates/core/src/vault.rs \"$b\" && python3 -c \"p='crates/core/src/vault.rs';s=open(p).read();m='//! This module provides verifiable secret sharing.\\n'+s;assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p katami-core --test claim_boundary >/dev/null 2>&1; rc=$?; cp \"$b\" crates/core/src/vault.rs; test $rc -ne 0; }"
     },
     {
       "check": "Removing the denial from integrity.rs makes that test fail",
-      "verify": "b=$(mktemp) && cp crates/core/src/integrity.rs \"$b\" && python3 -c \"p='crates/core/src/integrity.rs';s=open(p).read();import re;m=re.sub(r'//![^\\n]*verifiable secret sharing[^\\n]*\\n','',s,count=1);assert m!=s,'mutation did not apply: the denial moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p eternia-core --test claim_boundary >/dev/null 2>&1; rc=$?; cp \"$b\" crates/core/src/integrity.rs; test $rc -ne 0; }"
+      "verify": "b=$(mktemp) && cp crates/core/src/integrity.rs \"$b\" && python3 -c \"p='crates/core/src/integrity.rs';s=open(p).read();import re;m=re.sub(r'//![^\\n]*verifiable secret sharing[^\\n]*\\n','',s,count=1);assert m!=s,'mutation did not apply: the denial moved';open(p,'w').write(m)\" && { docker compose run --rm dev cargo test -p katami-core --test claim_boundary >/dev/null 2>&1; rc=$?; cp \"$b\" crates/core/src/integrity.rs; test $rc -ne 0; }"
     },
     {
       "check": "The engine's behaviour is unchanged: only comments moved",
@@ -55,7 +55,7 @@
       "expect": "only context lines: no added or removed code, just comments"
     },
     {
-      "step": "docker compose run --rm dev cargo test -p eternia-core",
+      "step": "docker compose run --rm dev cargo test -p katami-core",
       "expect": "all core tests pass, including the new claim_boundary test"
     },
     {
@@ -94,6 +94,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:08:32Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

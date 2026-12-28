@@ -25,51 +25,51 @@
   "dod": [
     {
       "check": "A PIN set through the endpoint then verifies: a later request offering that plaintext matches, and a different plaintext of the same length does not",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test settings a_pin_set_through_the_endpoint_verifies_afterwards -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test settings a_pin_set_through_the_endpoint_verifies_afterwards -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A posted PIN or PASSWORD plaintext appears nowhere afterwards: not in the settings file on disk, not in the state file, not in the instance's log output, checked against the exact string the test posted. This covers the COMPARABLE secrets only -- a provider credential is deliberately kept in clear (criterion 8), and the property that still holds for it is criterion 9a",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test settings the_posted_plaintext_survives_nowhere -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test settings the_posted_plaintext_survives_nowhere -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The PUT's response body carries no PIN value and no derivative of one, and the GET reports only whether each credential is set, asserted by requiring the rendered JSON to contain neither the plaintext nor any part of the stored hash",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test settings the_settings_are_read_back_as_set_or_not_set_and_never_as_a_value -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test settings the_settings_are_read_back_as_set_or_not_set_and_never_as_a_value -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Both PINs are set through the same path and method, so the request line and the status of a duress-PIN change are identical to those of a check-in-PIN change: asserted by comparing the two requests' method, path and response status",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test settings changing_either_pin_looks_the_same_from_outside -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test settings changing_either_pin_looks_the_same_from_outside -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Every settings route refuses a request with no session, and refuses it the same way whether the target credential is set or not, so an unauthenticated prober learns nothing about the instance's configuration",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test settings the_settings_routes_tell_a_stranger_nothing -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test settings the_settings_routes_tell_a_stranger_nothing -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A settings change that would leave a duress PIN with no contact is refused and writes nothing: the stored settings after the refused request are byte-identical to those before it",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test settings a_refused_change_writes_nothing -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test settings a_refused_change_writes_nothing -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Setting a duress PIN that verifies against the stored check-in PIN is refused through the endpoint, so ADR 0023's EqualPins rule is enforced where the plaintext is rather than being unenforceable against salted hashes",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test settings the_endpoint_refuses_a_duress_pin_equal_to_the_check_in_pin -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test settings the_endpoint_refuses_a_duress_pin_equal_to_the_check_in_pin -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A provider credential set through the endpoint is stored in clear and reaches the provider the pipeline builds: a send after the change carries the new credential, proving the replayable path is intact and was not hashed like a PIN",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test settings a_provider_credential_set_through_the_endpoint_reaches_the_provider -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test settings a_provider_credential_set_through_the_endpoint_reaches_the_provider -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "The GET never returns a provider credential's value even though the instance holds it: the rendered JSON reports only whether each provider credential is set, asserted against the exact credential string the test stored",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test settings a_provider_credential_is_never_read_back_as_a_value -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test settings a_provider_credential_is_never_read_back_as_a_value -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A posted provider credential never reaches the instance's log output, even though it IS written to the settings file in clear: the exact credential string the test posted appears in the stored settings and in no log line",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test settings a_provider_credential_is_stored_but_never_logged -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test settings a_provider_credential_is_stored_but_never_logged -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Echoing the submitted value back in the PUT response makes the read-back test fail with its own assertion naming the value, not with a compile error",
-      "verify": "b=$(mktemp) && cp crates/server/src/settings_routes.rs \"$b\" && python3 -c \"p='crates/server/src/settings_routes.rs';s=open(p).read();assert 'is_set' in s,'mutation did not apply: is_set is not in crates/server/src/settings_routes.rs';m=s.replace('is_set','submitted_value',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test settings the_settings_are_read_back_as_set_or_not_set_and_never_as_a_value -- --exact 2>&1); }; cp \"$b\" crates/server/src/settings_routes.rs; echo \"$out\" | grep -q 'panicked at' && echo \"$out\" | grep -q 'never as a value'"
+      "verify": "b=$(mktemp) && cp crates/server/src/settings_routes.rs \"$b\" && python3 -c \"p='crates/server/src/settings_routes.rs';s=open(p).read();assert 'is_set' in s,'mutation did not apply: is_set is not in crates/server/src/settings_routes.rs';m=s.replace('is_set','submitted_value',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-server --test settings the_settings_are_read_back_as_set_or_not_set_and_never_as_a_value -- --exact 2>&1); }; cp \"$b\" crates/server/src/settings_routes.rs; echo \"$out\" | grep -q 'panicked at' && echo \"$out\" | grep -q 'never as a value'"
     },
     {
       "check": "Writing the settings before validating them makes the writes-nothing test fail with its own assertion, not with a compile error",
-      "verify": "b=$(mktemp) && cp crates/server/src/settings_routes.rs \"$b\" && python3 -c \"p='crates/server/src/settings_routes.rs';s=open(p).read();assert 'validate' in s,'mutation did not apply: validate is not in crates/server/src/settings_routes.rs';m=s.replace('validate','skip_validation_for_the_mutation',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p eternia-server --test settings a_refused_change_writes_nothing -- --exact 2>&1); }; cp \"$b\" crates/server/src/settings_routes.rs; echo \"$out\" | grep -q 'panicked at' && echo \"$out\" | grep -q 'writes nothing'"
+      "verify": "b=$(mktemp) && cp crates/server/src/settings_routes.rs \"$b\" && python3 -c \"p='crates/server/src/settings_routes.rs';s=open(p).read();assert 'validate' in s,'mutation did not apply: validate is not in crates/server/src/settings_routes.rs';m=s.replace('validate','skip_validation_for_the_mutation',1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(docker compose run --rm dev cargo test -p katami-server --test settings a_refused_change_writes_nothing -- --exact 2>&1); }; cp \"$b\" crates/server/src/settings_routes.rs; echo \"$out\" | grep -q 'panicked at' && echo \"$out\" | grep -q 'writes nothing'"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -143,6 +143,12 @@
       "agent": "planner",
       "action": "note",
       "note": "Conflict resolved merging the Q-035 widening, written 2026-11-07 and left unmerged, onto a main that had moved on. Both sides were kept because they changed different things and neither supersedes the other. From the Q-035 side: the widened why, scope.in and scope.out carrying the provider credentials, the three added criteria (8, 9, 10 in reading order), the narrowing of criterion 2 to the comparable secrets, the raised estimate and the notes paragraph on the asymmetry between a hashed PIN and a credential stored in clear. From main: ADR 0026 in the adr list, the design field recording that no artboard draws these pages, and the three log entries covering the design field and the two renumberings. No criterion was dropped and the DoD now has 13. Both do-not-ready blocks still stand: Q-037's unsatisfiable single-rename probe, now criteria 11 and 12, and Q-034 unanswered. This task is not readied."
+    },
+    {
+      "ts": "2026-12-28T10:08:29Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ],
   "design": {

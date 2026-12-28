@@ -20,19 +20,19 @@
   "dod": [
     {
       "check": "GET / returns the embedded index.html",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test assets root_serves_embedded_index -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test assets root_serves_embedded_index -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "An unknown path under the API prefix answers 404, not the single-page fallback",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test assets api_paths_are_not_swallowed_by_spa_fallback -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test assets api_paths_are_not_swallowed_by_spa_fallback -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
-      "check": "make image builds an image tagged eternia:local",
-      "verify": "make image && docker image inspect eternia:local >/dev/null"
+      "check": "make image builds an image tagged katami:local",
+      "verify": "make image && docker image inspect katami:local >/dev/null"
     },
     {
       "check": "make verify-repro produces two non-empty binaries with the same SHA-256",
-      "verify": "make verify-repro && test -s dist/repro/a/eternia-server && test -s dist/repro/b/eternia-server && test \"$(sha256sum < dist/repro/a/eternia-server)\" = \"$(sha256sum < dist/repro/b/eternia-server)\""
+      "verify": "make verify-repro && test -s dist/repro/a/katami-server && test -s dist/repro/b/katami-server && test \"$(sha256sum < dist/repro/a/katami-server)\" = \"$(sha256sum < dist/repro/b/katami-server)\""
     },
     {
       "check": "The deployment compose file is valid",
@@ -44,7 +44,7 @@
     },
     {
       "check": "The page served by a running instance violates nothing in the policy served with it",
-      "verify": "docker compose run --rm dev cargo test -p eternia-server --test assets the_served_page_violates_nothing_in_its_own_policy -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-server --test assets the_served_page_violates_nothing_in_its_own_policy -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     }
   ],
   "manual_check": [
@@ -125,6 +125,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": ""
+    },
+    {
+      "ts": "2026-12-28T10:08:30Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

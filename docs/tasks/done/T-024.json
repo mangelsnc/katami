@@ -18,23 +18,23 @@
   "dod": [
     {
       "check": "A document added, then read after the store is reopened and the vault opened again with its password, returns the same title and body",
-      "verify": "docker compose run --rm dev cargo test -p eternia-store --test documents document_round_trip_survives_reopen -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-store --test documents document_round_trip_survives_reopen -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Neither a document's title nor its body appears in clear anywhere in the data directory",
-      "verify": "docker compose run --rm dev cargo test -p eternia-store --test documents document_title_and_body_are_not_stored_in_clear -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-store --test documents document_title_and_body_are_not_stored_in_clear -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Deleting one document leaves the others listed and readable",
-      "verify": "docker compose run --rm dev cargo test -p eternia-store --test documents deleting_a_document_keeps_the_others -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-store --test documents deleting_a_document_keeps_the_others -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "A document file copied into another vault's directory does not open there",
-      "verify": "docker compose run --rm dev cargo test -p eternia-store --test documents document_copied_to_another_vault_does_not_open -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-store --test documents document_copied_to_another_vault_does_not_open -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Documents added after creation are recovered by k of the shares issued at creation, through T-022's recovery",
-      "verify": "docker compose run --rm dev cargo test -p eternia-store --test documents documents_added_later_are_recovered_by_original_shares -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
+      "verify": "docker compose run --rm dev cargo test -p katami-store --test documents documents_added_later_are_recovered_by_original_shares -- --exact 2>&1 | grep -q 'test result: ok. 1 passed'"
     },
     {
       "check": "Format, lint, tests, harness and task schema still green",
@@ -47,7 +47,7 @@
       "expect": "the dependency; this task stays in backlog until it is done"
     },
     {
-      "step": "docker compose run --rm dev cargo test -p eternia-store --test documents",
+      "step": "docker compose run --rm dev cargo test -p katami-store --test documents",
       "expect": "before the work: the package or the test target does not exist. After: every documents test passes"
     },
     {
@@ -100,6 +100,12 @@
       "agent": "verifier",
       "action": "passed",
       "note": "Verified by the verifier: all 6 criteria pass independently, 8 source mutations, none survived. Merged to main in PR #5 (4f7f7a0)."
+    },
+    {
+      "ts": "2026-12-28T10:08:30Z",
+      "agent": "implementer",
+      "action": "note",
+      "note": "T-115 renamed the project from Eternia to Katami: the names in this task's checks, commands, manual steps and, unless it is done, scope now follow the code. What each criterion demands is unchanged."
     }
   ]
 }

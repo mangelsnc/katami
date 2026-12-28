@@ -6,7 +6,7 @@
 //! password, destruction key, data key or share is ever written.
 //!
 //! No cryptography is implemented here (ADR 0004): every primitive comes from
-//! `eternia-core`, which orchestrates audited ones.
+//! `katami-core`, which orchestrates audited ones.
 
 pub mod document;
 pub mod error;

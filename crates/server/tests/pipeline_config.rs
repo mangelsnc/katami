@@ -4,8 +4,8 @@
 //! fails years later, on the one day it has to work. Every test here is a
 //! way that happens.
 
-use eternia_server::config::{Config, ConfigError};
-use eternia_server::pipeline::{
+use katami_server::config::{Config, ConfigError};
+use katami_server::pipeline::{
     Channel, Delivery, Duration, Message, OutboxProvider, PipelineConfig, PipelineError, Provider,
     ProviderType, SevenIoProvider, OUTBOX_DIRECTORY,
 };
@@ -19,8 +19,8 @@ fn card_shaped_config() -> String {
         r#"
 ownerUsername = "owner"
 ownerPassword = "a-password-only-the-owner-knows"
-dataDirectory = "/var/lib/eternia"
-publicBaseUrl = "https://eternia.example"
+dataDirectory = "/var/lib/katami"
+publicBaseUrl = "https://katami.example"
 language = "en"
 
 [pipeline]
@@ -252,13 +252,13 @@ fn outbox_provider_writes_one_file_per_message() {
     let messages = [
         Message {
             recipient: "owner@example.org".to_string(),
-            subject: "Eternia check-in".to_string(),
-            body: "https://eternia.example/check-in/0123456789abcdef".to_string(),
+            subject: "Katami check-in".to_string(),
+            body: "https://katami.example/check-in/0123456789abcdef".to_string(),
         },
         Message {
             recipient: "heir@example.org".to_string(),
-            subject: "An Eternia vault is open for you".to_string(),
-            body: "https://eternia.example/unlock/fedcba9876543210".to_string(),
+            subject: "Katami: a vault is ready for you to open".to_string(),
+            body: "https://katami.example/unlock/fedcba9876543210".to_string(),
         },
     ];
 
@@ -299,8 +299,8 @@ fn the_outbox_is_readable_by_its_owner_alone() {
 
     outbox.send(&Message {
         recipient: "heir@example.org".to_string(),
-        subject: "An Eternia vault is open for you".to_string(),
-        body: "https://eternia.example/unlock/fedcba9876543210".to_string(),
+        subject: "Katami: a vault is ready for you to open".to_string(),
+        body: "https://katami.example/unlock/fedcba9876543210".to_string(),
     });
 
     let mode = |path: &std::path::Path| {
@@ -325,7 +325,7 @@ fn the_outbox_is_readable_by_its_owner_alone() {
 /// configuration that does not parse teaches the owner to distrust the file.
 #[test]
 fn the_shipped_examples_pipeline_parses_when_uncommented() {
-    let shipped = include_str!("../../../deploy/eternia.toml");
+    let shipped = include_str!("../../../deploy/katami.toml");
 
     let block: String = shipped
         .lines()
@@ -534,7 +534,7 @@ fn one_rejection_carries_the_missing_channel() {
 // the whole file passes with outbound network disabled.
 
 const SEVEN_IO_KEY: &str = "sevenio-live-the-owners-api-key";
-const SEVEN_IO_SENDER: &str = "Eternia";
+const SEVEN_IO_SENDER: &str = "Katami";
 
 /// What one request to the stub carried.
 struct StubRequest {
@@ -620,7 +620,7 @@ impl Stub {
     }
 }
 
-fn sms_settings() -> eternia_server::pipeline::ProviderSettings {
+fn sms_settings() -> katami_server::pipeline::ProviderSettings {
     toml::from_str(&format!(
         r#"apiKey = "{SEVEN_IO_KEY}"
 from = "{SEVEN_IO_SENDER}""#
@@ -637,8 +637,8 @@ fn the_sms_provider_reports_an_accepted_send() {
 
     let delivery = provider.send(&Message {
         recipient: "+34600000000".to_string(),
-        subject: "Eternia check-in".to_string(),
-        body: "https://eternia.example/check-in/0123456789abcdef".to_string(),
+        subject: "Katami check-in".to_string(),
+        body: "https://katami.example/check-in/0123456789abcdef".to_string(),
     });
 
     assert_eq!(delivery, Delivery::Accepted);
@@ -652,7 +652,7 @@ fn the_sms_provider_reports_an_accepted_send() {
     assert_eq!(
         request.body,
         format!(
-            "to=%2B34600000000&text=https%3A%2F%2Feternia.example%2Fcheck-in%2F0123456789abcdef&from={SEVEN_IO_SENDER}"
+            "to=%2B34600000000&text=https%3A%2F%2Fkatami.example%2Fcheck-in%2F0123456789abcdef&from={SEVEN_IO_SENDER}"
         ),
         "the request carries the recipient and the body it was given"
     );
@@ -670,8 +670,8 @@ fn an_sms_failure_carries_no_credential() {
 
         let delivery = provider.send(&Message {
             recipient: "+34600000000".to_string(),
-            subject: "Eternia check-in".to_string(),
-            body: "https://eternia.example/check-in/0123456789abcdef".to_string(),
+            subject: "Katami check-in".to_string(),
+            body: "https://katami.example/check-in/0123456789abcdef".to_string(),
         });
 
         let reason = match delivery {
@@ -695,8 +695,8 @@ fn an_sms_failure_carries_no_credential() {
 
     let delivery = provider.send(&Message {
         recipient: "+34600000000".to_string(),
-        subject: "Eternia check-in".to_string(),
-        body: "https://eternia.example/check-in/0123456789abcdef".to_string(),
+        subject: "Katami check-in".to_string(),
+        body: "https://katami.example/check-in/0123456789abcdef".to_string(),
     });
 
     let reason = match delivery {

@@ -6,7 +6,7 @@
 # directory and its project name are not required to match, and only the name
 # appears on a volume.
 #
-# Resolution follows Compose's own order for `${ETERNIA_PROJECT:-eternia}`:
+# Resolution follows Compose's own order for `${KATAMI_PROJECT:-katami}`:
 # an exported variable wins over the tree's `.env`, and a value is stripped of
 # surrounding whitespace and of one layer of matching quotes. A divergence
 # here makes a keep-name that does not match the volume, which is how a live
@@ -16,10 +16,10 @@ set -euo pipefail
 tree="${1:-.}"
 
 raw=""
-if [ -n "${ETERNIA_PROJECT:-}" ]; then
-  raw="$ETERNIA_PROJECT"
+if [ -n "${KATAMI_PROJECT:-}" ]; then
+  raw="$KATAMI_PROJECT"
 elif [ -f "$tree/.env" ]; then
-  raw=$(sed -n 's/^[[:space:]]*ETERNIA_PROJECT[[:space:]]*=//p' "$tree/.env" | tail -1)
+  raw=$(sed -n 's/^[[:space:]]*KATAMI_PROJECT[[:space:]]*=//p' "$tree/.env" | tail -1)
 fi
 
 raw="${raw#"${raw%%[![:space:]]*}"}"
@@ -33,5 +33,5 @@ esac
 if [ -n "$raw" ]; then
   echo "$raw"
 else
-  echo eternia
+  echo katami
 fi

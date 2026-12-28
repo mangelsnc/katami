@@ -1,0 +1,78 @@
+{
+  "id": "T-113",
+  "title": "Show a manual criterion the owner resolved as resolved in make verify, and count it apart from the ones still waiting",
+  "why": "make verify prints 'MANUAL - requires human judgement' for every manual criterion and counts each under 'N manual' and 'Awaiting human judgement', even when the criterion carries resolved_by, the record that the owner closed it (ADR 0014). On T-105 and T-034 in docs/tasks/done it reads as if both tasks were still waiting on the owner. Checked on 2026-11-28: scripts/tasks.py cmd_verify tests only verify == 'manual'; the validator already reads resolved_by (it is what lets a done task carry a manual criterion), but verify does not. Whoever reads the board's evidence, the owner or the orchestrator, is told the opposite of what the file records.",
+  "scope": {
+    "in": [
+      "cmd_verify in scripts/tasks.py: a manual criterion with resolved_by prints '    MANUAL - resolved by {who} at {ts}' (who and ts from resolved_by) instead of 'requires human judgement', is not listed under 'Awaiting human judgement', and is counted apart. The summary line keeps its present form when nothing is resolved ('  {pass} pass · {fail} fail · {manual} manual', where manual counts only unresolved ones) and gains ' · {n} resolved by the owner' when n > 0. The exit code is unchanged",
+      "Two harness tests in scripts/test_tasks.py, registered in __main__, with exactly these check names. 'verify shows a resolved manual criterion as resolved by the owner': a fixture task whose DoD is one criterion verified by 'true' and one manual criterion with resolved_by {who: 'owner', ts: '2026-11-28T13:31:15Z', why: ...}; the captured output contains 'MANUAL - resolved by owner at 2026-11-28T13:31:15Z' and the line '  1 pass · 0 fail · 0 manual · 1 resolved by the owner', and contains neither 'requires human judgement' nor 'Awaiting human judgement'. 'verify still shows an unresolved manual criterion as awaiting the owner': the same task without resolved_by; the output contains 'MANUAL - requires human judgement', the line '  1 pass · 0 fail · 1 manual' and 'Awaiting human judgement:'",
+      "Both tests run verify on a fixture tree (fixture_tree), never on docs/tasks: cmd_verify may take the tasks directory as an optional parameter, as find already does. test_only_the_live_tree_test_reads_the_live_tree must stay green"
+    ],
+    "out": [
+      "make board and make show",
+      "What the validator accepts or rejects",
+      "Who may write resolved_by (ADR 0014)"
+    ]
+  },
+  "dod": [
+    {
+      "check": "A manual criterion the owner resolved is shown as resolved and counted apart, and nothing says the task awaits the owner",
+      "verify": "python3 scripts/test_tasks.py 2>&1 | grep -q 'OK   verify shows a resolved manual criterion as resolved by the owner'"
+    },
+    {
+      "check": "A manual criterion nobody resolved is still shown and counted as awaiting the owner, in the summary's present form",
+      "verify": "out=$(python3 scripts/test_tasks.py 2>&1); printf '%s' \"$out\" | grep -q 'OK   verify still shows an unresolved manual criterion as awaiting the owner'"
+    },
+    {
+      "check": "The first test dies if verify ignores resolved_by: with every criterion's resolved_by dropped as cmd_verify loads the DoD, it reports FAIL",
+      "verify": "b=$(mktemp) && cp scripts/tasks.py \"$b\" && python3 -c \"p='scripts/tasks.py';s=open(p).read();t='        die(f\\\"{task_id} has no DoD: nothing to verify\\\")\\n';r=t+'    for _c in dod:\\n        _c.pop(\\'resolved_by\\', None)\\n';assert s.count(t)==1,'mutation target not found in tasks.py: re-point this criterion';m=s.replace(t,r,1);assert m!=s,'mutation did not apply';open(p,'w').write(m)\" && { out=$(python3 scripts/test_tasks.py 2>&1); cp \"$b\" scripts/tasks.py; printf '%s' \"$out\" | grep -q 'FAIL verify shows a resolved manual criterion as resolved by the owner'; }"
+    },
+    {
+      "check": "Format, lint, Rust and frontend tests, harness, language check and task schema still green",
+      "verify": "make check"
+    }
+  ],
+  "manual_check": [
+    {
+      "step": "make verify T=T-105 2>&1 | grep -n 'MANUAL\\|pass ·\\|Awaiting'",
+      "expect": "after the work: one line 'MANUAL - resolved by owner at 2026-11-28T13:31:15Z', the summary '5 pass · 0 fail · 0 manual · 1 resolved by the owner', and no 'Awaiting' line. This runs T-105's whole DoD, make check included, so it takes a few minutes"
+    },
+    {
+      "step": "python3 scripts/test_tasks.py 2>&1 | grep -n 'verify '",
+      "expect": "two OK lines, one for the resolved and one for the unresolved manual criterion"
+    }
+  ],
+  "depends_on": [],
+  "adr": [
+    "0014",
+    "0006"
+  ],
+  "estimate_h": 1.5,
+  "notes": "Checked on 2026-11-28: cmd_verify starts at tasks.py:295; criterion 3's anchor is the line '        die(f\"{task_id} has no DoD: nothing to verify\")' (line 301), unique in the file, and the mutation inserts after it, at function level, a loop that pops resolved_by from every criterion of `dod`. Keep that line and the name `dod` in cmd_verify, or the criterion fails loudly on its count assertion. Criteria 1 to 3 fail before the work because neither test exists; afterwards criterion 2 holds that the unresolved case keeps its present output. Concurrency: touches scripts/ only; may run beside a crates/ or web/ task only in its own worktree (ADR 0013), since both run the harness against the live board.",
+  "log": [
+    {
+      "ts": "2026-11-28T15:03:14Z",
+      "agent": "planner",
+      "action": "created",
+      "note": "Requested by the owner: make verify shows manual criteria the owner already resolved (T-105, T-034) as still awaiting judgement. Created in ready: no dependencies."
+    },
+    {
+      "ts": "2026-11-28T21:21:37Z",
+      "agent": "implementer",
+      "action": "started",
+      "note": ""
+    },
+    {
+      "ts": "2026-11-28T21:43:11Z",
+      "agent": "implementer",
+      "action": "submitted",
+      "note": "cmd_verify takes an optional tasks_dir like find; a manual criterion with resolved_by prints 'MANUAL - resolved by {who} at {ts}', is not listed under 'Awaiting human judgement' and is counted apart; the summary appends ' · N resolved by the owner' only when N > 0. Two harness tests on a fixture tree (T-995) under 'Verify output'. make verify T=T-113: 4 pass · 0 fail · 0 manual (criterion 4 ran make check, green). T-105 now ends '5 pass · 0 fail · 0 manual · 1 resolved by the owner'; T-107 still ends '6 pass · 0 fail · 1 manual' with its criterion under Awaiting human judgement. Nothing left undone."
+    },
+    {
+      "ts": "2026-11-28T21:51:42Z",
+      "agent": "verifier",
+      "action": "passed",
+      "note": ""
+    }
+  ]
+}

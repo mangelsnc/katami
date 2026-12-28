@@ -10,18 +10,18 @@ use std::sync::Arc;
 use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
 use axum::response::Response;
-use eternia_server::config::Config;
-use eternia_server::router;
-use eternia_server::router::Instance;
 use http_body_util::BodyExt;
+use katami_server::config::Config;
+use katami_server::router;
+use katami_server::router::Instance;
 use tower::ServiceExt;
 
 fn config_text() -> &'static str {
     r#"
 ownerUsername = "owner"
 ownerPassword = "a-password-only-the-owner-knows"
-dataDirectory = "/var/lib/eternia"
-publicBaseUrl = "https://eternia.example"
+dataDirectory = "/var/lib/katami"
+publicBaseUrl = "https://katami.example"
 language = "en"
 "#
 }
@@ -99,7 +99,7 @@ async fn a_missing_asset_is_not_answered_with_the_shell() {
 
 #[tokio::test]
 async fn every_embedded_asset_is_served_at_its_own_route() {
-    for asset in eternia_server::assets::assets() {
+    for asset in katami_server::assets::assets() {
         let response = get(asset.route).await;
         assert_eq!(
             response.status(),
